@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "DadoPlayer"
 include(":app")
+include(":google-tv")

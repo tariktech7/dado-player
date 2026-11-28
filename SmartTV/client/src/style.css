@@ -1002,6 +1002,14 @@ hr {
 #video-host video {
   object-fit: contain;
 }
+.google-tv-full-video,
+.google-tv-full-video body,
+.google-tv-full-video #app,
+.google-tv-full-video #video-host,
+.google-tv-full-video .fullscreen:not(.playback-failed) {
+  background: transparent;
+}
+.google-tv-full-video .shell.behind-player { visibility: hidden; }
 .fullscreen ~ .scrim {
   z-index: 50;
 }

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tv_app_name">Dado Player TV</string>
+    <string name="tv_webview_required">Bitte aktualisiere Android System WebView im Google Play Store und starte Dado Player TV erneut.</string>
+</resources>

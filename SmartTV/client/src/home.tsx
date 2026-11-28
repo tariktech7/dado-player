@@ -1,5 +1,6 @@
 import { ComponentChildren } from "preact";
 import { Catalog, Item, Watched, itemKey } from "./types";
+import { tvMediaUrl } from "./google-tv";
 
 export function Home({
   name,
@@ -58,7 +59,7 @@ export function Home({
             </div>
             <div class="home-hero-art">
               {featured.item.logo ? (
-                <img src={featured.item.logo} alt="" />
+                <img src={tvMediaUrl(featured.item.logo)} alt="" />
               ) : (
                 <><img class="hero-fallback brand-normal" src="d7.svg" alt="" /><img class="hero-fallback brand-dark" src="d7-dark.svg" alt="" /></>
               )}

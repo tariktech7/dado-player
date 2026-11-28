@@ -1,4 +1,5 @@
 import config from '../../../licensing/public-config.json';
+import {googleTv} from './google-tv';
 import {fingerprint,deviceCode,normalizeMac,macAlias,verifyLicense,statusText,type Claims} from '../../../licensing/shared/protocol.mjs';
 
 export interface LicenseSnapshot {
@@ -23,7 +24,7 @@ export class LicenseClient {
  private emit(){this.state={...this.state};for(const l of this.listeners)l();}
  private update(){
   const now=this.now(), c=this.state.claims;
-  this.state.text=statusText(c,now);
+  this.state.text=googleTv() ? 'Wiedergabe freigegeben' : statusText(c,now);
   this.state.allowed=!this.settings.enabled || !!c && (c.kind==='permanent'||now<c.expires_at!);
   if(this.timer) clearTimeout(this.timer);
   if(c?.kind==='trial' && now<c.expires_at!) {
@@ -42,10 +43,10 @@ export class LicenseClient {
     if(api?.avplay) throw Error('Gerätekennung nicht verfügbar. App-Berechtigung prüfen.');
     raw=localStorage.getItem('dado.preview-device')||crypto.randomUUID();
     localStorage.setItem('dado.preview-device',raw);
-    this.state.identitySource='Browser-Testgerät';
+    this.state.identitySource=googleTv() ? 'App-Gerätekennung' : 'Browser-Testgerät';
    } else this.state.identitySource='Samsung DUID';
    try {this.state.mac=normalizeMac(api?.network?.getMac()||'');} catch { /* MAC not exposed */ }
-   this.state.subject=await fingerprint('samsung',raw);this.state.deviceId=deviceCode(this.state.subject);
+   this.state.subject=await fingerprint(googleTv() ? 'android-tv' : 'samsung',raw);this.state.deviceId=deviceCode(this.state.subject);
    let saved:{token?:string;high?:number;lastCheck?:number}={};
    try {saved=JSON.parse(localStorage.getItem(STORAGE)||'{}');} catch {this.state.error='Gespeicherte Lizenz ist beschädigt. Bitte wiederherstellen.';}
    this.lastCheck=saved.lastCheck||0;this.high=Number.isSafeInteger(saved.high)?saved.high!:0;this.originTime=this.now();
@@ -80,4 +81,4 @@ export class LicenseClient {
   finally{clearTimeout(timeout);this.state.busy=false;this.emit();}
  }
 }
-export const licenseClient=new LicenseClient();
+export const licenseClient=new LicenseClient(googleTv() ? {...config,enabled:false} : config);

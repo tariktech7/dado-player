@@ -9,6 +9,7 @@ import { createPortal } from "preact/compat";
 import { Item, Category, Watched, itemKey } from "./types";
 import { TVInput } from "./input";
 import { useEpisodeFrames } from "./episode-frames";
+import { tvMediaUrl } from "./google-tv";
 import { FavoriteMark } from "./favorite-mark";
 import appearance from "./shell-appearance";
 import policy from '../../../shared/product-policy.json' with { type: 'json' };
@@ -129,7 +130,7 @@ export function EpisodePicker({episodes, history, play, playDirect, t, actions, 
                 onClick={() => { frames.stop(); play(e, saved?.position || 0); }}>
                 <span class="episode-art" aria-hidden="true">
                   <span>▷</span>
-                  {image && <img key={image} src={image} alt="" loading="lazy"
+                  {image && <img key={image} src={tvMediaUrl(image)} alt="" loading="lazy"
                     onLoad={event => {
                       const img = event.currentTarget;
                       img.hidden = !frame && img.naturalWidth < img.naturalHeight * 1.25;
@@ -300,7 +301,7 @@ function PosterGrid({
               <span class="poster-favorite"><FavoriteMark marked={favoriteKeys.has(itemKey(i))} /></span>
               {i.logo ? (
                 <img
-                  src={i.logo}
+                  src={tvMediaUrl(i.logo)}
                   alt=""
                   loading="lazy"
                   decoding="async"
@@ -509,7 +510,7 @@ export function TitleDetail({item, profileId, t, panel, close, episodes, history
   </button>;
   return (
       <aside ref={panel} class={`catalog-details movie-detail${item.kind === "series" ? " series-detail" : ""}`} data-focus-zone="details">
-        {item.logo && <img key={itemKey(item)} alt="" class="movie-art" src={item.logo}
+        {item.logo && <img key={itemKey(item)} alt="" class="movie-art" src={tvMediaUrl(item.logo)}
           onError={(event) => { event.currentTarget.hidden = true; }} />}
         <header class="catalog-detail-header">
           <button class="menu-back" onClick={close}>{t("‹ Zurück", "‹ Back")}</button>

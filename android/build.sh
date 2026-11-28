@@ -3,7 +3,7 @@
 #
 # Two stages, because the Rust cdylib has to exist before Gradle packages it:
 #   1. cargo ndk --release  -> android/app/src/main/jniLibs/arm64-v8a/*.so
-#   2. gradlew assembleRelease -> app-release-unsigned.apk -> signed APK
+#   2. gradlew :app:assembleRelease -> app-release-unsigned.apk -> signed APK
 #
 # `--release` matches the build the QA captures were taken on. A dev-profile
 # build is 147 MB and unrepresentative of frame timings.
@@ -37,8 +37,8 @@ echo "==> cargo ndk (release, arm64-v8a)"
 # script to a log file when running QA instead.
 cargo ndk -t arm64-v8a -o android/app/src/main/jniLibs build --locked --release --lib
 
-echo "==> gradlew assembleRelease"
-(cd android && ./gradlew assembleRelease)
+echo "==> gradlew :app:assembleRelease"
+(cd android && ./gradlew :app:assembleRelease)
 
 APK_IN="android/app/build/outputs/apk/release/app-release-unsigned.apk"
 APK_OUT="android/app/build/outputs/apk/release/dado-player-signed.apk"

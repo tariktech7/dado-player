@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Item } from "./types";
 import policy from "../../../shared/product-policy.json" with { type: "json" };
+import { tvMediaUrl } from "./google-tv";
 
 function readFrame(url: string, done: (image: string) => void): () => void {
   const video = document.createElement("video");
@@ -70,7 +71,7 @@ function readFrame(url: string, done: (image: string) => void): () => void {
   video.onseeked = () => { positioned = true; capture(); };
   video.onerror = () => finish("");
   const timer = window.setTimeout(() => finish(""), 5500);
-  video.src = url;
+  video.src = tvMediaUrl(url);
   return () => finish();
 }
 

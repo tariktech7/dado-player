@@ -62,6 +62,7 @@ def deliveries(release, folder=ROOT / "Releases"):
     expected = {
         "Dado-Player.exe": f"windows-build-{release['windowsBuild']}",
         "Dado-Player-arm64-debug.apk": f"android-build-{release['androidBuild']}",
+        "Dado-Player-Google-TV.apk": f"google-tv-build-{release['androidBuild']}",
         "Dado-Player-unsigned.ipa": f"ios-build-{release['iosBuild']}",
     }
     version = public_version(release)
@@ -83,6 +84,12 @@ def deliveries(release, folder=ROOT / "Releases"):
                        for entry in widget.namelist()):
                     raise ValueError(f"A public TV package must be unsigned: {name}")
         result[name] = data, label
+    tv_client = ("index.html", "boot.js", "app.js", "app.css", "version.json")
+    with zipfile.ZipFile(io.BytesIO(result["Dado-Player-Google-TV.apk"][0])) as google_tv:
+        with zipfile.ZipFile(io.BytesIO(result[f"Dado-Player-Tizen-{version}-unsigned.wgt"][0])) as samsung:
+            for name in tv_client:
+                if google_tv.read(f"assets/tv/{name}") != samsung.read(name):
+                    raise ValueError(f"Google TV and Samsung package different web clients: {name}")
     index["packages"] = [entry for entry in index["packages"] if entry["file"] in expected]
     index["samsungUsb"].pop("preparationFile", None)
     result["AKTUELL.json"] = (json.dumps(index, indent=2, ensure_ascii=False) + "\n").encode("utf-8"), ""

@@ -25,6 +25,7 @@ import {
 import { load, save, favorite, remember } from "./store";
 import { Provider, hostUrl, httpUrl, liveExtension } from "./api";
 import { Player } from "./player";
+import { configureGoogleTvViewport, googleTv, tvMediaUrl } from "./google-tv";
 import { TVSelect } from "./select";
 import { TVInput } from "./input";
 import { CatalogBrowser, TitleDetail, resumeEpisode, type EpisodeLoad } from "./library";
@@ -41,6 +42,8 @@ import { restorePrevious, stageUpdate } from './update-client';
 import packageInfo from "../package.json";
 const APP_VERSION = packageInfo.releaseVersion;
 const APP_BUILD = window.dadoTvBoot?.running.build || releaseInfo.tizenBuild;
+const tvPlatformName = googleTv() ? "Google TV" : "Tizen";
+const tvPlayerName = googleTv() ? "Android Media3" : "Samsung AVPlay";
 import {
   exitApp,
   rememberFocus,
@@ -59,6 +62,7 @@ import "./keyboard.css";
 import {ParentalControls} from './parental';
 import {ParentalPanel} from './parental-ui';
 import shellAppearance,{installShellAppearance} from './shell-appearance';
+configureGoogleTvViewport();
 installShellAppearance();
 
 type RefreshStatus = "idle" | "loading" | "success" | "error";
@@ -186,7 +190,7 @@ function Logo({ item, large = false }: { item: Item; large?: boolean }) {
     <span class={`logo ${large ? "large" : ""}`}>
       {item.logo && !failed ? (
         <img
-          src={item.logo}
+          src={tvMediaUrl(item.logo)}
           alt=""
           loading="lazy"
           onError={() => setFailed(true)}
@@ -1417,7 +1421,9 @@ function App() {
         setUpdateReady(true);
         setUpdate(t('Version geprüft. Neustart, sobald keine Wiedergabe läuft.', 'Version verified. Restarting once playback is idle.'));
       } else if (result === 'reinstall') {
-        setUpdate(t('Diese Version benötigt ein neues signiertes TV-Paket vom PC.', 'This version requires a new signed TV package installed from a PC.'));
+        setUpdate(googleTv()
+          ? t('Installiere die neue Google-TV-APK von GitHub.', 'Install the new Google TV APK from GitHub.')
+          : t('Diese Version benötigt ein neues signiertes TV-Paket vom PC.', 'This version requires a new signed TV package installed from a PC.'));
       } else {
         setUpdate(result === 'current' ? t('Du verwendest die aktuelle Version.', 'You are using the current version.') :
           result === 'no-backup' ? t('Keine frühere Version auf diesem TV verfügbar.', 'No previous version is available on this TV.') :
@@ -1511,7 +1517,7 @@ function App() {
         </>;
         case "player": return quickChoice(saved.settings.player, [
           ["auto", t("Automatisch · empfohlen", "Automatic · recommended")],
-          ["avplay", "Samsung AVPlay"], ["html", "HTML-Video"],
+          ["avplay", tvPlayerName], ["html", "HTML-Video"],
         ], value => changed({...savedRef.current, settings: {...savedRef.current.settings,
           expertMode: savedRef.current.settings.expertMode || value !== "auto", player: value as Settings["player"]}}));
         case "cache": return <>
@@ -1652,14 +1658,16 @@ function App() {
         case "license": return <>
           <p><strong>{license.text}</strong></p>
           <p>Geräte-ID: <strong>{license.deviceId}</strong></p>
-          <p>MAC-Adresse: <strong>{license.mac || 'Nicht verfügbar'}</strong></p>
-          <p class="muted">{license.identitySource}. Die Geräte-ID bleibt die Kennung für deine Freischaltung.</p>
           {license.error && <p role="status">{license.error}</p>}
-          {!license.claims && <button disabled={license.busy || !license.ready} onClick={()=>void licenseClient.startTrial()}>7 Tage kostenlos testen</button>}
-          <button disabled={license.busy || !license.ready} onClick={()=>void licenseClient.refresh()}>
-            {license.busy?'Wird abgerufen …':license.claims?.kind==='permanent'?'Lizenz wiederherstellen':'Freischaltung abrufen'}
-          </button>
-          <p class="muted">Nach manueller Freischaltung einmal abrufen. Unlimited-Lizenzen werden anschließend offline genutzt.</p>
+          {googleTv() ? <p class="muted">Für die Profilzuordnung steht eine Geräteadresse in den Profilen bereit.</p> : <>
+            <p>MAC-Adresse: <strong>{license.mac || 'Nicht verfügbar'}</strong></p>
+            <p class="muted">{license.identitySource}. Die Geräte-ID bleibt die Kennung für deine Freischaltung.</p>
+            {!license.claims && <button disabled={license.busy || !license.ready} onClick={()=>void licenseClient.startTrial()}>7 Tage kostenlos testen</button>}
+            <button disabled={license.busy || !license.ready} onClick={()=>void licenseClient.refresh()}>
+              {license.busy?'Wird abgerufen …':license.claims?.kind==='permanent'?'Lizenz wiederherstellen':'Freischaltung abrufen'}
+            </button>
+            <p class="muted">Nach manueller Freischaltung einmal abrufen. Unlimited-Lizenzen werden anschließend offline genutzt.</p>
+          </>}
         </>;
         case "advanced": return <>
           <Field checkbox label={t("Expertenmodus", "Expert mode")}>
@@ -1753,7 +1761,7 @@ function App() {
           )}
           <p class="muted">
             TLS-Zertifikate werden geprüft. Ein deaktivierter TLS-Schutz oder
-            MPV-/Direct3D-Filter stehen auf Tizen nicht zur Verfügung.
+            MPV-/Direct3D-Filter stehen auf {tvPlatformName} nicht zur Verfügung.
             Netzwerkänderungen greifen beim erneuten Laden.
           </p>
           <button onClick={() => void refreshCatalog()} disabled={refreshing}>
@@ -1818,7 +1826,7 @@ function App() {
           ? "Profil verbinden"
           : "Willkommen bei Dado Player"}
       </h1>
-      <p>Deine Sender. Dein Programm. Direkt auf deinem Samsung-TV.</p></>}
+      <p>Deine Sender. Dein Programm. Direkt auf deinem {googleTv() ? "Google TV" : "Samsung-TV"}.</p></>}
       {saveOnly && <div class="profile-methods profile-button-pair" role="group" aria-label={t("Anmeldemethode", "Sign-in method")}>
         {(["Xtream", "M3u"] as const).map(kind => (
           <button key={kind} type="button" aria-pressed={form.kind === kind}
@@ -1964,7 +1972,7 @@ function App() {
           <div class="welcome-brand">
             <><img class="brand-normal" src="d7.svg" /><img class="brand-dark" src="d7-dark.svg" /></>
             <strong>Dado Player</strong>
-            <span>SAMSUNG TV</span>
+            <span>{googleTv() ? "GOOGLE TV" : "SAMSUNG TV"}</span>
           </div>
           <div class="welcome-panel glass">
             {editing || !saved.profiles.length ? (
@@ -2143,7 +2151,7 @@ function App() {
               </nav>
               <footer>
                 <span>{session?.name}</span>
-                <small>Tizen {APP_VERSION}</small>
+                <small>{tvPlatformName} {APP_VERSION}</small>
               </footer>
             </aside>}
             {view === "live" ? (
@@ -2269,8 +2277,8 @@ function App() {
                           .match(/\.([a-z0-9]{2,5})(?:[?#]|$)/i)?.[1]
                           .toUpperCase() || "STREAM"}{" "}
                         ·{" "}
-                        {saved.settings.player !== "html" && samsung()
-                          ? "Samsung AVPlay"
+                        {saved.settings.player !== "html" && (samsung() || googleTv())
+                          ? tvPlayerName
                           : "HTML-Video"}
                       </small>
                     </div>

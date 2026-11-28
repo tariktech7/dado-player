@@ -1,6 +1,7 @@
 import { Item, PlayerStatus, Settings, Track } from "./types";
 import { screensaver } from "./platform";
 import { licenseClient } from "./licensing";
+import { googleTv, GoogleTvPlayback, tvMediaUrl } from "./google-tv";
 import {languageKey} from './languages';
 export function resolvePackagedMedia(
   url: string,
@@ -117,7 +118,8 @@ export class Player {
     }
 
     // The preview always fits the entire frame. Fullscreen keeps the user's setting.
-    const aspect = surface.classList.contains("preview-surface") ? "fit" : this.settings.aspect;
+    const preview = surface.classList.contains("preview-surface");
+    const aspect = preview ? "fit" : this.settings.aspect;
     if (this.video) {
       this.video.style.objectFit =
         aspect === "stretch" ? "fill" : aspect === "fill" ? "cover" : "contain";
@@ -146,9 +148,15 @@ export class Player {
       const y = Math.round(rect.top * units);
       const width = Math.round(rect.right * units) - x;
       const height = Math.round(rect.bottom * units) - y;
-      const nativeKey = [x, y, width, height].join(",");
+      const android = this.av instanceof GoogleTvPlayback;
+      const obscured = android && preview && !!document.querySelector(".scrim");
+      const radius = android && preview ? parseFloat(getComputedStyle(surface).borderTopLeftRadius) || 0 : 0;
+      const nativeKey = [x, y, width, height, preview, obscured, radius].join(",");
       if (nativeKey !== this.lastNativeRect) {
-        this.av.setDisplayRect(x, y, width, height);
+        if (android) {
+          this.av.setFullscreen(!preview);
+          this.av.setDisplayRect(x, y, width, height, radius, obscured);
+        } else this.av.setDisplayRect(x, y, width, height);
         this.lastNativeRect = nativeKey;
       }
     } catch {
@@ -174,19 +182,22 @@ export class Player {
     const useNative = !htmlFallback && (automatic || this.settings.player === "avplay");
     const failed = (message: string) => {
       if (gen !== this.generation) return;
-      if (automatic && useNative && this.status.state === "loading" && (window as any).webapis?.avplay) {
+      if (automatic && useNative && this.status.state === "loading" && (googleTv() || (window as any).webapis?.avplay)) {
         // One alternate engine, same original URL and resume point. Never rename
         // a provider's file extension or loop through failing engines forever.
         void this.open(item, Math.max(resume, this.status.time), true);
       } else this.fail(message);
     };
     try {
-      const native = (window as any).webapis?.avplay;
+      const native = useNative && googleTv() ? new GoogleTvPlayback() : (window as any).webapis?.avplay;
+      const engine = googleTv() ? "Android Media3" : "Samsung AVPlay";
       if (useNative && native) {
         this.av = native;
-        const object = document.createElement("object");
-        object.type = "application/avplayer";
-        this.replaceSurface(object);
+        if (!googleTv()) {
+          const object = document.createElement("object");
+          object.type = "application/avplayer";
+          this.replaceSurface(object);
+        }
         const source = await resolvePackagedMedia(item.url);
         if (gen !== this.generation) return;
         native.open(source);
@@ -221,14 +232,14 @@ export class Player {
             }
           },
           onerror: (code: unknown) => {
-            const safeCode = /^(PLAYER_ERROR_|AVPLAY_)[A-Z0-9_]+$/.test(
+            const safeCode = /^(PLAYER_ERROR_|AVPLAY_|ERROR_CODE_)[A-Z0-9_]+$/.test(
               String(code),
             )
               ? String(code)
               : "UNBEKANNTER_FEHLER";
             if (gen === this.generation)
               failed(
-                `Samsung AVPlay: ${safeCode}. ${item.id === "dado-diagnostic" ? "Lokales Testvideo konnte nicht geöffnet werden." : "Dateiformat, Codec und Anbieter prüfen."}`,
+                `${engine}: ${safeCode}. ${item.id === "dado-diagnostic" ? "Lokales Testvideo konnte nicht geöffnet werden." : "Dateiformat, Codec und Anbieter prüfen."}`,
               );
           },
           onsubtitlechange: (duration: number, text: string) => {
@@ -280,7 +291,7 @@ export class Player {
           native.prepareAsync(
             () => finish(),
             () =>
-              finish(new Error("Samsung konnte den Stream nicht vorbereiten.")),
+              finish(new Error(`${engine} konnte den Stream nicht vorbereiten.`)),
           );
         });
         if (gen !== this.generation) return;
@@ -323,7 +334,7 @@ export class Player {
           if (gen === this.generation && resume > 0 && item.kind !== "live")
             video.currentTime = resume;
         });
-        video.src = item.url;
+        video.src = tvMediaUrl(item.url);
         await video.play();
         if (gen !== this.generation) return;
         this.status.state = "playing";
@@ -432,7 +443,7 @@ export class Player {
     try {
       if (this.av) {
         this.av.setSelectTrack(track.type, track.index);
-        if (track.type === "TEXT") this.av.setSilentSubtitle(true);
+        if (track.type === "TEXT" && !(this.av instanceof GoogleTvPlayback)) this.av.setSilentSubtitle(true);
       } else if (track.type === "TEXT" && this.video) {
         Array.from(this.video.textTracks).forEach(
           (t, i) => (t.mode = i === track.index ? "showing" : "disabled"),

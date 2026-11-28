@@ -1,0 +1,71 @@
+plugins {
+    id 'com.android.application' version '8.7.0'
+}
+
+def product = new groovy.json.JsonSlurper().parse(rootProject.file('../release.json'))
+def sharedVersion = product.revision == null ? product.version : "${product.version}.${product.revision}"
+def tvClient = rootProject.file('../SmartTV/client')
+def tvAssets = layout.buildDirectory.dir('generated/tvAssets')
+def tvBrand = layout.buildDirectory.dir('generated/tvBrand')
+
+tasks.register('checkTvClient') {
+    doLast {
+        def metadata = new File(tvClient, 'dist/version.json')
+        if (!metadata.isFile()) throw new GradleException('Build SmartTV/client before building Google TV.')
+        def widget = new groovy.json.JsonSlurper().parse(metadata)
+        if (widget.licenseTestBuild || widget.releaseVersion != sharedVersion ||
+                widget.update.build != product.tizenBuild || widget.update.variant != 'modern') {
+            throw new GradleException('Google TV needs the current production TV web client.')
+        }
+    }
+}
+
+tasks.register('syncTvAssets', Sync) {
+    dependsOn tasks.named('checkTvClient')
+    from(new File(tvClient, 'dist')) {
+        include 'index.html', 'boot.js', 'app.js', 'app.css', 'version.json',
+                'icon.png', 'd7.svg', 'd7-dark.svg', 'test-video.mp4',
+                'fonts/**', '*LICENSE*'
+        into 'tv'
+    }
+    into tvAssets
+}
+
+tasks.register('syncTvBrand', Sync) {
+    from('../app/src/main/res') {
+        include 'mipmap-*/ic_launcher.*', 'values/colors.xml',
+                'drawable-nodpi/d7_foreground.png', 'drawable-nodpi/d7_banner.png'
+    }
+    into tvBrand
+}
+
+android {
+    namespace "com.tarik.dadoplayer.tv"
+    compileSdk 34
+    defaultConfig {
+        applicationId "com.tarik.dadoplayer.tv"
+        minSdk 24
+        targetSdk 34
+        versionCode product.androidBuild as int
+        versionName sharedVersion
+    }
+    sourceSets.main {
+        assets.srcDir tvAssets
+        res.srcDir tvBrand
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+tasks.named('preBuild').configure {
+    dependsOn tasks.named('syncTvAssets'), tasks.named('syncTvBrand')
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.11.0'
+    implementation 'androidx.media3:media3-exoplayer:1.4.1'
+    implementation 'androidx.media3:media3-exoplayer-hls:1.4.1'
+    implementation 'androidx.media3:media3-ui:1.4.1'
+}

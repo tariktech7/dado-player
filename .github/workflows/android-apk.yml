@@ -158,7 +158,7 @@ jobs:
 
       - name: Build Debug APK
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon
+        run: ./gradlew :app:assembleDebug --no-daemon
 
       - name: Verify APK ABI + native library inventory
         # Catches the classic "APK builds but crashes on device" class of bugs:
@@ -287,7 +287,7 @@ jobs:
 
       - name: Build Release APK (unsigned)
         working-directory: android
-        run: ./gradlew assembleRelease --no-daemon
+        run: ./gradlew :app:assembleRelease --no-daemon
 
       - name: Sign Release APK
         uses: r0adkll/sign-android-release@v1

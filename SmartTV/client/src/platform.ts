@@ -1,4 +1,5 @@
 import { moveScroll, scrollDestination } from './scroll-motion';
+import { googleTv, tvCommand } from './google-tv';
 export const samsung = () =>
   typeof window !== "undefined" && !!(window as any).webapis?.avplay;
 let infoKeyCode: number | undefined;
@@ -30,6 +31,10 @@ export function registerKeys(): void {
   }
 }
 export function screensaver(enabled: boolean): void {
+  if (googleTv()) {
+    tvCommand("screensaver", { enabled });
+    return;
+  }
   try {
     (window as any).webapis?.appcommon?.setScreenSaver(
       enabled ? "SCREEN_SAVER_ON" : "SCREEN_SAVER_OFF",
@@ -41,6 +46,10 @@ export function screensaver(enabled: boolean): void {
   }
 }
 export function exitApp(): void {
+  if (googleTv()) {
+    tvCommand("exit");
+    return;
+  }
   try {
     (window as any).tizen.application.getCurrentApplication().exit();
   } catch {

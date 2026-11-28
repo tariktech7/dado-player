@@ -8,6 +8,7 @@ import {
   emptyCatalog,
 } from "./types";
 import { parseXmltv } from "./xmltv";
+import { googleTv, tvProviderUrl } from "./google-tv";
 // Match native Xtream extension normalization; preserve real MKV/AVI files.
 export function streamExtension(value: unknown): string {
   const clean = String(value ?? "").trim().replace(/^\.+/, "").toLowerCase();
@@ -66,15 +67,20 @@ export class Provider {
           body: JSON.stringify({ url: httpUrl(url) }),
           signal: controller.signal,
         });
-      } else
-        response = await fetcher(httpUrl(url), { signal: controller.signal });
+      } else {
+        response = await fetcher(tvProviderUrl(httpUrl(url), this.settings.timeoutSeconds), {
+          signal: controller.signal,
+        });
+      }
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       return text ? await response.text() : await response.json();
     } catch (e) {
       if ((e as Error).name === "AbortError")
         throw new Error("Zeitüberschreitung beim Anbieter.");
       throw new Error(
-        "Anbieter nicht erreichbar oder Antwort ungültig. Server, Zugang und CORS prüfen; gegebenenfalls Companion-Modus verwenden.",
+        googleTv() && this.settings.networkMode === "direct"
+          ? "Anbieter nicht erreichbar oder Antwort ungültig. Server und Zugang prüfen."
+          : "Anbieter nicht erreichbar oder Antwort ungültig. Server, Zugang und CORS prüfen; gegebenenfalls Companion-Modus verwenden.",
       );
     } finally {
       clearTimeout(timer);
