@@ -8,19 +8,19 @@
     "icon-shade": "#adc9ed"
   },
   "vod": {
-    "top": "#1D706A",
-    "bottom": "#123F54",
-    "accent": "#9FF2DD",
-    "icon-ink": "#123c38",
-    "icon-light": "#eefffa",
-    "icon-shade": "#a9d8cc"
+    "top": "#C5711B",
+    "bottom": "#79370E",
+    "accent": "#FFD099",
+    "icon-ink": "#542608",
+    "icon-light": "#fff6e5",
+    "icon-shade": "#edb87c"
   },
   "series": {
-    "top": "#525CAF",
-    "bottom": "#292D64",
-    "accent": "#DCDEFF",
-    "icon-ink": "#30224e",
-    "icon-light": "#faf5ff",
-    "icon-shade": "#cabde9"
+    "top": "#B43242",
+    "bottom": "#611523",
+    "accent": "#FFB5BD",
+    "icon-ink": "#541521",
+    "icon-light": "#fff3f3",
+    "icon-shade": "#efa8af"
   }
 }
