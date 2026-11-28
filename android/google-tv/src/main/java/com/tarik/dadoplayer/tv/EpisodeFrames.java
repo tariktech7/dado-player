@@ -14,17 +14,24 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 
 final class EpisodeFrames {
     private static final int WIDTH = 320;
     private static final int HEIGHT = 180;
     // Canceled WebView requests can be finishing inside the platform decoder.
-    private static final Semaphore DECODER = new Semaphore(1);
+    private static final Semaphore DECODER = new Semaphore(1, true);
 
     private EpisodeFrames() {}
 
     static byte[] capture(URL url, String times) {
-        if (times == null || times.length() > 80 || !DECODER.tryAcquire()) return null;
+        if (times == null || times.length() > 80) return null;
+        try {
+            if (!DECODER.tryAcquire(2500, TimeUnit.MILLISECONDS)) return null;
+        } catch (InterruptedException ignored) {
+            Thread.currentThread().interrupt();
+            return null;
+        }
         MediaMetadataRetriever retriever = null;
         try {
             retriever = new MediaMetadataRetriever();
