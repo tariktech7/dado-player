@@ -2,9 +2,24 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Item } from "./types";
 import policy from "../../../shared/product-policy.json" with { type: "json" };
-import { tvMediaUrl } from "./google-tv";
+import { googleTv, tvFrameUrl } from "./google-tv";
 
 function readFrame(url: string, done: (image: string) => void): () => void {
+  if (googleTv()) {
+    const controller = new AbortController();
+    let cancelled = false;
+    const timer = window.setTimeout(() => controller.abort(), 9000);
+    void fetch(tvFrameUrl(url, policy.episodePreviewSeconds), { signal: controller.signal })
+      .then(response => response.ok ? response.text() : "")
+      .catch(() => "")
+      .then(image => { if (!cancelled) done(image.startsWith("data:image/jpeg;base64,") ? image : ""); })
+      .finally(() => window.clearTimeout(timer));
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }
   const video = document.createElement("video");
   video.crossOrigin = "anonymous";
   video.muted = true;
@@ -71,7 +86,7 @@ function readFrame(url: string, done: (image: string) => void): () => void {
   video.onseeked = () => { positioned = true; capture(); };
   video.onerror = () => finish("");
   const timer = window.setTimeout(() => finish(""), 5500);
-  video.src = tvMediaUrl(url);
+  video.src = url;
   return () => finish();
 }
 

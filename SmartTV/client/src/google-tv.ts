@@ -33,6 +33,10 @@ export function tvMediaUrl(url: string): string {
     : url;
 }
 
+export function tvFrameUrl(url: string, seconds: readonly number[]): string {
+  return `https://provider.dado.invalid/frame?times=${seconds.join(",")}&url=${encodeURIComponent(url)}`;
+}
+
 interface PlaybackListener {
   onbufferingstart?(): void;
   onbufferingprogress?(percent: number): void;
