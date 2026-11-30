@@ -45,9 +45,11 @@ for arg in "$@"; do
     esac
 done
 
-VLC_ARGS=()
-[ "$SIM" -eq 0 ] || VLC_ARGS=(--sim)
-python3 ios/prepare_vlc.py "${VLC_ARGS[@]}"
+if [ "$SIM" -eq 1 ]; then
+    python3 ios/prepare_vlc.py --sim
+else
+    python3 ios/prepare_vlc.py
+fi
 
 if [ "$SIM" -eq 1 ] && [ "$MODE" = ipa -o "$MODE" = deploy ]; then
     echo "Simulator builds support --sim alone; IPA and deploy require a device target." >&2
@@ -187,7 +189,7 @@ else
     fi
 
     # Rust exports: must be DEFINED in the static library.
-    for sym in dado_app_start dado_app_set_storage_dir dado_app_set_env; do
+    for sym in dado_app_start dado_app_set_storage_dir dado_app_set_env dado_app_step_live_channel; do
         if ! grep -qE "[[:space:]]T[[:space:]]+_${sym}$" <<<"$SYMBOLS"; then
             echo "!! missing Rust export: $sym" >&2
             exit 1
@@ -196,7 +198,7 @@ else
 
     # Swift exports: must be UNDEFINED here (provided by the Swift host, which
     # links against this archive).
-    for sym in dado_host_attach dado_host_load dado_host_video_frame dado_host_options dado_host_motion_active dado_host_aspect dado_host_brightness dado_host_speed dado_host_episode_frame; do
+    for sym in dado_host_attach dado_host_load dado_host_is_loading dado_host_video_frame dado_host_options dado_host_motion_active dado_host_aspect dado_host_brightness dado_host_speed dado_host_episode_frame; do
         if grep -qE "[[:space:]]T[[:space:]]+_${sym}$" <<<"$SYMBOLS"; then
             echo "!! $sym is defined in the Rust library — it belongs to Swift" >&2
             exit 1

@@ -85,8 +85,9 @@ jobs:
           bash ios/build.sh --sim-app
           xcrun simctl bootstatus "$device" -b
           xcrun simctl install "$device" target/simulator/DadoPlayer.app
-          SIMCTL_CHILD_DADO_LAYOUT_SMOKE=1 SIMCTL_CHILD_DADO_KEEP_UI=1 SIMCTL_CHILD_IPTV_TEST_STREAM=1 SIMCTL_CHILD_DADO_VIDEO_SMOKE=1 xcrun simctl launch --stderr="$RUNNER_TEMP/dado-stderr.log" "$device" com.tarik.dadoplayer
           data=$(xcrun simctl get_app_container "$device" com.tarik.dadoplayer data)
+          mkdir -p "$data/Documents"
+          SIMCTL_CHILD_DADO_LAYOUT_SMOKE=1 SIMCTL_CHILD_DADO_KEEP_UI=1 SIMCTL_CHILD_IPTV_TEST_STREAM=1 SIMCTL_CHILD_DADO_VIDEO_SMOKE=1 xcrun simctl launch --stderr="$RUNNER_TEMP/dado-stderr.log" "$device" com.tarik.dadoplayer
           for i in {1..45}; do
             if test -f "$data/Documents/video-ready"; then break; fi
             sleep 1
@@ -98,7 +99,7 @@ jobs:
             ffmpeg -hide_banner -loglevel error -i "$1" -vf "crop=iw:ih/2:0:ih/4,scale=160:120" -pix_fmt rgb24 -f rawvideo - | python3 -c 'import sys;pixels=sys.stdin.buffer.read();colors=list(zip(pixels[::3],pixels[1::3],pixels[2::3]));assert sum(max(c)-min(c)>80 for c in colors)>500,"Testbild auf dem Bildschirm verdeckt"'
           }
           check_picture video.png
-          test -f "$data/Documents/video-ready"
+          test -f "$data/Documents/video-ready" || { echo "VLC playback did not report advancing video"; exit 1; }
           xcrun simctl terminate "$device" com.tarik.dadoplayer
           mkdir -p "$RUNNER_TEMP/dado-hls"
           command -v ffmpeg >/dev/null || brew install ffmpeg
@@ -115,7 +116,7 @@ jobs:
           cat "$RUNNER_TEMP/dado-stderr.log" || true
           xcrun simctl io "$device" screenshot hls.png
           check_picture hls.png
-          test -f "$data/Documents/video-ready"
+          test -f "$data/Documents/video-ready" || { echo "HLS playback did not report advancing video"; exit 1; }
           xcrun simctl terminate "$device" com.tarik.dadoplayer
           python3 ios/tests/home_fixture.py "$data"
           SIMCTL_CHILD_DADO_LAYOUT_SMOKE=1 xcrun simctl launch --stderr="$RUNNER_TEMP/home-stderr.log" "$device" com.tarik.dadoplayer
