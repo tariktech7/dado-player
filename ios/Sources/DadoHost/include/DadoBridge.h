@@ -93,7 +93,9 @@ void dado_host_video_visible(int32_t visible);
 /// Replaces the current item. `url` may be an HLS playlist, a progressive file
 /// or a provider stream URL. Credentials embedded in the URL must never be
 /// logged by the host.
-void dado_host_load(const char *url);
+// target: 0 = on demand, 1 = inline live preview, 2 = full-screen live.
+void dado_host_load(const char *url, int32_t target);
+int32_t dado_host_is_loading(void);
 
 /// Decode one RGBX preview frame on a worker thread into caller-owned storage.
 int32_t dado_host_episode_frame(const char *source, void *bytes, int32_t width, int32_t height,
@@ -125,6 +127,7 @@ int64_t dado_host_width(void);
 int64_t dado_host_height(void);
 double  dado_host_fps(void);
 void dado_app_player_closed(void);
+void dado_app_step_live_channel(int32_t delta);
 void dado_app_edit_finished(uint64_t id, int32_t next);
 void dado_app_edited(uint64_t id, const char *value);
 void dado_host_edit(uint64_t id, const char *title, const char *value, int32_t kind, double x, double y, double w, double h, int32_t mode, int32_t dark);

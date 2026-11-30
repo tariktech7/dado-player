@@ -21,9 +21,16 @@ import CoreMedia
 import MobileVLCKit
 
 final class VideoView: UIView, VLCMediaPlayerDelegate {
+    private enum VLCSession { case idle, starting, opening, ready }
+
     private let vlcSurface = UIView()
-    private var vlc: VLCMediaPlayer?
+    private var decoder: VLCMediaPlayer?
+    private var vlcSession = VLCSession.idle
+    private var vlcPosition: Double = 0
+    private var activeVLC: VLCMediaPlayer? { vlcSession == .idle ? nil : decoder }
     private var sourceURL: URL?
+    private var target = PlaybackTarget.onDemand
+    private var nativeControls = false
     private var triedVLC = false
     private var requestedPause = false
     private var volume = 100
@@ -55,6 +62,9 @@ final class VideoView: UIView, VLCMediaPlayerDelegate {
     let player = AVPlayer()
     private var itemObservers: [NSKeyValueObservation] = []
     private var endObserver: NSObjectProtocol?
+    private var mediaGroupsTask: Task<Void, Never>?
+    private var audioGroup: AVMediaSelectionGroup?
+    private var subtitleGroup: AVMediaSelectionGroup?
 
     /// Forward-buffer end, in seconds, refreshed by KVO on `loadedTimeRanges`.
     /// `cacheTime` is this minus the current position, i.e. what mpv calls
@@ -62,7 +72,10 @@ final class VideoView: UIView, VLCMediaPlayerDelegate {
     private var bufferedEnd: Double = 0
     private var pendingSeek: Double?
     private var playbackOptions: [String: Any] = [:]
+    private var pendingStart: DispatchWorkItem?
     private var startupTimeout: DispatchWorkItem?
+
+    var isLoading: Bool { pendingStart != nil || startupTimeout != nil }
 
     /// Set by AVPlayerItemDidPlayToEndTime, cleared on load/seek/stop.
     private(set) var eof: Bool = false
@@ -114,16 +127,31 @@ final class VideoView: UIView, VLCMediaPlayerDelegate {
         setNeedsLayout()
     }
 
-    func load(url: URL) {
+    func load(url: URL, target: PlaybackTarget, nativeControls: Bool) {
         stop()
         sourceURL = url
+        self.target = target
+        self.nativeControls = nativeControls
         triedVLC = false
         requestedPause = false
-        let native = VideoHost.shared.nativePlayer
+        let request = generation
+        let start = DispatchWorkItem { [weak self] in
+            guard let self, self.generation == request else { return }
+            self.pendingStart = nil
+            self.start(url: url)
+        }
+        // Fold quick selections into the final request and let pending VLC
+        // events from the old input drain before starting a new one.
+        pendingStart = start
+        DispatchQueue.main.asyncAfter(deadline: .now() + target.selectionDelay, execute: start)
+    }
+
+    private func start(url: URL) {
+        beginStartupTimeout()
         let engine = playbackOptions["engine"] as? String ?? "auto"
         // AVFoundation is excellent for HLS. File streams need a demuxer that
         // understands providers' real containers (MKV/AVI/TS), not renamed URLs.
-        if PlaybackPolicy.initial(url: url, preference: engine, nativeControls: native) == .vlc {
+        if PlaybackPolicy.initial(url: url, preference: engine, nativeControls: nativeControls) == .vlc {
             startVLC(url: url)
             return
         }
@@ -131,14 +159,12 @@ final class VideoView: UIView, VLCMediaPlayerDelegate {
     }
 
     private func loadApple(url: URL) {
-        clearItemState()
-
         var assetOptions: [String: Any] = [:]
         if #available(iOS 16.0, *), let agent = playbackOptions["userAgent"] as? String, !agent.isEmpty {
             assetOptions[AVURLAssetHTTPUserAgentKey] = agent
         }
         let item = AVPlayerItem(asset: AVURLAsset(url: url, options: assetOptions))
-        item.preferredForwardBufferDuration = min(600, max(5, (playbackOptions["buffer"] as? Double) ?? 45))
+        item.preferredForwardBufferDuration = target.bufferDuration((playbackOptions["buffer"] as? Double) ?? 45)
         let size = min(120, max(20, (playbackOptions["subtitleSize"] as? Double) ?? 55))
         item.textStyleRules = [AVTextStyleRule(textMarkupAttributes: [kCMTextMarkupAttribute_RelativeFontSize as String: size * 100 / 55])].compactMap { $0 }
         observe(item)
@@ -148,22 +174,18 @@ final class VideoView: UIView, VLCMediaPlayerDelegate {
             forName: .AVPlayerItemDidPlayToEndTime,
             object: item,
             queue: .main
-        ) { [weak self] _ in
-            self?.eof = true
+        ) { [weak self, weak item] _ in
+            guard let self, let item, self.player.currentItem === item else { return }
+            self.eof = true
         }
 
         player.replaceCurrentItem(with: item)
-        player.play()
-        let timeout = DispatchWorkItem { [weak self, weak item] in
-            guard let self, let item, self.player.currentItem === item, item.status == .unknown else { return }
-            self.failOrFallback(-1001)
-        }
-        startupTimeout = timeout
-        DispatchQueue.main.asyncAfter(deadline: .now() + min(120, max(5, (playbackOptions["timeout"] as? Double) ?? 20)), execute: timeout)
+        if !requestedPause { player.play() }
         #if targetEnvironment(simulator)
         if ProcessInfo.processInfo.environment["DADO_VIDEO_SMOKE"] == "1" {
-            DispatchQueue.main.asyncAfter(deadline: .now()+4) { [weak self] in
-                guard let self = self, self.player.currentItem?.status == .readyToPlay, self.player.currentTime().seconds > 0.5 else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now()+4) { [weak self, weak item] in
+                guard let self, let item, self.player.currentItem === item,
+                      item.status == .readyToPlay, self.player.currentTime().seconds > 0.5 else { return }
                 FileManager.default.createFile(atPath: NSHomeDirectory()+"/Documents/video-ready", contents: Data())
             }
         }
@@ -172,31 +194,44 @@ final class VideoView: UIView, VLCMediaPlayerDelegate {
 
     func stop() {
         generation += 1
+        pendingStart?.cancel()
+        pendingStart = nil
+        finishStartup()
         sourceURL = nil
-        vlc?.delegate = nil
-        vlc?.stop()
-        vlc?.drawable = nil
-        vlc = nil
+        let active = activeVLC
+        vlcSession = .idle
+        vlcPosition = 0
+        // Reuse the player and drawable. Releasing the player here would join
+        // VLC's worker while it can still be closing a slow network input.
+        active?.stop()
+        active?.media = nil
         vlcSurface.isHidden = true
         playerLayer.player = player
-        player.pause()
-        // Detach observers before dropping the item they observe.
-        clearItemState()
-        player.replaceCurrentItem(with: nil)
+        clearAppleItem()
+        pendingSeek = nil
+        eof = false
+        errorCode = nil
+        videoSize = .zero
     }
 
     func setPaused(_ paused: Bool) {
         requestedPause = paused
-        if let vlc { if paused { vlc.pause() } else { vlc.play() }; return }
+        if let vlc = activeVLC {
+            if vlcSession == .ready {
+                if paused { vlc.pause() } else { vlc.play() }
+            }
+            return
+        }
         if paused {
             player.pause()
-        } else {
+            if player.currentItem?.status == .readyToPlay { finishStartup() }
+        } else if player.currentItem != nil {
             player.play()
         }
     }
 
     func setSpeed(_ speed: Float) {
-        if let vlc {
+        if let vlc = activeVLC, vlcSession == .ready {
             vlc.rate = speed
         } else if !requestedPause && player.currentItem != nil {
             player.rate = speed
@@ -206,9 +241,9 @@ final class VideoView: UIView, VLCMediaPlayerDelegate {
     func seek(to seconds: Double) {
         guard seconds.isFinite else { return }
         let clamped = max(0, seconds)
-        if let vlc {
+        if let vlc = activeVLC {
             eof = false
-            if vlc.isSeekable { vlc.time = VLCTime(number: NSNumber(value: clamped * 1000)) }
+            if vlcSession == .ready && vlc.isSeekable { vlc.time = VLCTime(number: NSNumber(value: clamped * 1000)) }
             else { pendingSeek = clamped }
             return
         }
@@ -221,14 +256,14 @@ final class VideoView: UIView, VLCMediaPlayerDelegate {
     func setVolume(_ volume: Int) {
         let clamped = min(100, max(0, volume))
         self.volume = clamped
-        vlc?.audio?.volume = Int32(clamped)
+        if vlcSession == .ready { activeVLC?.audio?.volume = Int32(clamped) }
         player.volume = Float(clamped) / 100.0
     }
 
     // MARK: - State (read-only, safe to call from the ABI layer)
 
     var position: Double {
-        if let vlc { return max(0, (vlc.time.value?.doubleValue ?? 0) / 1000) }
+        if vlcSession != .idle { return vlcPosition }
         let time = player.currentTime()
         guard time.isNumeric else { return 0 }
         let seconds = time.seconds
@@ -236,8 +271,10 @@ final class VideoView: UIView, VLCMediaPlayerDelegate {
     }
 
     var duration: Double {
-        if let vlc { return max(0, (vlc.media?.length.value?.doubleValue ?? 0) / 1000) }
-        guard let item = player.currentItem else { return 0 }
+        if let vlc = activeVLC {
+            return vlcSession == .ready ? max(0, (vlc.media?.length.value?.doubleValue ?? 0) / 1000) : 0
+        }
+        guard let item = player.currentItem, item.status == .readyToPlay else { return 0 }
         let time = item.duration
         guard time.isNumeric else { return 0 }
         let seconds = time.seconds
@@ -245,23 +282,21 @@ final class VideoView: UIView, VLCMediaPlayerDelegate {
     }
 
     var cacheTime: Double {
-        if vlc != nil { return 0 } // VLCKit does not expose seconds buffered.
+        if vlcSession != .idle { return 0 } // VLCKit does not expose seconds buffered.
         guard bufferedEnd > 0 else { return 0 }
         return max(0, bufferedEnd - position)
     }
 
     var paused: Bool {
-        if vlc != nil { return requestedPause }
+        if vlcSession != .idle || pendingStart != nil { return requestedPause }
         return player.rate == 0
     }
 
     /// Real frame rate from the active video track. 0 when AVFoundation does
     /// not report one (e.g. before playback starts) — never a guess.
     var fps: Double {
-        if vlc != nil { return 0 } // Never invent a frame rate.
-        guard let item = player.currentItem else { return 0 }
+        guard let item = player.currentItem, item.status == .readyToPlay else { return 0 }
         for track in item.tracks {
-            guard let assetTrack = track.assetTrack, assetTrack.mediaType == .video else { continue }
             let rate = track.currentVideoFrameRate
             if rate.isFinite && rate > 0 {
                 return Double(rate)
@@ -296,6 +331,12 @@ final class VideoView: UIView, VLCMediaPlayerDelegate {
                     guard self?.player.currentItem === item else { return }
                     self?.bufferedEnd = end.isFinite ? end : 0
                 }
+            },
+            player.observe(\.timeControlStatus, options: [.new]) { [weak self, weak item] _, _ in
+                DispatchQueue.main.async {
+                    guard let self, let item, self.player.currentItem === item else { return }
+                    if self.player.timeControlStatus == .playing { self.finishStartup() }
+                }
             }
         ]
     }
@@ -303,15 +344,17 @@ final class VideoView: UIView, VLCMediaPlayerDelegate {
     private func apply(status: AVPlayerItem.Status, error: Error?) {
         switch status {
         case .readyToPlay:
-            startupTimeout?.cancel()
-            errorCode = nil
-            if let seconds=pendingSeek {pendingSeek=nil;seek(to:seconds)}
+            if requestedPause || player.timeControlStatus == .playing { finishStartup() }
+            if let seconds = pendingSeek {
+                pendingSeek = nil
+                seek(to: seconds)
+            }
             if let item = player.currentItem {
                 videoSize = item.presentationSize
+                loadMediaGroups(for: item)
             }
             NSLog("%@", "Dado: video item loaded")
         case .failed:
-            startupTimeout?.cancel()
             // Never log the URL — only the code.
             let code: Int
             if let error = error {
@@ -326,21 +369,58 @@ final class VideoView: UIView, VLCMediaPlayerDelegate {
         }
     }
 
+    private func loadMediaGroups(for item: AVPlayerItem) {
+        let asset = item.asset
+        mediaGroupsTask?.cancel()
+        mediaGroupsTask = Task { @MainActor [weak self, weak item] in
+            async let audio = try? asset.loadMediaSelectionGroup(for: .audible)
+            async let subtitles = try? asset.loadMediaSelectionGroup(for: .legible)
+            let groups = await (audio, subtitles)
+            guard !Task.isCancelled, let self, let item, self.player.currentItem === item else { return }
+            self.audioGroup = groups.0
+            self.subtitleGroup = groups.1
+        }
+    }
+
+    private func beginStartupTimeout() {
+        let request = generation
+        let timeout = DispatchWorkItem { [weak self] in
+            guard let self, self.generation == request else { return }
+            self.finishStartup()
+            if self.vlcSession != .idle {
+                self.finishWithError(-1001)
+            } else {
+                self.failOrFallback(-1001)
+            }
+        }
+        startupTimeout = timeout
+        let limit = target.startupLimit((playbackOptions["timeout"] as? Double) ?? 20)
+        DispatchQueue.main.asyncAfter(deadline: .now() + limit, execute: timeout)
+    }
+
+    private func finishStartup() {
+        startupTimeout?.cancel()
+        startupTimeout = nil
+    }
 
     private func failOrFallback(_ code: Int) {
         let engine = playbackOptions["engine"] as? String ?? "auto"
-        if PlaybackPolicy.canFallback(preference: engine, nativeControls: VideoHost.shared.nativePlayer, triedVLC: triedVLC), let url = sourceURL {
-            let resume = pendingSeek ?? position
-            player.pause()
-            clearItemState()
-            player.replaceCurrentItem(with: nil)
-            pendingSeek = resume > 0 ? resume : nil
-            startVLC(url: url)
+        guard !(code == -1001 && target == .preview),
+              PlaybackPolicy.canFallback(preference: engine, nativeControls: nativeControls, triedVLC: triedVLC),
+              let url = sourceURL else {
+            finishWithError(code)
             return
         }
-        startupTimeout?.cancel()
+        let resume = pendingSeek ?? position
+        clearAppleItem()
+        pendingSeek = resume > 0 ? resume : nil
+        if startupTimeout == nil { beginStartupTimeout() }
+        startVLC(url: url)
+    }
+
+    private func finishWithError(_ code: Int) {
+        stop()
         errorCode = code
-        player.pause()
         VideoHost.shared.showError(code)
     }
 
@@ -350,13 +430,19 @@ final class VideoView: UIView, VLCMediaPlayerDelegate {
         playerLayer.player = nil
         vlcSurface.isHidden = false
         // Disable library logging: URLs contain provider credentials.
-        let decoder = VLCMediaPlayer(options: ["--quiet", "--no-video-title-show"])
-        vlc = decoder
-        decoder.delegate = self
-        decoder.drawable = vlcSurface
+        let decoder: VLCMediaPlayer
+        if let existing = self.decoder {
+            decoder = existing
+        } else {
+            decoder = VLCMediaPlayer(options: ["--quiet", "--no-video-title-show"])
+            decoder.delegate = self
+            decoder.drawable = vlcSurface
+            self.decoder = decoder
+        }
+        vlcSession = .starting
         let media = VLCMedia(url: url)
-        let cache = Int(min(600, max(5, (playbackOptions["buffer"] as? Double) ?? 45)) * 1000)
-        let seconds = min(120, max(5, (playbackOptions["timeout"] as? Double) ?? 20))
+        let cache = Int(target.bufferDuration((playbackOptions["buffer"] as? Double) ?? 45) * 1000)
+        let seconds = target.startupLimit((playbackOptions["timeout"] as? Double) ?? 20)
         media.addOptions(["network-caching": cache, "file-caching": 1000,
                           "http-reconnect": true, "tcp-timeout": Int(seconds * 1000000)])
         if let agent = playbackOptions["userAgent"] as? String, !agent.isEmpty {
@@ -365,63 +451,67 @@ final class VideoView: UIView, VLCMediaPlayerDelegate {
         let size = min(120, max(20, (playbackOptions["subtitleSize"] as? Double) ?? 55))
         media.addOption(":freetype-rel-fontsize=\(Int(size * 16 / 55))")
         decoder.media = media
-        decoder.audio?.volume = Int32(volume)
         decoder.play()
-        let currentGeneration = generation
-        let timeout = DispatchWorkItem { [weak self, weak decoder] in
-            guard let self, self.generation == currentGeneration,
-                  let decoder, self.vlc === decoder else { return }
-            self.errorCode = -1001
-            decoder.stop()
-        }
-        startupTimeout = timeout
-        DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: timeout)
     }
 
-    func mediaPlayerStateChanged(_ notification: Notification) { refreshVLC(notification) }
-    func mediaPlayerTimeChanged(_ notification: Notification) { refreshVLC(notification) }
-    private func refreshVLC(_ notification: Notification) {
-        DispatchQueue.main.async { [weak self] in
-            guard let self, let decoder = self.vlc,
-                  let sender = notification.object as? VLCMediaPlayer, sender === decoder else { return }
-            VideoHost.shared.keepVideoBehindControls()
-            switch decoder.state {
-            case .playing, .paused:
-                self.startupTimeout?.cancel()
-                self.errorCode = nil
-                if self.videoSize != decoder.videoSize {
-                    self.videoSize = decoder.videoSize
-                    self.setNeedsLayout()
-                }
-                #if targetEnvironment(simulator)
-                if ProcessInfo.processInfo.environment["DADO_VIDEO_SMOKE"] == "1",
-                   decoder.hasVideoOut, self.position > 0.5 {
-                    FileManager.default.createFile(atPath: NSHomeDirectory()+"/Documents/video-ready", contents: Data())
-                }
-                #endif
-                if let seek = self.pendingSeek, decoder.isSeekable {
-                    self.pendingSeek = nil
-                    self.seek(to: seek)
-                }
-                if self.requestedPause && decoder.isPlaying { decoder.pause() }
-            case .ended:
-                self.eof = true
-                self.startupTimeout?.cancel()
-            case .error:
-                self.errorCode = -2
-                self.startupTimeout?.cancel()
-            default: break
+    // Consume each VLC event at delivery so later events cannot overwrite its state.
+    func mediaPlayerStateChanged(_ notification: Notification) {
+        guard let vlc = activeVLC, notification.object as? VLCMediaPlayer === vlc else { return }
+        switch vlc.state {
+        case .opening where vlcSession == .starting:
+            vlcSession = .opening
+        case .playing, .paused:
+            guard vlcSession == .opening || vlcSession == .ready else { return }
+            if vlcSession == .opening {
+                vlcSession = .ready
+                vlc.audio?.volume = Int32(volume)
+                finishStartup()
             }
+            updateVLCVideo(vlc)
+            if requestedPause && vlc.state == .playing { vlc.pause() }
+        case .ended where vlcSession == .opening || vlcSession == .ready:
+            eof = true
+            finishStartup()
+        case .error where vlcSession == .opening || vlcSession == .ready:
+            finishWithError(-2)
+        default:
+            break
+        }
+    }
+
+    func mediaPlayerTimeChanged(_ notification: Notification) {
+        guard vlcSession == .ready, let vlc = activeVLC, notification.object as? VLCMediaPlayer === vlc else { return }
+        vlcPosition = max(0, (vlc.time.value?.doubleValue ?? 0) / 1000)
+        updateVLCVideo(vlc)
+        #if targetEnvironment(simulator)
+        if ProcessInfo.processInfo.environment["DADO_VIDEO_SMOKE"] == "1",
+           vlc.hasVideoOut, vlcPosition > 0.5 {
+            FileManager.default.createFile(atPath: NSHomeDirectory()+"/Documents/video-ready", contents: Data())
+        }
+        #endif
+    }
+
+    private func updateVLCVideo(_ vlc: VLCMediaPlayer) {
+        VideoHost.shared.keepVideoBehindControls()
+        let size = vlc.videoSize
+        if videoSize != size {
+            videoSize = size
+            setNeedsLayout()
+        }
+        if let seconds = pendingSeek, vlc.isSeekable {
+            pendingSeek = nil
+            seek(to: seconds)
         }
     }
 
     private func mediaGroup(_ kind: Int32) -> AVMediaSelectionGroup? {
-        player.currentItem?.asset.mediaSelectionGroup(forMediaCharacteristic: kind == 0 ? .audible : .legible)
+        kind == 0 ? audioGroup : subtitleGroup
     }
+
     var tracks: [[String: Any]] {
         var result: [[String: Any]] = []
         for kind in [Int32(0), Int32(1)] {
-            if let vlc {
+            if let vlc = activeVLC, vlcSession == .ready {
                 let ids = (kind == 0 ? vlc.audioTrackIndexes : vlc.videoSubTitlesIndexes) as? [NSNumber] ?? []
                 let names = (kind == 0 ? vlc.audioTrackNames : vlc.videoSubTitlesNames) as? [String] ?? []
                 let metadata = vlc.media?.tracksInformation as? [[String: Any]] ?? []
@@ -442,7 +532,7 @@ final class VideoView: UIView, VLCMediaPlayerDelegate {
         return result
     }
     func currentTrack(_ kind: Int32) -> Int64 {
-        if let vlc {
+        if let vlc = activeVLC, vlcSession == .ready {
             let native = kind == 0 ? vlc.currentAudioTrackIndex : vlc.currentVideoSubTitleIndex
             return native < 0 ? -1 : Int64(native) + 1
         }
@@ -452,7 +542,7 @@ final class VideoView: UIView, VLCMediaPlayerDelegate {
         return Int64(index + 1)
     }
     func selectTrack(_ kind: Int32, _ id: Int64) {
-        if let vlc {
+        if let vlc = activeVLC, vlcSession == .ready {
             let native: Int32 = id <= 0 ? -1 : Int32(clamping: id - 1)
             if kind == 0 { vlc.currentAudioTrackIndex = native } else { vlc.currentVideoSubTitleIndex = native }
             return
@@ -463,9 +553,11 @@ final class VideoView: UIView, VLCMediaPlayerDelegate {
         item.select(group.options[Int(id - 1)], in: group)
     }
 
-    private func clearItemState() {
-        startupTimeout?.cancel()
-        startupTimeout = nil
+    private func clearAppleItem() {
+        mediaGroupsTask?.cancel()
+        mediaGroupsTask = nil
+        audioGroup = nil
+        subtitleGroup = nil
         for observer in itemObservers {
             observer.invalidate()
         }
@@ -476,10 +568,11 @@ final class VideoView: UIView, VLCMediaPlayerDelegate {
             self.endObserver = nil
         }
 
-        eof = false
-        pendingSeek=nil
+        if let item = player.currentItem {
+            player.pause()
+            player.replaceCurrentItem(with: nil)
+            item.asset.cancelLoading()
+        }
         bufferedEnd = 0
-        videoSize = .zero
-        errorCode = nil
     }
 }

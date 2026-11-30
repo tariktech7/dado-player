@@ -11,8 +11,8 @@
 //! default instead of unwrapping.
 
 use std::ffi::{c_char, CStr};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
+use std::sync::{Mutex, OnceLock};
 
 /// Environment pushed from UIKit. Points, not pixels.
 #[derive(Clone, Copy)]
@@ -79,7 +79,9 @@ extern "C" {
     fn dado_host_attach();
     fn dado_host_video_frame(x: f64, y: f64, w: f64, h: f64);
     fn dado_host_video_visible(visible: i32);
-    fn dado_host_load(url: *const c_char);
+    fn dado_host_load(url: *const c_char, target: i32);
+    fn dado_host_is_loading() -> i32;
+    fn dado_host_error_code() -> i32;
     fn dado_host_stop();
     fn dado_host_pause(paused: i32);
     fn dado_host_seek(secs: f64);
@@ -169,7 +171,14 @@ pub fn video_visible(visible: bool) {
     unsafe { dado_host_video_visible(visible as i32) }
 }
 
-pub fn load(url: &str) {
+#[repr(i32)]
+pub enum PlaybackTarget {
+    OnDemand = 0,
+    Preview = 1,
+    Live = 2,
+}
+
+pub fn load(url: &str, target: PlaybackTarget) {
     // A `CString` would fail on interior NULs; provider URLs are percent-encoded
     // so this is defensive, not expected. Refusing to load is better than
     // truncating the URL silently.
@@ -177,7 +186,39 @@ pub fn load(url: &str) {
         eprintln!("dado: refusing to load a URL containing a NUL byte");
         return;
     };
-    unsafe { dado_host_load(c.as_ptr()) }
+    unsafe { dado_host_load(c.as_ptr(), target as i32) }
+}
+
+pub fn is_loading() -> bool {
+    unsafe { dado_host_is_loading() != 0 }
+}
+
+pub fn playback_error(language: crate::types::AppLanguage, preview: bool) -> Option<String> {
+    let code = unsafe { dado_host_error_code() };
+    let message = match (code, preview) {
+        (0, _) => return None,
+        (-1001, true) => language.text(
+            "Der Sender hat zu lange zum Laden gebraucht.",
+            "The channel took too long to load.",
+        ),
+        (_, true) => language.text(
+            "Die Sendervorschau konnte nicht geladen werden.",
+            "The channel preview could not be loaded.",
+        ),
+        (-1001, false) => language.text(
+            "Der Stream hat zu lange zum Laden gebraucht.",
+            "The stream took too long to load.",
+        ),
+        _ => language.text(
+            "Wiedergabe fehlgeschlagen. Streamformat und Verbindung prüfen.",
+            "Playback failed. Check the stream format and connection.",
+        ),
+    };
+    Some(if code == -1001 || preview {
+        message.to_owned()
+    } else {
+        format!("{message} ({code})")
+    })
 }
 
 pub fn stop() {
@@ -479,12 +520,34 @@ mod native_fields {
 pub use native_fields::{edit, edited, end_frame};
 
 static PLAYER_CLOSED: AtomicBool = AtomicBool::new(false);
+static LIVE_CHANNEL_STEP: AtomicI32 = AtomicI32::new(0);
+static PLAYBACK_CONTEXT: OnceLock<egui::Context> = OnceLock::new();
+
+pub fn register_playback_context(ctx: &egui::Context) {
+    let _ = PLAYBACK_CONTEXT.get_or_init(|| ctx.clone());
+}
+
 #[no_mangle]
 pub extern "C" fn dado_app_player_closed() {
     PLAYER_CLOSED.store(true, Ordering::Relaxed);
+    if let Some(ctx) = PLAYBACK_CONTEXT.get() {
+        ctx.request_repaint();
+    }
 }
 pub fn take_player_closed() -> bool {
     PLAYER_CLOSED.swap(false, Ordering::Relaxed)
+}
+
+#[no_mangle]
+pub extern "C" fn dado_app_step_live_channel(delta: i32) {
+    LIVE_CHANNEL_STEP.fetch_add(delta.signum(), Ordering::Relaxed);
+    if let Some(ctx) = PLAYBACK_CONTEXT.get() {
+        ctx.request_repaint();
+    }
+}
+
+pub fn take_live_channel_step() -> i32 {
+    LIVE_CHANNEL_STEP.swap(0, Ordering::Relaxed)
 }
 
 #[cfg(target_os = "ios")]

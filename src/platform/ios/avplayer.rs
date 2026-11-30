@@ -42,7 +42,17 @@ impl Mpv {
     }
     pub fn load(&self, url: &str) {
         *self.pending_seek.lock().unwrap() = None;
-        bridge::load(url);
+        bridge::load(url, bridge::PlaybackTarget::OnDemand);
+    }
+
+    pub fn load_live(&self, url: &str, preview: bool) {
+        *self.pending_seek.lock().unwrap() = None;
+        let target = if preview {
+            bridge::PlaybackTarget::Preview
+        } else {
+            bridge::PlaybackTarget::Live
+        };
+        bridge::load(url, target);
     }
 
     /// AVPlayer has no "disable video" switch that keeps audio running for a

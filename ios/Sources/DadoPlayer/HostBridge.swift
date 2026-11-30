@@ -160,10 +160,15 @@ final class VideoHost {
         }
     }
 
-    func presentPlayer() {
-        guard playbackController == nil, let window=Self.keyWindow(), let root=window.rootViewController, let video=view else { return }
+    func presentPlayer(live: Bool) {
+        if let playbackController {
+            playbackController.liveNavigation = live
+            return
+        }
+        guard let window = Self.keyWindow(), let root = window.rootViewController, let video = view else { return }
         let controller=PlaybackController()
         controller.player=video.player
+        controller.liveNavigation = live
         controller.modalPresentationStyle = .fullScreen
         controller.onClose = { [weak self] in
             self?.playbackController=nil
@@ -177,8 +182,12 @@ final class VideoHost {
 
     func showError(_ code: Int) {
         guard let controller=playbackController, controller.presentedViewController == nil else {return}
-        let hint = [-1200,-1202,-1203].contains(code) ? "Der Anbieter meldet ein ungültiges HTTPS-Zertifikat." :
-            "Der Stream konnte nicht geladen werden. Prüfe HLS-Format und Anbieteradresse."
+        let hint: String
+        switch code {
+        case -1001: hint = "Der Stream hat zu lange zum Laden gebraucht."
+        case -1200, -1202, -1203: hint = "Der Anbieter meldet ein ungültiges HTTPS-Zertifikat."
+        default: hint = "Der Stream konnte nicht geladen werden. Prüfe HLS-Format und Anbieteradresse."
+        }
         let alert=UIAlertController(title:"Wiedergabe fehlgeschlagen",message:"\(hint) Fehler \(code).",preferredStyle:.alert)
         alert.addAction(UIAlertAction(title:"Zurück",style:.default){[weak self] _ in
             self?.view?.stop()
@@ -192,7 +201,7 @@ final class VideoHost {
         guard let controller=playbackController else {return}
         controller.onClose=nil
         playbackController=nil
-        controller.dismiss(animated:true)
+        controller.dismiss(animated: true)
     }
 
     private func performOnMain(_ work: @escaping () -> Void) {
@@ -290,7 +299,7 @@ public func dado_host_options(_ json: UnsafePointer<CChar>?) {
 }
 
 @_cdecl("dado_host_load")
-public func dado_host_load(_ url: UnsafePointer<CChar>?) {
+public func dado_host_load(_ url: UnsafePointer<CChar>?, _ rawTarget: Int32) {
     guard let url = url else { return }
     let string = String(cString: url)
     let source = string == "dado:demo" ? Bundle.main.url(forResource: "Playback", withExtension: "mp4") : URL(string: string)
@@ -298,10 +307,18 @@ public func dado_host_load(_ url: UnsafePointer<CChar>?) {
         NSLog("%@", "Dado: dado_host_load got an unparseable URL")
         return
     }
+    let target = PlaybackTarget(rawValue: rawTarget) ?? .onDemand
     VideoHost.shared.withView { view in
-        view.load(url: parsed)
-        if VideoHost.shared.nativePlayer { VideoHost.shared.presentPlayer() }
+        let host = VideoHost.shared
+        let nativeControls = host.nativePlayer && target != .preview
+        view.load(url: parsed, target: target, nativeControls: nativeControls)
+        if nativeControls { host.presentPlayer(live: target == .live) }
     }
+}
+
+@_cdecl("dado_host_is_loading")
+public func dadoHostIsLoading() -> Int32 {
+    VideoHost.shared.view?.isLoading == true ? 1 : 0
 }
 
 /// Stops playback and releases the current item.
@@ -406,8 +423,39 @@ private func int64Size(_ value: CGFloat?) -> Int64 {
 @_cdecl("dado_host_error_code")
 public func dadoHostErrorCode() -> Int32 { Int32(clamping: VideoHost.shared.view?.errorCode ?? 0) }
 
-private final class PlaybackController: AVPlayerViewController {
+private final class PlaybackController: AVPlayerViewController, UIGestureRecognizerDelegate {
     var onClose: (() -> Void)?
+    var liveNavigation = false
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        for direction: UISwipeGestureRecognizer.Direction in [.left, .right] {
+            let swipe = UISwipeGestureRecognizer(target: self, action: #selector(stepChannel(_:)))
+            swipe.direction = direction
+            swipe.cancelsTouchesInView = false
+            swipe.delegate = self
+            view.addGestureRecognizer(swipe)
+        }
+    }
+
+    @objc private func stepChannel(_ swipe: UISwipeGestureRecognizer) {
+        guard liveNavigation, presentedViewController == nil else { return }
+        dado_app_step_live_channel(swipe.direction == .left ? 1 : -1)
+    }
+
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        guard liveNavigation, presentedViewController == nil else { return false }
+        let point = touch.location(in: view)
+        let videoArea = view.safeAreaLayoutGuide.layoutFrame.insetBy(dx: 20, dy: view.bounds.height * 0.16)
+        guard videoArea.contains(point) else { return false }
+        var hit = touch.view
+        while let child = hit, child !== view {
+            if child is UIControl { return false }
+            hit = child.superview
+        }
+        return true
+    }
+
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
         if isBeingDismissed || presentingViewController == nil { onClose?(); onClose=nil }

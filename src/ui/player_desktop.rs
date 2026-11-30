@@ -587,7 +587,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                 Rect::NOTHING
             },
         ];
-        let modal = app.audio_menu_open || app.sub_menu_open || aspect_open;
+        let modal = app.parental.open || app.audio_menu_open || app.sub_menu_open || aspect_open;
         super::player_gestures::frame(app, &ctx, safe, live, &blocked, modal)
     } else {
         false
@@ -601,7 +601,10 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     let reveal_only = std::mem::take(&mut app.player_reveal);
     let visible = (keep || remaining > 0.0) && !reveal_only && !boosting;
     app.player_chrome = visible;
-    let error = app.player_error.clone().or_else(platform_error);
+    let error = app
+        .player_error
+        .clone()
+        .or_else(|| platform_error(app.settings.language));
     if !visible && error.is_none() {
         #[cfg(windows)]
         app.desktop_overlay.hide();
@@ -1077,18 +1080,11 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     }
 }
 
-fn platform_error() -> Option<String> {
+fn platform_error(_language: crate::types::AppLanguage) -> Option<String> {
     #[cfg(target_os = "android")]
     return crate::platform::android::render::last_error();
     #[cfg(target_os = "ios")]
-    {
-        extern "C" {
-            fn dado_host_error_code() -> i32;
-        }
-        let code = unsafe { dado_host_error_code() };
-        (code != 0)
-            .then(|| format!("Wiedergabe-Fehler {code}. Streamformat und Verbindung prüfen."))
-    }
+    return crate::platform::ios::bridge::playback_error(_language, false);
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     None
 }

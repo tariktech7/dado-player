@@ -160,12 +160,13 @@ fn preview_desktop(app: &mut App, ui: &mut Ui, s: f32) -> Option<Rect> {
     let w = ui.available_width();
     let (rect, response) = ui.allocate_exact_size(vec2(w, w * 9.0 / 16.0), Sense::click());
     let shown = rect.intersect(ui.clip_rect());
+    let failed = app.preview_error().is_some();
     let playing = app
         .preview
         .as_ref()
         .is_some_and(|p| !app.is_radio(&p.progress_key))
         && app.player.is_some()
-        && app.player_error.is_none()
+        && !failed
         && shown.is_positive();
     if !playing || !cfg!(target_os = "ios") {
         ui.painter().rect_filled(rect, 12.0 * s, Color32::BLACK);
@@ -197,13 +198,18 @@ fn preview_desktop(app: &mut App, ui: &mut Ui, s: f32) -> Option<Rect> {
     };
     let open = ui.add_sized(
         [w, super::desktop::handheld_size(40.0 * s, 44.0)],
-        egui::Button::new("Vollbild öffnen  ↗").frame(false),
+        egui::Button::new(if app.preview_can_retry() {
+            language.text("Erneut versuchen", "Retry")
+        } else {
+            language.text("Vollbild öffnen  ↗", "Open full screen  ↗")
+        })
+        .frame(false),
     );
     if activated(ui, &response, app.shared_remote_navigation())
         | activated(ui, &open, app.shared_remote_navigation())
     {
         if app.preview.is_some() {
-            app.promote_preview(false);
+            app.activate_live_preview();
         } else {
             app.start_preview(item.clone());
         }
@@ -217,8 +223,13 @@ fn preview_desktop(app: &mut App, ui: &mut Ui, s: f32) -> Option<Rect> {
     title.wrap.max_rows = 2;
     title.wrap.break_anywhere = true;
     ui.label(title);
-    if let Some(error) = &app.player_error {
+    if let Some(error) = app.preview_error() {
         ui.colored_label(theme::DANGER, error);
+    } else if app.preview_loading() {
+        ui.colored_label(
+            theme::muted(ui),
+            language.text("Vorschau lädt …", "Loading preview …"),
+        );
     }
     egui::ScrollArea::vertical()
         .id_source("desktop-live-epg")
@@ -1070,10 +1081,16 @@ pub fn preview_panel(app: &mut App, ui: &mut Ui) {
         );
     } else {
         ui.horizontal_wrapped(|ui| {
-            let r = ui.button("Im Player öffnen");
+            let r = ui.button(if app.preview_can_retry() {
+                app.settings.language.text("Erneut versuchen", "Retry")
+            } else {
+                app.settings
+                    .language
+                    .text("Im Player öffnen", "Open in player")
+            });
             if activated(ui, &r, app.shared_remote_navigation()) {
                 if active {
-                    app.promote_preview(false);
+                    app.activate_live_preview();
                 } else {
                     app.start_preview(item.clone());
                 }
@@ -1086,13 +1103,20 @@ pub fn preview_panel(app: &mut App, ui: &mut Ui) {
     }
     if promote {
         if active {
-            app.promote_preview(false);
+            app.activate_live_preview();
         } else {
             app.start_preview(item.clone());
         }
     }
-    if let Some(error) = app.player_error.as_ref() {
+    if let Some(error) = app.preview_error() {
         ui.colored_label(theme::DANGER, error);
+    } else if app.preview_loading() {
+        ui.colored_label(
+            theme::muted(ui),
+            app.settings
+                .language
+                .text("Vorschau lädt …", "Loading preview …"),
+        );
     }
     #[cfg(target_os = "android")]
     if let Some(error) = crate::platform::android::render::last_error() {

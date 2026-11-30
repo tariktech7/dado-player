@@ -8,6 +8,7 @@ const DRAG_DISTANCE: f32 = 14.0;
 enum Mode {
     Pending,
     Vertical,
+    Horizontal,
     Boost,
     Cancelled,
 }
@@ -23,6 +24,7 @@ struct Touch {
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Action {
     Seek(bool),
+    Channel(i32),
     Level {
         right: bool,
         delta: f32,
@@ -68,6 +70,8 @@ impl Gesture {
             touch.mode = if movement.y.abs() > movement.x.abs() * 1.2 {
                 started = true;
                 Mode::Vertical
+            } else if movement.x.abs() > movement.y.abs() * 1.2 {
+                Mode::Horizontal
             } else {
                 Mode::Cancelled
             };
@@ -87,7 +91,12 @@ impl Gesture {
         }
     }
 
-    fn finish(&mut self, time: f64, position: Option<Pos2>) -> Option<Action> {
+    fn finish(
+        &mut self,
+        time: f64,
+        position: Option<Pos2>,
+        channel_swipe_distance: Option<f32>,
+    ) -> Option<Action> {
         let touch = self.touch.take()?;
         if matches!(touch.mode, Mode::Boost) {
             return Some(Action::Speed(1.0));
@@ -96,8 +105,16 @@ impl Gesture {
             self.tap = None;
             return None;
         };
+        let movement = pos - touch.start;
+        if matches!(touch.mode, Mode::Pending | Mode::Horizontal)
+            && channel_swipe_distance.is_some_and(|distance| movement.x.abs() >= distance)
+            && movement.x.abs() > movement.y.abs() * 1.2
+        {
+            self.tap = None;
+            return Some(Action::Channel(if movement.x < 0.0 { 1 } else { -1 }));
+        }
         if !matches!(touch.mode, Mode::Pending)
-            || pos.distance(touch.start) > DRAG_DISTANCE
+            || movement.length() > DRAG_DISTANCE
             || time - touch.time >= HOLD_DELAY
         {
             self.tap = None;
@@ -187,7 +204,7 @@ mod mobile {
         });
         let action = if cancelled || modal {
             state.gesture.tap = None;
-            state.gesture.finish(time, None)
+            state.gesture.finish(time, None, None)
         } else {
             if press {
                 if let Some(pos) = pos.filter(|&pos| {
@@ -199,11 +216,15 @@ mod mobile {
                 }
             }
             if release {
-                state.gesture.finish(time, pos)
+                state.gesture.finish(
+                    time,
+                    pos,
+                    live.then(|| (bounds.width() * 0.08).clamp(44.0, 80.0)),
+                )
             } else if down {
                 pos.and_then(|pos| state.gesture.update(pos, time, bounds.height(), may_boost))
             } else {
-                state.gesture.finish(time, None)
+                state.gesture.finish(time, None, None)
             }
         };
         if state.gesture.take_single_tap(time, may_seek) {
@@ -220,6 +241,12 @@ mod mobile {
         }
         if let Some(action) = action {
             let feedback = match action {
+                Action::Channel(delta) => {
+                    state.feedback = None;
+                    app.step_channel(delta);
+                    ctx.request_repaint();
+                    None
+                }
                 Action::Seek(right) if may_seek => {
                     let step = crate::release_info::SEEK_STEP_SECONDS as i32;
                     let skip = if right { step } else { -step };
@@ -364,17 +391,20 @@ mod tests {
         let right = pos2(480.0, 150.0);
         let mut gesture = Gesture::default();
         gesture.begin(right, 0.0, bounds);
-        assert_eq!(gesture.finish(0.05, Some(right)), None);
+        assert_eq!(gesture.finish(0.05, Some(right), None), None);
         assert!(!gesture.take_single_tap(0.1, true));
         gesture.begin(right, 0.15, bounds);
-        assert_eq!(gesture.finish(0.2, Some(right)), Some(Action::Seek(true)));
+        assert_eq!(
+            gesture.finish(0.2, Some(right), None),
+            Some(Action::Seek(true))
+        );
         assert!(!gesture.take_single_tap(1.0, true));
         gesture.begin(right, 2.0, bounds);
-        assert_eq!(gesture.finish(2.05, Some(right)), None);
+        assert_eq!(gesture.finish(2.05, Some(right), None), None);
         assert!(gesture.take_single_tap(2.5, true));
         assert!(!gesture.take_single_tap(2.6, true));
         gesture.begin(right, 3.0, bounds);
-        assert_eq!(gesture.finish(3.05, Some(right)), None);
+        assert_eq!(gesture.finish(3.05, Some(right), None), None);
         assert!(gesture.take_single_tap(3.05, false));
     }
 
@@ -385,18 +415,21 @@ mod tests {
         let right = pos2(490.0, 140.0);
         let mut gesture = Gesture::default();
         gesture.begin(left, 0.0, bounds);
-        assert_eq!(gesture.finish(0.05, Some(left)), None);
+        assert_eq!(gesture.finish(0.05, Some(left), None), None);
         gesture.begin(right, 0.1, bounds);
-        assert_eq!(gesture.finish(0.15, Some(right)), None);
+        assert_eq!(gesture.finish(0.15, Some(right), None), None);
         gesture.begin(right, 0.2, bounds);
-        assert_eq!(gesture.finish(0.25, Some(right)), Some(Action::Seek(true)));
+        assert_eq!(
+            gesture.finish(0.25, Some(right), None),
+            Some(Action::Seek(true))
+        );
         gesture.begin(right, 1.0, bounds);
         assert_eq!(
             gesture.update(right, 1.5, bounds.height(), true),
             Some(Action::Speed(1.5))
         );
         assert_eq!(gesture.update(right, 4.0, bounds.height(), true), None);
-        assert_eq!(gesture.finish(4.1, None), Some(Action::Speed(1.0)));
+        assert_eq!(gesture.finish(4.1, None, None), Some(Action::Speed(1.0)));
     }
 
     #[test]
@@ -416,6 +449,47 @@ mod tests {
                 ..
             })
         ));
-        assert_eq!(gesture.finish(1.9, Some(end)), None);
+        // Even if the thumb ends far sideways, the initial gesture stays vertical.
+        assert_eq!(
+            gesture.finish(1.9, Some(pos2(190.0, 160.0)), Some(50.0)),
+            None
+        );
+    }
+
+    #[test]
+    fn only_a_completed_horizontal_live_swipe_steps_one_channel() {
+        let bounds = Rect::from_min_max(Pos2::ZERO, pos2(640.0, 360.0));
+        let start = pos2(320.0, 160.0);
+        let left = pos2(220.0, 165.0);
+        let right = pos2(415.0, 170.0);
+        let distance = Some(50.0);
+        let mut gesture = Gesture::default();
+
+        gesture.begin(start, 0.0, bounds);
+        assert_eq!(gesture.update(left, 0.1, bounds.height(), false), None);
+        assert_eq!(
+            gesture.finish(0.2, Some(left), distance),
+            Some(Action::Channel(1))
+        );
+        assert_eq!(gesture.finish(0.21, Some(left), distance), None);
+        assert!(!gesture.take_single_tap(0.6, false));
+
+        // A fast swipe may deliver movement and release in the same UI frame.
+        gesture.begin(start, 1.0, bounds);
+        assert_eq!(
+            gesture.finish(1.1, Some(right), distance),
+            Some(Action::Channel(-1))
+        );
+
+        for (end, threshold) in [
+            (Some(left), None),                   // movie or episode
+            (Some(pos2(289.0, 159.0)), distance), // short drag
+            (Some(pos2(245.0, 230.0)), distance), // diagonal
+            (None, distance),                     // lost focus or system-cancelled
+        ] {
+            gesture.begin(start, 2.0, bounds);
+            assert_eq!(gesture.finish(2.1, end, threshold), None);
+            assert!(!gesture.take_single_tap(2.6, false));
+        }
     }
 }

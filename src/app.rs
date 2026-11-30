@@ -731,8 +731,23 @@ impl App {
         #[cfg(target_os = "windows")]
         crate::licensing::tick(ctx);
         #[cfg(target_os = "ios")]
-        if crate::platform::ios::bridge::take_player_closed() {
-            self.stop_play();
+        {
+            use crate::platform::ios::bridge;
+            bridge::register_playback_context(ctx);
+            if bridge::take_player_closed() {
+                self.stop_play();
+            }
+            let step = bridge::take_live_channel_step();
+            if step != 0
+                && self.view == View::Player
+                && !self.parental.open
+                && self
+                    .current_play
+                    .as_ref()
+                    .is_some_and(|item| item.kind == PlayKind::Live)
+            {
+                self.step_channel(step);
+            }
         }
         #[cfg(target_os = "windows")]
         {
@@ -2262,6 +2277,13 @@ impl App {
                 }
                 // Android: `loadfile` must wait for the render context. It is
                 // queued here and drained by flush_android_load() in update().
+                #[cfg(target_os = "ios")]
+                if item.kind == PlayKind::Live {
+                    pl.mpv.load_live(&item.url, false);
+                } else {
+                    pl.mpv.load_at(&item.url, resume as f64);
+                }
+                #[cfg(not(target_os = "ios"))]
                 pl.mpv.load_at(&item.url, resume as f64);
                 pl.mpv.set_volume(vol);
                 pl.mpv.set_pause(false);
@@ -2400,9 +2422,41 @@ impl App {
     /// Start (or switch) the inline preview while the channel list stays visible.
     pub fn select_live_channel(&mut self, item: PlayItem) {
         if self.is_previewing(&item.progress_key) {
-            self.promote_preview(false);
+            self.activate_live_preview();
         } else {
             self.start_preview(item);
+        }
+    }
+
+    pub(crate) fn preview_error(&self) -> Option<String> {
+        self.preview.as_ref()?;
+        #[cfg(target_os = "ios")]
+        if let Some(error) =
+            crate::platform::ios::bridge::playback_error(self.settings.language, true)
+        {
+            return Some(error);
+        }
+        self.player_error.clone()
+    }
+
+    pub(crate) fn preview_loading(&self) -> bool {
+        #[cfg(target_os = "ios")]
+        return self.preview.is_some() && crate::platform::ios::bridge::is_loading();
+        #[cfg(not(target_os = "ios"))]
+        false
+    }
+
+    pub(crate) fn preview_can_retry(&self) -> bool {
+        cfg!(target_os = "ios") && self.preview_error().is_some()
+    }
+
+    pub(crate) fn activate_live_preview(&mut self) {
+        if let Some(item) = self.preview.clone() {
+            if self.preview_can_retry() {
+                self.start_preview(item);
+            } else {
+                self.promote_preview(false);
+            }
         }
     }
 
@@ -2429,10 +2483,11 @@ impl App {
             .as_ref()
             .map(|p| p.url == item.url)
             .unwrap_or(false);
-        self.preview = Some(item.clone());
-        if same {
+        if same && !self.preview_can_retry() {
+            self.preview = Some(item);
             return;
         }
+        self.preview = Some(item.clone());
         if !self.ensure_player() {
             return;
         }
@@ -2448,7 +2503,8 @@ impl App {
                 pl.mpv.enable_video();
             }
             #[cfg(target_os = "ios")]
-            crate::platform::ios::bridge::native_player(false);
+            pl.mpv.load_live(&item.url, true);
+            #[cfg(not(target_os = "ios"))]
             pl.mpv.load_at(&item.url, 0.0);
             pl.mpv.set_volume(vol);
             pl.mpv.set_pause(false);
@@ -2456,6 +2512,7 @@ impl App {
             pl.duration = 0.0;
             pl.paused = false;
         }
+        self.reset_track_state();
         self.record_history(&item);
     }
 
@@ -2474,6 +2531,7 @@ impl App {
             pl.surface.hide();
         }
         self.preview = None;
+        self.player_error = None;
         // Force a fresh SetWindowPos (it also shows the surface again).
         self.last_video_rect = None;
         // `hide()` drops the native region; forget the cache so the next play
@@ -2486,7 +2544,7 @@ impl App {
         if let Some(item) = self.preview.take() {
             self.previous_view = View::Live;
             #[cfg(target_os = "ios")]
-            if self.settings.ios_native_player {
+            if self.settings.ios_native_player || crate::platform::ios::bridge::is_loading() {
                 self.play(item);
                 return;
             }
@@ -2511,6 +2569,10 @@ impl App {
         self.desktop_overlay.hide();
         #[cfg(target_os = "android")]
         crate::platform::android::render::cancel_load();
+        #[cfg(target_os = "ios")]
+        if let Some(player) = &self.player {
+            player.mpv.stop();
+        }
         self.preview = None;
         self.player = None;
         self.last_video_rect = None;
