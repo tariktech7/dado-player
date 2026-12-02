@@ -339,11 +339,14 @@ fn show_title_page(app: &mut App, ui: &mut Ui, entry: Entry, series: bool) {
             &mut rows,
             entry.id,
             target.as_ref().map(|(e, _)| e),
-            vec2(action_height, episode_height),
-            gap,
-            season_label_height,
-            rail_padding,
-            bounds.right() - content.right(),
+            EpisodeRailLayout {
+                season_height: action_height,
+                episode_height,
+                gap,
+                heading_height: season_label_height,
+                rail_padding,
+                trailing_inset: bounds.right() - content.right(),
+            },
             &entry.cover,
         );
         if play {
@@ -821,7 +824,7 @@ fn indices(app: &App, ui: &Ui, series: bool) -> Arc<Vec<usize>> {
         }
     }
     let keep = |id: u32, category: &str, name: &str| {
-        (query.len() > 0
+        (!query.is_empty()
             || (match cat.as_str() {
                 "all" | "recent" => true,
                 "continue" => continued.contains(&id),
@@ -918,6 +921,22 @@ fn posters(app: &mut App, ui: &mut Ui, series: bool, touch: bool) {
         ui.add_space(6.0);
     }
     let rows = indices(app, ui, series);
+    if rows.is_empty() {
+        components::empty_state(
+            ui,
+            if series {
+                components::Icon::Series
+            } else {
+                components::Icon::Film
+            },
+            app.settings
+                .language
+                .text("Keine passenden Titel", "No matching titles"),
+            "",
+            None,
+        );
+        return;
+    }
     let cat = if series {
         app.series_cat.clone()
     } else {
@@ -1082,13 +1101,6 @@ fn posters(app: &mut App, ui: &mut Ui, series: bool, touch: bool) {
             });
         }
     });
-    if rows.is_empty() {
-        ui.label(
-            app.settings
-                .language
-                .text("Keine passenden Titel.", "No matching titles."),
-        );
-    }
     if let Some(id) = choose {
         app.catalog_focus_play = !touch;
         app.catalog_return_poster = Some((series, id));
@@ -1109,20 +1121,31 @@ fn episode_item(sid: u32, e: &Episode) -> PlayItem {
     }
 }
 
+struct EpisodeRailLayout {
+    season_height: f32,
+    episode_height: f32,
+    gap: f32,
+    heading_height: f32,
+    rail_padding: f32,
+    trailing_inset: f32,
+}
+
 fn episode_rows(
     app: &mut App,
     ui: &mut Ui,
     sid: u32,
     target: Option<&Episode>,
-    heights: egui::Vec2,
-    gap: f32,
-    heading_height: f32,
-    rail_padding: f32,
-    trailing_inset: f32,
+    layout: EpisodeRailLayout,
     cover: &str,
 ) {
-    let height = heights.x;
-    let episode_height = heights.y;
+    let EpisodeRailLayout {
+        season_height: height,
+        episode_height,
+        gap,
+        heading_height,
+        rail_padding,
+        trailing_inset,
+    } = layout;
     let tv = app.shared_remote_navigation();
     let language = app.settings.language;
     let t = |de, en| language.text(de, en);

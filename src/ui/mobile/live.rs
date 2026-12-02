@@ -244,10 +244,13 @@ pub fn epg_sheet(app: &mut App, ctx: &Context, l: &Layout) {
     let header_h = 96.0;
     let mut epg = app.epg_for(ch.id).cloned().unwrap_or_default();
     epg.sort_by_key(|entry| entry.start);
-    let max_sheet_h = (screen.height() * 0.85).max(header_h + row_h + l.bottom_inset + 24.0);
-    let list_h = (max_sheet_h - header_h - l.bottom_inset - 24.0).max(row_h);
-    let h = (header_h + (epg.len() as f32 * row_h).min(list_h) + l.bottom_inset + 24.0)
-        .min(screen.height() - l.top_inset);
+    let failed = epg.is_empty() && app.epg_failed(ch.id);
+    let minimum_list_h = if failed { 185.0 } else { row_h };
+    let max_sheet_h =
+        (screen.height() * 0.85).max(header_h + minimum_list_h + l.bottom_inset + 24.0);
+    let list_h = (max_sheet_h - header_h - l.bottom_inset - 24.0).max(minimum_list_h);
+    let content_h = (epg.len() as f32 * row_h).clamp(minimum_list_h, list_h);
+    let h = (header_h + content_h + l.bottom_inset + 24.0).min(screen.height() - l.top_inset);
 
     egui::Area::new(egui::Id::new("epg-sheet"))
         .order(egui::Order::Foreground)
@@ -350,21 +353,27 @@ pub fn epg_sheet(app: &mut App, ctx: &Context, l: &Layout) {
                 pos2(sheet.right() - 8.0, sheet.bottom() - l.bottom_inset - 12.0),
             );
             let mut selected_program = false;
+            let mut list_ui = ui.child_ui(list_rect, egui::Layout::top_down(egui::Align::Min));
+            list_ui.set_clip_rect(list_rect.intersect(ui.clip_rect()));
             let epg_scroll = egui::ScrollArea::vertical()
                 .id_source(("mobile-epg-list", ch.id))
                 .max_height(list_rect.height().max(0.0))
                 .auto_shrink([false, false]);
             if epg.is_empty() {
-                if app.epg_failed(ch.id) {
-                    let retry = components::empty_state(
-                        ui,
-                        Icon::Tv,
-                        "Programm nicht verfügbar",
-                        app.epg_error
-                            .as_deref()
-                            .unwrap_or("Der Anbieter hat nicht geantwortet."),
-                        Some("Erneut versuchen"),
-                    );
+                if failed {
+                    let retry = epg_scroll
+                        .show(&mut list_ui, |ui| {
+                            components::empty_state(
+                                ui,
+                                Icon::Tv,
+                                "Programm nicht verfügbar",
+                                app.epg_error
+                                    .as_deref()
+                                    .unwrap_or("Der Anbieter hat nicht geantwortet."),
+                                Some("Erneut versuchen"),
+                            )
+                        })
+                        .inner;
                     if retry {
                         app.retry_epg(ch.id);
                         ui.ctx().request_repaint();
@@ -384,9 +393,7 @@ pub fn epg_sheet(app: &mut App, ctx: &Context, l: &Layout) {
                     );
                 }
             } else {
-                epg_scroll.show(ui, |ui| {
-                    ui.set_min_width(list_rect.width());
-                    ui.set_clip_rect(list_rect);
+                epg_scroll.show(&mut list_ui, |ui| {
                     ui.add_space(2.0);
                     for e in &epg {
                         let on_now = e.start <= now && e.end > now;

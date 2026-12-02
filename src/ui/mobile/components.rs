@@ -1378,37 +1378,36 @@ pub fn section(ui: &mut Ui, label: &str) {
 
 /// Empty / error state. Returns true when the optional action was tapped.
 pub fn empty_state(ui: &mut Ui, ic: Icon, title: &str, body: &str, action: Option<&str>) -> bool {
-    let mut hit = false;
-    let w = ui.available_width();
-    ui.add_space(56.0);
-    let (rect, _) = ui.allocate_exact_size(vec2(w, 64.0), Sense::hover());
-    icon(
-        ui,
-        Rect::from_center_size(rect.center(), Vec2::splat(52.0)),
-        ic,
-        muted(ui),
-    );
-    ui.add_space(10.0);
-    ui.vertical_centered(|ui| {
-        ui.label(
-            egui::RichText::new(title)
-                .font(bold(FS_HEAD))
-                .color(text(ui)),
+    crate::ui::centered_block(ui, ("empty-state", title), 140.0, |ui| {
+        let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 60.0), Sense::hover());
+        icon(
+            ui,
+            Rect::from_center_size(rect.center(), Vec2::splat(48.0)),
+            ic,
+            muted(ui),
         );
-        ui.add_space(6.0);
-        ui.add(
-            egui::Label::new(egui::RichText::new(body).font(reg(FS_SUB)).color(muted(ui)))
-                .wrap(true),
-        );
-        if let Some(a) = action {
-            ui.add_space(18.0);
-            let r = button(ui, a, 200.0, true, true);
-            if focus::clicked(ui, &r) {
-                hit = true;
+        ui.add_space(10.0);
+        ui.vertical_centered(|ui| {
+            ui.label(
+                egui::RichText::new(title)
+                    .font(bold(FS_HEAD))
+                    .color(text(ui)),
+            );
+            if !body.is_empty() {
+                ui.add_space(6.0);
+                ui.add(
+                    egui::Label::new(egui::RichText::new(body).font(reg(FS_SUB)).color(muted(ui)))
+                        .wrap(true),
+                );
             }
-        }
-    });
-    hit
+            action.is_some_and(|label| {
+                ui.add_space(18.0);
+                let response = button(ui, label, 200.0_f32.min(ui.available_width()), true, true);
+                focus::clicked(ui, &response)
+            })
+        })
+        .inner
+    })
 }
 
 /// Thin progress bar (continue-watching).

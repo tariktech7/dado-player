@@ -28,18 +28,13 @@ pub fn show(app: &mut App, ui: &mut Ui) {
 
     let q = app.search_q.trim().to_lowercase();
     if q.is_empty() {
-        ui.add_space(20.0);
-        ui.vertical_centered(|ui| {
-            ui.add(egui::Label::new(
-                RichText::new("🔎").size(40.0).color(theme::muted(ui)),
-            ));
-            ui.add_space(8.0);
-            ui.add(egui::Label::new(
-                RichText::new("Suchbegriff eingeben, um deine Bibliothek zu durchsuchen.")
-                    .size(13.0)
-                    .color(theme::muted(ui)),
-            ));
-        });
+        ui::mobile::components::empty_state(
+            ui,
+            ui::mobile::components::Icon::Search,
+            "Wonach suchst du?",
+            "Suchbegriff eingeben, um deine Bibliothek zu durchsuchen.",
+            None,
+        );
         return;
     }
 
@@ -76,17 +71,13 @@ pub fn show(app: &mut App, ui: &mut Ui) {
 
             let total_hits = chans.len() + movies.len() + series.len();
             if total_hits == 0 {
-                ui.add_space(20.0);
-                ui.vertical_centered(|ui| {
-                    ui.add(egui::Label::new(
-                        RichText::new(format!(
-                            "Keine Ergebnisse für „{}“ gefunden.",
-                            app.search_q.trim()
-                        ))
-                        .size(13.5)
-                        .color(theme::muted(ui)),
-                    ));
-                });
+                ui::mobile::components::empty_state(
+                    ui,
+                    ui::mobile::components::Icon::Search,
+                    "Nichts gefunden",
+                    "Versuche einen anderen Suchbegriff.",
+                    None,
+                );
                 return;
             }
 

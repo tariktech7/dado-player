@@ -10,17 +10,6 @@ use crate::app::App;
 
 pub fn show(app: &mut App, ui: &mut Ui, l: &Layout) {
     crate::ui::favorites::category_tabs(app, ui);
-    if app.favorites.is_empty() {
-        components::empty_state(
-            ui,
-            Icon::Star,
-            "Noch keine Favoriten",
-            "Tippe in einer Liste auf den Stern.",
-            None,
-        );
-        return;
-    }
-
     let prefix = match app.favorite_section {
         1 => "series:",
         2 => "vod:",
@@ -32,6 +21,16 @@ pub fn show(app: &mut App, ui: &mut Ui, l: &Layout) {
         .filter(|key| key.starts_with(prefix))
         .cloned()
         .collect();
+    if keys.is_empty() {
+        components::empty_state(
+            ui,
+            Icon::Star,
+            "Noch keine Favoriten",
+            "Tippe in einer Liste auf den Stern.",
+            None,
+        );
+        return;
+    }
     // Sort by display title, not by the internal key: "live:44" / "ep:12:3"
     // sorts alphabetically into an order that looks random to the user.
     keys.sort_by_cached_key(|k| {
@@ -48,9 +47,6 @@ pub fn show(app: &mut App, ui: &mut Ui, l: &Layout) {
         .auto_shrink([false, false])
         .show(ui, |ui| {
             ui.add_space(8.0);
-            if keys.is_empty() {
-                ui.label("Hier sind noch keine Favoriten gespeichert.");
-            }
             for key in &keys {
                 let Some((title, sub)) = app.describe_key(key) else {
                     continue;

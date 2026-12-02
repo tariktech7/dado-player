@@ -18,15 +18,15 @@ struct TrackDescription {
 }
 
 macro_rules! api {
-    ($($field:ident: $symbol:ident => fn($($arg:ty),*) $(-> $ret:ty)?;)+) => {
+    ($($(#[$attr:meta])* $field:ident: $symbol:ident => fn($($arg:ty),*) $(-> $ret:ty)?;)+) => {
         struct Api {
-            $($field: unsafe extern "C" fn($($arg),*) $(-> $ret)?,)+
+            $($(#[$attr])* $field: unsafe extern "C" fn($($arg),*) $(-> $ret)?,)+
             _library: Library,
         }
         impl Api {
             fn new(library: Library) -> Result<Self, libloading::Error> {
                 Ok(Self {
-                    $($field: unsafe { *library.get(concat!(stringify!($symbol), "\0").as_bytes())? },)+
+                    $($(#[$attr])* $field: unsafe { *library.get(concat!(stringify!($symbol), "\0").as_bytes())? },)+
                     _library: library,
                 })
             }
@@ -53,6 +53,7 @@ api! {
     seekable: libvlc_media_player_is_seekable => fn(Handle) -> c_int;
     fps: libvlc_media_player_get_fps => fn(Handle) -> f32;
     size: libvlc_video_get_size => fn(Handle, c_uint, *mut c_uint, *mut c_uint) -> c_int;
+    #[cfg(target_os = "android")]
     set_rate: libvlc_media_player_set_rate => fn(Handle, f32) -> c_int;
     set_volume: libvlc_audio_set_volume => fn(Handle, c_int) -> c_int;
     audio: libvlc_audio_get_track => fn(Handle) -> c_int;

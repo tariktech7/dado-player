@@ -329,7 +329,6 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             if let Some(index) = app.settings_section {
                 let section = &sections()[index];
                 focus::set_ordered_zone(1);
-                let mobile = super::mobile::active(ui.ctx());
                 centered_contents(
                     ui,
                     if section.id == "profiles" {
@@ -346,9 +345,9 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                     },
                     draft.with((index, app.adding_profile)),
                     if app.adding_profile {
-                        None
+                        available.y
                     } else {
-                        Some(300.0 * scale)
+                        300.0 * scale
                     },
                     egui::Align::Center,
                     |ui| {
@@ -358,7 +357,6 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                             section,
                             (available.y * 0.055).clamp(23.0, 45.0),
                             draft.with(index).with("choice"),
-                            mobile,
                             &mut changed,
                             &mut playback_changed,
                         );
@@ -505,7 +503,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                     ui,
                     available.x * 0.95,
                     draft.with("overview"),
-                    None,
+                    available.y,
                     egui::Align::Min,
                     render_overview,
                 );
@@ -525,7 +523,7 @@ fn centered_contents(
     ui: &mut Ui,
     max_width: f32,
     id: egui::Id,
-    estimate: Option<f32>,
+    estimate: f32,
     align: egui::Align,
     draw: impl FnOnce(&mut Ui),
 ) {
@@ -533,34 +531,22 @@ fn centered_contents(
         .min(max_width.max(520.0))
         .max(1.0);
     let inset = ((ui.available_width() - width) * 0.5).max(0.0);
-    let height_key = id.with("height");
-    let height = estimate.map(|estimate| {
-        ui.data(|data| data.get_temp::<f32>(height_key))
-            .unwrap_or(estimate)
-    });
-    ui.add_space(height.map_or(8.0, |height| {
-        ((ui.available_height() - height) * 0.5).max(12.0)
-    }));
-    let row = ui.horizontal_top(|ui| {
-        ui.spacing_mut().item_spacing.x = 0.0;
-        ui.add_space(inset);
-        ui.push_id(id, |ui| {
-            ui.allocate_ui_with_layout(
-                egui::vec2(width, 0.0),
-                egui::Layout::top_down(align),
-                |ui| {
-                    ui.set_width(width);
-                    draw(ui);
-                },
-            );
+    super::centered_block(ui, id, estimate, |ui| {
+        ui.horizontal_top(|ui| {
+            ui.spacing_mut().item_spacing.x = 0.0;
+            ui.add_space(inset);
+            ui.push_id(id, |ui| {
+                ui.allocate_ui_with_layout(
+                    egui::vec2(width, 0.0),
+                    egui::Layout::top_down(align),
+                    |ui| {
+                        ui.set_width(width);
+                        draw(ui);
+                    },
+                );
+            });
         });
     });
-    let actual_height = row.response.rect.height();
-    if height.is_some_and(|height| (height - actual_height).abs() > 1.0) {
-        ui.data_mut(|data| data.insert_temp(height_key, actual_height));
-        ui.ctx().request_repaint();
-    }
-    ui.add_space(12.0);
 }
 
 pub(super) fn open_profiles(app: &mut App) {
@@ -837,10 +823,10 @@ fn panel(
     section: &Section,
     heading_size: f32,
     draft: egui::Id,
-    mobile: bool,
     changed: &mut bool,
     playback_changed: &mut bool,
 ) {
+    let mobile = super::mobile::active(ui.ctx());
     let language = app.settings.language;
     let t = |de, en| language.text(de, en);
     let save = t("Änderungen speichern", "Save changes");
@@ -1377,37 +1363,44 @@ mod tests {
     fn settings_panel_and_option_share_the_screen_center() {
         for width in [390.0, 1400.0] {
             let context = egui::Context::default();
-            let _ = context.run(
-                egui::RawInput {
-                    screen_rect: Some(egui::Rect::from_min_size(
-                        egui::Pos2::ZERO,
-                        egui::vec2(width, 780.0),
-                    )),
-                    ..Default::default()
-                },
-                |ctx| {
-                    egui::CentralPanel::default().show(ctx, |ui| {
-                        let center = ui.available_rect_before_wrap().center().x;
-                        centered_contents(
-                            ui,
-                            840.0,
-                            egui::Id::new("settings-panel-test"),
-                            None,
-                            egui::Align::Center,
-                            |ui| {
-                                let card = egui::Frame::none()
-                                    .inner_margin(egui::Margin::same(18.0))
-                                    .show(ui, |ui| {
-                                        ui.set_width(ui.available_width());
-                                        ui.button("Oberfläche").rect
-                                    });
-                                assert!((card.response.rect.center().x - center).abs() < 1.0);
-                                assert!((card.inner.center().x - center).abs() < 1.0);
-                            },
-                        );
-                    });
-                },
-            );
+            for frame in 0..2 {
+                let _ = context.run(
+                    egui::RawInput {
+                        screen_rect: Some(egui::Rect::from_min_size(
+                            egui::Pos2::ZERO,
+                            egui::vec2(width, 780.0),
+                        )),
+                        ..Default::default()
+                    },
+                    |ctx| {
+                        egui::CentralPanel::default().show(ctx, |ui| {
+                            let center = ui.available_rect_before_wrap().center();
+                            centered_contents(
+                                ui,
+                                840.0,
+                                egui::Id::new("settings-panel-test"),
+                                300.0,
+                                egui::Align::Center,
+                                |ui| {
+                                    let card = egui::Frame::none()
+                                        .inner_margin(egui::Margin::same(18.0))
+                                        .show(ui, |ui| {
+                                            ui.set_width(ui.available_width());
+                                            ui.button("Oberfläche").rect
+                                        });
+                                    assert!((card.response.rect.center().x - center.x).abs() < 1.0);
+                                    assert!((card.inner.center().x - center.x).abs() < 1.0);
+                                    if frame == 1 {
+                                        assert!(
+                                            (card.response.rect.center().y - center.y).abs() <= 1.0
+                                        );
+                                    }
+                                },
+                            );
+                        });
+                    },
+                );
+            }
         }
     }
 }

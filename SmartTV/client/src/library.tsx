@@ -280,6 +280,7 @@ function PosterGrid({
     <div
       ref={root}
       class="catalog-title-list"
+      data-empty={!items.length ? "" : undefined}
       onScroll={(e) => { const next = Math.floor(e.currentTarget.scrollTop / rowHeight) * rowHeight; setTop(old => old === next ? old : next); }}
     >
       <div style={{ height: start * rowHeight }} />
@@ -323,7 +324,7 @@ function PosterGrid({
             Math.max(0, Math.ceil(items.length / columns) - end) * rowHeight,
         }}
       />
-      {!items.length && <p class="muted">{emptyMessage}</p>}
+      {!items.length && <p class="empty-view">{emptyMessage}</p>}
     </div>
   );
 }

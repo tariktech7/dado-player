@@ -12,7 +12,6 @@ pub mod parental;
 pub mod player;
 pub(crate) mod player_desktop;
 #[cfg(any(test, target_os = "android", target_os = "ios"))]
-#[cfg(any(test, target_os = "android", target_os = "ios"))]
 pub(crate) mod player_gestures;
 pub mod search;
 pub mod series;
@@ -25,6 +24,27 @@ use crate::theme;
 use egui::{Align2, Color32, FontId, Response, RichText, Rounding, Sense, Stroke, Ui, Vec2};
 
 pub(crate) const TEXT_FIELD_INSET: f32 = 12.0;
+
+pub(super) fn centered_block<R>(
+    ui: &mut Ui,
+    id: impl std::hash::Hash,
+    initial_height: f32,
+    render: impl FnOnce(&mut Ui) -> R,
+) -> R {
+    let height_key = ui.id().with(("centered-block", id));
+    let viewport_height = ui.available_height();
+    let height = ui
+        .data(|data| data.get_temp::<f32>(height_key))
+        .unwrap_or(initial_height);
+    ui.add_space(((viewport_height - height) * 0.5).max(0.0).floor());
+    let block = ui.scope(render);
+    let measured = block.response.rect.height();
+    if (height - measured).abs() > 0.5 {
+        ui.data_mut(|data| data.insert_temp(height_key, measured));
+        ui.ctx().request_repaint();
+    }
+    block.inner
+}
 
 pub(crate) fn text_field<'a>(
     value: &'a mut String,

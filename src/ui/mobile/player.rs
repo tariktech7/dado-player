@@ -824,6 +824,6 @@ fn player_glass(ui: &Ui, rect: Rect, radius: f32) {
         rect,
         Rounding::same(radius),
         Color32::from_rgba_unmultiplied(12, 24, 43, 218),
-        Stroke::new(1.0, Color32::from_rgba_unmultiplied(156, 194, 232, 125)),
+        Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(156, 194, 232, 125)),
     );
 }

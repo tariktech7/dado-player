@@ -2139,6 +2139,30 @@ test("header search follows the current catalogue and opens it at the first cate
   await expect(page.locator('.media-grid')).toContainText('Demo Film');
 });
 
+test("short personal pages center their messages in the space below their navigation", async ({page}) => {
+  await fixture(page, true, true);
+  await page.goto("/");
+  for (const [label, expected] of [
+    [/Favoriten$/, "Hier sind noch keine Favoriten gespeichert."],
+    [/Fortsetzen$/, "Noch nichts angesehen."],
+    [/Suche$/, "Mindestens zwei Zeichen eingeben."],
+  ] as const) {
+    await page.locator(".navigation").getByRole("button", {name: label}).click();
+    const empty = page.locator(".personal-main > .empty-view");
+    await expect(empty).toHaveText(expected);
+    const offset = await empty.evaluate(message => {
+      const main = message.parentElement!;
+      const bounds = main.getBoundingClientRect();
+      const controls = message.previousElementSibling!;
+      const afterControls = controls.getBoundingClientRect().bottom + parseFloat(getComputedStyle(controls).marginBottom);
+      const target = (afterControls + bounds.bottom - parseFloat(getComputedStyle(main).paddingBottom)) / 2;
+      const box = message.getBoundingClientRect();
+      return Math.abs((box.top + box.bottom) / 2 - target);
+    });
+    expect(offset).toBeLessThan(2);
+  }
+});
+
 test("profile Back follows the entry point", async ({page}) => {
   await fixture(page, true, true, 'permanent', true);
   await page.goto("/");
@@ -2180,7 +2204,7 @@ for (const classic of [false, true]) test(`all settings submenus stay centered i
   const coverage = await overview.evaluate(element => {
     const box = element.getBoundingClientRect(), parent = element.parentElement!.getBoundingClientRect();
     return {
-      topInset: box.top - parent.top,
+      verticalOffset: Math.abs(box.top + box.height / 2 - parent.top - parent.height / 2),
       firstPageFits: element.closest('main')!.scrollHeight <= element.closest('main')!.clientHeight + 1,
       width: box.width / parent.width,
       height: box.height / parent.height,
@@ -2189,8 +2213,7 @@ for (const classic of [false, true]) test(`all settings submenus stay centered i
       tileHeights: [...element.querySelectorAll("button")].map(tile => tile.getBoundingClientRect().height),
     };
   });
-  expect(coverage.topInset).toBeGreaterThanOrEqual(0);
-  expect(coverage.topInset).toBeLessThan(40);
+  expect(coverage.verticalOffset).toBeLessThan(2);
   expect(coverage.firstPageFits).toBe(true);
   expect(coverage.width).toBeGreaterThan(.9);
   expect(coverage.height).toBeGreaterThan(.8);

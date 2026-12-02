@@ -8,33 +8,25 @@ use egui::{
 
 pub fn show(app: &mut App, ctx: &Context) {
     egui::CentralPanel::default().show(ctx, |ui| {
-        // The card is taller than a phone in landscape (~411dp). Without a
-        // scroll area the "Anmelden" button and the Teststream link fall off
-        // screen and are unreachable by touch. See MOBILE-BAUPLAN.md §17.
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])
             .show(ui, |ui| {
-                let avail = ui.available_size();
-                // Keep the card readable on very narrow screens.
-                let card_w = (avail.x - 32.0).clamp(280.0, 440.0);
-                ui.allocate_ui_with_layout(avail, Layout::top_down(Align::Center), |ui| {
-                    ui.add_space((avail.y * 0.08).clamp(8.0, 64.0));
-
-                    egui::Frame::none()
-                        .fill(ui.visuals().window_fill)
-                        .rounding(Rounding::same(18.0))
-                        .stroke(Stroke::new(
-                            1.0_f32,
-                            ui.visuals().widgets.noninteractive.bg_stroke.color,
-                        ))
-                        .inner_margin(egui::Margin::same(26.0))
-                        .show(ui, |ui| {
-                            ui.set_width(card_w);
-                            ui.with_layout(Layout::top_down(Align::Min), |ui| {
-                                form(app, ui);
+                let card_w = (ui.available_width() - 60.0).clamp(1.0, 440.0);
+                ui::centered_block(ui, "provider-login", 560.0, |ui| {
+                    ui.vertical_centered(|ui| {
+                        egui::Frame::none()
+                            .fill(ui.visuals().window_fill)
+                            .rounding(Rounding::same(18.0))
+                            .stroke(Stroke::new(
+                                1.0_f32,
+                                ui.visuals().widgets.noninteractive.bg_stroke.color,
+                            ))
+                            .inner_margin(egui::Margin::same(26.0))
+                            .show(ui, |ui| {
+                                ui.set_width(card_w);
+                                ui.with_layout(Layout::top_down(Align::Min), |ui| form(app, ui));
                             });
-                        });
-                    ui.add_space(24.0);
+                    });
                 });
             });
     });

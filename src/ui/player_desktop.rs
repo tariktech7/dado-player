@@ -1238,17 +1238,16 @@ fn track_menu(
         egui::ScrollArea::vertical()
             .max_height(area.height())
             .show(&mut content, |ui| {
-                if app.audio_menu_open {
-                    if ui
+                if app.audio_menu_open
+                    && ui
                         .add(
                             egui::Slider::new(&mut app.volume, 0..=100)
                                 .text(t("Lautstärke", "Volume")),
                         )
                         .changed()
-                    {
-                        if let Some(player) = &app.player {
-                            player.mpv.set_volume(app.volume);
-                        }
+                {
+                    if let Some(player) = &app.player {
+                        player.mpv.set_volume(app.volume);
                     }
                 }
                 if let Some(player) = &app.player {

@@ -1346,6 +1346,17 @@ function App() {
     </svg>
   </button>;
   const favoriteRows = favorites.filter((i) => i.kind === "live");
+  const personalQuery = query.trim().toLocaleLowerCase();
+  const matchesPersonalQuery = (item: Item) => item.name.toLocaleLowerCase().includes(personalQuery);
+  const matchesPersonalKind = (item: Item, kind: string) =>
+    item.kind === kind || (kind === "series" && item.kind === "episode");
+  const visibleHistory = view === "history" ? resumeRows.filter(({item}) =>
+    matchesPersonalQuery(item) && matchesPersonalKind(item, historyKind)) : [];
+  const visibleFavorites = view === "favorites" ? favorites.filter((item) =>
+    matchesPersonalQuery(item) && matchesPersonalKind(item, favoriteKind)) : [];
+  const searchResults = view === "search" && personalQuery.length >= 2
+    ? [...catalog.live, ...catalog.vod, ...catalog.series].filter(matchesPersonalQuery).slice(0, 120)
+    : [];
   useEffect(() => {
     if (view === "home")
       favoriteRows.slice(0, 20).forEach((i) => void getEpg(i));
@@ -2372,17 +2383,8 @@ function App() {
                         </button>
                       ))}
                     </div>
-                    <div class="history-list">
-                      {!history.length && <p>Noch nichts angesehen.</p>}
-                      {resumeRows
-                        .filter((h) => !query.trim() || h.item.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
-                        .filter((h) =>
-                          historyKind === "series"
-                            ? h.item.kind === "episode" ||
-                              h.item.kind === "series"
-                            : h.item.kind === historyKind,
-                        )
-                        .map((h) => (
+                    {visibleHistory.length ? <div class="history-list">
+                      {visibleHistory.map((h) => (
                           <div>
                             <button onClick={() => void continueWatching(h.item,h.position)}>
                               <Logo item={h.item} />
@@ -2415,7 +2417,9 @@ function App() {
                             </button>
                           </div>
                         ))}
-                    </div>
+                    </div> : <p class="empty-view">{personalQuery
+                      ? t("Keine passenden Titel.", "No matching titles.")
+                      : t("Noch nichts angesehen.", "Nothing watched yet.")}</p>}
                   </>
                 ) : view === "favorites" ? (
                   <>
@@ -2440,34 +2444,23 @@ function App() {
                         </button>
                       ))}
                     </div>
-                    <div class="media-grid">
-                      {favorites
-                        .filter(i => !query.trim() || i.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
-                        .filter((i) =>
-                          favoriteKind === "series"
-                            ? i.kind === "series" || i.kind === "episode"
-                            : i.kind === favoriteKind,
-                        )
-                        .map((i) => card(i))}
-                    </div>
-                    {!favorites.length && (
-                      <p>Deine gemerkten Sender und Titel erscheinen hier.</p>
-                    )}
+                    {visibleFavorites.length ? <div class="media-grid">
+                      {visibleFavorites.map((item) => card(item))}
+                    </div> : <p class="empty-view">{personalQuery
+                      ? t("Keine passenden Favoriten.", "No matching favorites.")
+                      : t("Hier sind noch keine Favoriten gespeichert.", "No favorites here yet.")}</p>}
                   </>
                 ) : view === "search" ? (
                   <>
                     <h1>Was möchtest du sehen?</h1>
-                    {query.trim().length >= 2 ? (
+                    {searchResults.length ? (
                       <div class="media-grid">
-                        {[...catalog.live, ...catalog.vod, ...catalog.series]
-                          .filter((i) =>
-                            i.name.toLowerCase().includes(query.toLowerCase()),
-                          )
-                          .slice(0, 120)
-                          .map((i) => card(i))}
+                        {searchResults.map((item) => card(item))}
                       </div>
                     ) : (
-                      <p class="muted">Mindestens zwei Zeichen eingeben.</p>
+                      <p class="empty-view">{personalQuery.length >= 2
+                        ? t("Keine passenden Titel.", "No matching titles.")
+                        : t("Mindestens zwei Zeichen eingeben.", "Enter at least two characters.")}</p>
                     )}
                   </>
                 ) : (
@@ -2815,6 +2808,7 @@ function VirtualChannels({
   return (
     <div
       class="channel-list"
+      data-empty={!items.length ? "" : undefined}
       ref={ref}
       onFocus={(e) => { const index=(e.target as HTMLElement).closest('[data-list-index]')?.getAttribute('data-list-index'); if(index!==null && index!==undefined)setFocusIndex(Number(index)); }}
       onBlur={(e) => { if(!e.currentTarget.contains(e.relatedTarget as Node))setFocusIndex(null); }}
@@ -2833,7 +2827,7 @@ function VirtualChannels({
       style={{ "--row-height": `${height}px` }}
     >
       {!items.length ? (
-        <p class="muted">Keine passenden Sender.</p>
+        <p class="empty-view">Keine passenden Sender.</p>
       ) : (
         <>
           <div style={{ height: start * height }} />

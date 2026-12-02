@@ -782,6 +782,18 @@ fn channels(app: &mut App, ui: &mut Ui, controls: bool) {
         )
     });
     let now = chrono::Utc::now().timestamp();
+    if indices.is_empty() {
+        components::empty_state(
+            ui,
+            components::Icon::Tv,
+            app.settings
+                .language
+                .text("Keine passenden Sender", "No matching channels"),
+            "",
+            None,
+        );
+        return;
+    }
     let mut selected = None;
     let mut scroll = egui::ScrollArea::vertical()
         .id_source(("live-channels", &app.live_cat))
@@ -796,9 +808,6 @@ fn channels(app: &mut App, ui: &mut Ui, controls: bool) {
         );
     }
     scroll.show_viewport(ui, |ui, viewport| {
-        if indices.is_empty() {
-            ui.label("Keine passenden Sender");
-        }
         let total = (indices.len() as f32 * stride - ui.spacing().item_spacing.y).max(0.0);
         ui.set_height(total);
         let start = if desktop {

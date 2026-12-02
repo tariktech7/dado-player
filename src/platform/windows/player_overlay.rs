@@ -183,9 +183,8 @@ impl Panel {
         let mut pixels = vec![[0; 4]; width as usize * height as usize];
         for primitive in primitives {
             if let Primitive::Mesh(mesh) = primitive.primitive {
-                for triangle in mesh.indices.chunks_exact(3) {
-                    let v = [triangle[0], triangle[1], triangle[2]]
-                        .map(|index| mesh.vertices[index as usize]);
+                for triangle in mesh.indices.as_chunks::<3>().0 {
+                    let v = triangle.map(|index| mesh.vertices[index as usize]);
                     rasterize(
                         &mut pixels,
                         geometry,

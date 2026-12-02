@@ -93,8 +93,6 @@ pub struct RemoteShortcut {
     pub(super) color: String,
     pub(super) de: String,
     pub(super) en: String,
-    pub(super) player_de: Option<String>,
-    pub(super) player_en: Option<String>,
 }
 pub fn appearance() -> &'static Appearance {
     static A: OnceLock<Appearance> = OnceLock::new();
@@ -389,7 +387,7 @@ pub(super) fn compact_back_button(ui: &mut Ui, label: &str, height: f32) -> egui
                         .color(Color32::WHITE),
                 )
                 .fill(accent)
-                .stroke(egui::Stroke::new(1.5, Color32::from_white_alpha(180))),
+                .stroke(egui::Stroke::new(1.5_f32, Color32::from_white_alpha(180))),
             )
         })
         .inner;
@@ -492,7 +490,7 @@ fn style(ctx: &Context, s: f32) {
             )
         };
         visuals.widgets.inactive.weak_bg_fill = fill;
-        visuals.widgets.inactive.bg_stroke = egui::Stroke::new(1.0, edge);
+        visuals.widgets.inactive.bg_stroke = egui::Stroke::new(1.0_f32, edge);
         let rounding = egui::Rounding::same((appearance().control_radius * s).max(10.0));
         visuals.widgets.inactive.rounding = rounding;
         visuals.widgets.hovered.rounding = rounding;

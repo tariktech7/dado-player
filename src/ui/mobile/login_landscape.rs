@@ -10,6 +10,11 @@ pub(super) fn show(app: &mut App, ctx: &Context) {
     let width = body.width().min(1100.0);
     let left = body.center().x - width * 0.5;
     let split = left + width * 0.64;
+    let height_key = Id::new(("landscape-login-height", app.login_kind == ProfileKind::M3u));
+    let height = ctx
+        .data(|data| data.get_temp::<f32>(height_key))
+        .unwrap_or(270.0);
+    let top = body.top() + ((body.height() - height) * 0.5).max(0.0).floor();
     let form_rect = Rect::from_min_max(pos2(left, body.top()), pos2(split - 8.0, body.bottom()));
     let device_rect = Rect::from_min_max(
         pos2(split + 8.0, body.top()),
@@ -21,17 +26,22 @@ pub(super) fn show(app: &mut App, ctx: &Context) {
             components::page_bg(ui);
             ui.painter().vline(
                 split,
-                body.y_range(),
-                egui::Stroke::new(1.0, tokens::hairline(ui)),
+                top..=(top + height).min(body.bottom()),
+                egui::Stroke::new(1.0_f32, tokens::hairline(ui)),
             );
-            pane(ui, form_rect, "provider-login", |ui| {
+            let form_height = pane(ui, form_rect, top, "provider-login", |ui| {
                 ui.set_enabled(!blocked && !app.busy);
                 provider(app, ui, form_rect);
             });
-            pane(ui, device_rect, "login-device", |ui| {
+            let device_height = pane(ui, device_rect, top, "login-device", |ui| {
                 ui.set_enabled(!blocked);
                 device(app, ui);
             });
+            let measured = form_height.max(device_height);
+            if (height - measured).abs() > 0.5 {
+                ctx.data_mut(|data| data.insert_temp(height_key, measured));
+                ctx.request_repaint();
+            }
         });
 
     if blocked {
@@ -41,7 +51,7 @@ pub(super) fn show(app: &mut App, ctx: &Context) {
     }
 }
 
-fn pane(ui: &mut Ui, rect: Rect, name: &str, render: impl FnOnce(&mut Ui)) {
+fn pane(ui: &mut Ui, rect: Rect, top: f32, name: &str, render: impl FnOnce(&mut Ui)) -> f32 {
     let mut pane = ui.child_ui_with_id_source(rect, Layout::top_down(Align::Min), name);
     pane.set_clip_rect(rect);
     pane.spacing_mut().item_spacing = vec2(8.0, 5.0);
@@ -52,7 +62,11 @@ fn pane(ui: &mut Ui, rect: Rect, name: &str, render: impl FnOnce(&mut Ui)) {
         .id_source(name)
         .auto_shrink([false, false])
         .animated(false)
-        .show(&mut pane, render);
+        .show(&mut pane, |ui| {
+            ui.add_space(top - rect.top());
+            ui.scope(render).response.rect.height()
+        })
+        .inner
 }
 
 fn provider(app: &mut App, ui: &mut Ui, viewport: Rect) {

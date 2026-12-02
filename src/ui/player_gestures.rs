@@ -417,7 +417,7 @@ mod mobile {
         let language = app.settings.language;
         let (text, right, level) = match feedback {
             Feedback::Jump(seconds) => (format!("{seconds:+} s"), seconds > 0, None),
-            Feedback::Speed => ("1,5×".into(), true, None),
+            Feedback::Speed => (language.text("1,5×", "1.5×").into(), true, None),
             Feedback::Level { right, value } => {
                 let label = if right {
                     language.text("Lautstärke", "Volume")
@@ -435,37 +435,39 @@ mod mobile {
             bounds.left() + bounds.width() * if right { 0.75 } else { 0.25 },
             bounds.center().y,
         );
-        let card = Rect::from_center_size(
-            center,
-            vec2(
-                (bounds.width() * 0.42).min(190.0),
-                if level.is_some() { 70.0 } else { 48.0 },
-            ),
-        );
         let painter = ctx.layer_painter(LayerId::new(
             Order::Foreground,
             Id::new("touch-playback-feedback"),
         ));
-        painter.rect_filled(card, 13.0, Color32::from_black_alpha(218));
+        let background = Color32::from_black_alpha(218);
+        let font = FontId::proportional(17.0);
+        let Some(value) = level else {
+            let label = painter.layout_no_wrap(text, font, Color32::WHITE);
+            let radius = label.mesh_bounds.size().length() * 0.5 + 11.0;
+            painter.circle_filled(center, radius.max(28.0), background);
+            let position = center - label.mesh_bounds.center().to_vec2();
+            painter.galley(position, label, Color32::WHITE);
+            return;
+        };
+        let card = Rect::from_center_size(center, vec2((bounds.width() * 0.42).min(190.0), 70.0));
+        painter.rect_filled(card, 13.0, background);
         painter.text(
-            center - vec2(0.0, if level.is_some() { 11.0 } else { 0.0 }),
+            center - vec2(0.0, 11.0),
             Align2::CENTER_CENTER,
             text,
-            FontId::proportional(17.0),
+            font,
             Color32::WHITE,
         );
-        if let Some(value) = level {
-            let track = Rect::from_min_size(
-                card.left_bottom() + vec2(16.0, -23.0),
-                vec2(card.width() - 32.0, 7.0),
-            );
-            painter.rect_filled(track, 4.0, Color32::from_white_alpha(85));
-            painter.rect_filled(
-                Rect::from_min_size(track.min, vec2(track.width() * value, track.height())),
-                4.0,
-                Color32::from_rgb(170, 218, 255),
-            );
-        }
+        let track = Rect::from_min_size(
+            card.left_bottom() + vec2(16.0, -23.0),
+            vec2(card.width() - 32.0, 7.0),
+        );
+        painter.rect_filled(track, 4.0, Color32::from_white_alpha(85));
+        painter.rect_filled(
+            Rect::from_min_size(track.min, vec2(track.width() * value, track.height())),
+            4.0,
+            Color32::from_rgb(170, 218, 255),
+        );
     }
 }
 

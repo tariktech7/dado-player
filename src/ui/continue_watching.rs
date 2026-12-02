@@ -128,10 +128,7 @@ fn play_or_ask(app: &mut App, item: PlayItem) {
 }
 
 fn empty(ui: &mut Ui, text: &str) {
-    ui.add_space(40.0);
-    ui.vertical_centered(|ui| {
-        ui.add(egui::Label::new(RichText::new(text).size(13.0).weak()));
-    });
+    ui::mobile::components::empty_state(ui, ui::mobile::components::Icon::Play, text, "", None);
 }
 
 /// Recently watched channels, in the same row style as the Live list.

@@ -10,16 +10,6 @@ use crate::app::App;
 
 pub fn show(app: &mut App, ui: &mut Ui, l: &Layout) {
     crate::ui::continue_watching::category_tabs(app, ui);
-    if app.visible_history().is_empty() {
-        components::empty_state(
-            ui,
-            Icon::Play,
-            "Noch nichts gesehen",
-            "Was du startest, erscheint hier.",
-            None,
-        );
-        return;
-    }
 
     let prefix = match app.continue_tab {
         crate::app::ContinueTab::Live => "live:",
@@ -31,6 +21,16 @@ pub fn show(app: &mut App, ui: &mut Ui, l: &Layout) {
         .filter(|h| h.key.starts_with(prefix))
         .cloned()
         .collect();
+    if entries.is_empty() {
+        components::empty_state(
+            ui,
+            Icon::Play,
+            "Noch nichts gesehen",
+            "Was du startest, erscheint hier.",
+            None,
+        );
+        return;
+    }
     egui::ScrollArea::vertical()
         .id_source(("continue", prefix))
         .auto_shrink([false, false])

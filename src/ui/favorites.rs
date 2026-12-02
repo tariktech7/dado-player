@@ -39,19 +39,21 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         .cloned()
         .collect();
 
-    if chans.is_empty() && movies.is_empty() && series.is_empty() {
-        ui.add_space(30.0);
-        ui.vertical_centered(|ui| {
-            ui.add(egui::Label::new(RichText::new("⭐").size(48.0).color(theme::muted(ui))));
-            ui.add_space(12.0);
-            ui.add(egui::Label::new(RichText::new("Noch keine Favoriten").size(17.0).strong()));
-            ui.add_space(6.0);
-            ui.add(egui::Label::new(RichText::new("Tippe in einer Liste auf den Stern, um Sender, Filme oder Serien hier zu sammeln.").size(12.0).color(theme::muted(ui))).wrap(true));
-            ui.add_space(18.0);
-            if ui.button("Zu Live-TV").clicked() {
-                app.view = crate::app::View::Live;
-            }
-        });
+    let active_empty = match app.favorite_section {
+        0 => chans.is_empty(),
+        1 => series.is_empty(),
+        _ => movies.is_empty(),
+    };
+    if active_empty {
+        if ui::mobile::components::empty_state(
+            ui,
+            ui::mobile::components::Icon::Star,
+            "Noch keine Favoriten",
+            "Markiere Sender, Filme und Serien mit dem Stern.",
+            Some("Zu Live-TV"),
+        ) {
+            app.view = crate::app::View::Live;
+        }
         return;
     }
 
