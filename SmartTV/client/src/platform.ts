@@ -315,7 +315,9 @@ function revealFocused(target: HTMLElement): void {
       const box = parent.getBoundingClientRect(),
         rect = target.getBoundingClientRect(),
         scale = innerWidth / 1920,
-        pad = 8 * scale;
+        pad = (virtual || parent.classList.contains("category-list")) && rect.height <= box.height / 2
+          ? box.height / 4
+          : 8 * scale;
       const shift = (top-parent.scrollTop)*scale;
       if (!atStart && rect.top-shift < box.top+pad) top -= (box.top+pad-rect.top+shift)/scale;
       else if (!atStart && rect.bottom-shift > box.bottom-pad) top += (rect.bottom-shift-box.bottom+pad)/scale;

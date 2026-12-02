@@ -538,6 +538,7 @@ fn categories(app: &mut App, ui: &mut Ui, heading: bool) {
     let mut selected = None;
     egui::ScrollArea::vertical()
         .id_source("live-categories")
+        .animated(false)
         .auto_shrink([false, false])
         .show_rows(ui, row_height, categories.len() + 2, |ui, range| {
             for index in range {
@@ -614,7 +615,7 @@ fn categories(app: &mut App, ui: &mut Ui, heading: bool) {
                         );
                     }
                 }
-                if activated(ui, &r, app.shared_remote_navigation()) {
+                if focus::clicked_in_list(ui, &r, app.shared_remote_navigation()) {
                     selected = Some(id.to_owned());
                 }
                 r.on_hover_text(name);
@@ -797,6 +798,7 @@ fn channels(app: &mut App, ui: &mut Ui, controls: bool) {
     let mut selected = None;
     let mut scroll = egui::ScrollArea::vertical()
         .id_source(("live-channels", &app.live_cat))
+        .animated(false)
         .auto_shrink([false, false]);
     if let Some(target) = app.scroll_to.and_then(|id| {
         indices
@@ -994,7 +996,7 @@ fn channels(app: &mut App, ui: &mut Ui, controls: bool) {
                         );
                     }
                 }
-                if activated(ui, &r, app.shared_remote_navigation()) {
+                if focus::clicked_in_list(ui, &r, app.shared_remote_navigation()) {
                     selected = Some(index);
                 }
             }

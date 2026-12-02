@@ -1,0 +1,33 @@
+name: AltStore Classic source
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: dado-altstore-source
+
+jobs:
+  update:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - run: python3 scripts/altstore_source.py "$RUNNER_TEMP/altstore.json"
+      - name: Publish the source
+        run: |
+          if git ls-remote --exit-code origin refs/heads/altstore; then
+            git fetch origin refs/heads/altstore
+            git switch --detach FETCH_HEAD
+          else
+            git switch --orphan altstore
+          fi
+          cp "$RUNNER_TEMP/altstore.json" altstore.json
+          git add -- altstore.json
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Update AltStore Classic source'
+          git push origin HEAD:refs/heads/altstore

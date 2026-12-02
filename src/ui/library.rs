@@ -636,6 +636,7 @@ fn categories(app: &mut App, ui: &mut Ui, series: bool) {
     let mut next = None;
     egui::ScrollArea::vertical()
         .id_source("categories")
+        .animated(false)
         .auto_shrink([false, false])
         .show_viewport(ui, |ui, viewport| {
             let row_height = if desktop {
@@ -747,7 +748,7 @@ fn categories(app: &mut App, ui: &mut Ui, series: bool) {
                             crate::theme::muted(ui),
                         );
                     }
-                    if hit(ui, &r, tv) {
+                    if focus::clicked_in_list(ui, &r, tv) {
                         next = Some(id.to_owned());
                     }
                     r.on_hover_text(name);
@@ -986,6 +987,7 @@ fn posters(app: &mut App, ui: &mut Ui, series: bool, touch: bool) {
     let mut choose = None;
     let mut scroll = egui::ScrollArea::vertical()
         .id_source(("posters", &cat, &app.catalog_queries[usize::from(series)]))
+        .animated(false)
         .auto_shrink([false, false]);
     if let Some(index) = returning_movie.and_then(|id| {
         rows.iter()
@@ -1093,7 +1095,7 @@ fn posters(app: &mut App, ui: &mut Ui, series: bool, touch: bool) {
                                 caption.width() - 4.0,
                             );
                         }
-                        if hit(ui, &response, tv) {
+                        if focus::clicked_in_list(ui, &response, tv) {
                             choose = Some(entry.id);
                         }
                     });

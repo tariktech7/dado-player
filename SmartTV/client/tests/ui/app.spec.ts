@@ -1170,6 +1170,15 @@ test("virtualized remote navigation scrolls beyond the first window of channels"
   for (let i = 0; i < 30; i++) await page.keyboard.press("ArrowDown");
   await expect(page.locator('.channel[data-channel="31"]')).toBeFocused();
   expect(await page.locator(".channel").count()).toBeLessThan(40);
+  const focusBottom = () => page.locator(".channel-list").evaluate(pane => {
+    const list = pane.getBoundingClientRect();
+    return (document.activeElement!.getBoundingClientRect().bottom - list.top) / list.height;
+  });
+  await expect.poll(focusBottom).toBeGreaterThan(0.70);
+  await expect.poll(focusBottom).toBeLessThanOrEqual(0.76);
+  for (let i = 0; i < 6; i++) await page.keyboard.press("ArrowDown");
+  await expect(page.locator('.channel[data-channel="37"]')).toBeFocused();
+  await expect.poll(focusBottom).toBeLessThanOrEqual(0.76);
 });
 
 test("TV choices only open with OK and never trap plain up/down navigation", async ({

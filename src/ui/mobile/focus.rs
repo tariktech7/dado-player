@@ -421,15 +421,22 @@ pub fn begin_modal(initial: usize) {
 /// own painting. Activation is a real pointer click OR the remote Ok key on the
 /// focused item; the pending key is consumed so exactly one item fires per press.
 pub fn clicked(ui: &Ui, resp: &Response) -> bool {
-    register_click(ui, resp, Some(ui.style().interact(resp).rounding))
+    register_click(ui, resp, Some(ui.style().interact(resp).rounding), false)
+}
+
+pub(crate) fn clicked_in_list(ui: &Ui, resp: &Response, remote: bool) -> bool {
+    if !remote {
+        return resp.clicked();
+    }
+    register_click(ui, resp, Some(ui.style().interact(resp).rounding), true)
 }
 
 pub fn clicked_with_custom_ring(ui: &Ui, resp: &Response) -> bool {
-    register_click(ui, resp, None)
+    register_click(ui, resp, None, false)
 }
 
 pub fn clicked_with_rounding(ui: &Ui, resp: &Response, rounding: impl Into<Rounding>) -> bool {
-    register_click(ui, resp, Some(rounding.into()))
+    register_click(ui, resp, Some(rounding.into()), false)
 }
 
 pub fn paint_ring(ui: &Ui, rect: Rect, rounding: impl Into<Rounding>, width: f32) {
@@ -446,7 +453,7 @@ pub fn paint_ring(ui: &Ui, rect: Rect, rounding: impl Into<Rounding>, width: f32
     );
 }
 
-fn register_click(ui: &Ui, resp: &Response, rounding: Option<Rounding>) -> bool {
+fn register_click(ui: &Ui, resp: &Response, rounding: Option<Rounding>, list: bool) -> bool {
     STATE.with(|cell| {
         let mut s = cell.borrow_mut();
         // Covered by a modal scrim: drop it from the focus order entirely. It
@@ -486,7 +493,15 @@ fn register_click(ui: &Ui, resp: &Response, rounding: Option<Rounding>) -> bool 
             paint_ring(ui, resp.rect, rounding, tokens::SEL_RING);
             s.focus_rect = Some(resp.rect);
             if s.moved {
-                ui.scroll_to_rect(resp.rect, None);
+                let clip = ui.clip_rect();
+                if list && resp.rect.height() <= clip.height() * 0.5 {
+                    ui.scroll_to_rect(
+                        resp.rect.expand2(egui::vec2(0.0, clip.height() * 0.25)),
+                        None,
+                    );
+                } else {
+                    ui.scroll_to_rect(resp.rect, None);
+                }
             }
         }
 

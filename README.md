@@ -2,7 +2,7 @@
 
 Ein IPTV-Player für eigene M3U-Playlists und Xtream-Codes. Live-TV, Filme und Serien bleiben in einer Bibliothek organisiert.
 
-Gemeinsamer Download für Windows, Android, iOS, Samsung Tizen und Google TV: [**0.8.6 Beta 3**](https://github.com/tariktech7/dado-player/releases/tag/v0.8.6-beta.3).
+Gemeinsamer Download für Windows, Android, iOS, Samsung Tizen und Google TV: [**0.8.6 Beta 4**](https://github.com/tariktech7/dado-player/releases/tag/v0.8.6-beta.4).
 
 ![Dado Player im Demo-Modus mit den Bereichen Live-TV, Filme und Serien](docs/screenshots/dashboard.png)
 
@@ -13,7 +13,7 @@ Gemeinsamer Download für Windows, Android, iOS, Samsung Tizen und Google TV: [*
 | Windows | `Dado-Player.exe` herunterladen und direkt starten. |
 | Android | `Dado-Player-arm64-debug.apk` herunterladen und über Android installieren. |
 | Google TV / Android TV | `Dado-Player-Google-TV.apk` auf dem Fernseher oder TV-Stick installieren. Die App erscheint als **Dado Player TV** und verwendet dieselbe Oberfläche wie auf Samsung. [TV-Build und Installation](docs/BUILD.md#google-tv-und-android-tv) |
-| iOS | `Dado-Player-unsigned.ipa` herunterladen und für das eigene Gerät signieren. [iOS-Anleitung](ios/README.md) |
+| iOS | Die [Dado-Quelle für AltStore Classic](https://raw.githubusercontent.com/tariktech7/dado-player/altstore/altstore.json) unter **Sources → +** hinzufügen. Alternativ die IPA aus dem Release herunterladen. [iOS-Anleitung](ios/README.md) |
 | Samsung Tizen | Das WGT für dein Modell herunterladen und mit deinem Samsung-Entwicklerzertifikat signieren. Eine installierte App prüft unter **Einstellungen → App-Updates** den TV-Kanal. [Samsung-Anleitung](SmartTV/client/README.md) |
 
 ## Funktionen
