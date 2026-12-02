@@ -1,0 +1,31 @@
+{
+  "name": "Dado Player",
+  "identifier": "com.tarik.dadoplayer.source",
+  "iconURL": "https://raw.githubusercontent.com/tariktech7/dado-player/main/assets/icon.png",
+  "apps": [
+    {
+      "name": "Dado Player",
+      "bundleIdentifier": "com.tarik.dadoplayer",
+      "developerName": "Dado IT Solutions",
+      "localizedDescription": "Player für eigene M3U-Playlists und Xtream-Codes.",
+      "iconURL": "https://raw.githubusercontent.com/tariktech7/dado-player/main/assets/icon.png",
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {}
+      },
+      "versions": [
+        {
+          "version": "0.8.6",
+          "buildVersion": "54",
+          "marketingVersion": "0.8.6 Beta 3",
+          "date": "2026-12-02T21:41:22Z",
+          "downloadURL": "https://github.com/tariktech7/dado-player/releases/download/v0.8.6-beta.3/Dado-Player-unsigned.ipa",
+          "size": 21661177,
+          "sha256": "638fc62f736c519d470a9c6022e498358a62bf6f3df437d02f437333db502f56",
+          "minOSVersion": "15.0"
+        }
+      ]
+    }
+  ],
+  "news": []
+}
