@@ -16,12 +16,12 @@
       "versions": [
         {
           "version": "0.8.6",
-          "buildVersion": "54",
-          "marketingVersion": "0.8.6 Beta 3",
-          "date": "2026-12-02T21:41:22Z",
-          "downloadURL": "https://github.com/tariktech7/dado-player/releases/download/v0.8.6-beta.3/Dado-Player-unsigned.ipa",
-          "size": 21661177,
-          "sha256": "638fc62f736c519d470a9c6022e498358a62bf6f3df437d02f437333db502f56",
+          "buildVersion": "55",
+          "marketingVersion": "0.8.6 Beta 4",
+          "date": "2026-12-02T22:10:08Z",
+          "downloadURL": "https://github.com/tariktech7/dado-player/releases/download/v0.8.6-beta.4/Dado-Player-unsigned.ipa",
+          "size": 21661548,
+          "sha256": "0bd04159730b3f08d4f354302d8eb50ac3ec629d212f919cc3886f51f0179b8d",
           "minOSVersion": "15.0"
         }
       ]
