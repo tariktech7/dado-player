@@ -258,19 +258,40 @@ fn device(app: &mut App, ui: &mut Ui) {
         ui.data_mut(|d| d.insert_temp(id, selected));
     }
 
-    ui.add_enabled_ui(!app.busy, |ui| {
-        ui.menu_button(t("Ausprobieren", "Try the app"), |ui| {
-            if ui
-                .button(t("Testvideo abspielen", "Play test video"))
-                .clicked()
-            {
-                app.play_test_stream();
-                ui.close_menu();
-            }
-            if ui.button(t("Demo ansehen", "Browse demo")).clicked() {
-                app.load_demo();
-                ui.close_menu();
-            }
-        });
+    let try_button = ui.add_enabled(!app.busy, Button::new(t("Ausprobieren", "Try the app")));
+    let popup = ui.make_persistent_id("try-player-options");
+    if try_button.clicked() {
+        ui.memory_mut(|memory| memory.toggle_popup(popup));
+    }
+    if !ui.is_enabled() || app.busy {
+        if ui.memory(|memory| memory.is_popup_open(popup)) {
+            ui.memory_mut(|memory| memory.close_popup());
+        }
+        return;
+    }
+    let above = try_button.rect.top() - ui.clip_rect().top();
+    let below = ui.clip_rect().bottom() - try_button.rect.bottom();
+    let (placement, room) = if above > below {
+        (egui::AboveOrBelow::Above, above)
+    } else {
+        (egui::AboveOrBelow::Below, below)
+    };
+    egui::popup::popup_above_or_below_widget(ui, popup, &try_button, placement, |ui| {
+        ui.set_min_width(162.0);
+        egui::ScrollArea::vertical()
+            .max_height((room - 16.0).max(1.0))
+            .show(ui, |ui| {
+                if ui
+                    .button(t("Testvideo abspielen", "Play test video"))
+                    .clicked()
+                {
+                    app.play_test_stream();
+                    ui.memory_mut(|memory| memory.close_popup());
+                }
+                if ui.button(t("Demo ansehen", "Browse demo")).clicked() {
+                    app.load_demo();
+                    ui.memory_mut(|memory| memory.close_popup());
+                }
+            });
     });
 }
