@@ -89,6 +89,7 @@ void dado_host_video_frame(double x, double y, double w, double h);
 
 /// Shows (1) or hides (0) the native video view.
 void dado_host_video_visible(int32_t visible);
+void dado_host_fullscreen_video(int32_t visible);
 
 /// Replaces the current item. `url` may be an HLS playlist, a progressive file
 /// or a provider stream URL. Credentials embedded in the URL must never be
@@ -127,6 +128,7 @@ int64_t dado_host_width(void);
 int64_t dado_host_height(void);
 double  dado_host_fps(void);
 void dado_app_player_closed(void);
+void dado_app_cancel_player_gesture(void);
 void dado_app_step_live_channel(int32_t delta);
 void dado_app_edit_finished(uint64_t id, int32_t next);
 void dado_app_edited(uint64_t id, const char *value);

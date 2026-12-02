@@ -77,6 +77,14 @@ mod embedded {
         }
 
         #[cfg(target_os = "android")]
+        pub(crate) fn load_live(&self, url: &str) {
+            match self {
+                Self::Mpv(_) => crate::platform::android::render::request_load(url, 0.0),
+                Self::Vlc(player) => player.load_live(url),
+            }
+        }
+
+        #[cfg(target_os = "android")]
         pub(crate) fn load_after_render_ready(&self, url: &str, seconds: f64) {
             if let Self::Mpv(player) = self {
                 player.load_at(url, seconds);

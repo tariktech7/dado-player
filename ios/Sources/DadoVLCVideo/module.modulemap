@@ -1,0 +1,4 @@
+module DadoVLCVideo {
+    header "DadoVLCVideo.h"
+    export *
+}

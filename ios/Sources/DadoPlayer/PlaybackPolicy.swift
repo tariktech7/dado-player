@@ -22,6 +22,12 @@ enum PlaybackTarget: Int32 {
         // configured playback buffer is much longer.
         return self == .preview ? 3 : duration
     }
+
+    func vlcBufferDuration(_ configured: Double) -> TimeInterval {
+        // A VLC network buffer delays presentation as well as read-ahead.
+        // A short delay keeps the demux and audio clocks close during boosts.
+        self == .onDemand ? 1 : bufferDuration(configured)
+    }
 }
 
 enum PlaybackPolicy {

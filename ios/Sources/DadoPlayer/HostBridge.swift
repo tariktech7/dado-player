@@ -40,6 +40,7 @@ final class VideoHost {
     /// naive retry would start a new 50-step chain each frame while no window
     /// exists yet. This collapses them into one in-flight attempt.
     private var playbackController: PlaybackController?
+    var nativePictureInPicture: Bool { playbackController?.pictureInPicture == true }
     var nativePlayer = false
     private var attachPending = false
     private var pending: [(VideoView) -> Void] = []
@@ -284,6 +285,11 @@ public func dado_host_video_visible(_ visible: Int32) {
     VideoHost.shared.setVisible(visible != 0)
 }
 
+@_cdecl("dado_host_fullscreen_video")
+public func dadoHostFullscreenVideo(_ visible: Int32) {
+    VideoHost.shared.view?.setFullscreenVideo(visible != 0)
+}
+
 /// Replaces the current item. The URL may carry provider credentials, so it is
 /// never logged.
 @_cdecl("dado_host_aspect")
@@ -423,12 +429,18 @@ private func int64Size(_ value: CGFloat?) -> Int64 {
 @_cdecl("dado_host_error_code")
 public func dadoHostErrorCode() -> Int32 { Int32(clamping: VideoHost.shared.view?.errorCode ?? 0) }
 
-private final class PlaybackController: AVPlayerViewController, UIGestureRecognizerDelegate {
+private final class PlaybackController: AVPlayerViewController, UIGestureRecognizerDelegate, AVPlayerViewControllerDelegate {
     var onClose: (() -> Void)?
-    var liveNavigation = false
+    var liveNavigation = false {
+        didSet { requiresLinearPlayback = liveNavigation }
+    }
+    private(set) var pictureInPicture = false
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        delegate = self
+        allowsPictureInPicturePlayback = true
+        canStartPictureInPictureAutomaticallyFromInline = true
         for direction: UISwipeGestureRecognizer.Direction in [.left, .right] {
             let swipe = UISwipeGestureRecognizer(target: self, action: #selector(stepChannel(_:)))
             swipe.direction = direction
@@ -456,9 +468,29 @@ private final class PlaybackController: AVPlayerViewController, UIGestureRecogni
         return true
     }
 
+    func playerViewControllerWillStartPictureInPicture(_ playerViewController: AVPlayerViewController) {
+        pictureInPicture = true
+    }
+
+    func playerViewController(_ playerViewController: AVPlayerViewController,
+                              failedToStartPictureInPictureWithError error: Error) {
+        pictureInPicture = false
+        VideoHost.shared.view?.pauseIfBackgrounded()
+    }
+
+    func playerViewControllerDidStopPictureInPicture(_ playerViewController: AVPlayerViewController) {
+        pictureInPicture = false
+        VideoHost.shared.view?.pauseIfBackgrounded()
+    }
+
+    func playerViewController(_ playerViewController: AVPlayerViewController,
+            restoreUserInterfaceForPictureInPictureStopWithCompletionHandler completion: @escaping (Bool) -> Void) {
+        completion(presentingViewController != nil)
+    }
+
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
-        if isBeingDismissed || presentingViewController == nil { onClose?(); onClose=nil }
+        if !pictureInPicture && (isBeingDismissed || presentingViewController == nil) { onClose?(); onClose=nil }
     }
 }
 

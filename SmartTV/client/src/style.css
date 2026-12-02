@@ -2060,7 +2060,13 @@ hr {
 .classic-shell .catalog-browser { grid-template-columns: var(--classic-category-width) minmax(0, 1fr); grid-gap: var(--classic-gap); }
 .classic-catalog-tools { display: grid; grid-gap: 8px; padding: 0 4px 12px; }
 .classic-catalog-tools > * { width: 100%; min-width: 0; }
-.classic-shell .category-list button.with-category-count { display: flex; justify-content: space-between;  }
+.classic-shell .category-list button.with-category-count {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.classic-shell .category-list button.with-category-count > span { min-width: 0; }
+.classic-shell .category-count { flex: 0 0 auto; align-self: center; line-height: 1; }
 .classic-shell .category-count, .classic-shell .channel-number { color: var(--muted); font-size: 17px; font-variant-numeric: tabular-nums; }
 .classic-shell .category-list button { font-size: var(--classic-category-font); }
 .classic-shell .category-list button, .classic-shell .channel, .classic-shell .catalog-poster {

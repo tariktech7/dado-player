@@ -74,6 +74,7 @@ pub(crate) struct Vlc {
     instance: NonNull<c_void>,
     player: NonNull<c_void>,
     options: RefCell<Vec<CString>>,
+    network_cache_ms: Cell<u64>,
     pending_seek: Cell<Option<(f64, Instant)>>,
     video_disabled: Cell<bool>,
     paused: Cell<bool>,
@@ -117,6 +118,8 @@ impl Vlc {
             c"--no-video-title-show".as_ptr(),
             c"--no-osd".as_ptr(),
             c"--ignore-config".as_ptr(),
+            #[cfg(target_os = "android")]
+            c"--audio-time-stretch".as_ptr(),
         ];
         let instance = NonNull::new(unsafe { (api.new)(args.len() as c_int, args.as_ptr()) })
             .ok_or("LibVLC konnte nicht initialisiert werden.")?;
@@ -129,6 +132,7 @@ impl Vlc {
             instance,
             player,
             options: RefCell::new(Vec::new()),
+            network_cache_ms: Cell::new(0),
             pending_seek: Cell::new(None),
             video_disabled: Cell::new(false),
             paused: Cell::new(false),
@@ -157,6 +161,8 @@ impl Vlc {
             (this.api.key)(this.ptr(), 0);
         }
         this.configure(settings);
+        #[cfg(target_os = "android")]
+        crate::platform::android::pip::register_vlc(this.ptr(), this.api.pause, this.api.set_rate);
         Ok(this)
     }
 
@@ -165,8 +171,8 @@ impl Vlc {
     }
 
     pub(crate) fn configure(&self, settings: &Settings) {
-        let mut options =
-            vec![CString::new(format!(":network-caching={}", settings.cache_secs * 1000)).unwrap()];
+        self.network_cache_ms.set(settings.cache_secs * 1000);
+        let mut options = Vec::new();
         if !settings.user_agent.is_empty() {
             if let Ok(agent) = CString::new(format!(":http-user-agent={}", settings.user_agent)) {
                 options.push(agent);
@@ -179,6 +185,21 @@ impl Vlc {
     }
 
     pub(crate) fn load_at(&self, url: &str, seconds: f64) {
+        let cache = self.network_cache_ms.get();
+        // VLC uses network caching as a presentation delay. Keeping many
+        // seconds between demuxing and audio output makes rate changes jump
+        // the clock and leaves old-rate audio waiting to be played.
+        #[cfg(target_os = "android")]
+        let cache = cache.min(1000);
+        self.open(url, seconds, cache);
+    }
+
+    #[cfg(target_os = "android")]
+    pub(crate) fn load_live(&self, url: &str) {
+        self.open(url, 0.0, self.network_cache_ms.get());
+    }
+
+    fn open(&self, url: &str, seconds: f64, cache: u64) {
         self.stop();
         #[cfg(target_os = "android")]
         self.texture.borrow_mut().take();
@@ -190,6 +211,8 @@ impl Vlc {
             return;
         }
         unsafe {
+            let cache = CString::new(format!(":network-caching={cache}")).unwrap();
+            (self.api.media_option)(media, cache.as_ptr());
             for option in self.options.borrow().iter() {
                 (self.api.media_option)(media, option.as_ptr());
             }
@@ -207,6 +230,8 @@ impl Vlc {
     }
 
     pub(crate) fn stop(&self) {
+        #[cfg(target_os = "android")]
+        self.set_speed(1.0);
         self.pending_seek.set(None);
         self.paused.set(false);
         unsafe {
@@ -251,9 +276,7 @@ impl Vlc {
 
     #[cfg(target_os = "android")]
     pub(crate) fn set_speed(&self, speed: f32) {
-        unsafe {
-            (self.api.set_rate)(self.ptr(), speed);
-        }
+        crate::platform::android::pip::set_rate(self.ptr(), speed);
     }
     pub(crate) fn duration(&self) -> f64 {
         unsafe { (self.api.get_length)(self.ptr()) }.max(0) as f64 / 1000.0
@@ -436,6 +459,8 @@ impl Vlc {
 
 impl Drop for Vlc {
     fn drop(&mut self) {
+        #[cfg(target_os = "android")]
+        crate::platform::android::pip::unregister(self.ptr());
         self.stop();
         unsafe {
             (self.api.player_release)(self.ptr());

@@ -42,6 +42,10 @@ use crate::platform::RemoteKey;
 /// frame, so its `JClass` argument already carries the app classloader.
 static ACTIVITY_CLASS: OnceLock<GlobalRef> = OnceLock::new();
 
+pub(crate) fn activity_class() -> Option<&'static GlobalRef> {
+    ACTIVITY_CLASS.get()
+}
+
 pub fn player_brightness(requested: f32) -> Option<f32> {
     let app = super::entry::app_handle()?;
     let vm = unsafe { jni::JavaVM::from_raw(app.vm_as_ptr() as *mut jni::sys::JavaVM) }.ok()?;

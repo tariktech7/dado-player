@@ -1566,7 +1566,7 @@ test("live remote up/down zaps and zero toggles the last two channels", async ({
   await expect(page.locator(".on-air")).toContainText("Dado Kanal 0001");
 });
 
-test("live left and right seek in the DVR window without changing channels", async ({ page }) => {
+test("live playback ignores seek keys even when the channel has a DVR window", async ({ page }) => {
   await fixture(page, true, true);
   await page.goto("/");
   await page.getByRole("button", { name: "▣ Live TV", exact: true }).click();
@@ -1577,18 +1577,18 @@ test("live left and right seek in the DVR window without changing channels", asy
     (window as any).__avLog.filter((entry: any[]) => entry[0] === action), action);
   await expect.poll(async () => (await calls("play")).length).toBeGreaterThan(0);
   const opens = (await calls("open")).length;
-  await page.keyboard.press("ArrowLeft");
-  await expect(page.locator(".fullscreen").getByText("Dieser Live-Stream unterstützt kein Spulen.")).toBeVisible();
-  expect(await calls("seek")).toEqual([]);
   await page.evaluate(() => {
     (window as any).webapis.avplay.getStreamingProperty = () => "10000|30000";
   });
-  await page.keyboard.press("ArrowRight");
-  await expect.poll(() => calls("seek")).toEqual([["seek", 10000]]);
-  await page.keyboard.press("ArrowRight");
-  await expect.poll(() => calls("seek")).toEqual([["seek", 10000], ["seek", 20000]]);
   await page.keyboard.press("ArrowLeft");
-  await expect.poll(() => calls("seek")).toEqual([["seek", 10000], ["seek", 20000], ["seek", 10000]]);
+  await page.keyboard.press("ArrowRight");
+  await page.evaluate(() => {
+    for (const keyCode of [412, 417]) {
+      document.dispatchEvent(new KeyboardEvent("keydown", { keyCode, bubbles: true }));
+    }
+  });
+  expect(await calls("seek")).toEqual([]);
+  await expect(page.locator(".seek-bar")).toHaveCount(0);
   expect(await calls("open")).toHaveLength(opens);
   await expect(page.locator(".on-air")).toContainText("Dado Kanal 0001");
 });

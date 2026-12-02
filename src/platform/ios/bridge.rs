@@ -79,6 +79,7 @@ extern "C" {
     fn dado_host_attach();
     fn dado_host_video_frame(x: f64, y: f64, w: f64, h: f64);
     fn dado_host_video_visible(visible: i32);
+    fn dado_host_fullscreen_video(visible: i32);
     fn dado_host_load(url: *const c_char, target: i32);
     fn dado_host_is_loading() -> i32;
     fn dado_host_error_code() -> i32;
@@ -169,6 +170,10 @@ pub fn video_frame(x: f32, y: f32, w: f32, h: f32) {
 
 pub fn video_visible(visible: bool) {
     unsafe { dado_host_video_visible(visible as i32) }
+}
+
+pub fn fullscreen_video(visible: bool) {
+    unsafe { dado_host_fullscreen_video(visible as i32) }
 }
 
 #[repr(i32)]
@@ -520,6 +525,7 @@ mod native_fields {
 pub use native_fields::{edit, edited, end_frame};
 
 static PLAYER_CLOSED: AtomicBool = AtomicBool::new(false);
+static PLAYER_GESTURE_CANCELLED: AtomicBool = AtomicBool::new(false);
 static LIVE_CHANNEL_STEP: AtomicI32 = AtomicI32::new(0);
 static PLAYBACK_CONTEXT: OnceLock<egui::Context> = OnceLock::new();
 
@@ -536,6 +542,15 @@ pub extern "C" fn dado_app_player_closed() {
 }
 pub fn take_player_closed() -> bool {
     PLAYER_CLOSED.swap(false, Ordering::Relaxed)
+}
+
+#[no_mangle]
+pub extern "C" fn dado_app_cancel_player_gesture() {
+    PLAYER_GESTURE_CANCELLED.store(true, Ordering::Relaxed);
+}
+
+pub fn take_player_gesture_cancelled() -> bool {
+    PLAYER_GESTURE_CANCELLED.swap(false, Ordering::Relaxed)
 }
 
 #[no_mangle]

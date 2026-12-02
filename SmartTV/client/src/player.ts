@@ -495,49 +495,21 @@ export class Player {
     }
   }
   seek(delta: number): void {
-    if(!Number.isFinite(delta) || !this.current)return;
+    if(!Number.isFinite(delta) || !this.current || this.current.kind === "live")return;
     if(this.status.state==='loading'){this.pendingSeekDelta+=delta;return;}
     if(!['playing','paused'].includes(this.status.state))return;
     this.seekTo((this.seekTarget ?? this.status.time) + delta);
   }
   seekTo(seconds: number): void {
-    if (!Number.isFinite(seconds) || !this.current) return;
+    if (!Number.isFinite(seconds) || !this.current || this.current.kind === "live") return;
     if (!["playing", "paused"].includes(this.status.state)) return;
-    this.seekTarget = this.current.kind === "live" ? seconds
-      : Math.max(0, Math.min(seconds, this.status.duration > 0 ? Math.max(0, this.status.duration - 1) : Infinity));
+    this.seekTarget = Math.max(0, Math.min(seconds, this.status.duration > 0 ? Math.max(0, this.status.duration - 1) : Infinity));
     if(!this.seekBusy)this.flushSeek();
-  }
-  private liveSeekRange(): [number, number] | null {
-    if (this.av) {
-      try {
-        const value = this.av.getStreamingProperty("GET_LIVE_DURATION") as string;
-        const [start, end] = value.split("|").map(ms => Number(ms) / 1000);
-        return Number.isFinite(start) && Number.isFinite(end) && end > start ? [start, end] : null;
-      } catch {
-        return null;
-      }
-    }
-    const ranges = this.video?.seekable;
-    if (!ranges?.length) return null;
-    for (let index = 0; index < ranges.length; index++) {
-      const start = ranges.start(index), end = ranges.end(index);
-      if (this.status.time >= start && this.status.time <= end) return [start, end];
-    }
-    const last = ranges.length - 1;
-    return [ranges.start(last), ranges.end(last)];
   }
   private flushSeek(): void {
     if(this.seekTarget===null || this.seekBusy)return;
     const requested = this.seekTarget;
-    const live = this.current?.kind === "live";
-    const range = live ? this.liveSeekRange() : null;
-    if (live && !range) {
-      this.seekTarget = null;
-      this.status.notice = "Dieser Live-Stream unterstützt kein Spulen.";
-      this.emit();
-      return;
-    }
-    const target = range ? Math.max(range[0], Math.min(requested, range[1])) : requested;
+    const target = requested;
     const gen = this.generation, av = this.av;
     this.seekBusy=true;
     let finished = false;

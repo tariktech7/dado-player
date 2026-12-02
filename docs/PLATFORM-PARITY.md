@@ -28,7 +28,7 @@ steigen auch bei diesen Releases. Cargo, iOS-Manifest und Widget behalten die Ba
 | Serien | Poster im Hintergrund, horizontale Reihen für Staffeln und Episodenvorschauen. Abspielen folgt dem Wiedergabefortschritt. Zufällige Folge speichert keinen Fortschritt oder Verlauf. |
 | Fortsetzen | Startseite und Fortsetzen zeigen die zuletzt angesehene Folge pro Serie. Beim Starten bei höchstens 60 Sekunden Rest zur nächsten Folge wechseln. Fertige Filme beginnen erneut. Fehlende Episodendaten werden asynchron geladen. |
 | Farbtasten | Live-TV zeigt über der Vorschau Elternsperre, Kategorien, Favorit und Vollbild. Filme und Serien zeigen oben rechts Elternsperre, Suche, Favorit und Sortierung. Im Live-Player öffnen Grün/F2 die Senderliste und Blau/F4 ändert das Bildformat. |
-| Player | Beide Layouts verwenden denselben Player. Live-TV zeigt Sender und Programm in einer unteren Leiste. OK führt zur Senderliste und zum laufenden Sender. Filme und Folgen haben Play/Pause neben der Timeline und Direktzugriff auf Ton und vorhandene nächste Folgen. Links/Rechts spult in Zehn-Sekunden-Schritten. Hoch/Runter fokussiert bei Filmen und Folgen zuerst Play/Pause. Bei Live-TV schaltet Hoch/Runter den Sender und 0 ruft den vorherigen Sender auf. |
+| Player | Beide Layouts verwenden denselben Player. Live-TV zeigt Sender und Programm in einer unteren Leiste. OK führt zur Senderliste und zum laufenden Sender. Hoch/Runter schaltet den Sender und 0 ruft den vorherigen Sender auf. Filme und Folgen haben Play/Pause neben der Timeline und Direktzugriff auf Ton und vorhandene nächste Folgen. Bei Filmen und Folgen spult Links/Rechts in Zehn-Sekunden-Schritten. Hoch/Runter fokussiert zuerst Play/Pause. |
 | Ton / Untertitel | Bevorzugte Sprachen mit gemeinsamen ISO-Aliasen, Untertitel automatisch ein/aus. Manuelle Auswahl bleibt während des Streams erhalten. Verfügbare Spuren kommen vom Stream/Player. |
 | Verlauf | Maximal 150 Einträge. Automatischer Start des letzten Streams bei neuen Installationen aus; vorhandene bewusste Einstellung erhalten. |
 
@@ -50,6 +50,16 @@ Google TV und Samsung teilen Layout, Ansichten und Fokuslogik. Google TV spielt 
 Android Media3 oder HTML-Video ab, verwendet die Android-Lizenzausnahme und wird als APK installiert.
 Ein User-Agent erweitert keine Codec-Unterstützung. Samsung-USB-Demo-Lizenzen sind unabhängig
 von der Dado-Dauerlizenz und können selbst zeitlich oder auf Geräte beschränkt sein.
+
+Der Dado-Player auf iOS und Android zeigt beim Ziehen der Timeline die Zielzeit.
+Ein Doppeltipp beginnt eine Folge von Zehn-Sekunden-Schritten und die Wiedergabe
+springt am Ende der Tippfolge. Gedrückthalten beschleunigt Filme und Folgen
+bis zum Loslassen auf 1,5×. Bei Live-TV wechselt ein horizontaler Wisch den Sender.
+
+System-Bild-in-Bild übernimmt laufende Videos aus dem Vollbild auf unterstützten
+iOS-Geräten und ab Android 8. Das Fenster folgt den Systemeinstellungen.
+Auf Android bleibt das Renderfenster bis `onStop` aktiv. VLC liefert auf iOS
+dieselben Videobilder an die App und an das Systemfenster.
 
 ## Release-Abnahme
 

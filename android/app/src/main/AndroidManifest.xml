@@ -69,6 +69,7 @@
             android:theme="@style/Theme.DadoPlayer.NoTitleBar.Fullscreen"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection"
             android:launchMode="singleTask"
+            android:supportsPictureInPicture="true"
             android:enableOnBackInvokedCallback="true"
             android:screenOrientation="sensorLandscape">
 

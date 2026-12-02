@@ -98,3 +98,5 @@ strip = true
 eframe = { path = "vendor/eframe-0.27.2" }
 egui-winit = { path = "vendor/egui-winit-0.27.2" }
 egui-wgpu = { path = "vendor/egui-wgpu-0.27.2" }
+# Keep drawing while the Android activity is visible in Picture-in-Picture.
+winit = { path = "vendor/winit-0.29.15" }

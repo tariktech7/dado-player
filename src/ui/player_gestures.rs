@@ -3,6 +3,25 @@ use egui::{Pos2, Rect};
 const TAP_WINDOW: f64 = 0.32;
 const HOLD_DELAY: f64 = 0.42;
 const DRAG_DISTANCE: f32 = 14.0;
+const SEEK_SETTLE: f64 = 0.48;
+
+#[derive(Clone, Copy)]
+struct PendingSeek {
+    origin: f64,
+    seconds: i32,
+    right: bool,
+    deadline: f64,
+}
+
+impl PendingSeek {
+    fn destination(self, duration: f64) -> f64 {
+        (self.origin + f64::from(self.seconds)).clamp(0.0, duration.max(0.0))
+    }
+
+    fn amount(self, duration: f64) -> i32 {
+        (self.destination(duration) - self.origin).round() as i32
+    }
+}
 
 #[derive(Clone, Copy)]
 enum Mode {
@@ -37,11 +56,35 @@ enum Action {
 struct Gesture {
     touch: Option<Touch>,
     tap: Option<Touch>,
+    seek: Option<PendingSeek>,
 }
 
 impl Gesture {
+    fn queue_seek(&mut self, right: bool, time: f64, position: f64, duration: f64) {
+        let step = crate::release_info::SEEK_STEP_SECONDS as i32;
+        let delta = if right { step } else { -step };
+        let seek = self.seek.get_or_insert(PendingSeek {
+            origin: position.clamp(0.0, duration),
+            seconds: 0,
+            right,
+            deadline: time,
+        });
+        seek.seconds = seek.seconds.saturating_add(delta);
+        seek.right = right;
+        seek.deadline = time + SEEK_SETTLE;
+    }
+
+    fn take_ready_seek(&mut self, now: f64) -> Option<PendingSeek> {
+        if self.touch.is_none() && self.seek.is_some_and(|seek| now >= seek.deadline) {
+            self.seek.take()
+        } else {
+            None
+        }
+    }
+
     fn take_single_tap(&mut self, time: f64, wait_for_double_tap: bool) -> bool {
         if self.touch.is_some()
+            || self.seek.is_some()
             || !self
                 .tap
                 .is_some_and(|tap| !wait_for_double_tap || time - tap.time >= TAP_WINDOW)
@@ -67,6 +110,7 @@ impl Gesture {
         let mut started = false;
         if matches!(touch.mode, Mode::Pending) && movement.length() > DRAG_DISTANCE {
             self.tap = None;
+            self.seek = None;
             touch.mode = if movement.y.abs() > movement.x.abs() * 1.2 {
                 started = true;
                 Mode::Vertical
@@ -84,6 +128,7 @@ impl Gesture {
             }),
             Mode::Pending if touch.right && may_boost && time - touch.time >= HOLD_DELAY => {
                 self.tap = None;
+                self.seek = None;
                 touch.mode = Mode::Boost;
                 Some(Action::Speed(1.5))
             }
@@ -120,13 +165,16 @@ impl Gesture {
             self.tap = None;
             return None;
         }
-        if let Some(first) = self.tap.take() {
-            if first.right == touch.right
+        let second_tap = self.tap.take().is_some_and(|first| {
+            first.right == touch.right
                 && time - first.time <= TAP_WINDOW
                 && pos.distance(first.start) <= 56.0
-            {
-                return Some(Action::Seek(touch.right));
-            }
+        });
+        let more = self
+            .seek
+            .is_some_and(|seek| seek.right == touch.right && touch.time <= seek.deadline);
+        if second_tap || more {
+            return Some(Action::Seek(touch.right));
         }
         self.tap = Some(Touch {
             start: pos,
@@ -163,6 +211,26 @@ mod mobile {
         feedback: Option<(Feedback, f64)>,
     }
 
+    pub(crate) fn cancel(app: &App, ctx: &Context) {
+        let Some(item) = &app.current_play else {
+            return;
+        };
+        let id = Id::new(("touch-playback-gestures", &item.progress_key));
+        let boosted = ctx.data_mut(|data| {
+            let boosted = data
+                .get_temp::<State>(id)
+                .and_then(|state| state.gesture.touch)
+                .is_some_and(|touch| matches!(touch.mode, Mode::Boost));
+            data.remove::<State>(id);
+            boosted
+        });
+        if boosted {
+            if let Some(player) = &app.player {
+                player.mpv.set_speed(1.0);
+            }
+        }
+    }
+
     pub(crate) fn frame(
         app: &mut App,
         ctx: &Context,
@@ -177,8 +245,13 @@ mod mobile {
         let Some(player) = app.player.as_ref() else {
             return false;
         };
-        let may_seek = !live || player.duration > 0.0;
+        let may_seek = !live
+            && player.position.is_finite()
+            && player.duration.is_finite()
+            && player.duration > 0.0;
         let may_boost = may_seek && !player.paused;
+        let duration = player.duration;
+        let position = player.position;
         let id = Id::new(("touch-playback-gestures", &item.progress_key));
         let mut state = ctx
             .data(|data| data.get_temp::<State>(id))
@@ -204,6 +277,7 @@ mod mobile {
         });
         let action = if cancelled || modal {
             state.gesture.tap = None;
+            state.gesture.seek = None;
             state.gesture.finish(time, None, None)
         } else {
             if press {
@@ -213,6 +287,7 @@ mod mobile {
                     state.gesture.begin(pos, time, bounds);
                 } else {
                     state.gesture.tap = None;
+                    state.gesture.seek = None;
                 }
             }
             if release {
@@ -248,10 +323,9 @@ mod mobile {
                     None
                 }
                 Action::Seek(right) if may_seek => {
-                    let step = crate::release_info::SEEK_STEP_SECONDS as i32;
-                    let skip = if right { step } else { -step };
-                    player.mpv.seek_relative(f64::from(skip));
-                    Some(Feedback::Jump(skip))
+                    state.gesture.queue_seek(right, time, position, duration);
+                    state.feedback = None;
+                    None
                 }
                 Action::Seek(_) => None,
                 Action::Speed(speed) => {
@@ -303,6 +377,24 @@ mod mobile {
                 ctx.request_repaint_after(Duration::from_secs_f64(
                     (touch.time + HOLD_DELAY - time).max(0.0),
                 ));
+            }
+        }
+        if !may_seek {
+            state.gesture.seek = None;
+        }
+        if let Some(seek) = state.gesture.take_ready_seek(time) {
+            let target = seek.destination(duration);
+            if target != seek.origin {
+                if let Some(player) = &app.player {
+                    player.mpv.seek_absolute(target);
+                }
+            }
+            state.feedback = Some((Feedback::Jump(seek.amount(duration)), time + 0.25));
+        }
+        if let Some(seek) = state.gesture.seek {
+            draw(app, ctx, bounds, Feedback::Jump(seek.amount(duration)));
+            if time < seek.deadline {
+                ctx.request_repaint_after(Duration::from_secs_f64(seek.deadline - time));
             }
         }
         if let Some((feedback, expiry)) = state.feedback {
@@ -377,6 +469,8 @@ mod mobile {
     }
 }
 
+#[cfg(any(target_os = "android", target_os = "ios"))]
+pub(crate) use mobile::cancel;
 #[cfg(any(target_os = "android", target_os = "ios"))]
 pub(super) use mobile::frame;
 
@@ -454,6 +548,39 @@ mod tests {
             gesture.finish(1.9, Some(pos2(190.0, 160.0)), Some(50.0)),
             None
         );
+    }
+
+    #[test]
+    fn a_seek_burst_counts_additional_taps_and_commits_only_once() {
+        let bounds = Rect::from_min_max(Pos2::ZERO, pos2(640.0, 360.0));
+        let right = pos2(480.0, 150.0);
+        let mut gesture = Gesture::default();
+        gesture.begin(right, 0.0, bounds);
+        assert_eq!(gesture.finish(0.06, Some(right), None), None);
+
+        for (tap, expected) in [(0.18, 10), (0.32, 20), (0.55, 30)] {
+            gesture.begin(right, tap, bounds);
+            assert_eq!(
+                gesture.finish(tap + 0.05, Some(right), None),
+                Some(Action::Seek(true))
+            );
+            gesture.queue_seek(true, tap + 0.05, 140.0 + tap, 600.0);
+            assert_eq!(gesture.seek.unwrap().amount(600.0), expected);
+            assert!(gesture.take_ready_seek(tap + 0.20).is_none());
+            assert!(!gesture.take_single_tap(tap + 0.20, true));
+        }
+        let seek = gesture.take_ready_seek(1.09).unwrap();
+        assert!((seek.destination(600.0) - 170.18).abs() < 0.001);
+        assert!(gesture.take_ready_seek(2.0).is_none());
+    }
+
+    #[test]
+    fn the_skip_feedback_accounts_for_the_start_and_end_of_the_video() {
+        let mut gesture = Gesture::default();
+        gesture.queue_seek(false, 0.0, 3.0, 80.0);
+        assert_eq!(gesture.take_ready_seek(1.0).unwrap().amount(80.0), -3);
+        gesture.queue_seek(true, 2.0, 76.0, 80.0);
+        assert_eq!(gesture.take_ready_seek(3.0).unwrap().amount(80.0), 4);
     }
 
     #[test]

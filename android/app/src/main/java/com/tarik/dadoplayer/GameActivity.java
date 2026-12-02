@@ -1,12 +1,19 @@
 package com.tarik.dadoplayer;
 
 import android.app.UiModeManager;
+import android.app.PictureInPictureParams;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.content.res.Configuration;
+import android.graphics.Rect;
+import android.media.session.MediaSession;
+import android.media.session.PlaybackState;
+import android.os.Build;
 import android.os.Bundle;
 import android.text.InputType;
 import android.util.Log;
+import android.util.Rational;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowInsets;
@@ -80,7 +87,7 @@ public class GameActivity extends com.google.androidgamesdk.GameActivity {
                     | EditorInfo.IME_FLAG_NO_EXTRACT_UI
                     | EditorInfo.IME_FLAG_NO_FULLSCREEN;
 
-    private static GameActivity sSelf;
+    private static volatile GameActivity sSelf;
     private volatile float playerBrightness = -1;
 
     public static float playerBrightness(float requested) {
@@ -178,6 +185,76 @@ public class GameActivity extends com.google.androidgamesdk.GameActivity {
      * declare {@code android.software.leanback}).
      */
     private static native void nativeOnTvDevice(boolean isTv);
+    private static native void nativeOnPipChanged(boolean active);
+    private static native void nativeOnPipTransport(boolean paused);
+    private static native void nativeOnPlayerBackground(boolean stopped);
+
+    private volatile boolean pipSupported;
+    private boolean pipPlaying;
+    private PictureInPictureParams pipParams;
+    private MediaSession pipSession;
+
+    public static void updatePipPlayback(boolean available, boolean paused, int width, int height) {
+        GameActivity activity = sSelf;
+        if (activity != null && activity.pipSupported) {
+            activity.runOnUiThread(() -> activity.applyPipPlayback(available, paused, width, height));
+        }
+    }
+
+    @android.annotation.TargetApi(26)
+    private void applyPipPlayback(boolean available, boolean paused, int width, int height) {
+        if (isFinishing() || isDestroyed()) return;
+        pipPlaying = available && !paused;
+        PictureInPictureParams.Builder params = new PictureInPictureParams.Builder();
+        if (available) {
+            float ratio = height > 0 && width > 0 ? (float) width / height : 16f / 9f;
+            params.setAspectRatio(new Rational(Math.round(Math.max(0.45f, Math.min(2.35f, ratio)) * 1000), 1000));
+            Rect videoRect = new Rect();
+            if (mSurfaceView != null && mSurfaceView.getGlobalVisibleRect(videoRect)) {
+                params.setSourceRectHint(videoRect);
+            }
+        }
+        if (Build.VERSION.SDK_INT >= 31) {
+            params.setAutoEnterEnabled(pipPlaying);
+        }
+        pipParams = params.build();
+        setPictureInPictureParams(pipParams);
+
+        if (!available) {
+            if (pipSession != null) {
+                pipSession.release();
+                pipSession = null;
+            }
+            return;
+        }
+        if (pipSession == null) {
+            pipSession = new MediaSession(this, "Dado Player");
+            pipSession.setCallback(new MediaSession.Callback() {
+                @Override public void onPlay() { nativeOnPipTransport(false); }
+                @Override public void onPause() { nativeOnPipTransport(true); }
+                @Override public void onStop() { nativeOnPipTransport(true); }
+            });
+        }
+        pipSession.setPlaybackState(new PlaybackState.Builder()
+                .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_PLAY_PAUSE)
+                .setState(paused ? PlaybackState.STATE_PAUSED : PlaybackState.STATE_PLAYING,
+                        PlaybackState.PLAYBACK_POSITION_UNKNOWN, paused ? 0f : 1f)
+                .build());
+        pipSession.setActive(true);
+    }
+
+    @Override protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        if (Build.VERSION.SDK_INT >= 26 && Build.VERSION.SDK_INT < 31
+                && pipPlaying && pipParams != null && !isInPictureInPictureMode()) {
+            enterPictureInPictureMode(pipParams);
+        }
+    }
+
+    @Override public void onPictureInPictureModeChanged(boolean active, Configuration configuration) {
+        super.onPictureInPictureModeChanged(active, configuration);
+        nativeOnPipChanged(active);
+    }
 
     /**
      * Called from Rust ({@code jni_bridge::set_input_type}) when a text field
@@ -283,8 +360,14 @@ public class GameActivity extends com.google.androidgamesdk.GameActivity {
         requestNativeRefreshRate();
     }
     @Override protected void onPause() {
+        nativeOnPlayerBackground(false);
         if (refreshManager != null) refreshManager.unregisterDisplayListener(refreshListener);
         super.onPause();
+    }
+
+    @Override protected void onStop() {
+        nativeOnPlayerBackground(true);
+        super.onStop();
     }
 
     @Override
@@ -295,8 +378,10 @@ public class GameActivity extends com.google.androidgamesdk.GameActivity {
         // activity, and nothing in Rust touches `store` until it does.
         nativeOnStorage(getFilesDir().getAbsolutePath());
         UiModeManager ui = (UiModeManager) getSystemService(Context.UI_MODE_SERVICE);
-        nativeOnTvDevice(ui != null
-                && ui.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION);
+        boolean isTv = ui != null && ui.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION;
+        nativeOnTvDevice(isTv);
+        pipSupported = !isTv && Build.VERSION.SDK_INT >= 26
+                && getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE);
         installBackCallback();
     }
 
@@ -340,6 +425,10 @@ public class GameActivity extends com.google.androidgamesdk.GameActivity {
 
     @Override
     protected void onDestroy() {
+        if (pipSession != null) {
+            pipSession.release();
+            pipSession = null;
+        }
         if (sSelf == this) {
             sSelf = null;
         }

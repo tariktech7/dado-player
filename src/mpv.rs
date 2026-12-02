@@ -33,6 +33,8 @@ struct Fns {
     set_option_string: MpvSetOptionString,
     command: MpvCommand,
     get_property: MpvGetProperty,
+    #[cfg(target_os = "android")]
+    set_property: MpvGetProperty,
     destroy: MpvDestroy,
     error_string: MpvErrorString,
     free: MpvFree,
@@ -55,6 +57,8 @@ fn load_fns(lib: &Library) -> Result<Fns, String> {
             set_option_string: sym!("mpv_set_option_string", MpvSetOptionString),
             command: sym!("mpv_command", MpvCommand),
             get_property: sym!("mpv_get_property", MpvGetProperty),
+            #[cfg(target_os = "android")]
+            set_property: sym!("mpv_set_property", MpvGetProperty),
             destroy: sym!("mpv_terminate_destroy", MpvDestroy),
             error_string: sym!("mpv_error_string", MpvErrorString),
             free: sym!("mpv_free", MpvFree),
@@ -133,11 +137,11 @@ impl Mpv {
             if ctx.is_null() {
                 return Err("mpv_create() lieferte null".to_string());
             }
-            let me = Mpv {
+            let mut me = Mpv {
                 _lib: Some(lib),
                 ctx,
                 f,
-                owns_android_renderer: true,
+                owns_android_renderer: false,
             };
 
             // No `wid`, no `gpu-context`: the render API supplies the GL
@@ -167,6 +171,7 @@ impl Mpv {
             // drivers fail the floating-point-to-RGBA8 blit when the FBO resizes.
             me.set_opt_str("fbo-format", "rgba8");
             me.set_opt_str("ao", "audiotrack");
+            me.set_opt_str("audio-buffer", "0.12");
             me.set_opt_str("video-sync", s.video_sync.mpv());
             me.set_opt_str("keep-open", "no");
             me.set_opt_str("osc", "no");
@@ -183,9 +188,16 @@ impl Mpv {
             if s.audio_passthrough {
                 me.set_opt_str("audio-spdif", "ac3,eac3,dts,dts-hd,truehd");
             }
-            if s.audio_normalize {
-                me.set_opt_str("af", "dynaudnorm");
-            }
+            // Keep pitch correction installed at both normal and 1.5× rate
+            // so a held-button transition doesn't rebuild the audio chain.
+            me.set_opt_str(
+                "af",
+                if s.audio_normalize {
+                    "dynaudnorm,scaletempo2"
+                } else {
+                    "scaletempo2"
+                },
+            );
             let ua = if s.user_agent.trim().is_empty() {
                 "Mozilla/5.0 (Dado-Player)"
             } else {
@@ -211,12 +223,13 @@ impl Mpv {
             let rc = (me.f.initialize)(me.ctx);
             if rc < 0 {
                 let e = me.err(rc);
-                (me.f.destroy)(me.ctx);
                 return Err(format!("mpv_initialize: {}", e));
             }
 
             me.set_volume(100);
             crate::platform::android::render::attach(me.ctx);
+            me.owns_android_renderer = true;
+            crate::platform::android::pip::register_mpv(me.ctx, me.f.set_property);
             Ok(me)
         }
     }
@@ -388,6 +401,8 @@ impl Mpv {
     }
 
     pub fn stop(&self) {
+        #[cfg(target_os = "android")]
+        self.set_speed(1.0);
         let _ = self.command(&["stop"]);
     }
 
@@ -467,7 +482,7 @@ impl Mpv {
 
     #[cfg(target_os = "android")]
     pub fn set_speed(&self, speed: f32) {
-        let _ = self.command(&["set", "speed", &speed.to_string()]);
+        crate::platform::android::pip::set_rate(self.ctx, speed);
     }
 
     fn get_double(&self, name: &str) -> Option<f64> {
@@ -638,6 +653,7 @@ impl Drop for Mpv {
     fn drop(&mut self) {
         #[cfg(target_os = "android")]
         {
+            crate::platform::android::pip::unregister(self.ctx);
             // mpv requires the render context to be freed before its own
             // handle is destroyed, and the render context may only be freed
             // with the GL context current. Neither can happen here, so hand

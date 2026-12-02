@@ -1057,8 +1057,6 @@ function App() {
       showControls();
       if (e.key === "ArrowUp" || e.key === "ArrowDown") {
         stepLive(e.key === "ArrowUp" ? 1 : -1);
-      } else {
-        safe(() => playerRef.current?.seek(e.key === "ArrowLeft" ? -policy.seekStepSeconds : policy.seekStepSeconds));
       }
       return;
     }
@@ -1095,8 +1093,11 @@ function App() {
       e.preventDefault();
       const p = playerRef.current;
       if (code === 413) leavePlayer(false);
-      else if (code === 417) safe(() => p?.seek(policy.seekStepSeconds));
-      else if (code === 412) safe(() => p?.seek(-policy.seekStepSeconds));
+      else if (code === 417 || code === 412) {
+        if (previewRef.current?.kind !== "live") {
+          safe(() => p?.seek(code === 417 ? policy.seekStepSeconds : -policy.seekStepSeconds));
+        }
+      }
       else if (code === 427 || code === 428) {
         const list = view === "live" ? filteredLive : catalog.live;
         const index = list.findIndex((i) => i.id === previewRef.current?.id);

@@ -547,6 +547,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     #[cfg(not(windows))]
     let hovering_controls = false;
     let top = if live { back_bounds } else { title };
+    let seek_id = Id::new(("player-seek", &item.progress_key));
     let touch_controls = if handheld_live {
         Rect::from_min_size(bottom.min, vec2(bottom.width(), hint_height))
     } else {
@@ -566,6 +567,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     };
     if app.ui_activity == -1.0
         || pointer_activity
+        || ctx.is_being_dragged(seek_id)
         || hovering_controls
         || app.audio_menu_open
         || app.sub_menu_open
@@ -892,7 +894,63 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         if button(ui, 1_usize, play, play_icon, a.player_button_font * s, true) {
             action = Some(1);
         }
-        let start = super::fmt_time(position);
+        let track = Rect::from_min_max(
+            pos2(bottom.left() + 188.0 * s, y - 4.0 * s),
+            pos2(bottom.right() - 130.0 * s, y + 4.0 * s),
+        );
+        let mut scrub = None;
+        if duration.is_finite() && duration > 0.0 && track.is_positive() {
+            let hit_height = if handheld { 40.0 } else { 28.0 * s };
+            let hit = ui.interact(
+                Rect::from_center_size(track.center(), vec2(track.width(), hit_height)),
+                seek_id,
+                if handheld {
+                    Sense::drag()
+                } else {
+                    Sense::click_and_drag()
+                },
+            );
+            let cancelled = ctx.input(|input| {
+                !input.focused
+                    || input.events.iter().any(|event| {
+                        matches!(
+                            event,
+                            egui::Event::Touch {
+                                phase: egui::TouchPhase::Cancel,
+                                ..
+                            }
+                        )
+                    })
+            });
+            if let Some(pointer) = hit.interact_pointer_pos().filter(|_| !cancelled) {
+                let target = scrub_time(track, pointer.x, duration);
+                if handheld && hit.dragged() {
+                    scrub = Some(target);
+                }
+                if hit.clicked() || hit.drag_stopped() {
+                    if let Some(player) = &app.player {
+                        player.mpv.seek_absolute(target);
+                        if handheld {
+                            ctx.data_mut(|data| data.insert_temp(seek_id, (target, time + 1.0)));
+                        }
+                    }
+                }
+            }
+        }
+        let pending = ctx.data(|data| data.get_temp::<(f64, f64)>(seek_id));
+        let settling = pending.filter(|(target, expires)| {
+            handheld && time < *expires && (target - position).abs() > 0.8
+        });
+        if pending.is_some() && settling.is_none() {
+            ctx.data_mut(|data| data.remove::<(f64, f64)>(seek_id));
+        }
+        let displayed_position = scrub
+            .or(settling.map(|(target, _)| target))
+            .unwrap_or(position);
+        let start = match scrub {
+            Some(target) => scrub_label(target),
+            None => super::fmt_time(displayed_position),
+        };
         let end = super::fmt_time(duration);
         line(
             ui,
@@ -910,12 +968,8 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             23.0 * s,
             false,
         );
-        let track = Rect::from_min_max(
-            pos2(bottom.left() + 188.0 * s, y - 4.0 * s),
-            pos2(bottom.right() - 130.0 * s, y + 4.0 * s),
-        );
         let fraction = if duration > 0.0 {
-            (position / duration) as f32
+            (displayed_position / duration) as f32
         } else {
             0.0
         }
@@ -929,23 +983,31 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             p.focus,
         );
         if duration > 0.0 {
+            let thumb = pos2(track.left() + track.width() * fraction, y);
             ui.painter().circle_filled(
-                pos2(track.left() + track.width() * fraction, y),
-                6.0 * s,
+                thumb,
+                if scrub.is_some() { 8.0 * s } else { 6.0 * s },
                 p.text,
             );
-            let hit = ui.interact(
-                track.expand2(vec2(0.0, 10.0 * s)),
-                ui.id().with("seek"),
-                Sense::click_and_drag(),
-            );
-            if (hit.clicked() || hit.drag_stopped()) && track.width() > 0.0 {
-                if let (Some(pointer), Some(player)) =
-                    (hit.interact_pointer_pos(), app.player.as_ref())
-                {
-                    let target = ((pointer.x - track.left()) / track.width()).clamp(0.0, 1.0);
-                    player.mpv.seek_absolute(duration * f64::from(target));
-                }
+            if scrub.is_some() {
+                let size = vec2(
+                    (110.0 * s).max(88.0).min(safe.width()),
+                    (30.0 * s).max(28.0),
+                );
+                let x = thumb
+                    .x
+                    .clamp(safe.left() + size.x / 2.0, safe.right() - size.x / 2.0);
+                let badge =
+                    Rect::from_center_size(pos2(x, thumb.y - size.y / 2.0 - 16.0 * s), size);
+                let painter = ctx.layer_painter(ui.layer_id());
+                painter.rect_filled(badge, size.y / 2.0, Color32::from_black_alpha(224));
+                painter.text(
+                    badge.center(),
+                    Align2::CENTER_CENTER,
+                    start,
+                    super::mobile::tokens::medium((17.0 * s).max(15.0)),
+                    Color32::WHITE,
+                );
             }
         }
         action
@@ -1078,6 +1140,20 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             .collect();
         app.set_video_cutouts(&holes);
     }
+}
+
+fn scrub_time(track: Rect, x: f32, duration: f64) -> f64 {
+    f64::from(((x - track.left()) / track.width()).clamp(0.0, 1.0)) * duration
+}
+
+fn scrub_label(seconds: f64) -> String {
+    let seconds = seconds.max(0.0) as u64;
+    format!(
+        "{:02}:{:02}:{:02}",
+        seconds / 3600,
+        seconds / 60 % 60,
+        seconds % 60
+    )
 }
 
 fn platform_error(_language: crate::types::AppLanguage) -> Option<String> {

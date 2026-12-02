@@ -18,12 +18,18 @@
 import UIKit
 import AVFoundation
 import CoreMedia
+import DadoBridge
 import MobileVLCKit
 
 final class VideoView: UIView, VLCMediaPlayerDelegate {
     private enum VLCSession { case idle, starting, opening, ready }
 
-    private let vlcSurface = UIView()
+    private let vlcOutput = VLCVideoOutput()
+    private lazy var pictureInPicture = PlaybackPictureInPicture(video: self)
+    private(set) var fullscreenVideo = false
+    private var speed: Float = 1.0
+    private var pictureSeek: (target: Double, completion: () -> Void)?
+    private var pictureSeekTimeout: DispatchWorkItem?
     private var decoder: VLCMediaPlayer?
     private var vlcSession = VLCSession.idle
     private var vlcPosition: Double = 0
@@ -35,20 +41,13 @@ final class VideoView: UIView, VLCMediaPlayerDelegate {
     private var requestedPause = false
     private var volume = 100
     private var generation = 0
-    private var aspect: Int32 = 0
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        vlcSurface.transform = .identity
-        vlcSurface.frame = bounds
-        if aspect != 0, bounds.width > 0, bounds.height > 0, videoSize.width > 0, videoSize.height > 0 {
-            let ratio = (bounds.width / bounds.height) / (videoSize.width / videoSize.height)
-            let x = max(ratio, 1)
-            let y = max(1 / ratio, 1)
-            vlcSurface.transform = aspect == 1
-                ? CGAffineTransform(scaleX: max(x, y), y: max(x, y))
-                : CGAffineTransform(scaleX: x, y: y)
-        }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        vlcOutput.layer.frame = bounds
+        CATransaction.commit()
         VideoHost.shared.keepVideoBehindControls()
     }
 
@@ -105,12 +104,14 @@ final class VideoView: UIView, VLCMediaPlayerDelegate {
         clipsToBounds = true
         playerLayer.player = player
         playerLayer.videoGravity = .resizeAspect
-        vlcSurface.frame = bounds
-        vlcSurface.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        vlcSurface.isHidden = true
-        vlcSurface.isUserInteractionEnabled = false
-        addSubview(vlcSurface)
+        vlcOutput.layer.frame = bounds
+        vlcOutput.layer.isHidden = true
+        layer.addSublayer(vlcOutput.layer)
         player.actionAtItemEnd = .pause
+        NotificationCenter.default.addObserver(self, selector: #selector(lostForeground),
+            name: UIApplication.willResignActiveNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(enteredBackground),
+            name: UIApplication.didEnterBackgroundNotification, object: nil)
         do {
             try AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
             try AVAudioSession.sharedInstance().setActive(true)
@@ -122,9 +123,9 @@ final class VideoView: UIView, VLCMediaPlayerDelegate {
     func configure(options: [String: Any]) { playbackOptions = options }
 
     func setAspect(_ mode: Int32) {
-        aspect = mode
-        playerLayer.videoGravity = mode == 1 ? .resizeAspectFill : mode == 2 ? .resize : .resizeAspect
-        setNeedsLayout()
+        let gravity: AVLayerVideoGravity = mode == 1 ? .resizeAspectFill : mode == 2 ? .resize : .resizeAspect
+        playerLayer.videoGravity = gravity
+        vlcOutput.layer.videoGravity = gravity
     }
 
     func load(url: URL, target: PlaybackTarget, nativeControls: Bool) {
@@ -164,6 +165,7 @@ final class VideoView: UIView, VLCMediaPlayerDelegate {
             assetOptions[AVURLAssetHTTPUserAgentKey] = agent
         }
         let item = AVPlayerItem(asset: AVURLAsset(url: url, options: assetOptions))
+        item.audioTimePitchAlgorithm = .timeDomain
         item.preferredForwardBufferDuration = target.bufferDuration((playbackOptions["buffer"] as? Double) ?? 45)
         let size = min(120, max(20, (playbackOptions["subtitleSize"] as? Double) ?? 55))
         item.textStyleRules = [AVTextStyleRule(textMarkupAttributes: [kCMTextMarkupAttribute_RelativeFontSize as String: size * 100 / 55])].compactMap { $0 }
@@ -180,6 +182,7 @@ final class VideoView: UIView, VLCMediaPlayerDelegate {
         }
 
         player.replaceCurrentItem(with: item)
+        updatePictureInPicture()
         if !requestedPause { player.play() }
         #if targetEnvironment(simulator)
         if ProcessInfo.processInfo.environment["DADO_VIDEO_SMOKE"] == "1" {
@@ -194,6 +197,9 @@ final class VideoView: UIView, VLCMediaPlayerDelegate {
 
     func stop() {
         generation += 1
+        resetTemporarySpeed()
+        endPictureSeek()
+        pictureInPicture.end()
         pendingStart?.cancel()
         pendingStart = nil
         finishStartup()
@@ -205,7 +211,8 @@ final class VideoView: UIView, VLCMediaPlayerDelegate {
         // VLC's worker while it can still be closing a slow network input.
         active?.stop()
         active?.media = nil
-        vlcSurface.isHidden = true
+        vlcOutput.reset(acceptFrames: false)
+        vlcOutput.layer.isHidden = true
         playerLayer.player = player
         clearAppleItem()
         pendingSeek = nil
@@ -215,11 +222,14 @@ final class VideoView: UIView, VLCMediaPlayerDelegate {
     }
 
     func setPaused(_ paused: Bool) {
+        if paused { resetTemporarySpeed() }
         requestedPause = paused
         if let vlc = activeVLC {
             if vlcSession == .ready {
                 if paused { vlc.pause() } else { vlc.play() }
             }
+            updateVLCClock()
+            pictureInPicture.invalidatePlaybackState()
             return
         }
         if paused {
@@ -231,15 +241,22 @@ final class VideoView: UIView, VLCMediaPlayerDelegate {
     }
 
     func setSpeed(_ speed: Float) {
+        guard speed != self.speed, speed == 1.0 || target == .onDemand else { return }
         if let vlc = activeVLC, vlcSession == .ready {
             vlc.rate = speed
-        } else if !requestedPause && player.currentItem != nil {
-            player.rate = speed
+            self.speed = speed
+            updateVLCClock()
+        } else if !requestedPause && player.currentItem?.status == .readyToPlay
+                    && player.timeControlStatus != .paused {
+            player.playImmediately(atRate: speed)
+            self.speed = speed
+        } else if speed == 1.0 {
+            self.speed = speed
         }
     }
 
     func seek(to seconds: Double) {
-        guard seconds.isFinite else { return }
+        guard target == .onDemand, seconds.isFinite else { return }
         let clamped = max(0, seconds)
         if let vlc = activeVLC {
             eof = false
@@ -428,22 +445,23 @@ final class VideoView: UIView, VLCMediaPlayerDelegate {
         triedVLC = true
         player.pause()
         playerLayer.player = nil
-        vlcSurface.isHidden = false
+        vlcOutput.reset(acceptFrames: true)
+        vlcOutput.layer.isHidden = false
         // Disable library logging: URLs contain provider credentials.
         let decoder: VLCMediaPlayer
         if let existing = self.decoder {
             decoder = existing
         } else {
-            decoder = VLCMediaPlayer(options: ["--quiet", "--no-video-title-show"])
+            decoder = VLCMediaPlayer(options: ["--quiet", "--no-video-title-show", "--audio-time-stretch"])
             decoder.delegate = self
-            decoder.drawable = vlcSurface
+            vlcOutput.attach(to: decoder)
             self.decoder = decoder
         }
         vlcSession = .starting
         let media = VLCMedia(url: url)
-        let cache = Int(target.bufferDuration((playbackOptions["buffer"] as? Double) ?? 45) * 1000)
+        let cache = Int(target.vlcBufferDuration((playbackOptions["buffer"] as? Double) ?? 45) * 1000)
         let seconds = target.startupLimit((playbackOptions["timeout"] as? Double) ?? 20)
-        media.addOptions(["network-caching": cache, "file-caching": 1000,
+        media.addOptions(["network-caching": cache, "file-caching": target == .onDemand ? 300 : 1000,
                           "http-reconnect": true, "tcp-timeout": Int(seconds * 1000000)])
         if let agent = playbackOptions["userAgent"] as? String, !agent.isEmpty {
             media.addOption(":http-user-agent=\(agent)")
@@ -452,6 +470,7 @@ final class VideoView: UIView, VLCMediaPlayerDelegate {
         media.addOption(":freetype-rel-fontsize=\(Int(size * 16 / 55))")
         decoder.media = media
         decoder.play()
+        updatePictureInPicture()
     }
 
     // Consume each VLC event at delivery so later events cannot overwrite its state.
@@ -469,9 +488,13 @@ final class VideoView: UIView, VLCMediaPlayerDelegate {
             }
             updateVLCVideo(vlc)
             if requestedPause && vlc.state == .playing { vlc.pause() }
+            updateVLCClock()
+            pictureInPicture.invalidatePlaybackState()
         case .ended where vlcSession == .opening || vlcSession == .ready:
             eof = true
             finishStartup()
+            updateVLCClock()
+            pictureInPicture.invalidatePlaybackState()
         case .error where vlcSession == .opening || vlcSession == .ready:
             finishWithError(-2)
         default:
@@ -483,6 +506,8 @@ final class VideoView: UIView, VLCMediaPlayerDelegate {
         guard vlcSession == .ready, let vlc = activeVLC, notification.object as? VLCMediaPlayer === vlc else { return }
         vlcPosition = max(0, (vlc.time.value?.doubleValue ?? 0) / 1000)
         updateVLCVideo(vlc)
+        updateVLCClock()
+        if let pending = pictureSeek, abs(vlcPosition - pending.target) < 1 { endPictureSeek() }
         #if targetEnvironment(simulator)
         if ProcessInfo.processInfo.environment["DADO_VIDEO_SMOKE"] == "1",
            vlc.hasVideoOut, vlcPosition > 0.5 {
@@ -502,6 +527,65 @@ final class VideoView: UIView, VLCMediaPlayerDelegate {
             pendingSeek = nil
             seek(to: seconds)
         }
+    }
+
+    func setFullscreenVideo(_ visible: Bool) {
+        guard fullscreenVideo != visible else { return }
+        fullscreenVideo = visible
+        updatePictureInPicture()
+    }
+
+    private func updatePictureInPicture() {
+        let enabled = fullscreenVideo && !nativeControls && sourceURL != nil
+        pictureInPicture.update(
+            apple: enabled && player.currentItem != nil ? playerLayer : nil,
+            decoded: enabled && activeVLC != nil ? vlcOutput.layer : nil,
+            live: target != .onDemand)
+    }
+
+    private func updateVLCClock() {
+        vlcOutput.setClock(position: vlcPosition, rate: requestedPause || eof ? 0 : Double(speed))
+    }
+
+    func seekForPictureInPicture(by seconds: Double, completion: @escaping () -> Void) {
+        let duration = self.duration
+        guard seconds.isFinite, duration.isFinite, duration > 0 else { completion(); return }
+        endPictureSeek()
+        let target = max(0, min(position + seconds, max(0, duration - 0.25)))
+        pictureSeek = (target, completion)
+        seek(to: target)
+        let deadline = DispatchWorkItem { [weak self] in self?.endPictureSeek() }
+        pictureSeekTimeout = deadline
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: deadline)
+    }
+
+    private func endPictureSeek() {
+        pictureSeekTimeout?.cancel()
+        pictureSeekTimeout = nil
+        let completion = pictureSeek?.completion
+        pictureSeek = nil
+        if let completion {
+            pictureInPicture.invalidatePlaybackState()
+            completion()
+        }
+    }
+
+    private func resetTemporarySpeed() { setSpeed(1.0) }
+
+    @objc private func lostForeground() {
+        resetTemporarySpeed()
+        dado_app_cancel_player_gesture()
+    }
+
+    @objc private func enteredBackground() {
+        // Give the system's automatic PiP transition a chance to start.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.pauseIfBackgrounded() }
+    }
+
+    func pauseIfBackgrounded() {
+        guard sourceURL != nil, UIApplication.shared.applicationState == .background,
+              !pictureInPicture.activeOrStarting, !VideoHost.shared.nativePictureInPicture else { return }
+        setPaused(true)
     }
 
     private func mediaGroup(_ kind: Int32) -> AVMediaSelectionGroup? {

@@ -737,6 +737,9 @@ impl App {
             if bridge::take_player_closed() {
                 self.stop_play();
             }
+            if bridge::take_player_gesture_cancelled() {
+                self.cancel_player_gesture();
+            }
             let step = bridge::take_live_channel_step();
             if step != 0
                 && self.view == View::Player
@@ -937,6 +940,15 @@ impl App {
         }
 
         // Poll the player and keep playback progress + stream metadata in memory.
+        #[cfg(target_os = "android")]
+        if let Some(paused) = crate::platform::android::pip::take_pause() {
+            if paused {
+                self.cancel_player_gesture();
+            }
+            if let Some(player) = &self.player {
+                player.mpv.set_pause(paused);
+            }
+        }
         if let Some(pl) = &mut self.player {
             #[cfg(any(target_os = "android", target_os = "windows"))]
             if (self.current_play.is_some() || self.preview.is_some()) && pl.mpv.error() {
@@ -1116,15 +1128,6 @@ impl App {
                 match key {
                     RemoteKey::Up => self.step_channel(1),
                     RemoteKey::Down => self.step_channel(-1),
-                    RemoteKey::Left | RemoteKey::Right => {
-                        let delta = if *key == RemoteKey::Left { -1.0 } else { 1.0 };
-                        if let Some(player) = &self.player {
-                            player
-                                .mpv
-                                .seek_relative(delta * crate::release_info::SEEK_STEP_SECONDS);
-                        }
-                        self.ui_activity = ctx.input(|i| i.time);
-                    }
                     _ => {}
                 }
             }
@@ -1363,11 +1366,39 @@ impl App {
                 ctx.request_repaint_after(std::time::Duration::from_millis(400));
             }
         }
+        #[cfg(target_os = "ios")]
+        crate::platform::ios::bridge::fullscreen_video(
+            self.view == View::Player
+                && self
+                    .current_play
+                    .as_ref()
+                    .is_some_and(|item| !self.is_radio(&item.progress_key)),
+        );
 
         // winit's Android `set_ime_allowed()` is a no-op; drive the soft
         // keyboard from egui's own IME request instead (set by TextEdit).
         #[cfg(target_os = "android")]
         {
+            let video = self.player.as_ref().filter(|player| {
+                !self.tv
+                    && self.view == View::Player
+                    && self.player_error.is_none()
+                    && player.stream.width > 0
+                    && player.stream.height > 0
+                    && self
+                        .current_play
+                        .as_ref()
+                        .is_some_and(|item| !self.is_radio(&item.progress_key))
+            });
+            let (available, paused, width, height) = video.map_or((false, true, 0, 0), |player| {
+                (
+                    true,
+                    player.paused,
+                    player.stream.width as i32,
+                    player.stream.height as i32,
+                )
+            });
+            crate::platform::android::pip::update_params(available, paused, width, height);
             // `ctx.output().ime` is a per-frame request, not a stable state. A
             // repaint for any other reason (an inset pass, a scroll, a network
             // event) can produce one frame with `ime == None` while the login
@@ -1391,6 +1422,14 @@ impl App {
     }
 
     fn draw(&mut self, ctx: &Context) {
+        #[cfg(target_os = "android")]
+        if self.view == View::Player && crate::platform::android::pip::active() {
+            ui::player_gestures::cancel(self, ctx);
+            egui::CentralPanel::default()
+                .frame(egui::Frame::none().fill(egui::Color32::BLACK))
+                .show(ctx, |ui| self.paint_android_video(ui, ui.max_rect()));
+            return;
+        }
         if !matches!(self.catalog_detail(), Some((true, _))) {
             self.cancel_episode_frame();
         }
@@ -2210,6 +2249,7 @@ impl App {
     }
 
     fn play_authorized(&mut self, item: PlayItem, untracked: bool) {
+        self.cancel_player_gesture();
         self.cancel_episode_frame();
         self.pending_history_key = None;
         #[cfg(target_os = "windows")]
@@ -2283,7 +2323,13 @@ impl App {
                 } else {
                     pl.mpv.load_at(&item.url, resume as f64);
                 }
-                #[cfg(not(target_os = "ios"))]
+                #[cfg(target_os = "android")]
+                if item.kind == PlayKind::Live {
+                    pl.mpv.load_live(&item.url);
+                } else {
+                    pl.mpv.load_at(&item.url, resume as f64);
+                }
+                #[cfg(not(any(target_os = "android", target_os = "ios")))]
                 pl.mpv.load_at(&item.url, resume as f64);
                 pl.mpv.set_volume(vol);
                 pl.mpv.set_pause(false);
@@ -2504,7 +2550,9 @@ impl App {
             }
             #[cfg(target_os = "ios")]
             pl.mpv.load_live(&item.url, true);
-            #[cfg(not(target_os = "ios"))]
+            #[cfg(target_os = "android")]
+            pl.mpv.load_live(&item.url);
+            #[cfg(not(any(target_os = "android", target_os = "ios")))]
             pl.mpv.load_at(&item.url, 0.0);
             pl.mpv.set_volume(vol);
             pl.mpv.set_pause(false);
@@ -2565,6 +2613,7 @@ impl App {
 
     /// Throw away the mpv instance so new decoder/output settings take effect.
     pub fn reset_player(&mut self) {
+        self.cancel_player_gesture();
         #[cfg(target_os = "windows")]
         self.desktop_overlay.hide();
         #[cfg(target_os = "android")]
@@ -2923,9 +2972,11 @@ impl App {
         }
 
         if in_player
+            && !is_live
             && (left || right)
             && !menus_open
-            && (is_live || (!crate::ui::mobile::active(ctx) && !self.player_menu_navigation))
+            && !crate::ui::mobile::active(ctx)
+            && !self.player_menu_navigation
         {
             let delta = if left { -1 } else { 1 };
             if let Some(pl) = &self.player {
@@ -3291,7 +3342,15 @@ impl App {
         self.back_from_player();
     }
 
+    fn cancel_player_gesture(&self) {
+        #[cfg(any(target_os = "android", target_os = "ios"))]
+        if let Some(ctx) = self.tx.context.get() {
+            ui::player_gestures::cancel(self, ctx);
+        }
+    }
+
     pub fn stop_play(&mut self) {
+        self.cancel_player_gesture();
         #[cfg(target_os = "windows")]
         self.desktop_overlay.hide();
         self.pending_history_key = None;
@@ -5704,7 +5763,7 @@ mod tests {
     }
 
     #[test]
-    fn live_keyboard_seek_preserves_the_channel_and_vertical_arrows_zap() {
+    fn live_keyboard_ignores_horizontal_arrows_and_vertical_arrows_zap() {
         let mut app = App::test_app();
         app.load_demo();
         app.active_profile = None;

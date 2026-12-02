@@ -52,9 +52,10 @@ let package = Package(
             name: "DadoBridge",
             path: "Sources/DadoHost"
         ),
+        .systemLibrary(name: "DadoVLCVideo", path: "Sources/DadoVLCVideo"),
         .executableTarget(
             name: "DadoPlayer",
-            dependencies: ["DadoBridge"],
+            dependencies: ["DadoBridge", "DadoVLCVideo"],
             path: "Sources/DadoPlayer",
             swiftSettings: [.unsafeFlags(["-F\(vendorPath)"])],
             linkerSettings: [

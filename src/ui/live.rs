@@ -596,11 +596,20 @@ fn categories(app: &mut App, ui: &mut Ui, heading: bool) {
                         ui.visuals().text_color(),
                     );
                     if let Some(count) = count {
-                        ui.painter().text(
-                            r.rect.right_center() - vec2(8.0, 0.0),
-                            egui::Align2::RIGHT_CENTER,
+                        let number = ui.painter().layout_no_wrap(
                             count.to_string(),
-                            tokens::reg((18.0 * s).max(12.0)),
+                            tokens::reg(super::desktop::handheld_type(18.0 * s, 13.0)),
+                            theme::muted(ui),
+                        );
+                        // Center the digit ink in the row, independently of
+                        // the larger category label and any wrapped lines.
+                        let ink = number.mesh_bounds;
+                        ui.painter().galley(
+                            pos2(
+                                r.rect.right() - 10.0 - ink.right(),
+                                r.rect.center().y - ink.center().y,
+                            ),
+                            number,
                             theme::muted(ui),
                         );
                     }
@@ -833,14 +842,25 @@ fn channels(app: &mut App, ui: &mut Ui, controls: bool) {
                         0.0
                     };
                     if classic && channel.num > 0 {
-                        components::draw_line(
-                            ui,
-                            r.rect.left_center() + vec2(6.0, 0.0),
-                            &channel.num.to_string(),
+                        let number = ui.painter().layout_no_wrap(
+                            channel.num.to_string(),
                             tokens::reg(epg_size),
                             theme::muted(ui),
-                            number_width - 5.0,
                         );
+                        let ink = number.mesh_bounds;
+                        ui.painter()
+                            .with_clip_rect(Rect::from_min_max(
+                                r.rect.min,
+                                pos2(r.rect.left() + number_width, r.rect.bottom()),
+                            ))
+                            .galley(
+                                pos2(
+                                    r.rect.left() + 6.0 - ink.left(),
+                                    r.rect.center().y - ink.center().y,
+                                ),
+                                number,
+                                theme::muted(ui),
+                            );
                     }
                     app.request_epg(id);
                     if app.epg_pending(id) {
