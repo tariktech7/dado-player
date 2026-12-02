@@ -1151,6 +1151,7 @@ test("favorites remain separate from history; series and settings work with remo
   await page.getByRole("button", { name: "⚙ Einstellungen", exact: true }).click();
   await openSettingsSection(page, "stream");
   await expect(page.getByRole("button", {name: "MPEG-TS (.ts)"})).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator('[data-settings-section="stream"] .settings-choices button').first()).toBeFocused();
   await page.getByRole("button", { name: "⌂ Startseite", exact: true }).focus();
   await page.keyboard.press("ArrowDown");
   await expect(
