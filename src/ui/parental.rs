@@ -188,25 +188,23 @@ fn pin_panel(app: &mut App, ui: &mut Ui, compact: bool) {
     } else {
         "Entsperren"
     };
+    let action_gap = ui.spacing().item_spacing.x;
+    let action_size = [(keypad_width - action_gap) * 0.5, key_size[1]];
     let actions = ui
         .allocate_ui_with_layout(
-            egui::vec2(
-                (238.0 + ui.spacing().item_spacing.x).min(ui.available_width()),
-                0.0,
-            ),
+            egui::vec2(keypad_width, 0.0),
             egui::Layout::left_to_right(egui::Align::Center),
             |ui| {
-                let confirm = ui.add(
+                let confirm = ui.add_sized(
+                    action_size,
                     egui::Button::new(
                         egui::RichText::new(caption)
                             .color(egui::Color32::WHITE)
                             .strong(),
                     )
-                    .min_size(egui::vec2(136.0, 38.0))
                     .fill(crate::theme::accent_fill(ui)),
                 );
-                let cancel =
-                    ui.add(egui::Button::new("Abbrechen").min_size(egui::vec2(102.0, 38.0)));
+                let cancel = ui.add_sized(action_size, egui::Button::new("Abbrechen"));
                 (clicked(ui, &confirm), clicked(ui, &cancel))
             },
         )

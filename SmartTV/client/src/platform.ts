@@ -206,6 +206,7 @@ export function moveFocus(
   }
   const scope = zone?.closest<HTMLElement>("[data-focus-scope]");
   const a = current.getBoundingClientRect();
+  const inSignIn = current.closest(".profile-sign-in");
   const move = (target: HTMLElement | undefined) => {
     if (!target) return false;
     target.focus({ preventScroll: true });
@@ -229,7 +230,11 @@ export function moveFocus(
       const overlap = horizontal
         ? rowOverlap
         : Math.min(a.right, b.right) - Math.max(a.left, b.left);
-      const score = primary + Math.abs(horizontal ? dy : dx) * (overlap > 0 ? 1 : 3);
+      // The server input spans both sign-in columns and belongs to either
+      // vertical path. Its centre alone would move focus over it to Password.
+      const coveredColumn = !horizontal && inSignIn && overlap >= Math.min(a.width, b.width) - 1;
+      const crossAxis = coveredColumn ? 0 : Math.abs(horizontal ? dy : dx);
+      const score = primary + crossAxis * (overlap > 0 ? 1 : 3);
       if (score < bestScore) {
         best = el;
         bestScore = score;

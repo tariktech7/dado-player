@@ -429,14 +429,22 @@ fn dashboard(app: &mut App, ui: &mut Ui, gap: f32, scale: f32) {
                 Stroke::new(width, if focused { Color32::WHITE } else { accent }),
             );
         }
-        let label_size = label_size.min(rect.height() * 0.24);
-        let icon_size = (rect.height() * 0.54)
+        let label_size = label_size.min(rect.height() * 0.19);
+        let font = tokens::bold(label_size);
+        let title_height = painter
+            .layout_no_wrap(label.to_owned(), font.clone(), Color32::WHITE)
+            .size()
+            .y;
+        let gap = rect.height() * 0.055;
+        let halo_limit = ((rect.height() * 0.84 - gap - title_height) * 0.5).max(0.5);
+        let icon_size = (halo_limit / 0.79)
             .min(appearance.classic_dashboard_icon_size * scale)
             .min(rect.width() * 0.60);
-        let center = pos2(rect.center().x, rect.top() + rect.height() * 0.37);
+        let halo = icon_size * 0.79;
+        let group_top = rect.center().y - (halo * 2.0 + gap + title_height) * 0.5;
+        let center = pos2(rect.center().x, group_top + halo);
         let plate = Rect::from_center_size(center, vec2(icon_size, icon_size));
         let plate_rounding = icon_size * 0.28;
-        let halo = (icon_size * 0.79).min(rect.height() * 0.34);
         painter.circle_filled(center, halo, Color32::from_white_alpha(10));
         painter.circle_stroke(
             center,
@@ -451,19 +459,19 @@ fn dashboard(app: &mut App, ui: &mut Ui, gap: f32, scale: f32) {
         );
         components::icon(ui, plate.shrink(icon_size * 0.11), icon, icon_ink);
         let content = painter.with_clip_rect(rect.shrink(4.0));
-        let title_pos = pos2(center.x, rect.top() + rect.height() * 0.74);
+        let title_pos = pos2(center.x, center.y + halo + gap + title_height * 0.5);
         content.text(
             title_pos + vec2(0.0, 2.0 * scale),
             Align2::CENTER_CENTER,
             label,
-            tokens::bold(label_size),
+            font.clone(),
             Color32::from_black_alpha(135),
         );
         content.text(
             title_pos,
             Align2::CENTER_CENTER,
             label,
-            tokens::bold(label_size),
+            font,
             Color32::WHITE,
         );
         response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, label));

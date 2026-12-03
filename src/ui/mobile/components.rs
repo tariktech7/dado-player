@@ -1138,8 +1138,13 @@ pub fn field(
     // so every tap went to the TextEdit and the eye looked broken. It was also
     // drawn in `from_white_alpha(120)`, which is invisible on a light theme —
     // the reason users reported the icon as missing altogether.
-    let eye_w = if kb == Kb::Password { TOUCH } else { 0.0 };
-    let text_w = (ui.available_width() - eye_w).max(48.0);
+    let eye_gap = 6.0;
+    let eye_column = if kb == Kb::Password {
+        TOUCH + eye_gap
+    } else {
+        0.0
+    };
+    let text_w = (ui.available_width() - eye_column).max(48.0);
     let id = ui.id().with(("mobile-text-field", label, hint));
     let password = kb == Kb::Password && !*show_password;
     let rect = Rect::from_min_size(ui.next_widget_position(), vec2(text_w, TOUCH));
@@ -1188,17 +1193,13 @@ pub fn field(
         crate::platform::set_input_type(kb.android_input_type());
     }
     if kb == Kb::Password {
-        // Sits in the reserved column, vertically centred on the text row.
-        let eye_rect = Rect::from_min_size(rect.right_top(), vec2(eye_w, TOUCH));
+        let eye_rect =
+            Rect::from_min_size(rect.right_top() + vec2(eye_gap, 0.0), Vec2::splat(TOUCH));
         let eye_resp = ui.interact(eye_rect, resp.id.with("password_toggle"), Sense::click());
-        let pill = Rect::from_center_size(eye_rect.center(), vec2(TOUCH - 8.0, TOUCH - 8.0));
         ui.painter()
-            .rect_filled(pill, Rounding::same(10.0), accent_soft(ui));
-        ui.painter().rect_stroke(
-            pill,
-            Rounding::same(10.0),
-            Stroke::new(1.0_f32, hairline(ui)),
-        );
+            .rect_filled(eye_rect, RADIUS_SM, accent_soft(ui));
+        ui.painter()
+            .rect_stroke(eye_rect, RADIUS_SM, Stroke::new(1.0_f32, hairline(ui)));
         // State icon: an open eye means "tap to reveal", a crossed eye means
         // "tap to hide". `text(ui)`/`accent_text(ui)` follow the theme instead
         // of assuming a dark background.

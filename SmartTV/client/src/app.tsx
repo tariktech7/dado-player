@@ -205,13 +205,15 @@ function Field({
   label,
   children,
   checkbox = false,
+  wide = false,
 }: {
   label: string;
   children: ComponentChildren;
   checkbox?: boolean;
+  wide?: boolean;
 }) {
   return (
-    <label class="field">
+    <label class={wide ? "field field-wide" : "field"}>
       <span>{label}</span>
       {checkbox ? <span class="setting-checkbox">{children}</span> : children}
     </label>
@@ -1826,19 +1828,13 @@ function App() {
   );
   const profileForm = (saveOnly = false) => (
     <form
-      class={saveOnly ? "profile-form profile-edit-form" : "profile-form"}
+      class={saveOnly ? "profile-form profile-edit-form" : "profile-form profile-sign-in"}
       onSubmit={(e) => {
         e.preventDefault();
         if (saveOnly) addProfile();
         else void login(form);
       }}
     >
-      {!saveOnly && <><h1>
-        {saved.profiles.length
-          ? "Profil verbinden"
-          : "Willkommen bei Dado Player"}
-      </h1>
-      <p>Deine Sender. Dein Programm. Direkt auf deinem {googleTv() ? "Google TV" : "Samsung-TV"}.</p></>}
       {saveOnly && <div class="profile-methods profile-button-pair" role="group" aria-label={t("Anmeldemethode", "Sign-in method")}>
         {(["Xtream", "M3u"] as const).map(kind => (
           <button key={kind} type="button" aria-pressed={form.kind === kind}
@@ -1864,7 +1860,7 @@ function App() {
       </Field>}
       {form.kind === "Xtream" ? (
         <>
-          <Field label="Server-Adresse">
+          <Field label="Server-Adresse" wide={!saveOnly}>
             <TVInput
               value={form.host}
               required
@@ -1918,7 +1914,8 @@ function App() {
         </>
       )}
       {saveOnly && message && <p role="alert">{message}</p>}
-      <div class={saveOnly ? "profile-form-actions profile-button-pair" : "profile-login-actions"}>
+      <div class={saveOnly ? "profile-form-actions profile-button-pair" : "profile-login-actions profile-button-pair"}
+        data-three-actions={!saveOnly && saved.profiles.length > 0 ? "" : undefined}>
         <button class="primary" type="submit" disabled={busy}>
           {saveOnly ? t("Profil speichern", "Save profile") : busy ? "Verbinden …" : "Verbinden & speichern"}
         </button>
@@ -1931,30 +1928,12 @@ function App() {
             }
           }}>{saveOnly ? t("Abbrechen", "Cancel") : "Zurück zu Profilen"}</button>
         )}
-      </div>
-      {!saveOnly && <><button
-        type="button"
-        onClick={() => {
+        {!saveOnly && <button type="button" onClick={() => {
           setEditing(false);
           setView("settings");
-          setSession({
-            id: "setup",
-            name: "Einrichtung",
-            kind: "M3u",
-            host: "",
-            username: "",
-            password: "",
-            m3uUrl: "",
-            epgUrl: "",
-          });
-        }}
-      >
-        Einstellungen & Wiedergabetest
-      </button>
-      <p class="muted">
-        Zugangsdaten werden ausschließlich lokal im App-Speicher abgelegt. Keine
-        Dado-Cloud.
-      </p></>}
+          setSession({...emptyProfile(), id: "setup", name: "Einrichtung", kind: "M3u"});
+        }}>Einstellungen & Wiedergabetest</button>}
+      </div>
     </form>
   );
   if (!license.allowed) return (
@@ -1981,18 +1960,21 @@ function App() {
     <>
       {!session && !busy ? (
         <div class="welcome">
-          <div class="welcome-brand">
-            <><img class="brand-normal" src="d7.svg" /><img class="brand-dark" src="d7-dark.svg" /></>
-            <strong>Dado Player</strong>
-            <span>{googleTv() ? "GOOGLE TV" : "SAMSUNG TV"}</span>
-          </div>
           <div class="welcome-panel glass">
+            <header class="welcome-header">
+              <img class="brand-normal" src="d7.svg" alt="" />
+              <img class="brand-dark" src="d7-dark.svg" alt="" />
+              <div>
+                <h1>{editing || !saved.profiles.length
+                  ? saved.profiles.length ? "Profil verbinden" : "Willkommen bei Dado Player"
+                  : "Deine Profile"}</h1>
+                <p>{googleTv() ? "Google TV" : "Samsung TV"}</p>
+              </div>
+            </header>
             {editing || !saved.profiles.length ? (
               profileForm()
             ) : (
               <>
-                <span class="eyebrow">DEINE PROFILE</span>
-                <h1>Schön, dass du da bist.</h1>
                 <div class="profile-list">
                   {saved.profiles.map((profile) => (
                     <div>
@@ -2057,7 +2039,11 @@ function App() {
                 </button>
               </>
             )}
-            <ConnectPanel compact importProfiles={importCloudProfiles} />
+            <footer class="welcome-footer">
+              {(editing || !saved.profiles.length) &&
+                <p>Zugangsdaten werden auf diesem Gerät gespeichert.</p>}
+              <ConnectPanel compact importProfiles={importCloudProfiles} />
+            </footer>
           </div>
         </div>
       ) : busy ? (
@@ -2451,18 +2437,23 @@ function App() {
                       : t("Hier sind noch keine Favoriten gespeichert.", "No favorites here yet.")}</p>}
                   </>
                 ) : view === "search" ? (
-                  <>
-                    <h1>Was möchtest du sehen?</h1>
-                    {searchResults.length ? (
+                  searchResults.length ? (
+                    <>
+                      <h1>{t("Suchergebnisse", "Search results")}</h1>
                       <div class="media-grid">
                         {searchResults.map((item) => card(item))}
                       </div>
-                    ) : (
-                      <p class="empty-view">{personalQuery.length >= 2
-                        ? t("Keine passenden Titel.", "No matching titles.")
+                    </>
+                  ) : (
+                    <div class="empty-view search-empty">
+                      <h1>{personalQuery.length >= 2
+                        ? t("Keine passenden Titel", "No matching titles")
+                        : t("Wonach suchst du?", "What are you looking for?")}</h1>
+                      <p>{personalQuery.length >= 2
+                        ? t("Versuche einen anderen Suchbegriff.", "Try a different search term.")
                         : t("Mindestens zwei Zeichen eingeben.", "Enter at least two characters.")}</p>
-                    )}
-                  </>
+                    </div>
+                  )
                 ) : (
                   <CatalogBrowser
                     profileId={pid}

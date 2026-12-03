@@ -19,7 +19,7 @@ const profile = {
 async function parentalPin(page:Page,pin:string,setup=false) {
   const modal=page.locator('[data-parental]');
   for(const n of pin)await modal.getByRole('button',{name:n,exact:true}).click();
-  await modal.getByRole('button',{name:setup?'PIN speichern / bestätigen':'Entsperren',exact:true}).click();
+  await modal.getByRole('button',{name:setup?/^(Weiter|PIN speichern)$/:/^Entsperren$/}).click();
 }
 
 async function signedUpdate(page: Page, script: string, offset = 1) {
@@ -152,7 +152,7 @@ for (const layout of ['classic', 'modern']) {
   });
 }
 
-test('saved titles ask at one minute and show the full playback timestamp', async ({ page }) => {
+test('saved titles ask at one minute and show the full playback timestamp', async ({ page }, testInfo) => {
   await fixture(page, true, true);
   await page.goto('/');
   await expect(page.locator('.home-hero')).toBeVisible();
@@ -178,6 +178,7 @@ test('saved titles ask at one minute and show the full playback timestamp', asyn
   await page.locator('.navigation [data-focus-key="series"]').click();
   await page.getByRole('button', { name: 'Demo Serie', exact: true }).click();
   await expect(dialog).toContainText('01:02:03');
+  await page.screenshot({path: testInfo.outputPath('wiedergabe-fortsetzen.png'), animations: 'disabled'});
   await dialog.getByRole('button', { name: 'Von vorne anfangen' }).click();
   await expect(page.locator('.vod-player')).toBeVisible();
   expect(await page.evaluate(() => (window as any).__avLog.filter((entry: unknown[]) => entry[0] === 'seek'))).toHaveLength(0);
@@ -302,17 +303,21 @@ test('Classic tiles keep their spacing, scale and visible focus on HD and 4K dis
     const sizes = await tiles.evaluateAll(nodes => nodes.map(node => {
       const card = node.getBoundingClientRect();
       const icon = node.querySelector('.classic-media-icon')!.getBoundingClientRect();
+      const plate = node.querySelector('.classic-icon-plate')!.getBoundingClientRect();
       const text = node.querySelector('.classic-tile-title')!.getBoundingClientRect();
       return {left: card.left, right: card.right, height: card.height, top: card.top,
-        icon: icon.height, title: text.height, shadow: getComputedStyle(node).boxShadow};
+        icon: icon.height, title: text.height, titleBaseline: text.bottom,
+        haloGap: text.top - plate.bottom - plate.height * .29, shadow: getComputedStyle(node).boxShadow};
     }));
     const unit = width / 1920;
     expect(Math.max(...sizes.map(card => card.top)) - Math.min(...sizes.map(card => card.top))).toBeLessThan(8 * unit);
     expect(sizes[1].left - sizes[0].right).toBeGreaterThan(18 * unit);
     expect(sizes[2].left - sizes[1].right).toBeGreaterThan(18 * unit);
+    expect(Math.max(...sizes.map(card => card.titleBaseline)) - Math.min(...sizes.map(card => card.titleBaseline))).toBeLessThan(2 * unit);
     for (const card of sizes) {
       expect(card.icon).toBeGreaterThanOrEqual(100 * unit);
       expect(card.title).toBeGreaterThanOrEqual(47 * unit);
+      expect(card.haloGap).toBeGreaterThan(18 * unit);
       expect(card.shadow).not.toBe('none');
     }
     if (width === 1920) await page.screenshot({path: 'test-results/classic-depth-1920.png'});
@@ -546,6 +551,16 @@ test('parental controls persist, block live previews and require PIN for every n
   const box = (await modal.boundingBox())!;
   expect(box.x + box.width / 2).toBeCloseTo(960, 0);
   expect(box.y + box.height / 2).toBeCloseTo(540, 0);
+  const [confirm, cancel] = await modal.locator('.parental-actions button').evaluateAll(nodes =>
+    nodes.map(node => {
+      const {top, left, width, height} = node.getBoundingClientRect();
+      return {top, left, width, height};
+    }),
+  );
+  expect(confirm.top).toBeCloseTo(cancel.top, 0);
+  expect(confirm.width).toBeCloseTo(cancel.width, 0);
+  expect(confirm.height).toBeCloseTo(cancel.height, 0);
+  expect(cancel.left).toBeGreaterThan(confirm.left + confirm.width);
   await expect(page.locator('.parental-scrim')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0.54)');
   await page.screenshot({path:'test-results/parental-centered.png'});
   await parentalPin(page,'0123',true);await parentalPin(page,'0123',true);
@@ -899,9 +914,42 @@ test('activation cannot start a trial; explicit start shows remaining days and p
 
 test("login is inline, saved profile resumes without a profile prompt", async ({
   page,
-}) => {
+}, testInfo) => {
   await fixture(page, false);
   await page.goto("/");
+  const form = page.locator('.welcome .profile-form');
+  await expect(form.locator('.field')).toHaveCount(5);
+  const fieldOffsets = await form.locator('.field').evaluateAll(fields => fields.map(field => {
+    const label = field.firstElementChild!.getBoundingClientRect();
+    const control = field.lastElementChild!.getBoundingClientRect();
+    const bounds = field.getBoundingClientRect();
+    return Math.max(Math.abs(label.left - control.left), Math.abs(bounds.right - control.right));
+  }));
+  expect(Math.max(...fieldOffsets)).toBeLessThan(2);
+  const rows = await form.evaluate(element => {
+    const fields = [...element.querySelectorAll('.field')].map(field => field.lastElementChild!.getBoundingClientRect());
+    const actions = [...element.querySelectorAll('.profile-login-actions button')].map(button => button.getBoundingClientRect());
+    return {
+      firstRowY: Math.abs(fields[0].top - fields[1].top),
+      lastRowY: Math.abs(fields[3].top - fields[4].top),
+      actionY: Math.abs(actions[0].top - actions[1].top),
+      actionWidth: Math.abs(actions[0].width - actions[1].width),
+      railLeft: Math.abs(fields[0].left - actions[0].left),
+      railRight: Math.abs(fields[1].right - actions[1].right),
+    };
+  });
+  expect(Math.max(...Object.values(rows))).toBeLessThan(2);
+  await page.screenshot({path: testInfo.outputPath('login-xtream.png'), animations: 'disabled'});
+  const method = form.getByRole('combobox', {name: 'Anmeldemethode'});
+  await method.click();
+  await page.getByRole('option', {name: 'M3U-Wiedergabeliste'}).click();
+  const m3u = form.getByLabel('M3U-Adresse', {exact: true});
+  const epg = form.getByLabel('XMLTV-EPG-Adresse (optional)', {exact: true});
+  await expect(m3u).toBeVisible();
+  expect(Math.abs((await m3u.boundingBox())!.y - (await epg.boundingBox())!.y)).toBeLessThan(2);
+  await page.screenshot({path: testInfo.outputPath('login-m3u.png'), animations: 'disabled'});
+  await method.click();
+  await page.getByRole('option', {name: 'Xtream Codes'}).click();
   await page.getByLabel("Profilname", { exact: true }).click();
   await page.getByLabel("Profilname", { exact: true }).fill("TV Demo");
   await page.getByLabel("Server-Adresse").click();
@@ -983,7 +1031,7 @@ test("Full HD and 4K keep aligned headings, ten rows, side-by-side EPG and conta
 });
 test("Samsung player preserves stream across preview/fullscreen, exposes tracks and handles Back in order", async ({
   page,
-}) => {
+}, testInfo) => {
   await fixture(page, true, true);
   await page.goto("/");
   await page.getByRole("button", { name: "▣ Live TV", exact: true }).click();
@@ -1002,6 +1050,7 @@ test("Samsung player preserves stream across preview/fullscreen, exposes tracks 
   await expect(page.getByRole("button", { name: "Ton & Untertitel" })).toHaveCount(0);
   await page.evaluate(() => document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", {key: "Info", bubbles: true})));
   await expect(page.getByRole("dialog", { name: "Ton & Untertitel" })).toBeVisible();
+  await page.screenshot({path: testInfo.outputPath('live-ton-und-untertitel.png'), animations: 'disabled'});
   await page.getByRole("button", { name: "deu · AAC" }).click();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -1021,6 +1070,7 @@ test("Samsung player preserves stream across preview/fullscreen, exposes tracks 
   expect(await page.evaluate(() => (window as any).__avLog.filter((a: any) => a[0] === "close"))).toEqual([]);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog", { name: "Dado Player beenden?" })).toBeVisible();
+  await page.screenshot({path: testInfo.outputPath('beenden.png'), animations: 'disabled'});
 });
 test("Live TV, movies and series use the same category column", async ({ page }) => {
   await fixture(page, true, true);
@@ -1183,7 +1233,7 @@ test("virtualized remote navigation scrolls beyond the first window of channels"
 
 test("TV choices only open with OK and never trap plain up/down navigation", async ({
   page,
-}) => {
+}, testInfo) => {
   await fixture(page, false);
   await page.goto("/");
   const method = page.getByRole("combobox", {
@@ -1200,6 +1250,7 @@ test("TV choices only open with OK and never trap plain up/down navigation", asy
   await expect(
     page.getByRole("listbox", { name: "Anmeldemethode" }),
   ).toBeVisible();
+  await page.screenshot({path: testInfo.outputPath('anmeldemethode.png'), animations: 'disabled'});
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await expect(method).toContainText("M3U-Wiedergabeliste");
@@ -2155,7 +2206,6 @@ test("short personal pages center their messages in the space below their naviga
   for (const [label, expected] of [
     [/Favoriten$/, "Hier sind noch keine Favoriten gespeichert."],
     [/Fortsetzen$/, "Noch nichts angesehen."],
-    [/Suche$/, "Mindestens zwei Zeichen eingeben."],
   ] as const) {
     await page.locator(".navigation").getByRole("button", {name: label}).click();
     const empty = page.locator(".personal-main > .empty-view");
@@ -2211,6 +2261,7 @@ for (const classic of [false, true]) test(`all settings submenus stay centered i
   else await page.getByRole('button', {name:'⚙ Einstellungen',exact:true}).click();
   const overview = page.locator('.settings-overview');
   await expect(overview.getByRole('heading', {name:'Einstellungen'})).toBeVisible();
+  await page.screenshot({path: testInfo.outputPath('settings-overview.png'), animations: 'disabled'});
   const coverage = await overview.evaluate(element => {
     const box = element.getBoundingClientRect(), parent = element.parentElement!.getBoundingClientRect();
     return {
@@ -2310,19 +2361,20 @@ for (const classic of [false, true]) test(`all settings submenus stay centered i
       });
       expect(gaps).toHaveLength(key === 'general' ? 4 : 1);
       expect(Math.min(...gaps)).toBeGreaterThan(30);
-      await page.screenshot({path: testInfo.outputPath('settings-' + key + '.png')});
     }
+    await page.screenshot({path: testInfo.outputPath('settings-' + key + '.png'), animations: 'disabled'});
     await page.keyboard.press('Escape');
     await expect(tile).toBeFocused();
   }
 });
 
-for (const classic of [false, true]) test(`menu positions and header controls in ${classic ? "Classic" : "Modern"}`, async ({page}) => {
+for (const classic of [false, true]) test(`menu positions and header controls in ${classic ? "Classic" : "Modern"}`, async ({page}, testInfo) => {
   await fixture(page, true, true, 'permanent', classic);
   await page.setViewportSize({width: 960, height: 540});
   await page.goto('/');
   const shell = page.locator('.shell');
   await expect(shell).toHaveAttribute('data-focus-scope', 'home');
+  await page.screenshot({path: testInfo.outputPath('menu-home.png'), animations: 'disabled'});
   const header = page.locator('.classic-header');
   const searchButton = header.getByRole('button', {name:'Suche',exact:true});
   await expect(searchButton).toHaveAttribute('tabindex', '-1');
@@ -2339,6 +2391,7 @@ for (const classic of [false, true]) test(`menu positions and header controls in
     await expect(page.locator(body)).toBeVisible();
     await expect(shell.locator(entry).first()).toBeFocused();
     await expect(header.getByRole('searchbox')).toHaveCount(1);
+    await page.screenshot({path: testInfo.outputPath(`menu-${view}.png`), animations: 'disabled'});
     const back = header.getByRole('button', {name:'‹ Zurück'});
     if (!classic) {
       await expect(back).toHaveCount(0);
@@ -2359,8 +2412,28 @@ for (const classic of [false, true]) test(`menu positions and header controls in
   }
   await searchButton.click();
   await expect(shell).toHaveAttribute('data-focus-scope', 'search');
-  await expect(header.getByRole('searchbox')).toBeFocused();
-  await expect(page.locator('.personal-main h1')).toBeVisible();
+  const search = header.getByRole('searchbox');
+  await expect(search).toBeFocused();
+  const empty = page.locator('.personal-main > .search-empty');
+  await expect(empty.getByRole('heading', {name: 'Wonach suchst du?'})).toBeVisible();
+  await expect(empty.locator('p')).toHaveText('Mindestens zwei Zeichen eingeben.');
+  expect(await empty.evaluate(element => {
+    const box = element.getBoundingClientRect();
+    const parent = element.parentElement!;
+    const stage = parent.getBoundingClientRect();
+    const style = getComputedStyle(parent);
+    const viewportCenter = stage.top + (stage.height
+      + (parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)) * (stage.height / parent.offsetHeight)) / 2;
+    return Math.abs(box.top + box.height / 2 - viewportCenter);
+  })).toBeLessThan(2);
+  await page.screenshot({path: testInfo.outputPath('menu-search.png'), animations: 'disabled'});
+  await page.keyboard.press('Enter');
+  await search.fill('xxyyzz');
+  await expect(empty.getByRole('heading', {name: 'Keine passenden Titel'})).toBeVisible();
+  await page.screenshot({path: testInfo.outputPath('search-no-results.png'), animations: 'disabled'});
+  await search.fill('Demo Film');
+  await expect(page.locator('.personal-main .media-grid')).toContainText('Demo Film');
+  await page.screenshot({path: testInfo.outputPath('search-results.png'), animations: 'disabled'});
 });
 
 test("app updates shows only the two public update actions", async ({page}, testInfo) => {

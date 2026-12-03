@@ -422,16 +422,30 @@ pub fn show(
     #[cfg(any(target_os = "ios", target_os = "android"))]
     {
         if !state.saved.address.is_empty() {
-            ui.horizontal_wrapped(|ui| {
-                ui.label(format!("Geräteadresse (MAC): {}", state.saved.address));
-                if clicked(ui, "Kopieren", true, tv) {
-                    state.message = match crate::platform::copy_device_address(&state.saved.address)
-                    {
-                        true => "Geräteadresse kopiert.".into(),
-                        false => "Geräteadresse konnte nicht kopiert werden.".into(),
-                    };
-                }
-            });
+            let address = |ui: &mut egui::Ui| {
+                ui.spacing_mut().item_spacing.y = 2.0;
+                ui.small("Geräteadresse (MAC)");
+                ui.label(&state.saved.address);
+            };
+            let copy = if ui.available_width() >= 230.0 {
+                ui.horizontal(|ui| {
+                    ui.vertical(address);
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        clicked(ui, "Kopieren", true, tv)
+                    })
+                    .inner
+                })
+                .inner
+            } else {
+                ui.vertical(address);
+                clicked(ui, "Kopieren", true, tv)
+            };
+            if copy {
+                state.message = match crate::platform::copy_device_address(&state.saved.address) {
+                    true => "Geräteadresse kopiert.".into(),
+                    false => "Geräteadresse konnte nicht kopiert werden.".into(),
+                };
+            }
         } else if !state.busy {
             ui.small("Für die erste Geräteadresse online „Profile aktualisieren“ wählen.");
         }

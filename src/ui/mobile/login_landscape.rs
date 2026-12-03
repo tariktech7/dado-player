@@ -258,6 +258,7 @@ fn device(app: &mut App, ui: &mut Ui) {
         ui.data_mut(|d| d.insert_temp(id, selected));
     }
 
+    let popup_width = ui.available_width().min(224.0);
     let try_button = ui.add_enabled(!app.busy, Button::new(t("Ausprobieren", "Try the app")));
     let popup = ui.make_persistent_id("try-player-options");
     if try_button.clicked() {
@@ -277,18 +278,25 @@ fn device(app: &mut App, ui: &mut Ui) {
         (egui::AboveOrBelow::Below, below)
     };
     egui::popup::popup_above_or_below_widget(ui, popup, &try_button, placement, |ui| {
-        ui.set_min_width(162.0);
+        ui.set_width(popup_width);
+        let button_size = [popup_width, ui.spacing().interact_size.y];
         egui::ScrollArea::vertical()
             .max_height((room - 16.0).max(1.0))
             .show(ui, |ui| {
                 if ui
-                    .button(t("Testvideo abspielen", "Play test video"))
+                    .add_sized(
+                        button_size,
+                        Button::new(t("Testvideo abspielen", "Play test video")),
+                    )
                     .clicked()
                 {
                     app.play_test_stream();
                     ui.memory_mut(|memory| memory.close_popup());
                 }
-                if ui.button(t("Demo ansehen", "Browse demo")).clicked() {
+                if ui
+                    .add_sized(button_size, Button::new(t("Demo ansehen", "Browse demo")))
+                    .clicked()
+                {
                     app.load_demo();
                     ui.memory_mut(|memory| memory.close_popup());
                 }

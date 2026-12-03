@@ -5,11 +5,9 @@ use crate::ui;
 use egui::{Align, Color32, Layout, RichText, Rounding, Sense, Ui, Vec2};
 
 pub fn show(app: &mut App, ui: &mut Ui) {
+    let language = app.settings.language;
+    let t = |de, en| language.text(de, en);
     ui.add_space(4.0);
-    ui.vertical_centered(|ui| {
-        ui.heading(app.settings.language.text("Suche", "Search"));
-    });
-    ui.add_space(14.0);
     let remote = app.shared_remote_navigation();
     if !super::desktop::active(ui.ctx()) {
         ui.horizontal(|ui| {
@@ -27,12 +25,15 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     ui.add_space(6.0);
 
     let q = app.search_q.trim().to_lowercase();
-    if q.is_empty() {
+    if q.chars().count() < 2 {
         ui::mobile::components::empty_state(
             ui,
             ui::mobile::components::Icon::Search,
-            "Wonach suchst du?",
-            "Suchbegriff eingeben, um deine Bibliothek zu durchsuchen.",
+            t("Wonach suchst du?", "What are you looking for?"),
+            t(
+                "Mindestens zwei Zeichen eingeben.",
+                "Enter at least two characters.",
+            ),
             None,
         );
         return;
@@ -74,12 +75,20 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                 ui::mobile::components::empty_state(
                     ui,
                     ui::mobile::components::Icon::Search,
-                    "Nichts gefunden",
-                    "Versuche einen anderen Suchbegriff.",
+                    t("Keine passenden Titel", "No matching titles"),
+                    t(
+                        "Versuche einen anderen Suchbegriff.",
+                        "Try a different search term.",
+                    ),
                     None,
                 );
                 return;
             }
+
+            ui.vertical_centered(|ui| {
+                ui.heading(t("Suchergebnisse", "Search results"));
+            });
+            ui.add_space(14.0);
 
             if !chans.is_empty() {
                 section(ui, &format!("Kanäle ({})", chans.len()));

@@ -208,6 +208,35 @@ pub(crate) fn dropdown_keys(ctx: &egui::Context, keys: &mut Vec<crate::platform:
     }
 }
 
+fn setting_row(
+    ui: &mut Ui,
+    label: &str,
+    draw_control: impl FnOnce(&mut Ui, f32, f32) -> egui::Response,
+) -> (egui::Response, egui::Response) {
+    let width = ui.available_width();
+    let height = ui.spacing().interact_size.y;
+    ui.horizontal(|ui| {
+        let gap = ui.spacing().item_spacing.x;
+        let column = ((width - gap) * 0.5).min(360.0);
+        ui.add_space((width - gap) * 0.5 - column);
+        let label_response = ui
+            .allocate_ui_with_layout(
+                egui::vec2(column, height),
+                egui::Layout::right_to_left(egui::Align::Center),
+                |ui| {
+                    ui.add(
+                        egui::Label::new(label)
+                            .wrap(true)
+                            .sense(egui::Sense::click()),
+                    )
+                },
+            )
+            .inner;
+        (label_response, draw_control(ui, column, height))
+    })
+    .inner
+}
+
 fn select<T: Copy + PartialEq>(
     ui: &mut Ui,
     label: &str,
@@ -218,21 +247,26 @@ fn select<T: Copy + PartialEq>(
         .iter()
         .position(|(option, _)| option == value)
         .unwrap_or(0);
-    let response = ui
-        .scope(|ui| {
-            ui.spacing_mut().item_spacing.y = (ui.spacing().item_spacing.y * 0.4).max(6.0);
-            ui.label(label);
-            ui.add_sized(
-                [
-                    ui.available_width().min(450.0),
-                    ui.spacing().interact_size.y,
-                ],
-                egui::Button::new(format!("{}  ▾", options[current].1)),
-            )
-        })
-        .inner;
+    let width = ui.available_width();
+    let height = ui.spacing().interact_size.y;
+    let button = egui::Button::new(format!("{}  ▾", options[current].1));
+    let (label_clicked, response) = if width >= 360.0 {
+        let (label_response, control) = setting_row(ui, label, |ui, width, height| {
+            ui.add_sized([width, height], button)
+        });
+        (label_response.clicked(), control)
+    } else {
+        let control = ui
+            .scope(|ui| {
+                ui.spacing_mut().item_spacing.y = (ui.spacing().item_spacing.y * 0.4).max(6.0);
+                ui.label(label);
+                ui.add_sized([width, height], button)
+            })
+            .inner;
+        (false, control)
+    };
     let id = response.id.with("settings-dropdown");
-    if activate(ui, &response) {
+    if activate(ui, &response) || label_clicked {
         if ui.memory(|memory| memory.is_popup_open(id)) {
             close_dropdown(ui.ctx());
         } else {
@@ -292,8 +326,17 @@ fn select<T: Copy + PartialEq>(
 
 fn switch(ui: &mut Ui, label: &str, value: &mut bool) -> bool {
     let before = *value;
-    let response = ui.checkbox(value, label);
-    if activate(ui, &response) && *value == before {
+    let (label_clicked, response) = if ui.available_width() >= 360.0 {
+        let (label_response, control) = setting_row(ui, label, |ui, _, height| {
+            ui.add_sized([height, height], egui::Checkbox::without_text(value))
+        });
+        control
+            .widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, *value, label));
+        (label_response.clicked(), control)
+    } else {
+        (false, ui.checkbox(value, label))
+    };
+    if (activate(ui, &response) || label_clicked) && *value == before {
         *value = !before;
     }
     *value != before
@@ -562,6 +605,7 @@ fn quick_choice<T: Copy + PartialEq>(
     current: T,
     options: &[(T, &str)],
     save_label: &str,
+    compact: bool,
 ) -> Option<T> {
     let saved_index = options
         .iter()
@@ -571,10 +615,32 @@ fn quick_choice<T: Copy + PartialEq>(
         .data(|data| data.get_temp::<usize>(key))
         .unwrap_or(saved_index);
     let rounding = ui.visuals().widgets.inactive.rounding;
-    ui.add_space(8.0);
-    for (slot, (value, label)) in options.iter().enumerate() {
+    let height = ui.spacing().interact_size.y.max(40.0);
+    let width = ui.available_width();
+    let gap = ui.spacing().item_spacing.x;
+    let columns = if compact {
+        let font = egui::TextStyle::Button.resolve(ui.style());
+        let min_width = options
+            .iter()
+            .map(|&(_, label)| {
+                ui.painter()
+                    .layout_no_wrap(format!("✓  {label}"), font.clone(), egui::Color32::WHITE)
+                    .size()
+                    .x
+            })
+            .fold(0.0, f32::max)
+            + 2.0 * ui.spacing().button_padding.x
+            + 8.0;
+        let column_limit = if options.len() <= 3 { 3 } else { 2 };
+        (((width + gap) / (min_width + gap)).floor() as usize)
+            .clamp(1, options.len().min(column_limit).max(1))
+    } else {
+        1
+    };
+    let column_width = (width - (columns - 1) as f32 * gap) / columns as f32;
+    let mut option = |ui: &mut Ui, slot, value: &T, label| {
         let response = ui.add_sized(
-            [ui.available_width(), ui.spacing().interact_size.y.max(40.0)],
+            [column_width, height],
             egui::Button::new(choice_label(label, *value == current))
                 .selected(slot == index)
                 .rounding(rounding),
@@ -585,7 +651,18 @@ fn quick_choice<T: Copy + PartialEq>(
             ui.ctx().data_mut(|data| data.insert_temp(key, index));
             ui.ctx().request_repaint();
         }
-        ui.add_space(10.0);
+    };
+    for (row, choices) in options.chunks(columns).enumerate() {
+        if columns == 1 {
+            let (value, label) = &choices[0];
+            option(ui, row, value, *label);
+        } else {
+            ui.horizontal(|ui| {
+                for (offset, (value, label)) in choices.iter().enumerate() {
+                    option(ui, row * columns + offset, value, *label);
+                }
+            });
+        }
     }
     if index != saved_index {
         let status = if save_label == "Save changes" {
@@ -595,8 +672,11 @@ fn quick_choice<T: Copy + PartialEq>(
         };
         ui.label(format!("{status}: {}", options[index].1));
     }
-    ui.add_space(10.0);
-    let save = ui.button(save_label);
+    let save = if compact {
+        ui.add_sized([width.min(250.0), height], egui::Button::new(save_label))
+    } else {
+        ui.button(save_label)
+    };
     if super::mobile::focus::clicked(ui, &save) {
         ui.ctx().data_mut(|data| data.remove::<usize>(key));
         return options.get(index).map(|(value, _)| *value);
@@ -612,13 +692,10 @@ fn profiles(app: &mut App, ui: &mut Ui) {
         ui.vertical(|ui| profile_form(app, ui, scale));
         return;
     }
-    let font_size = (27.0 * scale).clamp(20.0, 32.0);
-    ui.style_mut().text_styles.insert(
-        egui::TextStyle::Button,
-        super::mobile::tokens::reg(font_size),
-    );
-    let row_height = (77.0 * scale).clamp(58.0, 92.0);
+    let row_height = ui.spacing().interact_size.y + 12.0;
     let padding = 6.0;
+    let row_inset = 14.0;
+    let row_width = ui.available_width();
     let mut select = None;
     for (index, profile) in app.profiles.iter().enumerate() {
         ui.push_id(&profile.id, |ui| {
@@ -629,8 +706,9 @@ fn profiles(app: &mut App, ui: &mut Ui) {
             egui::Frame::none()
                 .stroke(ui.visuals().widgets.inactive.bg_stroke)
                 .rounding(ui.visuals().widgets.inactive.rounding)
-                .inner_margin(egui::Margin::symmetric(14.0, padding))
+                .inner_margin(egui::Margin::symmetric(row_inset, padding))
                 .show(ui, |ui| {
+                    ui.set_width((row_width - 2.0 * row_inset).max(1.0));
                     ui.horizontal(|ui| {
                         let select_width =
                             (184.0 * scale).max(112.0).min(ui.available_width() * 0.45);
@@ -831,8 +909,13 @@ fn panel(
     let t = |de, en| language.text(de, en);
     let save = t("Änderungen speichern", "Save changes");
     let scale = super::desktop::scale(ui.ctx());
-    let inset = (32.0 * scale).max(16.0);
-    let spacing = (32.0 * scale).max(17.0);
+    let short_phone = super::desktop::handheld() && ui.ctx().screen_rect().height() < 420.0;
+    let (inset, spacing, heading_gap) = if short_phone {
+        (14.0, 12.0, 18.0)
+    } else {
+        let inset = (32.0 * scale).max(16.0);
+        (inset, (32.0 * scale).max(17.0), inset + 10.0)
+    };
     egui::Frame::none()
         .fill(ui.visuals().window_fill)
         .stroke(ui.visuals().window_stroke)
@@ -851,7 +934,7 @@ fn panel(
             };
             ui.heading(egui::RichText::new(title).size(heading_size));
             if !app.adding_profile {
-                ui.add_space((inset + 10.0 - spacing).max(0.0));
+                ui.add_space((heading_gap - spacing).max(0.0));
             }
             match section.id.as_str() {
                 "clock" => {
@@ -864,6 +947,7 @@ fn panel(
                             (ClockFormat::H12, "12 h · 06:30 PM"),
                         ],
                         save,
+                        short_phone,
                     ) {
                         app.settings.clock_format = value;
                         *changed = true;
@@ -881,9 +965,14 @@ fn panel(
                         "Gilt für Xtream-Live-TV. M3U verwendet das Format der Wiedergabeliste.",
                         "Applies to Xtream live TV. M3U uses the playlist's stream format.",
                     ));
-                    if let Some(value) =
-                        quick_choice(ui, draft, app.settings.live_format, &options, save)
-                    {
+                    if let Some(value) = quick_choice(
+                        ui,
+                        draft,
+                        app.settings.live_format,
+                        &options,
+                        save,
+                        short_phone,
+                    ) {
                         app.settings.live_format = value;
                         app.apply_live_format();
                         *changed = true;
@@ -898,6 +987,7 @@ fn panel(
                         app.settings.effective_player_backend(),
                         &crate::types::PlayerBackend::all().map(|player| (player, player.label())),
                         save,
+                        short_phone,
                     ) {
                         app.settings.player_backend = value;
                         *changed = true;
@@ -920,7 +1010,7 @@ fn panel(
                             ((false, Engine::Vlc), "Dado Player · VLC"),
                         ];
                         if let Some((native, engine)) =
-                            quick_choice(ui, draft, current, &options, save)
+                            quick_choice(ui, draft, current, &options, save, short_phone)
                         {
                             app.settings.settings_mode = SettingsMode::Expert;
                             app.settings.ios_native_player = native;
@@ -1358,6 +1448,61 @@ fn section(ui: &mut Ui, title: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn compact_stream_settings_keep_the_save_button_in_the_viewport() {
+        let context = egui::Context::default();
+        let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(460.0, 245.0));
+        let output = context.run(
+            egui::RawInput {
+                screen_rect: Some(viewport),
+                ..Default::default()
+            },
+            |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    ui.spacing_mut().interact_size.y = 48.0;
+                    ui.spacing_mut().item_spacing = egui::vec2(12.0, 12.0);
+                    ui.heading("Streamformat");
+                    ui.label(
+                        "Gilt für Xtream-Live-TV. M3U verwendet das Format der Wiedergabeliste.",
+                    );
+                    let id = ui.id().with("format");
+                    ui.data_mut(|data| data.insert_temp(id, 2usize));
+                    quick_choice(
+                        ui,
+                        id,
+                        0,
+                        &[(0, "Standard"), (1, "MPEG-TS (.ts)"), (2, "HLS (.m3u8)")],
+                        "Änderungen speichern",
+                        true,
+                    );
+                    assert!(ui.min_rect().bottom() <= viewport.bottom());
+                });
+            },
+        );
+        let text_rect = |label: &str| {
+            output
+                .shapes
+                .iter()
+                .find_map(|clipped| match &clipped.shape {
+                    egui::Shape::Text(text) if text.galley.text().contains(label) => {
+                        Some(text.galley.rect.translate(text.pos.to_vec2()))
+                    }
+                    _ => None,
+                })
+                .unwrap_or_else(|| panic!("Missing control label: {label}"))
+        };
+        let rows = [
+            text_rect("Standard"),
+            text_rect("MPEG-TS"),
+            text_rect("HLS"),
+        ];
+        assert!(rows.windows(2).all(|pair| {
+            (pair[0].center().y - pair[1].center().y).abs() <= 1.0
+                && pair[0].right() < pair[1].left()
+        }));
+        assert!(viewport.contains_rect(text_rect("Änderungen speichern")));
+    }
 
     #[test]
     fn settings_panel_and_option_share_the_screen_center() {

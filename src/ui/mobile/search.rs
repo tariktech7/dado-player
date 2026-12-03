@@ -10,6 +10,8 @@ use crate::app::App;
 use crate::types::{PlayItem, PlayKind};
 
 pub fn show(app: &mut App, ui: &mut Ui, l: &Layout) {
+    let language = app.settings.language;
+    let t = |de, en| language.text(de, en);
     let mut focus_rect = None;
 
     ui.add_space(10.0);
@@ -21,7 +23,7 @@ pub fn show(app: &mut App, ui: &mut Ui, l: &Layout) {
                 ui,
                 "",
                 &mut app.search_q,
-                "Sender, Film oder Serie",
+                t("Sender, Film oder Serie", "Channel, movie or series"),
                 Kb::Text,
                 &mut false, // search_q doesn't use password toggle
             );
@@ -45,12 +47,15 @@ pub fn show(app: &mut App, ui: &mut Ui, l: &Layout) {
     });
 
     let q = app.search_q.trim().to_lowercase();
-    if q.len() < 2 {
+    if q.chars().count() < 2 {
         components::empty_state(
             ui,
             Icon::Search,
-            "Wonach suchst du?",
-            "Mindestens zwei Zeichen eingeben.",
+            t("Wonach suchst du?", "What are you looking for?"),
+            t(
+                "Mindestens zwei Zeichen eingeben.",
+                "Enter at least two characters.",
+            ),
             None,
         );
         return;
@@ -143,7 +148,7 @@ pub fn show(app: &mut App, ui: &mut Ui, l: &Layout) {
                 components::empty_state(
                     ui,
                     Icon::Search,
-                    "Nichts gefunden",
+                    t("Keine passenden Titel", "No matching titles"),
                     "Andere Schreibweise versuchen.",
                     None,
                 );

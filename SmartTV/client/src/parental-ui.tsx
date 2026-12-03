@@ -32,8 +32,8 @@ export function ParentalPanel({controls,catalog,profile,onChange}:{controls:Pare
           if(revision!==controls.revision||!controls.open)return;
           controls.persist(next);setFirst('');change(false);auth(true);
         }else{await controls.authenticate(pin);auth(true);}
-      })}>{setup?'PIN speichern / bestätigen':'Entsperren'}</button>
-        <button onClick={()=>controls.close()}>Zurück / Abbrechen</button>
+      })}>{setup?(first?'PIN speichern':'Weiter'):'Entsperren'}</button>
+        <button onClick={()=>controls.close()}>Abbrechen</button>
       </div>
     </>:<>
       <button onClick={()=>controls.close()}>Zurück / Abbrechen</button>
