@@ -2,6 +2,15 @@ import { moveScroll, scrollDestination } from './scroll-motion';
 import { googleTv, tvCommand } from './google-tv';
 export const samsung = () =>
   typeof window !== "undefined" && !!(window as any).webapis?.avplay;
+
+// Packaged webOS apps identify themselves through the LG WebAppManager UA.
+export const webosTv = () =>
+  typeof navigator !== "undefined" && /\bweb[0o]s\b/i.test(navigator.userAgent) &&
+  /WebAppManager|SmartTV/i.test(navigator.userAgent);
+
+export const isBackKey = (event: KeyboardEvent) =>
+  event.key === "Escape" || event.key === "BrowserBack" || event.keyCode === 10009 ||
+  (webosTv() && event.keyCode === 461);
 let infoKeyCode: number | undefined;
 export const isInfoKey = (event: KeyboardEvent) => event.key === "Info" || event.keyCode === infoKeyCode;
 export function registerKeys(): void {
@@ -46,6 +55,11 @@ export function screensaver(enabled: boolean): void {
   }
 }
 export function exitApp(): void {
+  if (webosTv()) {
+    // The shared exit dialog has already confirmed this action.
+    window.close();
+    return;
+  }
   if (googleTv()) {
     tvCommand("exit");
     return;

@@ -1,0 +1,11 @@
+{
+  "name": "dado-player-webos-packaging",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "package": "node package.mjs"
+  },
+  "devDependencies": {
+    "@webos-tools/cli": "3.2.6"
+  }
+}

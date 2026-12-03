@@ -89,6 +89,51 @@ test('Samsung ignores a tampered bundle and rolls back a failed signed boot', as
   expect(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).blocked, updateStorage)).toBe(JSON.parse(signed.payload).build);
 });
 
+test('LG webOS reuses Classic navigation, playback, licensing and device registration', async ({page}, testInfo) => {
+  await fixture(page, true, false, 'permanent', true, 'lg');
+  await page.route('https://provider.invalid/movie/**', route => route.fulfill({
+    path: 'dist/test-video.mp4',
+    contentType: 'video/mp4',
+    headers: {'Access-Control-Allow-Origin': '*'},
+  }));
+  const registration = page.waitForRequest(request => request.url().endsWith('/v1/device/register'));
+  await page.goto('/');
+  expect((await registration).postDataJSON()).toEqual({platform: 'lg', mac: null});
+  await expect(page.locator('.classic-dashboard .version-caption')).toHaveText(/^Version /);
+  await expect(page.locator('[data-license-gate]')).toHaveCount(0);
+  await page.screenshot({path: testInfo.outputPath('lg-klassisch.png'), animations: 'disabled'});
+  await page.locator('.classic-primary [data-focus-key="vod"]').click();
+  const card = page.locator('.catalog-poster').first();
+  await card.click();
+  const detail = page.locator('.catalog-details');
+  await expect(detail.getByRole('heading', {name:'Demo Film'})).toBeVisible();
+  await page.screenshot({path: testInfo.outputPath('lg-filmdetail.png'), animations: 'disabled'});
+  await detail.getByRole('button', {name:'▶ Abspielen',exact:true}).click();
+  const video = page.locator('#video-host video');
+  await expect(video).toBeVisible();
+  const hasH264 = await video.evaluate(video => !!(video as HTMLVideoElement).canPlayType('video/mp4; codecs="avc1.42E01E"'));
+  if (hasH264) {
+    await expect.poll(() => video.evaluate(element => (element as HTMLVideoElement).currentTime)).toBeGreaterThan(0);
+  }
+  await page.screenshot({path: testInfo.outputPath('lg-wiedergabe.png'), animations: 'disabled'});
+  const back = () => page.evaluate(() => document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, keyCode: 461 })));
+  await back();
+  await expect(page.locator('.fullscreen')).toHaveCount(0);
+  await back();
+  await expect(card).toBeFocused();
+  await back();
+  await expect(page.locator('.classic-primary [data-focus-key="vod"]')).toBeFocused();
+
+  await page.locator('.classic-actions [data-focus-key="settings"]').click();
+  await openSettingsSection(page, 'general');
+  const layout = page.getByRole('combobox', {name:'Oberfläche'});
+  await layout.click();
+  await expect(page.getByRole('listbox', {name:'Oberfläche'})).toBeVisible();
+  await back();
+  await expect(page.getByRole('listbox', {name:'Oberfläche'})).toHaveCount(0);
+  await expect(layout).toBeFocused();
+});
+
 test('catalogue opens a title page and restores the unchanged poster grid', async ({page}) => {
   await fixture(page, true, true);
   await page.goto('/');
@@ -594,7 +639,7 @@ test('parental controls persist, block live previews and require PIN for every n
   await parentalPin(page,'0123');await modal.getByRole('button',{name:'Elternsperre ausschalten'}).click();
   await expect(modal).not.toBeVisible();
 });
-async function fixture(page: Page, seed = true, native = false, licenseKind: 'permanent'|'expired'|'missing' = 'permanent', withoutLayout = false) {
+async function fixture(page: Page, seed = true, native = false, licenseKind: 'permanent'|'expired'|'missing' = 'permanent', withoutLayout = false, target: 'samsung' | 'lg' = 'samsung') {
   if(process.env.DADO_TIZEN_PROFILE==='2019')await page.addInitScript(()=>{
     (String.prototype as any).replaceAll=undefined;
     (Array.prototype as any).flatMap=undefined;
@@ -606,14 +651,19 @@ async function fixture(page: Page, seed = true, native = false, licenseKind: 'pe
     if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers:{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'Authorization, Content-Type'}});
     return route.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:{deviceId:'D7C-fixture',address:'02:11:22:33:44:55',owner:null,messages:[]}});
   });
-  const subject=await fingerprint('samsung','tv-ui-fixture'),now=Math.floor(Date.now()/1000);
+  const subject=await fingerprint(target,'tv-ui-fixture'),now=Math.floor(Date.now()/1000);
   const key=JSON.parse(readFileSync(process.env.DADO_LICENSE_TEST_KEYS!,'utf8'));
-  const token=await signLicense({v:1,product:'dado-player',subject,platform:'samsung',license_id:'ui-only',kind:licenseKind==='expired'?'trial':'permanent',started_at:licenseKind==='expired'?now-604801:now,issued_at:now,expires_at:licenseKind==='expired'?now-1:null},key,'ui-test');
-  await page.addInitScript(({token,now,licenseKind})=>{
-    const api=(window as any).webapis ||= {};
-    api.productinfo={getDuid:()=> 'tv-ui-fixture'};api.network={getMac:()=> 'AA:BB:CC:DD:EE:10'};
+  const token=await signLicense({v:1,product:'dado-player',subject,platform:target,license_id:'ui-only',kind:licenseKind==='expired'?'trial':'permanent',started_at:licenseKind==='expired'?now-604801:now,issued_at:now,expires_at:licenseKind==='expired'?now-1:null},key,'ui-test');
+  await page.addInitScript(({token,now,licenseKind,target})=>{
+    if (target === 'lg') {
+      Object.defineProperty(navigator, 'userAgent', {value:'Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/537.36 Chrome/68.0.3440.106 Safari/537.36 WebAppManager'});
+      localStorage.setItem('dado.preview-device','tv-ui-fixture');
+    } else {
+      const api=(window as any).webapis ||= {};
+      api.productinfo={getDuid:()=> 'tv-ui-fixture'};api.network={getMac:()=> 'AA:BB:CC:DD:EE:10'};
+    }
     if(licenseKind!=='missing' && !localStorage.getItem('dado.license.v1'))localStorage.setItem('dado.license.v1',JSON.stringify({token,high:now,lastCheck:now}));
-  },{token,now,licenseKind});
+  },{token,now,licenseKind,target});
   await page.route("https://provider.invalid/**", async (route) => {
     const url = new URL(route.request().url()),
       action = url.searchParams.get("action"),

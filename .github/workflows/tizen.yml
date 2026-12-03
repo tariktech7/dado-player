@@ -1,9 +1,9 @@
-name: Samsung Tizen
+name: Samsung Tizen and LG webOS
 on:
   push:
-    paths: ['SmartTV/client/**', 'SmartTV/shared/**', 'shared/**', 'release.json', 'assets/**', '.github/workflows/tizen.yml']
+    paths: ['SmartTV/client/**', 'SmartTV/webos/**', 'SmartTV/shared/**', 'shared/**', 'release.json', 'assets/**', 'scripts/webos_package.py', '.github/workflows/tizen.yml']
   pull_request:
-    paths: ['SmartTV/client/**', 'SmartTV/shared/**', 'shared/**', 'release.json', 'assets/**', '.github/workflows/tizen.yml']
+    paths: ['SmartTV/client/**', 'SmartTV/webos/**', 'SmartTV/shared/**', 'shared/**', 'release.json', 'assets/**', 'scripts/webos_package.py', '.github/workflows/tizen.yml']
   workflow_dispatch:
 jobs:
   web-client:
@@ -23,6 +23,16 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:ui
       - run: npm run package
+      - run: npm ci --ignore-scripts --prefix ../webos
+      - run: npm run package --prefix ../webos
+      - run: |
+          version=$(node -p "require('./package.json').releaseVersion")
+          python ../../scripts/webos_package.py ../../Releases/Dado-Player-LG-TV.ipk "../../Releases/Dado-Player-Tizen-$version-unsigned.wgt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dado-lg-webos
+          path: Releases/Dado-Player-LG-TV.ipk
+          if-no-files-found: error
       - run: npm run test:ui
         env:
           DADO_TIZEN_PROFILE: '2019'

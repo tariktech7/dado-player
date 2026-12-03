@@ -1,10 +1,9 @@
 # Dado Player für Smart TVs
 
-Stand: 20. November 2026. Android TV ist Teil der bestehenden Android-App.
-Samsung Tizen hat jetzt einen eigenen baubaren [Web-TV-Client](client/README.md)
-(Beta 0.7.9, Standardziel Tizen 6.5+, separates 2019-Profil für Tizen 5.0).
-Die Samsung-Zertifikatssignierung und Hardwareabnahme sind getrennte Schritte.
-LG webOS bleibt ein vorbereitetes Portierungsziel. APK/EXE sind keine IPK/WGT.
+Tizen (6.5+), Tizen 5, Google TV und LG webOS verwenden den gemeinsamen [Web-TV-Client](client/README.md).
+Google TV ist ein eigenes APK mit Media3. Der [LG-Entwicklungsbuild](webos/README.md)
+verpackt den modernen Stand als IPK. Samsung-Signierung und Hardwareabnahme
+sind getrennte Schritte.
 
 - [UI-SPEC.md](UI-SPEC.md): Darstellung und Fernbedienungsabläufe.
 - [TECHNICAL-PLAN.md](TECHNICAL-PLAN.md): Architektur, Schnittstellen, Referenz und Paketwege.

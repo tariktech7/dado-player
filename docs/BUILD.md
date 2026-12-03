@@ -1,6 +1,6 @@
 # Dado Player bauen und veröffentlichen
 
-`release.json` ist die gemeinsame Versionsquelle für Windows, Android, Google TV, iOS und Samsung. Nach Änderungen synchronisiert `python scripts/release_version.py` die Plattformdateien. `python scripts/release_version.py --check` prüft, ob sie übereinstimmen. Befehle in dieser Übersicht laufen aus dem Projektordner.
+`release.json` ist die gemeinsame Versionsquelle für Windows, Android, Google TV, iOS, Samsung und LG webOS. Nach Änderungen synchronisiert `python scripts/release_version.py` die Plattformdateien. `python scripts/release_version.py --check` prüft, ob sie übereinstimmen. Befehle in dieser Übersicht laufen aus dem Projektordner.
 
 | Plattform | Build oder Paketierung | Details |
 | --- | --- | --- |
@@ -10,7 +10,7 @@
 | iOS | `bash ios/build.sh --ipa` | Erzeugt die IPA zur nachträglichen Gerätesignierung. [Build und Tests für iOS](../ios/README.md) |
 | Samsung Tizen | `./SmartTV/client/build.ps1` | Das WGT braucht für die Installation eine passende TV-Signatur. [Samsung-Profile und Entwicklungsrichtlinien](../SmartTV/README.md) |
 
-Windows, Android und iOS teilen den Rust-Kern in `src/`. Samsung und Google TV teilen den Web-TV-Client in `SmartTV/client/`. Gemeinsame UI-Einstellungen liegen in `shared/`. Funktionsumfang und Plattformunterschiede stehen im [Plattformabgleich](PLATFORM-PARITY.md).
+Windows, Android und iOS teilen den Rust-Kern in `src/`. Tizen, Tizen 5, Google TV und LG webOS teilen den Web-TV-Client in `SmartTV/client/`. Gemeinsame UI-Einstellungen liegen in `shared/`. Funktionsumfang und Plattformunterschiede stehen im [Plattformabgleich](PLATFORM-PARITY.md).
 
 ## Google TV und Android TV
 
@@ -19,6 +19,10 @@ Die APK läuft auf Google TV oder Android TV mit Android 7.0 und neuer sowie akt
 - Installiere `Dado-Player-Google-TV.apk` mit einem APK-Installer auf dem TV. Für ein am PC verbundenes Testgerät geht es auch mit `adb install -r Releases/Dado-Player-Google-TV.apk`.
 - Entwickler können mit `./android/build-tv.ps1 -Configuration Debug` ein APK für den Emulator erzeugen. Ein Release verwendet den lokalen Android-Verteilungsschlüssel.
 - **Einstellungen → App-Updates** lädt signierte, kompatible Aktualisierungen des TV-Webclients. Änderungen am Android-Host werden als neue TV-APK installiert.
+
+## LG webOS
+
+Das IPK verwendet das bereits gebaute moderne TV-Bundle. Der [LG-Build](../SmartTV/webos/README.md) beschreibt Paketierung, Bytevergleich und Installation im Developer Mode.
 
 ## Veröffentlichung
 

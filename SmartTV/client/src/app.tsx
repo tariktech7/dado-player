@@ -44,7 +44,7 @@ const APP_VERSION = releaseInfo.channel === "beta" && "betaNumber" in releaseInf
   ? `${packageInfo.releaseVersion} Beta ${releaseInfo.betaNumber}`
   : packageInfo.releaseVersion;
 const APP_BUILD = window.dadoTvBoot?.running.build || releaseInfo.tizenBuild;
-const tvPlatformName = googleTv() ? "Google TV" : "Tizen";
+const tvPlatformName = googleTv() ? "Google TV" : webosTv() ? "LG webOS" : "Tizen";
 const tvPlayerName = googleTv() ? "Android Media3" : "Samsung AVPlay";
 import {
   exitApp,
@@ -53,7 +53,9 @@ import {
   focusables,
   moveFocus,
   focusNavigation,
+  isBackKey,
   isInfoKey,
+  webosTv,
   registerKeys,
   resizeCanvas,
   scrollFocused,
@@ -970,10 +972,10 @@ function App() {
         moveFocus(e.key, document.querySelector('[data-license-gate]') || document);
       }
       // Do not navigate the hidden catalogue or start playback behind the gate.
-      if (code === 10009 || e.key === 'Escape' || e.key === 'BrowserBack') e.preventDefault();
+      if (isBackKey(e)) e.preventDefault();
       return;
     }
-    if (code === 10009 || e.key === "Escape" || e.key === "BrowserBack") {
+    if (isBackKey(e)) {
       e.preventDefault();
       back();
       return;
@@ -1440,7 +1442,9 @@ function App() {
       } else if (result === 'reinstall') {
         setUpdate(googleTv()
           ? t('Installiere die neue Google-TV-APK von GitHub.', 'Install the new Google TV APK from GitHub.')
-          : t('Diese Version benötigt ein neues signiertes TV-Paket vom PC.', 'This version requires a new signed TV package installed from a PC.'));
+          : webosTv()
+            ? t('Installiere das neue LG-TV-IPK von GitHub.', 'Install the new LG TV IPK from GitHub.')
+            : t('Diese Version benötigt ein neues signiertes TV-Paket vom PC.', 'This version requires a new signed TV package installed from a PC.'));
       } else {
         setUpdate(result === 'current' ? t('Du verwendest die aktuelle Version.', 'You are using the current version.') :
           result === 'no-backup' ? t('Keine frühere Version auf diesem TV verfügbar.', 'No previous version is available on this TV.') :
@@ -1534,7 +1538,7 @@ function App() {
         </>;
         case "player": return quickChoice(saved.settings.player, [
           ["auto", t("Automatisch · empfohlen", "Automatic · recommended")],
-          ["avplay", tvPlayerName], ["html", "HTML-Video"],
+          ...(!webosTv() ? [["avplay", tvPlayerName] as [string, string]] : []), ["html", "HTML-Video"],
         ], value => changed({...savedRef.current, settings: {...savedRef.current.settings,
           expertMode: savedRef.current.settings.expertMode || value !== "auto", player: value as Settings["player"]}}));
         case "cache": return <>
@@ -1677,7 +1681,7 @@ function App() {
           <p>Geräte-ID: <strong>{license.deviceId}</strong></p>
           {license.error && <p role="status">{license.error}</p>}
           {googleTv() ? <p class="muted">Für die Profilzuordnung steht eine Geräteadresse in den Profilen bereit.</p> : <>
-            <p>MAC-Adresse: <strong>{license.mac || 'Nicht verfügbar'}</strong></p>
+            {!webosTv() && <p>MAC-Adresse: <strong>{license.mac || 'Nicht verfügbar'}</strong></p>}
             <p class="muted">{license.identitySource}. Die Geräte-ID bleibt die Kennung für deine Freischaltung.</p>
             {!license.claims && <button disabled={license.busy || !license.ready} onClick={()=>void licenseClient.startTrial()}>7 Tage kostenlos testen</button>}
             <button disabled={license.busy || !license.ready} onClick={()=>void licenseClient.refresh()}>
@@ -1972,7 +1976,7 @@ function App() {
                 <h1>{editing || !saved.profiles.length
                   ? saved.profiles.length ? "Profil verbinden" : "Willkommen bei Dado Player"
                   : "Deine Profile"}</h1>
-                <p>{googleTv() ? "Google TV" : "Samsung TV"}</p>
+                <p>{googleTv() ? "Google TV" : webosTv() ? "LG TV" : "Samsung TV"}</p>
               </div>
             </header>
             {editing || !saved.profiles.length ? (

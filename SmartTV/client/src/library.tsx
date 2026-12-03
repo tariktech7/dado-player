@@ -8,6 +8,7 @@ import {
 import { createPortal } from "preact/compat";
 import { Item, Category, Watched, itemKey } from "./types";
 import { TVInput } from "./input";
+import { isBackKey } from "./platform";
 import { useEpisodeFrames } from "./episode-frames";
 import { tvMediaUrl } from "./google-tv";
 import { FavoriteMark } from "./favorite-mark";
@@ -160,7 +161,7 @@ function Description({ text, action }: { text: string; action?: string }) {
   useLayoutEffect(() => {
     if (!open) return;
     const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape" || e.keyCode === 10009) {
+      if (isBackKey(e)) {
         e.preventDefault();
         e.stopPropagation();
         setOpen(false);

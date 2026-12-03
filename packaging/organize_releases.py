@@ -93,6 +93,7 @@ def main():
         ("Windows portable", windows, windows_file, f"windows-build-{release['windowsBuild']}"),
         ("Android", android, "Dado-Player-arm64-debug.apk", f"android-build-{release['androidBuild']}"),
         ("Google TV", android, "Dado-Player-Google-TV.apk", f"google-tv-build-{release['androidBuild']}"),
+        ("LG webOS (Developer Mode)", tv, "Dado-Player-LG-TV.ipk", f"lg-tv-build-{release['tizenBuild']}"),
         ("Samsung TV", tv, f"Dado-Player-Tizen-{tv}.wgt", f"tizen-build-{release['tizenBuild']}"),
         ("Samsung TV Tizen 5 (eingerichteter Entwickler-TV)", tv, f"Dado-Player-Tizen5-{tv}.wgt", f"tizen-build-{release['tizenBuild']}"),
         ("Tizen Entwicklerpaket, unsigniert", tv, f"Dado-Player-Tizen-{tv}-unsigned.wgt", None),
@@ -118,6 +119,7 @@ def main():
                 "Ein Paketbuild ersetzt keinen Wiedergabetest auf dem iPhone." if current_ipa else
                 "iOS: Kein aktueller Geräte-Build. Alte IPA-Dateien unter Archiv/iOS enthalten die aktuellen Änderungen nicht.")
     lines += ["", "Windows: portable EXE direkt starten. Android: signierte APK fürs Handy installieren. Google TV: separate, signierte TV-APK mit der Samsung-Oberfläche.",
+              "LG webOS: IPK zur Entwicklung und Geräteprüfung mit Developer Mode.",
               "Samsung: signierte WGT für den eingerichteten Entwickler-TV. Installation über den PC; nicht per USB-Dateiauswahl.",
               "Samsung-USB: Das Vorbereitungsarchiv ist kein Installer. Es fehlen die von Samsung ausgestellten TMG-/Lizenzdateien; siehe SmartTV/USB-STATUS.md im Projekt.",
               "Die unsignierte WGT ist nur für Entwickler und benötigt ein Samsung-Zertifikat für das jeweilige Gerät.",

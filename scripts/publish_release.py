@@ -13,6 +13,7 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 from release_version import ROOT, github_release_tag, public_version, release_title
+from webos_package import verify_ipk, verify_tv_clients
 
 REPOSITORY = "tariktech7/dado-player"
 API = f"https://api.github.com/repos/{REPOSITORY}/releases"
@@ -63,6 +64,7 @@ def deliveries(release, folder=ROOT / "Releases"):
         "Dado-Player.exe": f"windows-build-{release['windowsBuild']}",
         "Dado-Player-arm64-debug.apk": f"android-build-{release['androidBuild']}",
         "Dado-Player-Google-TV.apk": f"google-tv-build-{release['androidBuild']}",
+        "Dado-Player-LG-TV.ipk": f"lg-tv-build-{release['tizenBuild']}",
         "Dado-Player-unsigned.ipa": f"ios-build-{release['iosBuild']}",
     }
     version = public_version(release)
@@ -84,16 +86,13 @@ def deliveries(release, folder=ROOT / "Releases"):
                        for entry in widget.namelist()):
                     raise ValueError(f"A public TV package must be unsigned: {name}")
         result[name] = data, label
-    with zipfile.ZipFile(io.BytesIO(result["Dado-Player-Google-TV.apk"][0])) as google_tv:
-        with zipfile.ZipFile(io.BytesIO(result[f"Dado-Player-Tizen-{version}-unsigned.wgt"][0])) as samsung:
-            prefix = "assets/tv/"
-            tv_files = {name.removeprefix(prefix) for name in google_tv.namelist()
-                        if name.startswith(prefix) and not name.endswith("/")}
-            if not {"index.html", "boot.js", "app.js", "app.css", "version.json"} <= tv_files:
-                raise ValueError("Google TV is missing its shared web client")
-            for name in sorted(tv_files):
-                if google_tv.read(prefix + name) != samsung.read(name):
-                    raise ValueError(f"Google TV and Samsung package different web clients: {name}")
+    widget = result[f"Dado-Player-Tizen-{version}-unsigned.wgt"][0]
+    verify_ipk(result["Dado-Player-LG-TV.ipk"][0], widget, release)
+    verify_tv_clients(
+        widget,
+        result[f"Dado-Player-Tizen5-{version}-unsigned.wgt"][0],
+        result["Dado-Player-Google-TV.apk"][0],
+    )
     index["packages"] = [entry for entry in index["packages"] if entry["file"] in expected]
     index["samsungUsb"].pop("preparationFile", None)
     result["AKTUELL.json"] = (json.dumps(index, indent=2, ensure_ascii=False) + "\n").encode("utf-8"), ""

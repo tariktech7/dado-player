@@ -1,6 +1,6 @@
 import type { JSX } from "preact";
 import { useRef, useState } from "preact/hooks";
-import { resizeCanvas } from "./platform";
+import { isBackKey, resizeCanvas } from "./platform";
 
 /** TV focus never opens the IME. OK/click explicitly enters editing mode. */
 export function TVInput(props: JSX.InputHTMLAttributes<HTMLInputElement>) {
@@ -53,7 +53,7 @@ export function TVInput(props: JSX.InputHTMLAttributes<HTMLInputElement>) {
           e.preventDefault();
           e.stopPropagation();
           editing ? finish() : activate();
-        } else if (editing && (e.key === "Escape" || e.keyCode === 10009)) {
+        } else if (editing && isBackKey(e)) {
           e.preventDefault();
           e.stopPropagation();
           finish();

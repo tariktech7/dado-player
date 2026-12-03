@@ -2,6 +2,7 @@ import {useState} from 'preact/hooks';
 import {Profile} from './types';
 import config from '../../../connect/public-config.json';
 import {googleTv} from './google-tv';
+import {webosTv} from './platform';
 type Device={deviceId:string;address:string;owner:string|null;pairingCode?:string;pairingExpires?:number};
 type Saved=Partial<Device>&{token:string};
 const KEY='dado.connect.v1';
@@ -38,7 +39,7 @@ export function prepareCloudDevice(force=false):Promise<Saved>{
   if(previous.deviceId&&previous.address&&!force)return previous;
   if(!previous.token){previous.token=token();persist(previous);}
   let mac:string|null=null;try{mac=(window as any).webapis?.network?.getMac?.()||null;}catch{}
-  const device=await post<Device>(previous.token,'register',{platform:googleTv()?'android-tv':'samsung',mac});
+  const device=await post<Device>(previous.token,'register',{platform:googleTv()?'android-tv':webosTv()?'lg':'samsung',mac});
   const next={...previous,...device};delete next.pairingCode;delete next.pairingExpires;persist(next);return next;
  })();
  return registration;

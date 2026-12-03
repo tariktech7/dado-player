@@ -46,11 +46,11 @@ def updates():
     readme = ROOT / "README.md"
     label = release_title(release)
     download_line = (
-        "Gemeinsamer Download für Windows, Android, iOS, Samsung Tizen und Google TV: "
+        "Gemeinsamer Download für Windows, Android, iOS, Samsung Tizen, Google TV und LG webOS: "
         f"[**{label}**](https://github.com/tariktech7/dado-player/releases/tag/{tag})."
     )
     result[readme], count = re.subn(
-        r"(?m)^Gemeinsamer Download für Windows, Android, iOS, Samsung Tizen und Google TV:.*$",
+        r"(?m)^Gemeinsamer Download für Windows, Android, iOS, Samsung Tizen(?: und Google TV|, Google TV und LG webOS):.*$",
         download_line,
         readme.read_text(encoding="utf-8"),
     )

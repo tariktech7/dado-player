@@ -21,11 +21,12 @@ Mit TV-Geräte-IDs signierte Entwicklerpakete bleiben lokal.
 
 Diese Regeln gelten vom Repository-Stamm aus für Windows, Android und iOS.
 
-Samsung Tizen ist ein separater Web-TV-Client unter SmartTV/client. Gemeinsame Produktabläufe
-gemäß SmartTV/UI-SPEC.md beibehalten; native Samsung-APIs in platform.ts/player.ts kapseln.
+Tizen, Tizen 5, Google TV und LG webOS teilen einen Web-TV-Client unter SmartTV/client.
+Änderungen an der Oberfläche gelten für alle vier TV-Ziele. Plattform-APIs in der Geräteanbindung kapseln.
 Bei Web-TV-Änderungen npm run check, npm run test:ui und npm run package ausführen.
 Browser-API-Simulation, gültige Gerätesignierung und echte TV-Wiedergabe getrennt dokumentieren.
-Build-/Installationswege stehen in SmartTV/client/README.md. LG noch nicht als funktionierendes Ziel ausgeben.
+Build- und Installationswege stehen in SmartTV/client/README.md und SmartTV/webos/README.md.
+Den Bytevergleich des LG-Pakets mit dem modernen WGT und den Hardware-Prüfstand getrennt dokumentieren.
 
 - Gemeinsame Funktionen in src/ entwickeln. Betriebssystem-Aufrufe in src/platform/windows, android oder ios kapseln. Native Hosts, Signierung und Paketierung gehören zum jeweiligen Ziel. Die gemeinsamen Benutzerabläufe über die Plattform-Fassade anbinden.
 - Ab 0.8.0 verwenden alle Builds die gleiche Spaltenordnung und Player-Bedienung. Android und iOS unterstützen beide Querformat-Ausrichtungen ohne Hochformat-Ansicht. Handys und Tablets nutzen die verfügbare Fläche einschließlich sicherer Ränder. Android TV verwendet automatisch TV-Fokus und Skalierung für die Fernbedienung.
@@ -60,8 +61,8 @@ Build-/Installationswege stehen in SmartTV/client/README.md. LG noch nicht als f
   Die Debugprofile verwenden Zeilentabellen statt vollständiger Debugsymbole
   und erzeugen keine inkrementellen Zwischenstände.
 
-- Windows, Android, iOS und Samsung sind ein gemeinsamer Release. UI-, Geometrie-,
-  Bedienungs- und Player-Änderungen auf allen vier Builds umsetzen, prüfen und
+- Windows, Android, iOS und die vier TV-Ziele sind ein gemeinsamer Release. UI-, Geometrie-,
+  Bedienungs- und Player-Änderungen in den gemeinsamen Clients umsetzen, prüfen und
   gemeinsam veröffentlichen. Plattformausnahmen gelten auf ausdrücklichen Wunsch von Tarik.
   Die Windows-Abnahme mit der fertigen `Releases/Dado-Player.exe` wiederholen
   und die betroffenen Ansichten tatsächlich öffnen. Den gemeinsamen Download

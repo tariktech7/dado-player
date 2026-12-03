@@ -1,5 +1,6 @@
 import config from '../../../licensing/public-config.json';
 import {googleTv} from './google-tv';
+import {webosTv} from './platform';
 import {fingerprint,deviceCode,normalizeMac,macAlias,verifyLicense,statusText,type Claims} from '../../../licensing/shared/protocol.mjs';
 
 export interface LicenseSnapshot {
@@ -11,6 +12,7 @@ type LicenseConfig={enabled:boolean;apiUrl:string;keys:Record<string,JsonWebKey>
 export class LicenseClient {
  state:LicenseSnapshot={deviceId:'Wird ermittelt …',subject:'',mac:null,identitySource:'',claims:null,busy:false,ready:false,error:'',text:'Testzeit noch nicht gestartet',allowed:true};
  private settings:LicenseConfig;
+ private platform = webosTv() ? 'lg' : 'samsung';
  constructor(options:LicenseConfig=config){this.settings=options;this.state.allowed=!options.enabled;}
  private resume:(()=>void)|undefined;
  dispose(){if(this.timer)clearTimeout(this.timer);if(this.resume){document.removeEventListener('visibilitychange',this.resume);window.removeEventListener('focus',this.resume);}this.listeners.clear();}
@@ -43,15 +45,15 @@ export class LicenseClient {
     if(api?.avplay) throw Error('Gerätekennung nicht verfügbar. App-Berechtigung prüfen.');
     raw=localStorage.getItem('dado.preview-device')||crypto.randomUUID();
     localStorage.setItem('dado.preview-device',raw);
-    this.state.identitySource=googleTv() ? 'App-Gerätekennung' : 'Browser-Testgerät';
+    this.state.identitySource=googleTv() || webosTv() ? 'App-Gerätekennung' : 'Browser-Testgerät';
    } else this.state.identitySource='Samsung DUID';
    try {this.state.mac=normalizeMac(api?.network?.getMac()||'');} catch { /* MAC not exposed */ }
-   this.state.subject=await fingerprint(googleTv() ? 'android-tv' : 'samsung',raw);this.state.deviceId=deviceCode(this.state.subject);
+   this.state.subject=await fingerprint(googleTv() ? 'android-tv' : this.platform,raw);this.state.deviceId=deviceCode(this.state.subject);
    let saved:{token?:string;high?:number;lastCheck?:number}={};
    try {saved=JSON.parse(localStorage.getItem(STORAGE)||'{}');} catch {this.state.error='Gespeicherte Lizenz ist beschädigt. Bitte wiederherstellen.';}
    this.lastCheck=saved.lastCheck||0;this.high=Number.isSafeInteger(saved.high)?saved.high!:0;this.originTime=this.now();
    if(saved.token){
-    try {this.state.claims=await verifyLicense(saved.token,this.settings.keys,this.state.subject,'samsung',this.now());this.token=saved.token;this.high=Math.max(this.high,this.state.claims.issued_at);}
+    try {this.state.claims=await verifyLicense(saved.token,this.settings.keys,this.state.subject,this.platform,this.now());this.token=saved.token;this.high=Math.max(this.high,this.state.claims.issued_at);}
     catch {this.state.error='Lizenz konnte nicht geprüft werden. Bitte wiederherstellen.';}
    }
    this.state.ready=true;this.update();this.emit();
@@ -70,10 +72,10 @@ export class LicenseClient {
   const controller=new AbortController(), timeout=setTimeout(()=>controller.abort(),10000);
   try {
    const path=mode==='trial'?'/v1/trial/start':mode==='activation'?'/v1/license/activation':'/v1/license';
-   const response=await fetch(this.settings.apiUrl+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({subject:this.state.subject,platform:'samsung',mac_hash:this.state.mac?await macAlias(this.state.mac):null}),signal:controller.signal});
+   const response=await fetch(this.settings.apiUrl+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({subject:this.state.subject,platform:this.platform,mac_hash:this.state.mac?await macAlias(this.state.mac):null}),signal:controller.signal});
    const data=await response.json();
    if(!response.ok) throw Error(data.code==='NOT_APPROVED'?'Noch keine Freischaltung vorhanden.':data.code==='TRIAL_NOT_STARTED'?'Testversion noch nicht gestartet.':'Freischaltung derzeit nicht abrufbar. Bitte erneut versuchen.');
-   const claims=await verifyLicense(data.license,this.settings.keys,this.state.subject,'samsung',this.now());
+   const claims=await verifyLicense(data.license,this.settings.keys,this.state.subject,this.platform,this.now());
    if(mode==='activation' && claims.kind!=='permanent') throw Error('Noch keine Freischaltung vorhanden.');
    this.high=Math.max(this.now(),claims.issued_at);this.originTime=this.high;this.originTick=performance.now();this.token=data.license;
    this.persist(this.now());this.state.claims=claims;this.update();

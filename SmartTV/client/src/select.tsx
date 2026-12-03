@@ -1,4 +1,5 @@
 import { createPortal } from "preact/compat";
+import { isBackKey } from "./platform";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 export function TVSelect({
   value,
@@ -58,7 +59,7 @@ export function TVSelect({
               if (e.target === e.currentTarget) close();
             }}
             onKeyDown={(e) => {
-              if (e.key === "Escape" || e.keyCode === 10009) {
+              if (isBackKey(e)) {
                 e.preventDefault();
                 e.stopPropagation();
                 close();

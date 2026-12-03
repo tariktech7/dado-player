@@ -1,6 +1,6 @@
 # Gemeinsamer Produktstand
 
-`release.json` ist die Versionsquelle für Windows, Android, iOS, Samsung und Google TV.
+`release.json` ist die Versionsquelle für Windows, Android, iOS, Samsung, Google TV und LG webOS.
 Die TV-APK übernimmt die Android-Buildnummer. Größere Beta-Stände erhalten
 eine eigene GitHub-Veröffentlichung wie `v0.8.0-beta.2`. Nach Änderungen
 `python scripts/release_version.py` ausführen; alle Build-Einstiege prüfen auf Abweichungen.
@@ -46,8 +46,9 @@ Die Werte für Zeitgrenzen, Verlaufslimit und den Standard für automatischen St
 | Updates | Portable ersetzt eigene EXE; Android öffnet den Systeminstaller | IPA herunterladen und mit eigener Apple-ID installieren | Signierte kompatible Oberflächenupdates aus GitHub. Änderungen am Startloader oder an Berechtigungen erfordern eine neue WGT mit passender Gerätesignatur. |
 | Puffer/Timeout | libmpv-Netzwerkoptionen | Automatisch AVPlayer für HLS / VLC für Dateien, begrenzter Fallback; Puffer und Lade-Watchdog | AVPlay-Optionen nach Geräteunterstützung |
 
-Google TV und Samsung teilen Layout, Ansichten und Fokuslogik. Google TV spielt über
+Tizen, Tizen 5, Google TV und LG webOS teilen Layout, Ansichten und Fokuslogik. Google TV spielt über
 Android Media3 oder HTML-Video ab, verwendet die Android-Lizenzausnahme und wird als APK installiert.
+LG verwendet HTML5-Video und den gemeinsamen Lizenzablauf. Die App wird für Developer Mode als IPK gebaut.
 Ein User-Agent erweitert keine Codec-Unterstützung. Samsung-USB-Demo-Lizenzen sind unabhängig
 von der Dado-Dauerlizenz und können selbst zeitlich oder auf Geräte beschränkt sein.
 
@@ -67,6 +68,7 @@ dieselben Videobilder an die App und an das Systemfenster.
 - iOS: echter Apple-SDK-Gerätebuild und ABI-Prüfung. Eine unsigned IPA ist noch keine Gerätesignatur.
 - Web-TV: Typecheck, Unit-Tests, Browser-Fernbedienungstests, Paket-/Signaturprüfung.
 - Google TV: APK im Google-TV-Emulator prüfen. Android-Tasten für Richtung, OK und Zurück verwenden und ein Testangebot mit Live-TV, Filmen und Serien abspielen. Das Release prüft die gemeinsamen Webdateien gegen das Samsung-WGT.
+- LG webOS: IPK gegen das moderne WGT verifizieren. LG-Erkennung, Zurücktaste, Lizenz und HTML5-Wiedergabe im Browser prüfen. Unterstützte Geräte und Streams auf einem LG-Fernseher separat abnehmen.
 - Android-Emulator mit Testanbieter für Tabs, Details, Scrollen, Eingabe und Rotation; echte Hardware separat ausweisen.
 - Echte iPhone-/TV-Wiedergabe, Overscan und Fernbedienung erst nach Gerätetest als bestätigt bezeichnen.
 - Alte Pakete archivieren. Windows aktuell ausschließlich Releases/Dado-Player.exe.
@@ -152,7 +154,7 @@ Die begrenzten Uploads pro Frame und vorhandene VSync-/Displaytakt-Anbindung ble
 
 ## Dado Connect
 
-Alle aktuellen Clients: genehmigte Senderkonten, MAC-/Geräteadresse ohne Kopplungscode, M3U-URL/Xtream und manueller Aktualisieren-Abruf. Dauerhaft speichern vor Bestätigung; stabile Nachrichten-IDs verhindern Duplikate. Kein automatisches Login oder Überschreiben bestehender Profile. Mobile zeigt private Geräteadresse statt Hardware-MAC. LG muss diesen Vertrag künftig übernehmen, ist noch nicht gebaut. Siehe connect/README.md.
+Alle aktuellen Clients: genehmigte Senderkonten, MAC-/Geräteadresse ohne Kopplungscode, M3U-URL/Xtream und manueller Aktualisieren-Abruf. Dauerhaft speichern vor Bestätigung; stabile Nachrichten-IDs verhindern Duplikate. Kein automatisches Login oder Überschreiben bestehender Profile. Mobile zeigt private Geräteadresse statt Hardware-MAC. LG verwendet denselben Ablauf und registriert sich mit einer App-Geräteadresse. Siehe connect/README.md.
 
 ## Elternsperre ab 0.7.3
 
