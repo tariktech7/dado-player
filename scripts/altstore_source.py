@@ -2,6 +2,7 @@
 import hashlib
 import io
 import json
+import os
 import plistlib
 import re
 import sys
@@ -17,7 +18,10 @@ ICON = f"https://raw.githubusercontent.com/{REPO}/main/assets/icon.png"
 
 
 def fetch(url):
-    with urlopen(Request(url, headers={"User-Agent": "Dado-AltStore-Source"}), timeout=120) as response:
+    request = Request(url, headers={"User-Agent": "Dado-AltStore-Source"})
+    if url.startswith("https://api.github.com/") and (token := os.environ.get("GH_TOKEN")):
+        request.add_unredirected_header("Authorization", f"Bearer {token}")
+    with urlopen(request, timeout=120) as response:
         return response.read()
 
 

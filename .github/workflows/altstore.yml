@@ -18,6 +18,8 @@ jobs:
         with:
           ref: main
       - run: python3 scripts/altstore_source.py "$RUNNER_TEMP/altstore.json"
+        env:
+          GH_TOKEN: ${{ github.token }}
       - name: Publish the source
         run: |
           if git ls-remote --exit-code origin refs/heads/altstore; then
