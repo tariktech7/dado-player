@@ -76,9 +76,14 @@ def verify_tv_clients(modern: bytes, legacy: bytes, google: bytes) -> None:
         zipfile.ZipFile(io.BytesIO(legacy)) as older,
         zipfile.ZipFile(io.BytesIO(google)) as google_tv,
     ):
+        prefix = "assets/tv/"
+        google_files = {name.removeprefix(prefix) for name in google_tv.namelist()
+                        if name.startswith(prefix) and not name.endswith("/")}
+        if google_files != RUNTIME:
+            raise ValueError("Google TV package files differ from the expected app contents")
         for name in sorted(RUNTIME):
             data = samsung.read(name)
-            if google_tv.read("assets/tv/" + name) != data:
+            if google_tv.read(prefix + name) != data:
                 raise ValueError(f"Google TV and Samsung package different TV client files: {name}")
             # Only the boot metadata differs between modern and legacy Tizen.
             if name not in {"boot.js", "version.json"} and older.read(name) != data:
