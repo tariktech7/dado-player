@@ -112,7 +112,13 @@ pub(crate) fn edit_option(ui: &Ui, response: &egui::Response) {
 }
 
 fn action(ui: &mut Ui, label: &str) -> bool {
-    let response = ui.button(label);
+    let width = (ui.available_width() * 0.62)
+        .max(280.0)
+        .min(ui.available_width());
+    let response = ui.add_sized(
+        [width, ui.spacing().interact_size.y],
+        egui::Button::new(label),
+    );
     activate(ui, &response)
 }
 
@@ -213,28 +219,35 @@ fn setting_row(
     label: &str,
     draw_control: impl FnOnce(&mut Ui, f32, f32) -> egui::Response,
 ) -> (egui::Response, egui::Response) {
-    let width = ui.available_width();
     let height = ui.spacing().interact_size.y;
-    ui.horizontal(|ui| {
-        let gap = ui.spacing().item_spacing.x;
-        let column = ((width - gap) * 0.5).min(360.0);
-        ui.add_space((width - gap) * 0.5 - column);
-        let label_response = ui
-            .allocate_ui_with_layout(
-                egui::vec2(column, height),
-                egui::Layout::right_to_left(egui::Align::Center),
-                |ui| {
-                    ui.add(
-                        egui::Label::new(label)
-                            .wrap(true)
-                            .sense(egui::Sense::click()),
+    let padding = (height * 0.25).clamp(8.0, 20.0);
+    egui::Frame::none()
+        .fill(ui.visuals().widgets.inactive.weak_bg_fill)
+        .rounding(ui.visuals().widgets.inactive.rounding)
+        .inner_margin(egui::Margin::symmetric(padding, 4.0))
+        .show(ui, |ui| {
+            let width = ui.available_width();
+            ui.horizontal(|ui| {
+                let columns = width - ui.spacing().item_spacing.x;
+                let control_width = columns * 0.44;
+                let label_response = ui
+                    .allocate_ui_with_layout(
+                        egui::vec2(columns - control_width, height),
+                        egui::Layout::left_to_right(egui::Align::Center),
+                        |ui| {
+                            ui.add(
+                                egui::Label::new(label)
+                                    .wrap(true)
+                                    .sense(egui::Sense::click()),
+                            )
+                        },
                     )
-                },
-            )
-            .inner;
-        (label_response, draw_control(ui, column, height))
-    })
-    .inner
+                    .inner;
+                (label_response, draw_control(ui, control_width, height))
+            })
+            .inner
+        })
+        .inner
 }
 
 fn select<T: Copy + PartialEq>(
@@ -327,8 +340,13 @@ fn select<T: Copy + PartialEq>(
 fn switch(ui: &mut Ui, label: &str, value: &mut bool) -> bool {
     let before = *value;
     let (label_clicked, response) = if ui.available_width() >= 360.0 {
-        let (label_response, control) = setting_row(ui, label, |ui, _, height| {
-            ui.add_sized([height, height], egui::Checkbox::without_text(value))
+        let (label_response, control) = setting_row(ui, label, |ui, width, height| {
+            ui.allocate_ui_with_layout(
+                egui::vec2(width, height),
+                egui::Layout::right_to_left(egui::Align::Center),
+                |ui| ui.add_sized([height, height], egui::Checkbox::without_text(value)),
+            )
+            .inner
         });
         control
             .widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, *value, label));
@@ -365,7 +383,17 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             }
         }
     });
+    let show_version = app
+        .settings_section
+        .is_some_and(|index| sections()[index].id == "updates");
+    let footer_height = if show_version {
+        super::version_caption_height(ui)
+    } else {
+        0.0
+    };
+    let viewport = ui.available_rect_before_wrap();
     egui::ScrollArea::vertical()
+        .max_height((available.y - footer_height).max(1.0))
         .id_source(("settings-page", app.settings_section, app.adding_profile))
         .auto_shrink([false, false])
         .show(ui, |ui| {
@@ -382,7 +410,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                         };
                         (available.x * 0.94).min(profile_width)
                     } else {
-                        (available.x * 0.88).min(
+                        (available.x * 0.91).min(
                             (super::desktop::appearance().settings_panel_width * scale).max(480.0),
                         )
                     },
@@ -552,6 +580,9 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                 );
             }
         });
+    if show_version {
+        super::version_caption(ui, viewport);
+    }
     ui.data_mut(|data| data.remove::<bool>(pending));
     if changed || playback_changed {
         app.save_settings_now();
@@ -786,7 +817,7 @@ fn profile_form(app: &mut App, ui: &mut Ui, scale: f32) {
     use crate::types::ProfileKind;
 
     let t = app.settings.language;
-    let height = (54.0 * scale).max(42.0);
+    let height = (54.0 * scale).max(42.0).max(ui.spacing().interact_size.y);
     let gap = (22.0 * scale).max(14.0);
     ui.spacing_mut().item_spacing.y = (18.0 * scale).max(10.0);
     let methods = [
@@ -927,6 +958,22 @@ fn panel(
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.spacing_mut().item_spacing = egui::vec2((18.0 * scale).max(12.0), spacing);
+            if !short_phone {
+                let appearance = super::desktop::appearance();
+                let font_size = (appearance.settings_body_font * scale).max(17.0);
+                let style = ui.style_mut();
+                for text_style in [egui::TextStyle::Body, egui::TextStyle::Button] {
+                    let font = style.text_styles.get_mut(&text_style).unwrap();
+                    font.size = font.size.max(font_size);
+                }
+                style.spacing.interact_size.y = style
+                    .spacing
+                    .interact_size
+                    .y
+                    .max(appearance.settings_control_height * scale);
+                style.spacing.icon_width = style.spacing.icon_width.max(font_size * 0.95);
+                style.spacing.icon_width_inner = style.spacing.icon_width * 0.68;
+            }
             let title = if app.adding_profile {
                 t("Profil hinzufügen", "Add profile")
             } else {

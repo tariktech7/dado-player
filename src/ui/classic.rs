@@ -367,7 +367,9 @@ fn dashboard(app: &mut App, ui: &mut Ui, gap: f32, scale: f32) {
     let media_start = top + heading_size + 2.0 * gap;
     let action_height = desktop::handheld_size(appearance.classic_action_height * scale, 62.0);
     let media_gap = desktop::handheld_size(appearance.classic_dashboard_gap * scale, 10.0);
-    let media_end = (body.bottom() - gap).max(media_start + gap);
+    let media_end =
+        (body.bottom() - super::version_caption_height(ui) - gap).max(media_start + gap);
+    super::version_caption(ui, body);
     let options_height = action_height + media_gap;
     let tile_height = (media_end - media_start - options_height)
         .clamp(1.0, appearance.classic_dashboard_height * scale);

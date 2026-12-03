@@ -30,6 +30,8 @@ pub struct Appearance {
     pub control_radius: f32,
     pub settings_panel_radius: f32,
     pub settings_panel_width: f32,
+    pub settings_body_font: f32,
+    pub settings_control_height: f32,
     pub classic_dashboard_height: f32,
     pub classic_dashboard_icon_size: f32,
     pub classic_dashboard_title_size: f32,

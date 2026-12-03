@@ -40,7 +40,9 @@ import {ConnectPanel,mergeCloudProfiles,prepareCloudDevice} from './connect';
 import { accessStorage } from './update-format';
 import { restorePrevious, stageUpdate } from './update-client';
 import packageInfo from "../package.json";
-const APP_VERSION = packageInfo.releaseVersion;
+const APP_VERSION = releaseInfo.channel === "beta" && "betaNumber" in releaseInfo
+  ? `${packageInfo.releaseVersion} Beta ${releaseInfo.betaNumber}`
+  : packageInfo.releaseVersion;
 const APP_BUILD = window.dadoTvBoot?.running.build || releaseInfo.tizenBuild;
 const tvPlatformName = googleTv() ? "Google TV" : "Tizen";
 const tvPlayerName = googleTv() ? "Android Media3" : "Samsung AVPlay";
@@ -91,13 +93,14 @@ function ShortcutLegend({t, labels, onAction, marked}: {
   );
 }
 
-function RailIcon({kind}: {kind: "settings" | "refresh" | "success" | "error"}) {
+function RailIcon({kind}: {kind: "settings" | "search" | "refresh" | "success" | "error"}) {
   return <svg class={kind} aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
     stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
     {kind === "settings" ? <>
       <path d="M10 2h4l.6 3 2 .9 2.6-1.7 2.8 2.8-1.7 2.6.9 2 3 .6v4l-3 .6-.9 2 1.7 2.6-2.8 2.8-2.6-1.7-2 .9-.6 3h-4l-.6-3-2-.9-2.6 1.7L2 21.4l1.7-2.6-.9-2-3-.6v-4l3-.6.9-2L2 7l2.8-2.8 2.6 1.7 2-.9z" transform="translate(2 1) scale(.83)" />
       <circle cx="12" cy="13" r="3" />
     </> : kind === "refresh" ? <path d="M20 8a8 8 0 1 0-.8 9.1M20 3v5h-5" />
+      : kind === "search" ? <><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.2 15.2 4.8 4.8" /></>
       : kind === "success" ? <path d="m5 12 4.5 4.5L19 7" />
       : <path d="m6 6 12 12M18 6 6 18" />}
   </svg>;
@@ -1787,7 +1790,7 @@ function App() {
       }
     };
     return (
-      <div class={`settings-page${active ? " has-setting" : ""}`}>
+      <div class={`settings-page${active ? " has-setting" : ""}${active?.id === "updates" ? " has-version" : ""}`}>
         {!active ? <section class="settings-overview"><h1>{t("Einstellungen", "Settings")}</h1>
         <nav class="settings-sections" data-focus-zone="settings-sections" aria-label={t("Bereiche", "Sections")}>
           {settingsSections.filter(section => !query.trim() || section[saved.settings.language].toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())).map(section => (
@@ -1810,6 +1813,7 @@ function App() {
           <h2>{active[saved.settings.language]}</h2>
           <div class="settings-content">{renderSection(active.id)}</div>
         </section>}
+        {active?.id === "updates" && <small class="version-caption">Version {APP_VERSION}</small>}
       </div>
     );
   };
@@ -2085,7 +2089,7 @@ function App() {
                 <button type="button" tabIndex={-1} aria-label={t("Suche", "Search")} onClick={() => {
                   if (view === "home") goShortcut("search");
                   else document.querySelector<HTMLElement>(".header-search-field")?.focus({preventScroll:true});
-                }}>⌕</button>
+                }}><RailIcon kind="search" /></button>
                 <TVInput class="header-search-field" type="search"
                   placeholder={t("Suchen", "Search")}
                   aria-label={t("Suchen", "Search titles")} value={view === "home" ? "" : query}
@@ -2330,6 +2334,7 @@ function App() {
                         </button>
                       </div>
                     </div>
+                    <small class="version-caption">Version {APP_VERSION}</small>
                   </div>
                 ) : view === "home" ? (
                   <Home

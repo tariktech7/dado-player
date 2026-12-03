@@ -25,6 +25,25 @@ use egui::{Align2, Color32, FontId, Response, RichText, Rounding, Sense, Stroke,
 
 pub(crate) const TEXT_FIELD_INSET: f32 = 12.0;
 
+pub(super) fn version_caption_height(ui: &Ui) -> f32 {
+    (20.0 * desktop::scale(ui.ctx())).max(12.0) + 10.0
+}
+
+pub(super) fn version_caption(ui: &mut Ui, surface: egui::Rect) {
+    let font_size = version_caption_height(ui) - 10.0;
+    let rect = egui::Rect::from_min_max(
+        egui::pos2(surface.left() + 8.0, surface.bottom() - font_size - 8.0),
+        egui::pos2(surface.right() - 8.0, surface.bottom() - 4.0),
+    );
+    let color = theme::muted(ui);
+    ui.child_ui(rect, egui::Layout::left_to_right(egui::Align::Center))
+        .label(
+            RichText::new(format!("Version {}", crate::release_info::RELEASE_NAME))
+                .size(font_size)
+                .color(color),
+        );
+}
+
 pub(super) fn centered_block<R>(
     ui: &mut Ui,
     id: impl std::hash::Hash,

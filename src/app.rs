@@ -4709,6 +4709,63 @@ mod tests {
         }
     }
 
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn version_caption_stays_below_controls_on_classic_home_and_in_updates() {
+        let mut app = App::test_app();
+        app.active_profile = Some(Profile::new("Layout fixture", ProfileKind::M3u));
+        app.settings.interface_layout = crate::types::InterfaceLayout::Classic;
+        let sections: Vec<serde_json::Value> =
+            serde_json::from_str(include_str!("../shared/settings-sections.json")).unwrap();
+        for (width, height) in [(740.0, 360.0), (1920.0, 1080.0)] {
+            let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(width, height));
+            let context = egui::Context::default();
+            crate::fonts::install(&context);
+            for (view, section, label) in [
+                (View::Home, None, "Einstellungen"),
+                (
+                    View::Settings,
+                    sections
+                        .iter()
+                        .position(|section| section["id"] == "updates"),
+                    "App-Updates",
+                ),
+            ] {
+                app.view = view;
+                app.settings_section = section;
+                let output = context.run(
+                    egui::RawInput {
+                        screen_rect: Some(viewport),
+                        ..Default::default()
+                    },
+                    |ctx| crate::ui::desktop::show(&mut app, ctx),
+                );
+                let text_rect = |label: &str| {
+                    output
+                        .shapes
+                        .iter()
+                        .find_map(|clipped| match &clipped.shape {
+                            egui::Shape::Text(text) if text.galley.text() == label => {
+                                let rect = egui::Rect::from_min_size(text.pos, text.galley.size());
+                                assert!(
+                                    clipped.clip_rect.contains_rect(rect),
+                                    "{label} is clipped"
+                                );
+                                Some(rect)
+                            }
+                            _ => None,
+                        })
+                        .unwrap_or_else(|| panic!("{label} was not rendered at {width}×{height}"))
+                };
+                let caption = text_rect(&format!("Version {}", crate::release_info::RELEASE_NAME));
+                assert!(viewport.contains_rect(caption));
+                assert!(caption.left() < width * 0.05);
+                assert!(caption.top() > text_rect(label).bottom());
+                assert!(caption.bottom() > height * 0.90);
+            }
+        }
+    }
+
     #[test]
     fn settings_overview_fits_all_tiles_inside_the_desktop_viewport() {
         for layout in [

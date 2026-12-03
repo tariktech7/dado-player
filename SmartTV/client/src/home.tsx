@@ -27,7 +27,7 @@ export function Home({
       ? { item: catalog.vod[0], position: 0, duration: 0 }
       : null);
   return (
-    <div class="home-dashboard">
+    <div class={favorites.length ? "home-dashboard has-favorites" : "home-dashboard"}>
       <div class="home-primary" data-focus-zone="home-content">
         <header class="page-title">
           <span class="eyebrow">DEIN PROGRAMM</span>
@@ -96,10 +96,10 @@ export function Home({
         {section("Filme entdecken", catalog.vod.slice(0, 20))}
         {section("Serien entdecken", catalog.series.slice(0, 20))}
       </div>
-      <aside class="home-favorites glass" data-focus-zone="home-favorites">
-        <span class="eyebrow">DEINE SENDER · JETZT</span>
-        <h2>Das läuft auf deinen Favoriten</h2>
-        {favorites.length ? (
+      {favorites.length > 0 && (
+        <aside class="home-favorites glass" data-focus-zone="home-favorites">
+          <span class="eyebrow">DEINE SENDER · JETZT</span>
+          <h2>Das läuft auf deinen Favoriten</h2>
           <div class="favorite-programs">
             {favorites.slice(0, 30).map((item) => (
               <button key={itemKey(item)} data-focus-key={itemKey(item)} onClick={() => play(item, 0)}>
@@ -112,10 +112,8 @@ export function Home({
               </button>
             ))}
           </div>
-        ) : (
-          <p class="muted">Markiere Sender mit dem Stern in der Vorschau.</p>
-        )}
-      </aside>
+        </aside>
+      )}
     </div>
   );
 }

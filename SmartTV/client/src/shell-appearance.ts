@@ -29,6 +29,8 @@ export function installShellAppearance() {
     '--control-radius':appearance.controlRadius+'px',
     '--settings-panel-radius':appearance.settingsPanelRadius+'px',
     '--settings-panel-width':appearance.settingsPanelWidth+'px',
+    '--settings-body-font':appearance.settingsBodyFont+'px',
+    '--settings-control-height':appearance.settingsControlHeight+'px',
     '--classic-dashboard-height':appearance.classicDashboardHeight+'px',
     '--classic-dashboard-icon-size':appearance.classicDashboardIconSize+'px',
     '--classic-dashboard-title-size':appearance.classicDashboardTitleSize+'px',

@@ -310,6 +310,15 @@ test('Classic tiles keep their spacing, scale and visible focus on HD and 4K dis
         haloGap: text.top - plate.bottom - plate.height * .29, shadow: getComputedStyle(node).boxShadow};
     }));
     const unit = width / 1920;
+    const header = (await page.locator('.classic-header').boundingBox())!;
+    const search = (await page.locator('.header-search-field').boundingBox())!;
+    const logo = (await page.locator('.classic-header img:visible').boundingBox())!;
+    const refresh = (await page.locator('.classic-header .refresh-library').boundingBox())!;
+    expect(header.height / unit).toBeCloseTo(67, 0);
+    expect(search.height / unit).toBeCloseTo(55, 0);
+    expect(refresh.height / unit).toBeCloseTo(55, 0);
+    expect(logo.height / unit).toBeCloseTo(37, 0);
+    expect((await page.locator('.classic-deck').boundingBox())!.height / unit).toBeGreaterThan(710);
     expect(Math.max(...sizes.map(card => card.top)) - Math.min(...sizes.map(card => card.top))).toBeLessThan(8 * unit);
     expect(sizes[1].left - sizes[0].right).toBeGreaterThan(18 * unit);
     expect(sizes[2].left - sizes[1].right).toBeGreaterThan(18 * unit);
@@ -1722,9 +1731,10 @@ test("all home rails scroll horizontally with remote focus and both menus split 
   await expect(rail.locator("button").first()).toBeFocused();
   await expect.poll(() => rail.evaluate((e) => e.scrollLeft)).toBe(0);
   await expect(page.locator(".home-hero")).toBeVisible();
-  await expect(page.locator(".home-favorites")).toContainText(
-    "Das läuft auf deinen Favoriten",
-  );
+  await expect(page.locator(".home-favorites")).toHaveCount(0);
+  const primary = (await page.locator(".home-primary").boundingBox())!;
+  const dashboard = (await page.locator(".home-dashboard").boundingBox())!;
+  expect(primary.width).toBeCloseTo(dashboard.width, 0);
   await page.screenshot({ path: "test-results/tizen-home-014.png" });
   await page.getByRole("button", { name: "☆ Favoriten", exact: true }).click();
   await expect(page.getByRole("tab")).toHaveText([
@@ -2257,8 +2267,22 @@ test("turning off watch history hides continue and the saved progress prompts", 
 for (const classic of [false, true]) test(`all settings submenus stay centered in the ${classic ? "Classic" : "Modern"} layout`, async ({page}, testInfo) => {
   await fixture(page, true, true, 'permanent', classic);
   await page.goto("/");
-  if (classic) await page.locator('.classic-actions').getByRole('button', {name:'Einstellungen',exact:true}).click();
-  else await page.getByRole('button', {name:'⚙ Einstellungen',exact:true}).click();
+  const startVersion = page.locator('.classic-dashboard .version-caption');
+  let installedVersion: string | null = null;
+  if (classic) {
+    await expect(startVersion).toHaveText(/^Version \d+\.\d+\.\d+/);
+    const footer = (await startVersion.boundingBox())!;
+    const dashboard = (await page.locator('.classic-dashboard').boundingBox())!;
+    const deck = (await page.locator('.classic-deck').boundingBox())!;
+    expect(footer.x - dashboard.x).toBeLessThan(dashboard.width * 0.05);
+    expect(footer.y).toBeGreaterThan(deck.y + deck.height);
+    installedVersion = await startVersion.textContent();
+    await page.screenshot({path: testInfo.outputPath('start-mit-version.png'), animations: 'disabled'});
+    await page.locator('.classic-actions').getByRole('button', {name:'Einstellungen',exact:true}).click();
+  } else {
+    await expect(startVersion).toHaveCount(0);
+    await page.getByRole('button', {name:'⚙ Einstellungen',exact:true}).click();
+  }
   const overview = page.locator('.settings-overview');
   await expect(overview.getByRole('heading', {name:'Einstellungen'})).toBeVisible();
   await page.screenshot({path: testInfo.outputPath('settings-overview.png'), animations: 'disabled'});
@@ -2292,6 +2316,16 @@ for (const classic of [false, true]) test(`all settings submenus stay centered i
     await page.keyboard.press('Enter');
     const panel = page.locator(`[data-settings-section="${key}"]`);
     await expect(panel.getByRole('heading', {level:2})).toBeVisible();
+    if (key === 'updates') {
+      const version = page.locator('.settings-page .version-caption');
+      await expect(version).toHaveText(installedVersion ?? /^Version \d+\.\d+\.\d+/);
+      const footer = (await version.boundingBox())!;
+      const surface = (await page.locator('.settings-page').boundingBox())!;
+      const card = (await panel.boundingBox())!;
+      expect(footer.x - surface.x).toBeLessThan(surface.width * 0.05);
+      expect(footer.y).toBeGreaterThan(card.y + card.height);
+      expect(surface.y + surface.height - footer.y - footer.height).toBeLessThan(25);
+    }
     await expect(panel.locator('button:not([disabled]):not([tabindex="-1"]):visible, input:not([disabled]):visible, select:not([disabled]):visible').first()).toBeFocused();
     await expect(back).toHaveAccessibleName('‹ Alle Einstellungen');
     expect((await back.boundingBox())!.y - backTop).toBeGreaterThanOrEqual(0);
@@ -2348,6 +2382,25 @@ for (const classic of [false, true]) test(`all settings submenus stay centered i
         const page = element.closest('.settings-page')!;
         return element.getBoundingClientRect().width / page.getBoundingClientRect().width;
       });
+      expect(fieldWidths).toBeGreaterThan(.74);
+      const fields = panel.locator('.settings-content > .field');
+      const geometry = await fields.evaluateAll(rows => rows.map(row => {
+        const bounds = row.getBoundingClientRect();
+        const label = row.firstElementChild!.getBoundingClientRect();
+        const control = row.querySelector('input, button')!.getBoundingClientRect();
+        return {
+          font: parseFloat(getComputedStyle(row).fontSize),
+          leftInset: label.left - bounds.left,
+          rightInset: bounds.right - control.right,
+          centerOffset: Math.abs(label.top + label.height / 2 - control.top - control.height / 2),
+        };
+      }));
+      for (const row of geometry) {
+        expect(row.font).toBeGreaterThanOrEqual(34);
+        expect(row.leftInset).toBeLessThan(26);
+        expect(row.rightInset).toBeLessThan(26);
+        expect(row.centerOffset).toBeLessThan(2);
+      }
       await page.setViewportSize({width: 1280, height: 720});
       await expect.poll(() => panel.evaluate(element =>
         element.getBoundingClientRect().width / element.closest('.settings-page')!.getBoundingClientRect().width,
