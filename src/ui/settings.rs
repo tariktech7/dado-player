@@ -230,11 +230,13 @@ fn setting_row(
             ui.horizontal(|ui| {
                 let columns = width - ui.spacing().item_spacing.x;
                 let control_width = columns * 0.44;
+                let label_width = columns - control_width;
                 let label_response = ui
                     .allocate_ui_with_layout(
-                        egui::vec2(columns - control_width, height),
+                        egui::vec2(label_width, height),
                         egui::Layout::left_to_right(egui::Align::Center),
                         |ui| {
+                            ui.set_min_width(label_width);
                             ui.add(
                                 egui::Label::new(label)
                                     .wrap(true)
@@ -1549,6 +1551,44 @@ mod tests {
                 && pair[0].right() < pair[1].left()
         }));
         assert!(viewport.contains_rect(text_rect("Änderungen speichern")));
+    }
+
+    #[test]
+    fn short_labels_do_not_pull_controls_away_from_the_right_inset() {
+        let context = egui::Context::default();
+        let _ = context.run(
+            egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(1000.0, 500.0),
+                )),
+                ..Default::default()
+            },
+            |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    let right = ui.available_rect_before_wrap().right();
+                    ui.spacing_mut().interact_size.y = 56.0;
+                    let (_, control) = setting_row(ui, "Bildformat", |ui, width, height| {
+                        ui.add_sized([width, height], egui::Button::new("Automatisch"))
+                    });
+                    assert!((right - control.rect.right() - 14.0).abs() <= 2.0);
+                    let (_, control) = setting_row(ui, "Untertitel", |ui, width, height| {
+                        ui.allocate_ui_with_layout(
+                            egui::vec2(width, height),
+                            egui::Layout::right_to_left(egui::Align::Center),
+                            |ui| {
+                                ui.add_sized(
+                                    [height, height],
+                                    egui::Checkbox::without_text(&mut false),
+                                )
+                            },
+                        )
+                        .inner
+                    });
+                    assert!((right - control.rect.right() - 14.0).abs() <= 2.0);
+                });
+            },
+        );
     }
 
     #[test]
