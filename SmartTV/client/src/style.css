@@ -838,6 +838,50 @@ hr {
   overflow: auto;
   padding: 44px;
 }
+.modal-copy {
+  overflow-wrap: break-word;
+}
+.modal-actions,
+.track-choices,
+.track-sections {
+  display: grid;
+  grid-gap: 16px;
+}
+.modal-actions {
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  margin-top: 30px;
+}
+.modal-actions button,
+.track-choices button {
+  min-width: 0;
+  min-height: 62px;
+  text-align: center;
+  overflow-wrap: break-word;
+}
+.track-sections {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-gap: 28px;
+}
+.track-choices {
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+}
+.track-sections h2 { margin-bottom: 16px; }
+.track-sections p { margin-bottom: 0; overflow-wrap: break-word; }
+.tracks-done { border-top: 1px solid var(--line); padding-top: 24px; }
+.description-dialog {
+  display: flex;
+  flex-direction: column;
+}
+.description-dialog > h2 { flex-shrink: 0; }
+.description-dialog .modal-copy {
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0;
+  padding-right: 14px;
+  white-space: pre-line;
+}
+.description-dialog .modal-actions { flex-shrink: 0; }
 .modal > button {
   margin: 10px 14px 10px 0;
 }

@@ -25,6 +25,92 @@ use egui::{Align2, Color32, FontId, Response, RichText, Rounding, Sense, Stroke,
 
 pub(crate) const TEXT_FIELD_INSET: f32 = 12.0;
 
+pub(super) fn centered_dialog<R>(
+    ctx: &egui::Context,
+    id: egui::Id,
+    max_width: f32,
+    draw: impl FnOnce(&mut Ui, f32, f32) -> R,
+) -> (R, bool) {
+    let screen = ctx.screen_rect();
+    let safe = desktop::safe_rect(ctx, false);
+    let padding = if safe.height() < 370.0 { 14.0 } else { 24.0 };
+    let width = (safe.width() - 4.0 * padding).clamp(1.0, max_width);
+    let scrim = egui::Area::new(id.with("scrim"))
+        .order(egui::Order::Foreground)
+        .movable(false)
+        .fixed_pos(screen.min)
+        .show(ctx, |ui| {
+            let (rect, response) = ui.allocate_exact_size(screen.size(), Sense::click());
+            ui.painter()
+                .rect_filled(rect, 0.0, Color32::from_black_alpha(170));
+            response
+        });
+    let card = egui::Area::new(id)
+        .order(egui::Order::Foreground)
+        .anchor(Align2::CENTER_CENTER, safe.center() - screen.center())
+        .constrain_to(safe)
+        .movable(false);
+    ctx.move_to_top(card.layer());
+    let result = card.show(ctx, |ui| {
+        egui::Frame::window(ui.style())
+            .fill(ui.visuals().window_fill)
+            .rounding(Rounding::same(18.0))
+            .inner_margin(egui::Margin::same(padding))
+            .show(ui, |ui| {
+                ui.set_width(width);
+                ui.spacing_mut().item_spacing = egui::vec2(12.0, 10.0);
+                draw(ui, width, safe.height())
+            })
+            .inner
+    });
+    (result.inner, scrim.inner.clicked())
+}
+
+#[cfg(test)]
+#[test]
+fn dialog_distinguishes_an_action_from_a_scrim_click() {
+    let ctx = egui::Context::default();
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(768.0, 384.0));
+    let frame = |events| egui::RawInput {
+        screen_rect: Some(screen),
+        events,
+        ..Default::default()
+    };
+    let mut bounds = egui::Rect::NOTHING;
+    let mut result = (false, false);
+    let mut draw = |ctx: &egui::Context| {
+        result = centered_dialog(ctx, egui::Id::new("test-dialog"), 400.0, |ui, width, _| {
+            let button = ui.add_sized([width, 44.0], egui::Button::new("Dismiss"));
+            bounds = button.rect;
+            button.clicked()
+        });
+        (bounds.center(), result)
+    };
+    let run = |draw: &mut dyn FnMut(&egui::Context) -> (egui::Pos2, (bool, bool)), events| {
+        let mut output = None;
+        let _ = ctx.run(frame(events), |ctx| output = Some(draw(ctx)));
+        output.unwrap()
+    };
+    let mut center = egui::Pos2::ZERO;
+    for _ in 0..4 {
+        center = run(&mut draw, vec![]).0;
+    }
+    let click = |pos, pressed| egui::Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    };
+    let outside = egui::pos2(5.0, 5.0);
+    for (pos, expected) in [(center, (true, false)), (outside, (false, true))] {
+        run(
+            &mut draw,
+            vec![egui::Event::PointerMoved(pos), click(pos, true)],
+        );
+        assert_eq!(run(&mut draw, vec![click(pos, false)]).1, expected);
+    }
+}
+
 pub(super) fn version_caption_height(ui: &Ui) -> f32 {
     (20.0 * desktop::scale(ui.ctx())).max(12.0) + 10.0
 }

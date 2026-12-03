@@ -223,10 +223,47 @@ test('saved titles ask at one minute and show the full playback timestamp', asyn
   await page.locator('.navigation [data-focus-key="series"]').click();
   await page.getByRole('button', { name: 'Demo Serie', exact: true }).click();
   await expect(dialog).toContainText('01:02:03');
+  const actionRows = await dialog.getByRole('button').evaluateAll(buttons =>
+    buttons.map(button => {
+      const {top, width, height} = button.getBoundingClientRect();
+      return [top, width, height];
+    }));
+  expect(actionRows).toHaveLength(3);
+  expect(actionRows[1]).toEqual(actionRows[0]);
+  expect(actionRows[2]).toEqual(actionRows[0]);
   await page.screenshot({path: testInfo.outputPath('wiedergabe-fortsetzen.png'), animations: 'disabled'});
   await dialog.getByRole('button', { name: 'Von vorne anfangen' }).click();
   await expect(page.locator('.vod-player')).toBeVisible();
   expect(await page.evaluate(() => (window as any).__avLog.filter((entry: unknown[]) => entry[0] === 'seek'))).toHaveLength(0);
+});
+
+test('long series descriptions scroll with the remote and keep the close button visible', async ({page}, testInfo) => {
+  await fixture(page, true, true);
+  const plot = Array.from({length: 24}, (_, i) =>
+    `Abschnitt ${i + 1}. In der Stadt begegnen sich drei Menschen, deren Wege sich im Laufe der Staffel kreuzen.`).join('\n\n');
+  await page.route(url => url.searchParams.get('action') === 'get_series', route => route.fulfill({
+    headers: {'Access-Control-Allow-Origin': '*'},
+    json: [{series_id: 2, name:'Demo Serie', category_id: '1', cover: 'https://logos.invalid/wide.svg', plot}],
+  }));
+  await page.goto('/');
+  await page.locator('.navigation [data-focus-key="series"]').click();
+  await page.locator('.catalog-poster').filter({hasText: 'Demo Serie'}).click();
+  const readMore = page.getByRole('button', {name:'Mehr lesen', exact:true});
+  await readMore.click();
+  const dialog = page.getByRole('dialog', {name:'Beschreibung'});
+  const close = dialog.getByRole('button', {name:'Schließen'});
+  const copy = dialog.locator('.modal-copy');
+  await expect(close).toBeInViewport({ratio: 1});
+  await expect(close).toBeFocused();
+  const closeBounds = await close.boundingBox();
+  await page.keyboard.press('ArrowDown');
+  await expect.poll(() => copy.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+  await expect(close).toBeFocused();
+  expect(await close.boundingBox()).toEqual(closeBounds);
+  await page.screenshot({path: testInfo.outputPath('serienbeschreibung.png'), animations: 'disabled'});
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(readMore).toBeFocused();
 });
 
 test('Classic persists, keeps its navigation usable and shares the playback layout with Modern', async ({page}) => {
@@ -1109,6 +1146,11 @@ test("Samsung player preserves stream across preview/fullscreen, exposes tracks 
   await expect(page.getByRole("button", { name: "Ton & Untertitel" })).toHaveCount(0);
   await page.evaluate(() => document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", {key: "Info", bubbles: true})));
   await expect(page.getByRole("dialog", { name: "Ton & Untertitel" })).toBeVisible();
+  const tracks = page.getByRole("dialog", {name: "Ton & Untertitel"});
+  const audioHeading = (await tracks.getByRole('heading', {name: 'Tonspuren'}).boundingBox())!;
+  const subtitleHeading = (await tracks.getByRole('heading', {name: 'Untertitel', exact: true}).boundingBox())!;
+  expect(audioHeading.y).toBe(subtitleHeading.y);
+  expect(subtitleHeading.x - audioHeading.x - audioHeading.width).toBeGreaterThan(12);
   await page.screenshot({path: testInfo.outputPath('live-ton-und-untertitel.png'), animations: 'disabled'});
   await page.getByRole("button", { name: "deu · AAC" }).click();
   await page.keyboard.press("Escape");
@@ -1129,6 +1171,11 @@ test("Samsung player preserves stream across preview/fullscreen, exposes tracks 
   expect(await page.evaluate(() => (window as any).__avLog.filter((a: any) => a[0] === "close"))).toEqual([]);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog", { name: "Dado Player beenden?" })).toBeVisible();
+  const exit = page.getByRole("dialog", {name: "Dado Player beenden?"});
+  const stay = (await exit.getByRole('button', {name: 'Weitersehen'}).boundingBox())!;
+  const leave = (await exit.getByRole('button', {name: 'Beenden'}).boundingBox())!;
+  expect(stay.y).toBe(leave.y);
+  expect(stay.width).toBe(leave.width);
   await page.screenshot({path: testInfo.outputPath('beenden.png'), animations: 'disabled'});
 });
 test("Live TV, movies and series use the same category column", async ({ page }) => {

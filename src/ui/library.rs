@@ -1481,29 +1481,50 @@ fn episode_rail(
 }
 
 pub fn description_dialog(app: &mut App, ctx: &egui::Context) {
-    let Some((title, text)) = app.description_open.clone() else {
+    let Some((title, text)) = app.description_open.as_ref() else {
         return;
     };
-    let mut open = true;
-    let mut close = false;
-    egui::Window::new(title)
-        .id(egui::Id::new("description-dialog"))
-        .collapsible(false)
-        .resizable(false)
-        .open(&mut open)
-        .default_width((ctx.screen_rect().width() * 0.65).clamp(260.0, 720.0))
-        .show(ctx, |ui| {
-            if app.shared_remote_navigation() {
-                focus::begin_modal(0);
-            }
+    let remote = app.shared_remote_navigation();
+    if remote {
+        focus::begin_modal(0);
+    }
+    let (closed, outside) = super::centered_dialog(
+        ctx,
+        egui::Id::new("description-dialog"),
+        720.0,
+        |ui, width, height| {
+            let size = (width / 43.0).clamp(14.0, 19.0);
+            let heading = components::wrap(
+                ui,
+                title,
+                tokens::bold(size * 1.3),
+                ui.visuals().text_color(),
+                width,
+                2,
+            );
+            let heading = ui.label(heading);
+            ui.separator();
+            // Reserve room for the card padding, separators and fixed close button.
+            let body_height = (height - heading.rect.height() - 172.0)
+                .min(height * 0.52)
+                .max(28.0);
             egui::ScrollArea::vertical()
-                .max_height(ctx.screen_rect().height() * 0.6)
+                .max_height(body_height)
+                .auto_shrink([false, true])
                 .show(ui, |ui| {
-                    ui.label(text);
+                    ui.add(egui::Label::new(RichText::new(text).size(size)).wrap(true));
                 });
-            close = button(ui, "Schließen", app.shared_remote_navigation());
-        });
-    if !open || close || ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+            ui.separator();
+            let close = ui.add_sized(
+                [width, 40.0],
+                egui::Button::new(
+                    RichText::new(app.settings.language.text("Schließen", "Close")).size(size),
+                ),
+            );
+            hit(ui, &close, remote)
+        },
+    );
+    if closed || outside || ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
         app.description_open = None;
     }
 }
@@ -1511,6 +1532,51 @@ pub fn description_dialog(app: &mut App, ctx: &egui::Context) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn description_text_cannot_push_the_close_button_offscreen() {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let mut app = App::new(runtime);
+        app.settings.language = crate::types::AppLanguage::De;
+        app.description_open = Some((
+            "Ein langer Titel mit Informationen zur Staffel und zur Serie ".repeat(4),
+            "Eine lange Beschreibung für die aktuelle Serie.\n\n".repeat(90),
+        ));
+        for size in [vec2(448.0, 288.0), vec2(768.0, 384.0), vec2(1408.0, 800.0)] {
+            let ctx = egui::Context::default();
+            crate::fonts::install(&ctx);
+            let screen = Rect::from_min_size(egui::Pos2::ZERO, size);
+            let mut closed = None;
+            for frame in 0..5 {
+                let output = ctx.run(
+                    egui::RawInput {
+                        screen_rect: Some(screen),
+                        time: Some(f64::from(frame) * 0.1),
+                        ..Default::default()
+                    },
+                    |ctx| description_dialog(&mut app, ctx),
+                );
+                closed = output.shapes.into_iter().find_map(|clipped| {
+                    if let egui::Shape::Text(text) = clipped.shape {
+                        if text.galley.text() == "Schließen" {
+                            return Some((text.visual_bounding_rect(), clipped.clip_rect));
+                        }
+                    }
+                    None
+                });
+            }
+            let (bounds, clip) = closed.expect("description close button painted");
+            assert!(
+                screen.shrink(12.0).contains_rect(bounds),
+                "{size:?}: {bounds:?}"
+            );
+            assert!(clip.contains_rect(bounds), "{size:?}: {bounds:?}, {clip:?}");
+            assert!((bounds.center().x - screen.center().x).abs() <= 2.0);
+        }
+    }
 
     #[test]
     fn focused_season_button_fits_its_rail_even_with_taller_global_controls() {

@@ -2631,72 +2631,73 @@ function App() {
             modal(
               t("Wiedergabe fortsetzen?", "Resume playback?"),
               <>
-                <p>
+                <p class="modal-copy">
                   {resume.item.name} · {t("Zuletzt gesehen bei", "Last watched at")} {time(resume.position, true)}
                 </p>
-                <button
-                  class="primary"
-                  onClick={() => {
-                    const r = resume;
-                    setResume(null);
-                    void start(r.item, true, r.position);
-                  }}
-                >
-                  {t("Fortsetzen", "Resume")}
-                </button>
-                <button
-                  onClick={() => {
-                    const r = resume;
-                    setResume(null);
-                    void start(r.item, true, 0);
-                  }}
-                >
-                  {t("Von vorne anfangen", "Start from beginning")}
-                </button>
-                <button onClick={() => setResume(null)}>{t("Abbrechen", "Cancel")}</button>
+                <div class="modal-actions">
+                  <button
+                    class="primary"
+                    onClick={() => {
+                      const r = resume;
+                      setResume(null);
+                      void start(r.item, true, r.position);
+                    }}
+                  >
+                    {t("Fortsetzen", "Resume")}
+                  </button>
+                  <button
+                    onClick={() => {
+                      const r = resume;
+                      setResume(null);
+                      void start(r.item, true, 0);
+                    }}
+                  >
+                    {t("Von vorne anfangen", "Start from beginning")}
+                  </button>
+                  <button onClick={() => setResume(null)}>{t("Abbrechen", "Cancel")}</button>
+                </div>
               </>,
             )}
           {tracks &&
             modal(
               preview && preview.kind !== "live" ? "Audio" : t("Ton & Untertitel", "Audio & subtitles"),
               <>
-                <h2>Tonspuren</h2>
-                {status?.tracks
-                  .filter((t) => t.type === "AUDIO")
-                  .map((t) => (
-                    <button onClick={() => safe(() => p?.selectTrack(t))}>
-                      {t.label}
-                    </button>
-                  ))}
-                {!status?.tracks.some((t) => t.type === "AUDIO") && (
-                  <p>Keine umschaltbaren Tonspuren verfügbar.</p>
-                )}
-                <h2>Untertitel</h2>
-                <button
-                  onClick={() => {
-                    p?.subtitleOff();
-                    setting("subtitles", false);
-                  }}
-                >
-                  Aus
-                </button>
-                {status?.tracks
-                  .filter((t) => t.type === "TEXT")
-                  .map((t) => (
-                    <button
-                      onClick={() =>
-                        safe(() => {
-                          p?.selectTrack(t);
+                <div class="track-sections">
+                  <section>
+                    <h2>{t("Tonspuren", "Audio tracks")}</h2>
+                    {status?.tracks.some((track) => track.type === "AUDIO") ? (
+                      <div class="track-choices">
+                        {status.tracks.filter((track) => track.type === "AUDIO").map((track) => (
+                          <button onClick={() => safe(() => p?.selectTrack(track))}>{track.label}</button>
+                        ))}
+                      </div>
+                    ) : (
+                      <p class="muted">{t("Keine umschaltbaren Tonspuren verfügbar.", "No alternate audio tracks available.")}</p>
+                    )}
+                  </section>
+                  <section>
+                    <h2>{t("Untertitel", "Subtitles")}</h2>
+                    <div class="track-choices">
+                      <button onClick={() => {
+                        p?.subtitleOff();
+                        setting("subtitles", false);
+                      }}>
+                        {t("Aus", "Off")}
+                      </button>
+                      {status?.tracks.filter((track) => track.type === "TEXT").map((track) => (
+                        <button onClick={() => safe(() => {
+                          p?.selectTrack(track);
                           setting("subtitles", true);
-                        })
-                      }
-                    >
-                      {t.label}
-                    </button>
-                  ))}
-                <button onClick={() => setTracks(false)}>
-                  Zurück zum Player
-                </button>
+                        })}>
+                          {track.label}
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                </div>
+                <div class="modal-actions tracks-done">
+                  <button onClick={() => setTracks(false)}>{t("Zurück zum Player", "Back to player")}</button>
+                </div>
               </>,
             )}
         </>
@@ -2714,17 +2715,17 @@ function App() {
         modal(
           "Dado Player beenden?",
           <>
-            <p>Profile und Wiedergabefortschritt bleiben gespeichert.</p>
-            <button onClick={() => setExit(false)}>Weitersehen</button>
-            <button
-              onClick={() => {
+            <p class="modal-copy">Profile und Wiedergabefortschritt bleiben gespeichert.</p>
+            <div class="modal-actions">
+              <button onClick={() => setExit(false)}>Weitersehen</button>
+              <button onClick={() => {
                 record();
                 p?.stop();
                 exitApp();
-              }}
-            >
-              Beenden
-            </button>
+              }}>
+                Beenden
+              </button>
+            </div>
           </>,
         )}
     </>

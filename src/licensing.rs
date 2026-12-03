@@ -394,34 +394,50 @@ fn license_controls(ui: &mut Ui, in_settings: bool) {
             .color(crate::theme::accent(ui))
             .strong(),
     );
-    ui.add_space(8.0);
-    ui.horizontal_wrapped(|ui| {
-        ui.label("Geräte-ID");
-        ui.label(egui::RichText::new(&code).monospace());
-        let copy = ui.small_button("ID kopieren");
-        if clicked(ui, &copy) {
-            ui.output_mut(|o| o.copied_text = code.clone());
-        }
-    });
-    ui.horizontal_wrapped(|ui| {
-        ui.label("MAC-Adresse");
-        if let Some(mac) = macs.first() {
-            ui.label(egui::RichText::new(mac).monospace());
-            let copy = ui.small_button("MAC kopieren");
+    ui.add_space(4.0);
+    let rows = [
+        ("Geräte-ID", Some(code.as_str()), "ID kopieren"),
+        (
+            "MAC-Adresse",
+            macs.first().map(String::as_str),
+            "MAC kopieren",
+        ),
+    ];
+    let row = |ui: &mut Ui, (label, value, action): (&str, Option<&str>, &str)| {
+        ui.label(label);
+        if let Some(value) = value {
+            ui.label(egui::RichText::new(value).monospace());
+            let copy = ui.add_sized([118.0, 34.0], egui::Button::new(action));
             if clicked(ui, &copy) {
-                ui.output_mut(|o| o.copied_text = mac.clone());
+                ui.output_mut(|output| output.copied_text = value.to_owned());
             }
         } else {
-            ui.label("Nicht verfügbar – bitte Geräte-ID verwenden");
+            ui.label("Nicht verfügbar");
         }
-    });
-    ui.add_space(12.0);
+    };
+    if ui.available_width() >= 500.0 {
+        egui::Grid::new("license-addresses")
+            .num_columns(3)
+            .spacing([16.0, 10.0])
+            .show(ui, |ui| {
+                for data in rows {
+                    row(ui, data);
+                    ui.end_row();
+                }
+            });
+    } else {
+        for data in rows {
+            ui.horizontal_wrapped(|ui| row(ui, data));
+        }
+    }
+    ui.add_space(8.0);
     if !error.is_empty() {
         ui.colored_label(crate::theme::DANGER, error);
     }
     if !enabled() {
         ui.label("Lizenzdienst wird eingerichtet. Noch keine Testzeit gestartet.");
     }
+    let action_size = egui::vec2(ui.available_width().min(360.0), 42.0);
     let request_license = ui.add_enabled(
         enabled() && !busy,
         egui::Button::new(
@@ -438,7 +454,7 @@ fn license_controls(ui: &mut Ui, in_settings: bool) {
             })
             .color(egui::Color32::WHITE),
         )
-        .min_size(egui::vec2(0.0, 42.0))
+        .min_size(action_size)
         .fill(crate::theme::accent_fill(ui)),
     );
     if clicked(ui, &request_license) {
@@ -454,7 +470,7 @@ fn license_controls(ui: &mut Ui, in_settings: bool) {
     if !started {
         let refresh_license = ui.add_enabled(
             !busy && enabled(),
-            egui::Button::new("Bereits freigeschaltet? Lizenz abrufen"),
+            egui::Button::new("Bereits freigeschaltet? Lizenz abrufen").min_size(action_size),
         );
         if clicked(ui, &refresh_license) {
             refresh(ui.ctx());

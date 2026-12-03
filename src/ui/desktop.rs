@@ -4,8 +4,8 @@ use crate::{
     theme, ui,
 };
 use egui::{
-    pos2, vec2, Align, Align2, Color32, Context, FontId, Id, LayerId, Layout, Order, Rect, Sense,
-    Ui,
+    pos2, vec2, Align, Align2, Color32, Context, FontId, Id, LayerId, Layout, Order, Rect,
+    RichText, Sense, Ui,
 };
 use serde::Deserialize;
 use std::sync::OnceLock;
@@ -983,37 +983,50 @@ pub fn show(app: &mut App, ctx: &Context) {
             );
         });
     if exit_prompt(ctx) {
-        let mut dismiss = false;
-        let mut quit = false;
-        egui::Window::new(
-            app.settings
-                .language
-                .text("Dado Player beenden?", "Quit Dado Player?"),
-        )
-        .id(Id::new("desktop-exit-dialog"))
-        .anchor(Align2::CENTER_CENTER, vec2(0.0, 0.0))
-        .resizable(false)
-        .collapsible(false)
-        .show(ctx, |ui| {
-            if app.shared_remote_navigation() {
-                ui::mobile::focus::begin_modal(0);
-            }
-            ui.horizontal(|ui| {
-                let keep = ui.button(app.settings.language.text("Weitersehen", "Keep watching"));
-                let stop = ui.button(app.settings.language.text("Beenden", "Quit"));
-                dismiss = if app.shared_remote_navigation() {
-                    ui::mobile::focus::clicked(ui, &keep)
-                } else {
-                    keep.clicked()
-                };
-                quit = if app.shared_remote_navigation() {
-                    ui::mobile::focus::clicked(ui, &stop)
-                } else {
-                    stop.clicked()
-                };
-            });
-        });
-        if dismiss || quit {
+        let remote = app.shared_remote_navigation();
+        if remote {
+            ui::mobile::focus::begin_modal(0);
+        }
+        let t = |de, en| app.settings.language.text(de, en);
+        let ((dismiss, quit), outside) = ui::centered_dialog(
+            ctx,
+            Id::new("desktop-exit-dialog"),
+            520.0,
+            |ui, width, _| {
+                let font_size = (width / 30.0).clamp(14.0, 19.0);
+                ui.vertical_centered(|ui| {
+                    ui.label(
+                        RichText::new(t("Dado Player beenden?", "Quit Dado Player?"))
+                            .size(font_size * 1.35)
+                            .strong(),
+                    );
+                });
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    let size = [(width - ui.spacing().item_spacing.x) * 0.5, 44.0];
+                    let keep = ui.add_sized(
+                        size,
+                        egui::Button::new(
+                            RichText::new(t("Weitersehen", "Keep watching")).size(font_size),
+                        ),
+                    );
+                    let stop = ui.add_sized(
+                        size,
+                        egui::Button::new(RichText::new(t("Beenden", "Quit")).size(font_size)),
+                    );
+                    if remote {
+                        (
+                            ui::mobile::focus::clicked(ui, &keep),
+                            ui::mobile::focus::clicked(ui, &stop),
+                        )
+                    } else {
+                        (keep.clicked(), stop.clicked())
+                    }
+                })
+                .inner
+            },
+        );
+        if dismiss || quit || outside {
             ctx.data_mut(|data| data.remove::<bool>(Id::new("desktop-exit-prompt")));
         }
         if quit {

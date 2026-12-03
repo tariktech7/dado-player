@@ -154,7 +154,8 @@ export function EpisodePicker({episodes, history, play, playDirect, t, actions, 
 function Description({ text, action }: { text: string; action?: string }) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null),
-    close = useRef<HTMLButtonElement>(null);
+    close = useRef<HTMLButtonElement>(null),
+    copy = useRef<HTMLParagraphElement>(null);
   useLayoutEffect(() => {
     if (open) close.current?.focus();
   }, [open]);
@@ -166,6 +167,10 @@ function Description({ text, action }: { text: string; action?: string }) {
         e.stopPropagation();
         setOpen(false);
         trigger.current?.focus();
+      } else if (copy.current && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+        e.preventDefault();
+        e.stopPropagation();
+        copy.current.scrollTop += e.key === "ArrowUp" ? -128 : 128;
       }
     };
     document.addEventListener("keydown", key, true);
@@ -185,22 +190,21 @@ function Description({ text, action }: { text: string; action?: string }) {
         createPortal(
           <div class="scrim">
             <section
-              class="modal glass"
+              class="modal glass description-dialog"
               role="dialog"
               aria-modal="true"
               aria-label="Beschreibung"
             >
               <h2>Beschreibung</h2>
-              <p>{text}</p>
-              <button
-                ref={close}
-                onClick={() => {
+              <p class="modal-copy" ref={copy}>{text}</p>
+              <div class="modal-actions">
+                <button ref={close} onClick={() => {
                   setOpen(false);
                   trigger.current?.focus();
-                }}
-              >
-                Schließen
-              </button>
+                }}>
+                  Schließen
+                </button>
+              </div>
             </section>
           </div>,
           document.getElementById("app")!,

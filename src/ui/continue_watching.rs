@@ -29,88 +29,82 @@ pub fn resume_dialog(app: &mut App, ctx: &egui::Context) {
         return;
     };
     ui::mobile::focus::begin_modal(0);
-    let screen = ctx.screen_rect();
     let language = app.settings.language;
     let t = |de, en| language.text(de, en);
     let timestamp = format!("{:02}:{:02}:{:02}", pos / 3600, pos / 60 % 60, pos % 60);
-    let mut resume = false;
-    let mut restart = false;
-    let mut cancel = false;
-    egui::Area::new(egui::Id::new("continue-resume-dialog"))
-        .order(egui::Order::Foreground)
-        .fixed_pos(screen.min)
-        .show(ctx, |ui| {
-            ui.set_min_size(screen.size());
-            let scrim = ui.interact(screen, ui.id().with("resume-scrim"), Sense::click());
-            ui.painter()
-                .rect_filled(screen, 0.0, egui::Color32::from_black_alpha(170));
-            let w = 420.0f32.min(screen.width() - 32.0).max(280.0);
-            let fill = ui.visuals().window_fill;
-
-            // Position centered
-            let card_rect = egui::Rect::from_center_size(screen.center(), Vec2::new(w, 220.0));
-            let mut child = ui.child_ui(card_rect, egui::Layout::top_down(egui::Align::Min));
-            egui::Frame::none()
-                .fill(fill)
-                .stroke(egui::Stroke::new(
-                    1.0_f32,
-                    if ui.visuals().dark_mode {
-                        egui::Color32::from_white_alpha(24)
-                    } else {
-                        egui::Color32::from_black_alpha(20)
-                    },
-                ))
-                .rounding(egui::Rounding::same(14.0))
-                .inner_margin(egui::Margin::same(20.0))
-                .show(&mut child, |ui| {
-                    ui.set_width(w - 40.0);
-                    ui.add(egui::Label::new(
-                        RichText::new(t("Wiedergabe fortsetzen?", "Resume playback?"))
-                            .size(18.0)
-                            .strong(),
-                    ));
-                    ui.add_space(8.0);
-                    ui.add(
-                        egui::Label::new(RichText::new(&item.title).size(14.0).strong()).wrap(true),
-                    );
-                    ui.add_space(2.0);
-                    ui.add(egui::Label::new(
-                        RichText::new(format!(
-                            "{} {timestamp}",
-                            t("Zuletzt gesehen bei", "Last watched at")
-                        ))
-                        .size(12.5)
-                        .color(crate::theme::muted(ui)),
-                    ));
-                    ui.add_space(16.0);
-                    ui.horizontal(|ui| {
-                        let btn_w = (ui.available_width() - 10.0) / 2.0;
-                        let resume_button = ui.add_sized(
-                            [btn_w, 40.0],
-                            egui::Button::new(t("Fortsetzen", "Resume"))
-                                .fill(crate::theme::accent_fill(ui)),
-                        );
-                        resume = ui::mobile::focus::clicked(ui, &resume_button);
-                        let restart_button = ui.add_sized(
-                            [btn_w, 40.0],
-                            egui::Button::new(t("Von vorne anfangen", "Start from beginning")),
-                        );
-                        restart = ui::mobile::focus::clicked(ui, &restart_button);
-                        let focus_id = egui::Id::new("resume-dialog-focused");
-                        if !ctx.data(|data| data.get_temp::<bool>(focus_id).unwrap_or(false)) {
-                            ctx.data_mut(|data| data.insert_temp(focus_id, true));
-                            ui::mobile::focus::request_id(resume_button.id);
-                            resume_button.request_focus();
-                        }
-                    });
-                    let dismiss = ui.button(t("Abbrechen", "Cancel"));
-                    cancel |= ui::mobile::focus::clicked(ui, &dismiss);
-                });
-
-            if scrim.clicked() {
-                cancel = true;
+    let ((resume, restart, cancel), outside) = ui::centered_dialog(
+        ctx,
+        egui::Id::new("continue-resume-dialog"),
+        620.0,
+        |ui, width, height| {
+            let text_size = (width / 32.0).clamp(14.0, 20.0);
+            let button_height = if height < 300.0 { 38.0 } else { 46.0 };
+            if height < 300.0 {
+                ui.spacing_mut().item_spacing.y = 6.0;
             }
-        });
+            ui.vertical_centered(|ui| {
+                ui.label(
+                    RichText::new(t("Wiedergabe fortsetzen?", "Resume playback?"))
+                        .size(text_size * 1.35)
+                        .strong(),
+                );
+                let title = ui::mobile::components::wrap(
+                    ui,
+                    &item.title,
+                    egui::FontId::proportional(text_size),
+                    ui.visuals().text_color(),
+                    width,
+                    2,
+                );
+                ui.label(title);
+                ui.label(
+                    RichText::new(format!(
+                        "{} {timestamp}",
+                        t("Zuletzt gesehen bei", "Last watched at")
+                    ))
+                    .size(text_size),
+                );
+            });
+            ui.add_space(8.0);
+            let beside = width >= 480.0;
+            let actions = |ui: &mut Ui| {
+                let button_width = if beside { (width - 24.0) / 3.0 } else { width };
+                let size = [button_width, button_height];
+                let resume = ui.add_sized(
+                    size,
+                    egui::Button::new(RichText::new(t("Fortsetzen", "Resume")).size(text_size))
+                        .fill(crate::theme::accent_fill(ui)),
+                );
+                let restart = ui.add_sized(
+                    size,
+                    egui::Button::new(
+                        RichText::new(t("Von vorne anfangen", "Start from beginning"))
+                            .size(text_size),
+                    ),
+                );
+                let dismiss = ui.add_sized(
+                    size,
+                    egui::Button::new(RichText::new(t("Abbrechen", "Cancel")).size(text_size)),
+                );
+                let focus_id = egui::Id::new("resume-dialog-focused");
+                if !ctx.data(|data| data.get_temp::<bool>(focus_id).unwrap_or(false)) {
+                    ctx.data_mut(|data| data.insert_temp(focus_id, true));
+                    ui::mobile::focus::request_id(resume.id);
+                    resume.request_focus();
+                }
+                (
+                    ui::mobile::focus::clicked(ui, &resume),
+                    ui::mobile::focus::clicked(ui, &restart),
+                    ui::mobile::focus::clicked(ui, &dismiss),
+                )
+            };
+            if beside {
+                ui.horizontal(actions).inner
+            } else {
+                ui.vertical_centered(actions).inner
+            }
+        },
+    );
     let escape = ctx.input(|i| i.key_pressed(egui::Key::Escape));
     if resume {
         app.pending_resume = None;
@@ -118,7 +112,7 @@ pub fn resume_dialog(app: &mut App, ctx: &egui::Context) {
     } else if restart {
         app.pending_resume = None;
         app.play_from_beginning(item);
-    } else if cancel || escape {
+    } else if cancel || outside || escape {
         app.pending_resume = None;
     }
 }
