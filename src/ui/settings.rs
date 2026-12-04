@@ -454,7 +454,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                     let tiles: Vec<_> = sections()
                         .iter()
                         .enumerate()
-                        .filter(|(_, section)| section.id != "license" || cfg!(windows))
+                        .filter(|(_, section)| section_available(&section.id))
                         .filter(|(_, section)| {
                             t(&section.de, &section.en)
                                 .to_lowercase()
@@ -631,7 +631,13 @@ pub(super) fn open_profiles(app: &mut App) {
 }
 
 pub(crate) fn section_index(id: &str) -> Option<usize> {
-    sections().iter().position(|section| section.id == id)
+    sections()
+        .iter()
+        .position(|section| section.id == id && section_available(id))
+}
+
+fn section_available(id: &str) -> bool {
+    id != "license" || cfg!(windows)
 }
 
 fn quick_choice<T: Copy + PartialEq>(
@@ -755,6 +761,7 @@ fn profiles(app: &mut App, ui: &mut Ui) {
                             egui::vec2(name_width, height),
                             egui::Layout::left_to_right(egui::Align::Center),
                             |ui| {
+                                ui.set_width(name_width);
                                 ui.add(
                                     egui::Label::new(
                                         egui::RichText::new(&profile.name)

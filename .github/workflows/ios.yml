@@ -150,7 +150,7 @@ jobs:
           for view in login live movies movie-detail series-grid series favorites continue search settings; do
             capture "$view" "$view"
           done
-          sections=$(python3 -c 'import json; print(*(item["id"] for item in json.load(open("shared/settings-sections.json"))), sep="\n")')
+          sections=$(python3 -c 'import json; print(*(item["id"] for item in json.load(open("shared/settings-sections.json")) if item["id"] != "license"), sep="\n")')
           while IFS= read -r section; do
             capture "settings-$section" settings "$section"
           done <<< "$sections"

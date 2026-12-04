@@ -181,6 +181,7 @@ fn windows_catalogue_evidence() {
                 ("continue", View::Continue),
                 ("continue-live", View::Continue),
                 ("continue-series", View::Continue),
+                ("settings-profiles", View::Settings),
                 ("live-player", View::Player),
                 ("movie-player", View::Player),
             ] {
@@ -200,6 +201,13 @@ fn windows_catalogue_evidence() {
                     "favorites-series" => app.favorite_section = 1,
                     "continue-live" => app.continue_tab = ContinueTab::Live,
                     "continue-series" => app.continue_tab = ContinueTab::Series,
+                    "settings-profiles" => {
+                        app.settings_section = super::settings::section_index("profiles");
+                        app.profiles = vec![
+                            app.active_profile.as_ref().unwrap().clone(),
+                            crate::types::Profile::new("Zweites Profil", ProfileKind::M3u),
+                        ];
+                    }
                     "live-player" | "movie-player" => {
                         let live = name == "live-player";
                         let (title, kind, key) = if live {
