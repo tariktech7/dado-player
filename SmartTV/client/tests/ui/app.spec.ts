@@ -16,6 +16,8 @@ const profile = {
   m3uUrl: "",
   epgUrl: "",
 };
+const menuTargets: ('samsung' | 'lg')[] =
+  process.env.DADO_TIZEN_PROFILE === '2019' ? ['samsung'] : ['samsung', 'lg'];
 async function parentalPin(page:Page,pin:string,setup=false) {
   const modal=page.locator('[data-parental]');
   for(const n of pin)await modal.getByRole('button',{name:n,exact:true}).click();
@@ -237,8 +239,8 @@ test('saved titles ask at one minute and show the full playback timestamp', asyn
   expect(await page.evaluate(() => (window as any).__avLog.filter((entry: unknown[]) => entry[0] === 'seek'))).toHaveLength(0);
 });
 
-test('long series descriptions scroll with the remote and keep the close button visible', async ({page}, testInfo) => {
-  await fixture(page, true, true);
+for (const target of menuTargets) test(`${target === 'lg' ? 'LG webOS ' : ''}long series descriptions scroll with the remote and keep the close button visible`, async ({page}, testInfo) => {
+  await fixture(page, true, target === 'samsung', 'permanent', false, target);
   const plot = Array.from({length: 24}, (_, i) =>
     `Abschnitt ${i + 1}. In der Stadt begegnen sich drei Menschen, deren Wege sich im Laufe der Staffel kreuzen.`).join('\n\n');
   await page.route(url => url.searchParams.get('action') === 'get_series', route => route.fulfill({
@@ -248,6 +250,10 @@ test('long series descriptions scroll with the remote and keep the close button 
   await page.goto('/');
   await page.locator('.navigation [data-focus-key="series"]').click();
   await page.locator('.catalog-poster').filter({hasText: 'Demo Serie'}).click();
+  await expect(page.locator('.catalog-details').getByRole('heading', {name:'Demo Serie'})).toBeVisible();
+  if (target === 'lg') {
+    await page.screenshot({path: testInfo.outputPath('seriendetails.png'), animations: 'disabled'});
+  }
   const readMore = page.getByRole('button', {name:'Mehr lesen', exact:true});
   await readMore.click();
   const dialog = page.getByRole('dialog', {name:'Beschreibung'});
@@ -1008,10 +1014,10 @@ test('activation cannot start a trial; explicit start shows remaining days and p
   expect(paths).toEqual(['/v1/license/activation','/v1/trial/start','/v1/license/activation']);
 });
 
-test("login is inline, saved profile resumes without a profile prompt", async ({
+for (const target of menuTargets) test(`${target === 'lg' ? 'LG webOS ' : ''}login is inline, saved profile resumes without a profile prompt`, async ({
   page,
 }, testInfo) => {
-  await fixture(page, false);
+  await fixture(page, false, false, 'permanent', false, target);
   await page.goto("/");
   const form = page.locator('.welcome .profile-form');
   await expect(form.locator('.field')).toHaveCount(5);
@@ -2360,9 +2366,9 @@ test("turning off watch history hides continue and the saved progress prompts", 
   await expect(page.locator('.category-list').getByRole('button',{name:/Fortsetzen/})).toHaveCount(0);
 });
 
-for (const classic of [false, true]) test(`all settings submenus stay centered in the ${classic ? "Classic" : "Modern"} layout`, async ({page}, testInfo) => {
+for (const target of menuTargets) for (const classic of [false, true]) test(`${target === 'lg' ? 'LG webOS ' : ''}all settings submenus stay centered in the ${classic ? "Classic" : "Modern"} layout`, async ({page}, testInfo) => {
   test.setTimeout(60_000);
-  await fixture(page, true, true, 'permanent', classic);
+  await fixture(page, true, target === 'samsung', 'permanent', classic, target);
   await page.goto("/");
   const startVersion = page.locator('.classic-dashboard .version-caption');
   let installedVersion: string | null = null;
@@ -2557,8 +2563,8 @@ for (const classic of [false, true]) test(`all settings submenus stay centered i
   }
 });
 
-for (const classic of [false, true]) test(`expert settings and companion fields stay reachable in ${classic ? "Classic" : "Modern"}`, async ({page}, testInfo) => {
-  await fixture(page, true, true, 'permanent', classic);
+for (const target of menuTargets) for (const classic of [false, true]) test(`${target === 'lg' ? 'LG webOS ' : ''}expert settings and companion fields stay reachable in ${classic ? "Classic" : "Modern"}`, async ({page}, testInfo) => {
+  await fixture(page, true, target === 'samsung', 'permanent', classic, target);
   await page.goto('/');
   await page.locator(classic ? '.classic-actions' : '.navigation')
     .locator('[data-focus-key="settings"]').click();
@@ -2609,8 +2615,8 @@ for (const classic of [false, true]) test(`expert settings and companion fields 
   await expect(page.locator('.settings-sections [data-focus-key="advanced"]')).toBeFocused();
 });
 
-for (const classic of [false, true]) test(`menu positions and header controls in ${classic ? "Classic" : "Modern"}`, async ({page}, testInfo) => {
-  await fixture(page, true, true, 'permanent', classic);
+for (const target of menuTargets) for (const classic of [false, true]) test(`${target === 'lg' ? 'LG webOS ' : ''}menu positions and header controls in ${classic ? "Classic" : "Modern"}`, async ({page}, testInfo) => {
+  await fixture(page, true, target === 'samsung', 'permanent', classic, target);
   await page.setViewportSize({width: 960, height: 540});
   await page.goto('/');
   const shell = page.locator('.shell');
@@ -3032,8 +3038,8 @@ test('poster navigation does not measure hundreds of unrelated category buttons 
   expect(result.reads).toBeLessThan(200);
 });
 
-test('profiles have independent add, select and refresh actions', async ({page}, testInfo) => {
-  await fixture(page, true, true);
+for (const target of menuTargets) test(`${target === 'lg' ? 'LG webOS ' : ''}profiles have independent add, select and refresh actions`, async ({page}, testInfo) => {
+  await fixture(page, true, target === 'samsung', 'permanent', false, target);
   await page.goto('/');
   await page.getByRole('button', {name:'⚙ Einstellungen',exact:true}).click();
   await openSettingsSection(page, 'profiles');
