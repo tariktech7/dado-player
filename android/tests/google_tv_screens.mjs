@@ -133,6 +133,23 @@ try {
     await writeFile(join(output, name + '.png'), png);
     console.log(name);
   }
+  async function waitForClassicHomeFrame() {
+    const tile = await page.evaluate(`(() => {
+      const box = document.querySelector('.classic-primary [data-focus-key="vod"]').getBoundingClientRect();
+      return [(box.left + box.width / 4) / innerWidth, (box.top + box.height / 4) / innerHeight];
+    })()`);
+    await waitFor(() => {
+      // The orange film tile distinguishes the rendered home frame from the loading screen.
+      const pixels = adb('exec-out', 'screencap');
+      const width = pixels.readUInt32LE(0);
+      const height = pixels.readUInt32LE(4);
+      const header = pixels.length - width * height * 4;
+      assert.ok(header === 12 || header === 16, 'Expected 32-bit emulator screen pixels');
+      const index = header + (Math.floor(tile[1] * height) * width + Math.floor(tile[0] * width)) * 4;
+      const [red, green, blue] = pixels.subarray(index, index + 3);
+      return red > green + 25 && green > blue + 15;
+    }, 'presented classic home frame');
+  }
   const back = () => adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
   await visible('.welcome .profile-form');
   assert.equal(await page.evaluate('typeof window.DadoGoogleTv.postMessage'), 'function');
@@ -165,6 +182,7 @@ try {
     const homeFocus = layout === 'classic' ? '.classic-primary' : '.home-primary';
     await waitFor(() => page.evaluate(`!!document.activeElement?.closest('${homeFocus}')`),
       layout + ' start menu action focus');
+    if (layout === 'classic') await waitForClassicHomeFrame();
     await capture(layout + '-start');
     for (const [view, content] of [
       ['live', '.channel-list .channel'], ['vod', '.catalog-poster'],

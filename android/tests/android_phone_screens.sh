@@ -66,7 +66,9 @@ test "${#sections[@]}" = 11
 for section in "${sections[@]}"; do
   capture "settings-$section" --es screenshotDemo settings --es screenshotSettings "$section"
 done
-capture player --es screenshotDemo player
+for screen in player player-aspect player-audio player-subtitles; do
+  capture "$screen" --es screenshotDemo "$screen"
+done
 
 adb shell wm size 720x1280
 adb shell wm density 280

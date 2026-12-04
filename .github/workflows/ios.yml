@@ -142,10 +142,15 @@ jobs:
             local name="$1" view="$2" section="${3-}" dropdown="${4-}"
             local log="$RUNNER_TEMP/dado-$name-stderr.log"
             xcrun simctl terminate "$device" "$app"
-            SIMCTL_CHILD_DADO_LAYOUT_SMOKE=1 SIMCTL_CHILD_IPTV_DEMO=1 \
-              SIMCTL_CHILD_IPTV_DEMO_VIEW="$view" SIMCTL_CHILD_IPTV_DEMO_SETTINGS_SECTION="$section" \
-              SIMCTL_CHILD_IPTV_DEMO_DROPDOWN="$dropdown" \
-              xcrun simctl launch --stderr="$log" "$device" "$app"
+            (
+              if [[ "$view" == player-* ]]; then
+                export SIMCTL_CHILD_DADO_KEEP_UI=1 SIMCTL_CHILD_IPTV_TEST_STREAM=1
+              fi
+              SIMCTL_CHILD_DADO_LAYOUT_SMOKE=1 SIMCTL_CHILD_IPTV_DEMO=1 \
+                SIMCTL_CHILD_IPTV_DEMO_VIEW="$view" SIMCTL_CHILD_IPTV_DEMO_SETTINGS_SECTION="$section" \
+                SIMCTL_CHILD_IPTV_DEMO_DROPDOWN="$dropdown" \
+                xcrun simctl launch --stderr="$log" "$device" "$app"
+            )
             sleep 3
             xcrun simctl io "$device" screenshot "ios-menu-screenshots/$name.png"
             if grep -Eq 'iOS drawable/UI mismatch|panicked at' "$log"; then
@@ -154,6 +159,9 @@ jobs:
             fi
             if [[ -n "$dropdown" ]]; then
               grep -Fx "QA opened settings dropdown: $dropdown" "$log"
+            fi
+            if [[ "$view" == player-* ]]; then
+              grep -Fx "QA opened player menu: $view" "$log"
             fi
           }
           for view in login live movies movie-detail series-grid series favorites continue search settings; do
@@ -169,6 +177,9 @@ jobs:
           capture auswahl-audiosprache settings audio 'Bevorzugte Audiosprache'
           capture auswahl-untertitelsprache settings audio 'Untertitelsprache'
           capture auswahl-untertitelgroesse settings audio 'Untertitelgröße'
+          for view in player-aspect player-audio player-subtitles; do
+            capture "$view" "$view"
+          done
       - uses: actions/upload-artifact@v4
         if: always() && github.ref == 'refs/heads/main'
         with:

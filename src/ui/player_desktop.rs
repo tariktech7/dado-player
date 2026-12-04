@@ -391,6 +391,38 @@ pub(crate) fn toggle_aspect_shortcut(app: &mut App, ctx: &Context) {
     app.player_reveal = false;
 }
 
+fn open_demo_player_menu(app: &mut App, ctx: &Context) {
+    if std::env::var_os("IPTV_DEMO").is_none() {
+        return;
+    }
+    let Ok(view) = std::env::var("IPTV_DEMO_VIEW") else {
+        return;
+    };
+    if !matches!(
+        view.as_str(),
+        "player-aspect" | "player-audio" | "player-subtitles"
+    ) {
+        return;
+    }
+    let first = ctx.data_mut(|data| {
+        let opened = Id::new("demo-player-menu-opened");
+        if data.get_temp::<bool>(opened).unwrap_or(false) {
+            return false;
+        }
+        data.insert_temp(opened, true);
+        true
+    });
+    if first {
+        match view.as_str() {
+            "player-aspect" => toggle_aspect_shortcut(app, ctx),
+            "player-audio" => app.audio_menu_open = true,
+            "player-subtitles" => app.sub_menu_open = true,
+            _ => return,
+        }
+        eprintln!("QA opened player menu: {view}");
+    }
+}
+
 pub(crate) fn dismiss_menus(app: &mut App, ctx: &Context) -> bool {
     let mut active = app.audio_menu_open || app.sub_menu_open;
     app.audio_menu_open = false;
@@ -536,6 +568,9 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     }
     let time = ctx.input(|i| i.time);
     let keep = std::env::var_os("DADO_KEEP_UI").is_some();
+    if keep {
+        open_demo_player_menu(app, &ctx);
+    }
     let aspect_menu = Id::new("desktop-player-aspect-menu");
     let mut aspect_open = ctx.data(|data| data.get_temp(aspect_menu)).unwrap_or(false);
     #[cfg(windows)]

@@ -184,6 +184,8 @@ fn windows_catalogue_evidence() {
                 ("settings-profiles", View::Settings),
                 ("live-player", View::Player),
                 ("movie-player", View::Player),
+                ("movie-player-aspect", View::Player),
+                ("movie-player-audio", View::Player),
             ] {
                 let mut app = fixture(layout);
                 app.view = view;
@@ -208,7 +210,7 @@ fn windows_catalogue_evidence() {
                             crate::types::Profile::new("Zweites Profil", ProfileKind::M3u),
                         ];
                     }
-                    "live-player" | "movie-player" => {
+                    _ if view == View::Player => {
                         let live = name == "live-player";
                         let (title, kind, key) = if live {
                             (
@@ -229,6 +231,11 @@ fn windows_catalogue_evidence() {
                     _ => {}
                 }
                 let ctx = audit_context();
+                if name == "movie-player-aspect" {
+                    super::player_desktop::toggle_aspect_shortcut(&mut app, &ctx);
+                } else if name == "movie-player-audio" {
+                    app.audio_menu_open = true;
+                }
                 let mut frame = egui::FullOutput::default();
                 for tick in 0..5 {
                     frame.append(draw_frame(&ctx, &mut app, size, tick, vec![]));

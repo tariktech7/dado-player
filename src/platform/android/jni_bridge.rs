@@ -86,7 +86,7 @@ pub(super) fn apply_screenshot_demo(app: &android_activity::AndroidApp) {
                 continue;
             }
             let value: String = env.get_string(&value)?.into();
-            if index == 0 && value == "player" {
+            if index == 0 && (value == "player" || value.starts_with("player-")) {
                 std::env::set_var("IPTV_TEST_STREAM", "1");
                 std::env::set_var("DADO_KEEP_UI", "1");
             }
