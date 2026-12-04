@@ -76,24 +76,21 @@ fn dialog_distinguishes_an_action_from_a_scrim_click() {
         events,
         ..Default::default()
     };
-    let mut bounds = egui::Rect::NOTHING;
-    let mut result = (false, false);
-    let mut draw = |ctx: &egui::Context| {
-        result = centered_dialog(ctx, egui::Id::new("test-dialog"), 400.0, |ui, width, _| {
-            let button = ui.add_sized([width, 44.0], egui::Button::new("Dismiss"));
-            bounds = button.rect;
-            button.clicked()
+    let run = |events| {
+        let mut center = egui::Pos2::ZERO;
+        let mut result = (false, false);
+        let _ = ctx.run(frame(events), |ctx| {
+            result = centered_dialog(ctx, egui::Id::new("test-dialog"), 400.0, |ui, width, _| {
+                let button = ui.add_sized([width, 44.0], egui::Button::new("Dismiss"));
+                center = button.rect.center();
+                button.clicked()
+            });
         });
-        (bounds.center(), result)
-    };
-    let run = |draw: &mut dyn FnMut(&egui::Context) -> (egui::Pos2, (bool, bool)), events| {
-        let mut output = None;
-        let _ = ctx.run(frame(events), |ctx| output = Some(draw(ctx)));
-        output.unwrap()
+        (center, result)
     };
     let mut center = egui::Pos2::ZERO;
     for _ in 0..4 {
-        center = run(&mut draw, vec![]).0;
+        center = run(vec![]).0;
     }
     let click = |pos, pressed| egui::Event::PointerButton {
         pos,
@@ -103,11 +100,8 @@ fn dialog_distinguishes_an_action_from_a_scrim_click() {
     };
     let outside = egui::pos2(5.0, 5.0);
     for (pos, expected) in [(center, (true, false)), (outside, (false, true))] {
-        run(
-            &mut draw,
-            vec![egui::Event::PointerMoved(pos), click(pos, true)],
-        );
-        assert_eq!(run(&mut draw, vec![click(pos, false)]).1, expected);
+        run(vec![egui::Event::PointerMoved(pos), click(pos, true)]);
+        assert_eq!(run(vec![click(pos, false)]).1, expected);
     }
 }
 
