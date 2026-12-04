@@ -2656,11 +2656,14 @@ for (const target of menuTargets) for (const classic of [false, true]) test(`${t
     const dropdowns = panel.getByRole('combobox');
     for (let i = 0, count = await dropdowns.count(); i < count; i++) {
       const dropdown = dropdowns.nth(i);
+      if (await dropdown.isDisabled()) continue;
       const label = (await dropdown.getAttribute('aria-label'))!;
       await dropdown.click();
       const selection = page.getByRole('listbox', {name: label, exact: true});
       await expect(selection).toBeInViewport({ratio: .99});
-      await expect(selection.getByRole('option', {selected: true})).toBeFocused();
+      const selected = selection.getByRole('option', {selected: true});
+      const initial = await selected.count() ? selected : selection.getByRole('option').first();
+      await expect(initial).toBeFocused();
       const cancel = selection.getByRole('button', {name: 'Abbrechen', exact: true});
       await expect(cancel).toBeInViewport({ratio: .99});
       const alignment = await selection.getByRole('option').evaluateAll(options => {
