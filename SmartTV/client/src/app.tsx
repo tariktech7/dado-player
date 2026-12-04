@@ -1285,10 +1285,19 @@ function App() {
   const p = playerRef.current,
     status = p?.status;
   useLayoutEffect(() => {
-    if (classic && view === "home" && session && !full && !externalTitle && !document.activeElement?.closest(".classic-dashboard")) {
-      document.querySelector<HTMLElement>(".classic-primary button")?.focus({preventScroll: true});
+    if (view !== "home" || !session || busy || full || externalTitle) return;
+    const active = document.activeElement;
+    if (classic) {
+      if (!active?.closest(".classic-dashboard")) {
+        document.querySelector<HTMLElement>(".classic-primary button")?.focus({preventScroll: true});
+      }
+    } else if (active === document.body || active?.closest(".header-search")) {
+      const content = document.querySelector(".home-primary");
+      const firstAction = (content && focusables(content)[0]) ||
+        document.querySelector<HTMLElement>('.navigation [data-focus-key="home"]');
+      firstAction?.focus({preventScroll: true});
     }
-  }, [classic, view, session, full]);
+  }, [classic, view, session, busy, full, externalTitle]);
   useEffect(() => () => clearTimeout(aspectNoticeTimer.current), []);
   useEffect(() => {
     showControls();

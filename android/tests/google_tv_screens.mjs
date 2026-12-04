@@ -162,6 +162,9 @@ try {
     }, 'reloaded WebView');
     await viewReady('home');
     await visible(home);
+    const homeFocus = layout === 'classic' ? '.classic-primary' : '.home-primary';
+    await waitFor(() => page.evaluate(`!!document.activeElement?.closest('${homeFocus}')`),
+      layout + ' start menu action focus');
     await capture(layout + '-start');
     for (const [view, content] of [
       ['live', '.channel-list .channel'], ['vod', '.catalog-poster'],
