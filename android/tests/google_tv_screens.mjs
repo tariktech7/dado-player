@@ -111,13 +111,19 @@ try {
   const visible = selector => waitFor(() => page.evaluate(
     '(() => {const e = ' + query(selector) + '; return !!e && e.getBoundingClientRect().height > 0})()',
   ), selector);
+  const viewReady = view => waitFor(() => page.evaluate(
+    '!!' + query(`.shell[data-focus-scope="${view}"]`),
+  ), view + ' view');
   async function click(selector) {
     await visible(selector);
     await page.evaluate(query(selector) + '.click()');
   }
   async function capture(name) {
-    await page.evaluate('document.fonts.ready.then(() => true)');
-    await delay(180);
+    // The WebView DOM can be ready before Android has presented the new surface.
+    await page.evaluate(`document.fonts.ready.then(() => new Promise(resolve => {
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)));
+    }))`);
+    await delay(900);
     const png = adb('exec-out', 'screencap', '-p');
     assert.equal(png.toString('ascii', 1, 4), 'PNG');
     assert.ok(png.readUInt32BE(16) > png.readUInt32BE(20), 'Google TV screenshot must be landscape');
@@ -132,19 +138,29 @@ try {
   const profile = {id: 'audit', name: 'TV Demo', kind: 'Xtream', host: origin,
     username: 'demo', password: 'demo', m3uUrl: '', epgUrl: ''};
   for (const layout of ['classic', 'modern']) {
-    const home = layout === 'classic' ? '.classic-dashboard' : '.navigation';
+    const home = layout === 'classic' ? '.classic-dashboard' : '.home-hero';
     const state = {version: 1, profiles: [profile], activeProfile: profile.id,
       settings: {interfaceLayout: layout, autoplayLast: false}};
     await page.evaluate('localStorage.setItem("dado.tv.v1", ' + JSON.stringify(JSON.stringify(state)) + ')');
+    const beforeReload = await page.evaluate('performance.timeOrigin');
     await page.evaluate('setTimeout(() => location.reload(), 0)');
+    await waitFor(async () => {
+      try {
+        return await page.evaluate(`performance.timeOrigin !== ${beforeReload}`);
+      } catch (error) {
+        if (!/context|navigation/i.test(error.message)) throw error;
+        return false;
+      }
+    }, 'reloaded WebView');
+    await viewReady('home');
     await visible(home);
-    await waitFor(() => page.evaluate('document.querySelector(".shell")?.dataset.focusScope === "home"'), 'start menu');
     await capture(layout + '-start');
     for (const [view, content] of [
       ['live', '.channel-list .channel'], ['vod', '.catalog-poster'],
       ['series', '.catalog-poster'], ['favorites', '.personal-main'], ['history', '.personal-main'],
     ]) {
       await click('.shell button[data-focus-key="' + view + '"]');
+      await viewReady(view);
       await visible(content);
       if (view === 'live') {
         await waitFor(() => page.evaluate('!!document.activeElement?.closest(".category-list")'), 'Live TV category focus');
@@ -154,17 +170,37 @@ try {
       }
       await capture(layout + '-' + view);
       if (view === 'vod' || view === 'series') {
+        const title = view === 'vod' ? 'Demo Film' : 'Demo Serie';
         await click('.catalog-poster');
-        await visible('.catalog-details');
+        await waitFor(() => page.evaluate(`document.querySelector('.catalog-details .title-copy h2')?.textContent === ${JSON.stringify(title)}`), title + ' details');
+        if (view === 'series') {
+          await visible('.season-buttons button');
+          await visible('.episode-list button');
+        }
         await capture(layout + '-' + view + '-details');
         back();
         await visible('.catalog-poster');
       }
       if (layout === 'classic') back();
       else await click('.navigation button[data-focus-key="home"]');
-      await waitFor(() => page.evaluate('document.querySelector(".shell")?.dataset.focusScope === "home"'), 'return to start');
+      await viewReady('home');
     }
+    await click('.header-search button');
+    await viewReady('search');
+    await visible('.search-empty');
+    await capture(layout + '-suche');
+    await page.evaluate(`(() => {
+      const field = document.querySelector('.header-search-field');
+      field.value = 'Demo Film';
+      field.dispatchEvent(new Event('input', {bubbles: true}));
+    })()`);
+    await visible('.personal-main .media-grid');
+    await capture(layout + '-suchergebnisse');
+    if (layout === 'classic') back();
+    else await click('.navigation button[data-focus-key="home"]');
+    await viewReady('home');
     await click('.shell button[data-focus-key="settings"]');
+    await viewReady('settings');
     await visible('.settings-overview');
     const sections = await page.evaluate('[...document.querySelectorAll(".settings-sections button")].map(b => b.dataset.focusKey)');
     assert.equal(sections.length, 12);
