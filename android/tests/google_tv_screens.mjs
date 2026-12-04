@@ -141,10 +141,12 @@ try {
     await waitFor(() => {
       // The orange film tile distinguishes the rendered home frame from the loading screen.
       const pixels = adb('exec-out', 'screencap');
+      // The emulator can briefly return an incomplete frame while the surface changes.
+      if (pixels.length < 12) return false;
       const width = pixels.readUInt32LE(0);
       const height = pixels.readUInt32LE(4);
       const header = pixels.length - width * height * 4;
-      assert.ok(header === 12 || header === 16, 'Expected 32-bit emulator screen pixels');
+      if (width <= height || height === 0 || (header !== 12 && header !== 16)) return false;
       const index = header + (Math.floor(tile[1] * height) * width + Math.floor(tile[0] * width)) * 4;
       const [red, green, blue] = pixels.subarray(index, index + 3);
       return red > green + 25 && green > blue + 15;

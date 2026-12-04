@@ -172,82 +172,93 @@ pub(crate) fn version_picker(
     label: &'static str,
     current_build: u32,
 ) -> Option<Update> {
+    use crate::ui::settings::{activate, select};
     use std::sync::{Mutex, OnceLock};
+
     #[derive(Default)]
     struct History {
-        open: bool,
         loading: bool,
         result: Option<Result<Vec<Update>>>,
+        selected: usize,
     }
+
     static HISTORY: OnceLock<Mutex<History>> = OnceLock::new();
     let history = HISTORY.get_or_init(Default::default);
     let mut list = history.lock().unwrap();
-    let button = ui.add_enabled(
-        enabled,
-        egui::Button::new(if list.open {
-            "Versionsliste schließen"
-        } else {
-            "Versionsliste"
-        }),
-    );
-    if crate::ui::settings::activate(ui, &button) {
-        list.open = !list.open;
-        if list.open && !list.loading {
-            list.loading = true;
-            let ctx = ui.ctx().clone();
-            std::thread::spawn(move || {
-                let result = runtime().and_then(|rt| {
-                    rt.block_on(async { GitHub::new()?.history(file, label).await })
-                });
-                let mut list = history.lock().unwrap();
-                list.loading = false;
-                list.result = Some(result);
-                ctx.request_repaint();
-            });
-        }
-    }
-    if !list.open {
-        return None;
-    }
-    if list.loading {
-        ui.spinner();
-    }
-    let Some(result) = &list.result else {
-        return None;
-    };
-    let updates = match result {
-        Ok(updates) => updates,
-        Err(error) => {
-            ui.label(error.to_string());
-            return None;
-        }
-    };
-    if updates.is_empty() {
-        ui.label("Keine Version für diese Plattform verfügbar.");
-    }
-    let max_height = (ui.clip_rect().height() * 0.48).clamp(110.0, 360.0);
-    egui::ScrollArea::vertical()
-        .id_source("app-version-history")
-        .max_height(max_height)
-        .show(ui, |ui| {
-            updates.iter().find_map(|update| {
-                let installed = update.build == current_build;
-                let label = if installed {
-                    format!("{} · installiert", update.tag)
-                } else {
-                    update.tag.clone()
-                };
-                let response = ui.add_enabled(
-                    enabled && !installed,
-                    egui::Button::new(label).min_size(egui::vec2(
-                        ui.available_width(),
-                        ui.spacing().interact_size.y,
-                    )),
-                );
-                crate::ui::settings::activate(ui, &response).then(|| update.clone())
-            })
+    let size = [ui.available_width(), ui.spacing().interact_size.y];
+    let mut load = list.result.is_none() && !list.loading;
+    let mut selected = list.selected;
+
+    let update = ui
+        .add_enabled_ui(enabled, |ui| {
+            let chosen = match &list.result {
+                Some(Ok(updates)) if !updates.is_empty() => {
+                    let labels: Vec<_> = updates
+                        .iter()
+                        .map(|update| {
+                            if update.build == current_build {
+                                format!("{} · installiert", update.tag)
+                            } else {
+                                update.tag.clone()
+                            }
+                        })
+                        .collect();
+                    let options: Vec<_> = std::iter::once((0, "Version auswählen"))
+                        .chain(
+                            labels
+                                .iter()
+                                .enumerate()
+                                .map(|(index, label)| (index + 1, label.as_str())),
+                        )
+                        .collect();
+                    select(ui, "", &mut selected, &options);
+                    selected.checked_sub(1).and_then(|index| updates.get(index))
+                }
+                Some(Err(error)) if !list.loading => {
+                    let retry = ui.add_sized(size, egui::Button::new("Versionsliste erneut laden"));
+                    load |= activate(ui, &retry.on_hover_text(error.to_string()));
+                    None
+                }
+                _ => {
+                    let label = if list.result.is_none() || list.loading {
+                        "Versionen werden geladen …"
+                    } else {
+                        "Keine Version verfügbar"
+                    };
+                    ui.add_enabled_ui(false, |ui| {
+                        ui.add_sized(size, egui::Button::new(label));
+                    });
+                    None
+                }
+            };
+            let install = ui.add_enabled_ui(
+                chosen.is_some_and(|update| update.build != current_build),
+                |ui| ui.add_sized(size, egui::Button::new("Version installieren")),
+            );
+            if activate(ui, &install.inner) {
+                chosen.cloned()
+            } else {
+                None
+            }
         })
-        .inner
+        .inner;
+    list.selected = selected;
+
+    if load {
+        list.loading = true;
+        let ctx = ui.ctx().clone();
+        std::thread::spawn(move || {
+            let result = runtime()
+                .and_then(|rt| rt.block_on(async { GitHub::new()?.history(file, label).await }));
+            let mut list = history.lock().unwrap();
+            list.loading = false;
+            list.result = Some(result);
+            list.selected = 0;
+            ctx.request_repaint();
+        });
+    }
+
+    update
 }
 
 pub fn status(result: Result<bool>, previous: bool) -> String {

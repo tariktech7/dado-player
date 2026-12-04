@@ -89,9 +89,25 @@ test('update history lists packages and the automatic switch survives a restart'
   await page.goto('/');
   await page.getByRole('button', {name:'⚙ Einstellungen', exact:true}).click();
   await openSettingsSection(page, 'updates');
-  await page.getByRole('button', {name:'Versionsliste', exact:true}).click();
-  await expect(page.getByRole('link', {name:/v0\.7\.1-beta/})).toHaveAttribute('href', packageUrl);
+  const closed = page.getByRole('combobox', {name:'Versionsliste'});
+  const install = page.getByRole('button', {name:'Version installieren', exact:true});
+  await expect(install).toBeDisabled();
+  await closed.click();
+  const older = page.getByRole('option', {name:/v0\.7\.1-beta/});
+  await expect(older).toBeFocused();
+  await page.screenshot({path: testInfo.outputPath('update-version-dropdown.png'), animations: 'disabled'});
+  await page.evaluate(() => {
+    window.open = (url) => {
+      document.body.dataset.testOpenedVersion = String(url);
+      return null;
+    };
+  });
+  await page.keyboard.press('Enter');
+  await expect(closed).toContainText('v0.7.1-beta');
+  await expect(page.locator('body')).not.toHaveAttribute('data-test-opened-version');
   await page.screenshot({path: testInfo.outputPath('update-version-list.png'), animations: 'disabled'});
+  await page.getByRole('button', {name:'Installationspaket öffnen', exact:true}).click();
+  await expect(page.locator('body')).toHaveAttribute('data-test-opened-version', packageUrl);
   const toggle = page.getByRole('checkbox', {name:'Automatische Updates'});
   await expect(toggle).toBeChecked();
   await toggle.uncheck();
@@ -128,7 +144,17 @@ test('Samsung installs a signed GitHub update and boots it again offline', async
   await expect(page.getByRole('button', {name:'⚙ Einstellungen', exact:true})).toBeVisible();
   await page.unroute(pattern);
   signed = await signedUpdate(page, app + '\n;document.title = "Dado Player New OTA";', 2);
+  const selectedRef = '1'.repeat(40);
+  const selectedBuild = JSON.parse(signed.payload).build;
+  await page.route('https://api.github.com/repos/tariktech7/dado-player/commits?*', route =>
+    route.fulfill({headers:{'Access-Control-Allow-Origin':'*'}, json:[
+      {sha:selectedRef, commit:{message:`Tizen 0.8.6 build ${selectedBuild}`}},
+    ]}));
+  let selectedDownloads = 0;
   await page.route(pattern, route => {
+    if (new URL(route.request().url()).searchParams.get('ref') !== selectedRef)
+      return route.fulfill({status:404, headers:{'Access-Control-Allow-Origin':'*'}});
+    selectedDownloads++;
     const bytes = Buffer.from(JSON.stringify(signed));
     return route.fulfill({headers:{'Access-Control-Allow-Origin':'*'}, json:{encoding:'base64', size:bytes.length, content:bytes.toString('base64')}});
   });
@@ -137,8 +163,12 @@ test('Samsung installs a signed GitHub update and boots it again offline', async
     await openSettingsSection(page, 'updates');
   };
   await openUpdates();
-  await page.getByRole('button', {name:'App-Update prüfen und installieren'}).click();
+  await page.getByRole('combobox', {name:'Versionsliste'}).click();
+  await page.getByRole('option', {name:`0.8.6 · Build ${selectedBuild}`}).click();
+  expect(selectedDownloads).toBe(0);
+  await page.getByRole('button', {name:'Version installieren', exact:true}).click();
   await expect(page).toHaveTitle('Dado Player New OTA');
+  expect(selectedDownloads).toBe(1);
   await openUpdates();
   await page.getByRole('button', {name:'Vorherige Version wiederherstellen'}).click();
   await expect(page).toHaveTitle('Dado Player OTA');
@@ -780,6 +810,10 @@ test('parental controls persist, block live previews and require PIN for every n
   await expect(modal).not.toBeVisible();
 });
 async function fixture(page: Page, seed = true, native = false, licenseKind: 'permanent'|'expired'|'missing' = 'permanent', withoutLayout = false, target: 'samsung' | 'lg' = 'samsung') {
+  for (const resource of ['releases', 'commits']) {
+    await page.route(`https://api.github.com/repos/tariktech7/dado-player/${resource}?*`, route =>
+      route.fulfill({headers:{'Access-Control-Allow-Origin':'*'}, json:[]}));
+  }
   await page.route('https://api.github.com/repos/tariktech7/dado-player/contents/*', route =>
     route.fulfill({status:404, headers:{'Access-Control-Allow-Origin':'*'}}));
   if(process.env.DADO_TIZEN_PROFILE==='2019')await page.addInitScript(()=>{
@@ -2790,7 +2824,7 @@ test("app updates shows the public update actions and automatic updates", async 
   await openSettingsSection(page, 'updates');
   const panel = page.locator('[data-settings-section="updates"]');
   await expect(panel.getByRole('button')).toHaveCount(3);
-  await expect(panel.getByRole('button', {name:'Versionsliste', exact:true})).toBeVisible();
+  await expect(panel.getByRole('combobox', {name:'Versionsliste', exact:true})).toBeVisible();
   await expect(panel.getByRole('checkbox', {name:'Automatische Updates'})).toBeChecked();
   await page.screenshot({path: testInfo.outputPath('app-updates.png')});
   const check = (await panel.getByRole('button', {name:/Update prüfen und installieren/}).boundingBox())!;

@@ -6,11 +6,15 @@ export function TVSelect({
   onChange,
   options,
   label: explicitLabel,
+  placeholder,
+  disabled = false,
 }: {
   value: string;
   onChange: (v: string) => void;
   options: [string, string][];
   label?: string;
+  placeholder?: string;
+  disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false),
     [inferredLabel, setLabel] = useState("Auswahl");
@@ -31,9 +35,8 @@ export function TVSelect({
   }, []);
   useLayoutEffect(() => {
     if (open) {
-      popup.current
-        ?.querySelector<HTMLButtonElement>('[aria-selected="true"]')
-        ?.focus();
+      const selected = popup.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]');
+      (selected ?? popup.current?.querySelector<HTMLButtonElement>('[role="option"]'))?.focus();
     }
   }, [open]);
   return (
@@ -43,12 +46,13 @@ export function TVSelect({
         class="tv-select"
         type="button"
         role="combobox"
+        disabled={disabled}
         aria-label={label}
         aria-expanded={open}
         aria-haspopup="listbox"
         onClick={() => setOpen(true)}
       >
-        <span>{options.find(([v]) => v === value)?.[1] || value}</span>
+        <span>{options.find(([v]) => v === value)?.[1] || value || placeholder}</span>
         <span aria-hidden="true">⌄</span>
       </button>
       {open &&

@@ -123,10 +123,7 @@ fn action(ui: &mut Ui, label: &str) -> bool {
 }
 
 pub(crate) fn update_actions(ui: &mut Ui, enabled: bool) -> Option<bool> {
-    let size = [
-        ui.available_width().min(450.0),
-        ui.spacing().interact_size.y,
-    ];
+    let size = [ui.available_width(), ui.spacing().interact_size.y];
     ui.add_enabled_ui(enabled, |ui| {
         let check = ui.add_sized(
             size,
@@ -272,7 +269,7 @@ fn demo_dropdown_requested(ui: &Ui, label: &str) -> bool {
     })
 }
 
-fn select<T: Copy + PartialEq>(
+pub(crate) fn select<T: Copy + PartialEq>(
     ui: &mut Ui,
     label: &str,
     value: &mut T,
@@ -285,7 +282,9 @@ fn select<T: Copy + PartialEq>(
     let width = ui.available_width();
     let height = ui.spacing().interact_size.y;
     let button = egui::Button::new(format!("{}  ▾", options[current].1));
-    let (label_clicked, response) = if width >= 360.0 {
+    let (label_clicked, response) = if label.is_empty() {
+        (false, ui.add_sized([width, height], button))
+    } else if width >= 360.0 {
         let (label_response, control) = setting_row(ui, label, |ui, width, height| {
             ui.add_sized([width, height], button)
         });
@@ -484,6 +483,8 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                             (700.0 * scale).clamp(540.0, 840.0)
                         };
                         (available.x * 0.94).min(profile_width)
+                    } else if section.id == "updates" {
+                        (available.x * 0.94).min((720.0 * scale).clamp(480.0, 900.0))
                     } else {
                         (available.x * 0.91).min(
                             (super::desktop::appearance().settings_panel_width * scale).max(480.0),
@@ -1039,7 +1040,11 @@ fn panel(
     let scale = super::desktop::scale(ui.ctx());
     let heading_size = (viewport_height * 0.055).clamp(23.0, 45.0);
     let short_phone = super::desktop::handheld() && viewport_height < 420.0;
-    let (inset, spacing, heading_gap) = if short_phone
+    let (inset, spacing, heading_gap) = if section.id == "updates" {
+        let inset = (26.0 * scale).clamp(12.0, 36.0);
+        let gap = (14.0 * scale).clamp(7.0, 22.0);
+        (inset, gap, inset)
+    } else if short_phone
         && viewport_height < 335.0
         && matches!(section.id.as_str(), "general" | "audio")
     {

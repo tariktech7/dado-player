@@ -357,7 +357,7 @@ function App() {
     [update, setUpdate] = useState(""),
     [checkingUpdate, setCheckingUpdate] = useState(false);
   const [updateReady, setUpdateReady] = useState(false);
-  const [versionListOpen, setVersionListOpen] = useState(false);
+  const [selectedVersion, setSelectedVersion] = useState("");
   const [versionList, setVersionList] = useState<{published: PublishedVersion[]; signed: SignedVersion[]} | null>(null);
   const [versionListError, setVersionListError] = useState(false);
   useEffect(() => {
@@ -1476,8 +1476,7 @@ function App() {
     }
   };
   useEffect(() => { if (savedRef.current.settings.automaticUpdates) void checkUpdates(false, true); }, []);
-  const openVersionList = async () => {
-    setVersionListOpen(true);
+  const loadVersionList = async () => {
     setVersionList(null);
     setVersionListError(false);
     try {
@@ -1488,7 +1487,9 @@ function App() {
       setVersionList({published, signed});
     } catch { setVersionListError(true); }
   };
-  useEffect(() => { if (settingsSection !== 'updates') setVersionListOpen(false); }, [settingsSection]);
+  useEffect(() => {
+    if (settingsSection === 'updates' && !versionList) void loadVersionList();
+  }, [settingsSection]);
   useEffect(() => {
     if (!updateReady || busy || preview || full || resume || exit || refreshing ||
         (view !== 'home' && view !== 'settings')) return;
@@ -1696,34 +1697,44 @@ function App() {
           <p>{parental.enabled?'Aktiv · gesperrte Inhalte benötigen die Eltern-PIN':'Vierstellige PIN für Sender, Filme und Serien einrichten'}</p>
           <button onClick={manageParental}>{parental.enabled?'Elternsperre verwalten':'Eltern-PIN einrichten'}</button>
         </>;
-        case "updates": return <div class="settings-update-stack" data-settings-ordered>
-          <Field checkbox label={t("Automatische Updates", "Automatic updates")}>
-            <TVInput type="checkbox" checked={saved.settings.automaticUpdates}
-              onChange={event => setting("automaticUpdates", event.currentTarget.checked)} />
-          </Field>
-          <div class="settings-update-actions">
-            <button disabled={checkingUpdate || updateReady} onClick={() => void checkUpdates()}>
+        case "updates": {
+          const versionLabel = t('Versionsliste', 'Version history');
+          const versions: [string, string][] = [
+            ...(versionList?.signed.map(({ref, name}): [string, string] => [ref, name]) ?? []),
+            ...(versionList?.published.map(({tag}): [string, string] =>
+              [tag, `${tag} · ${t('GitHub-Paket', 'GitHub package')}`]) ?? []),
+          ];
+          const signed = versionList?.signed.find(item => item.ref === selectedVersion);
+          const published = versionList?.published.find(item => item.tag === selectedVersion);
+          const disabled = checkingUpdate || updateReady;
+          return <div class="settings-update-stack" data-settings-ordered>
+            <Field checkbox label={t("Automatische Updates", "Automatic updates")}>
+              <TVInput type="checkbox" checked={saved.settings.automaticUpdates}
+                onChange={event => setting("automaticUpdates", event.currentTarget.checked)} />
+            </Field>
+            <button disabled={disabled} onClick={() => void checkUpdates()}>
               {t("App-Update prüfen und installieren", "Check for and install app update")}
             </button>
-            <button disabled={checkingUpdate || updateReady} onClick={() => void checkUpdates(true)}>
+            <button disabled={disabled} onClick={() => void checkUpdates(true)}>
               {t("Vorherige Version wiederherstellen", "Restore previous version")}
             </button>
-            <button onClick={() => versionListOpen ? setVersionListOpen(false) : void openVersionList()}>
-              {versionListOpen ? t('Versionsliste schließen', 'Close version history') : t('Versionsliste', 'Version history')}
+            {versionListError ? <button onClick={() => void loadVersionList()}>
+              {t('Versionsliste erneut laden', 'Reload version history')}
+            </button> : <TVSelect label={versionLabel} value={selectedVersion} onChange={setSelectedVersion}
+              options={versions} disabled={disabled || !versions.length} placeholder={versions.length
+                ? t('Version auswählen', 'Select a version')
+                : versionList ? t('Keine Version verfügbar', 'No version available')
+                : t('Versionen werden geladen …', 'Loading versions …')} />}
+            <button disabled={disabled || (!signed && !published)} onClick={() => {
+              if (signed) void checkUpdates(false, false, signed.ref);
+              else if (published) window.open(published.url, '_blank', 'noopener,noreferrer');
+            }}>
+              {published ? t('Installationspaket öffnen', 'Open installation package')
+                : t('Version installieren', 'Install version')}
             </button>
-          </div>
-          {versionListOpen && <div class="settings-update-actions settings-update-history" aria-label={t('Versionsliste', 'Version history')}>
-            {versionListError ? <p role="status">{t('Versionsliste konnte nicht geladen werden.', 'Could not load version history.')}</p> : !versionList ?
-              <p role="status">{t('Versionen werden geladen …', 'Loading versions …')}</p> : <>
-                {versionList.signed.map(item => <button key={item.ref} disabled={checkingUpdate || updateReady}
-                  onClick={() => void checkUpdates(false, false, item.ref)}>{item.name} · {t('Im TV prüfen und installieren', 'Check and install on TV')}</button>)}
-                {versionList.published.map(item => <a key={item.tag} href={item.url} tabIndex={0} target="_blank" rel="noopener noreferrer">
-                  {item.tag} · {t('Paket auf GitHub öffnen', 'Open package on GitHub')}</a>)}
-                {!versionList.signed.length && !versionList.published.length && <p>{t('Keine Version verfügbar.', 'No version available.')}</p>}
-              </>}
-          </div>}
-          {update && <p role="status">{update}</p>}
-        </div>;
+            {update && <p role="status">{update}</p>}
+          </div>;
+        }
         case "license": return <>
           <p><strong>{license.text}</strong></p>
           <p>Geräte-ID: <strong>{license.deviceId}</strong></p>
