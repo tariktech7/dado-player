@@ -13,6 +13,8 @@ pub mod player;
 pub(crate) mod player_desktop;
 #[cfg(any(test, target_os = "android", target_os = "ios"))]
 pub(crate) mod player_gestures;
+#[cfg(all(test, windows))]
+mod screenshot_audit;
 pub mod search;
 pub mod series;
 pub mod settings;

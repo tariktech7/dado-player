@@ -1,0 +1,248 @@
+use crate::app::{App, View};
+use crate::types::{Episode, InterfaceLayout, PlayItem, PlayKind, ProfileKind};
+use eframe::egui_wgpu;
+use std::path::{Path, PathBuf};
+
+struct Capture {
+    device: wgpu::Device,
+    queue: wgpu::Queue,
+}
+
+impl Capture {
+    async fn new() -> Self {
+        let instance = wgpu::Instance::default();
+        let adapter = instance
+            .request_adapter(&wgpu::RequestAdapterOptions::default())
+            .await
+            .expect("Windows graphics adapter for offscreen rendering");
+        eprintln!("Screenshot adapter: {:?}", adapter.get_info());
+        let (device, queue) = adapter
+            .request_device(&wgpu::DeviceDescriptor::default(), None)
+            .await
+            .expect("offscreen graphics device");
+        Self { device, queue }
+    }
+
+    fn save(&self, ctx: &egui::Context, frame: egui::FullOutput, size: [u32; 2], path: &Path) {
+        let [width, height] = size;
+        let stride = width * 4;
+        assert_eq!(stride % wgpu::COPY_BYTES_PER_ROW_ALIGNMENT, 0);
+        let extent = wgpu::Extent3d {
+            width,
+            height,
+            depth_or_array_layers: 1,
+        };
+        let format = wgpu::TextureFormat::Rgba8Unorm;
+        let texture = self.device.create_texture(&wgpu::TextureDescriptor {
+            label: None,
+            size: extent,
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+        });
+        let target = texture.create_view(&Default::default());
+        let mut renderer = egui_wgpu::Renderer::new(&self.device, format, None, 1);
+        let mesh = ctx.tessellate(frame.shapes, frame.pixels_per_point);
+        assert!(!mesh.is_empty(), "empty UI for {}", path.display());
+        for (id, delta) in frame.textures_delta.set {
+            renderer.update_texture(&self.device, &self.queue, id, &delta);
+        }
+        let mut encoder = self.device.create_command_encoder(&Default::default());
+        let screen = egui_wgpu::ScreenDescriptor {
+            size_in_pixels: size,
+            pixels_per_point: frame.pixels_per_point,
+        };
+        let prepared =
+            renderer.update_buffers(&self.device, &self.queue, &mut encoder, &mesh, &screen);
+        {
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: None,
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &target,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: None,
+                timestamp_writes: None,
+                occlusion_query_set: None,
+            });
+            renderer.render(&mut pass, &mesh, &screen);
+        }
+        let buffer = self.device.create_buffer(&wgpu::BufferDescriptor {
+            label: None,
+            size: u64::from(stride) * u64::from(height),
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+        encoder.copy_texture_to_buffer(
+            texture.as_image_copy(),
+            wgpu::ImageCopyBuffer {
+                buffer: &buffer,
+                layout: wgpu::ImageDataLayout {
+                    offset: 0,
+                    bytes_per_row: Some(stride),
+                    rows_per_image: None,
+                },
+            },
+            extent,
+        );
+        self.queue
+            .submit(prepared.into_iter().chain([encoder.finish()]));
+        let slice = buffer.slice(..);
+        let (send, receive) = std::sync::mpsc::channel();
+        slice.map_async(wgpu::MapMode::Read, move |result| {
+            send.send(result).unwrap()
+        });
+        self.device.poll(wgpu::Maintain::Wait);
+        receive.recv().unwrap().unwrap();
+        let pixels = slice.get_mapped_range();
+        image::save_buffer(path, &pixels, width, height, image::ColorType::Rgba8).unwrap();
+    }
+}
+
+const DESCRIPTION: &str = "Ein Zug fährt kurz vor Mitternacht ab. Zwei Reisende lernen sich auf der Fahrt kennen und müssen entscheiden, ob sie am nächsten Bahnhof aussteigen.";
+
+fn fixture(layout: InterfaceLayout) -> App {
+    let mut app = App::new(
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap(),
+    );
+    app.load_demo();
+    app.active_profile.as_mut().unwrap().kind = ProfileKind::M3u;
+    app.settings.interface_layout = layout;
+    for channel in &mut app.library.channels {
+        channel.stream_url.clear();
+    }
+    for movie in &mut app.library.movies {
+        movie.stream_url.clear();
+        movie.plot = DESCRIPTION.into();
+    }
+    for series in &app.library.series {
+        app.series_episodes.insert(
+            series.id,
+            (0..15)
+                .map(|index| Episode {
+                    preview: String::new(),
+                    id: 9000 + index,
+                    series_id: series.id,
+                    season: 1 + index / 5,
+                    episode: 1 + index % 5,
+                    title: format!("Folge {}", 1 + index % 5),
+                    container_extension: "mp4".into(),
+                    stream_url: String::new(),
+                })
+                .collect(),
+        );
+    }
+    app.live_cat = "all".into();
+    app.vod_cat = "all".into();
+    app.series_cat = "all".into();
+    app
+}
+
+#[test]
+#[ignore = "writes screenshot evidence; run explicitly with DADO_UI_CAPTURE_DIR"]
+fn windows_catalogue_evidence() {
+    let directory = PathBuf::from(std::env::var_os("DADO_UI_CAPTURE_DIR").unwrap());
+    std::fs::create_dir_all(&directory).unwrap();
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let capture = runtime.block_on(Capture::new());
+    for (layout_name, layout) in [
+        ("classic", InterfaceLayout::Classic),
+        ("modern", InterfaceLayout::Modern),
+    ] {
+        for size in [[1280, 720], [1920, 1080]] {
+            for (name, view) in [
+                ("login", View::Login),
+                ("home", View::Home),
+                ("live", View::Live),
+                ("live-selected", View::Live),
+                ("movies", View::Movies),
+                ("movie-detail", View::Movies),
+                ("movie-description", View::Movies),
+                ("series", View::Series),
+                ("series-detail", View::Series),
+                ("search", View::Search),
+                ("favorites", View::Favorites),
+                ("continue", View::Continue),
+                ("live-player", View::Player),
+                ("movie-player", View::Player),
+            ] {
+                let mut app = fixture(layout);
+                app.view = view;
+                match name {
+                    "login" => app.active_profile = None,
+                    "live-selected" => app.live_selected = Some(1),
+                    "movie-detail" => app.selected_movie = Some(1000),
+                    "movie-description" => {
+                        app.selected_movie = Some(1000);
+                        app.description_open = Some(("Der letzte Zug".into(), DESCRIPTION.into()));
+                    }
+                    "series-detail" => app.selected_series = Some(2000),
+                    "search" => app.search_q = "Der".into(),
+                    "live-player" | "movie-player" => {
+                        let live = name == "live-player";
+                        let (title, kind, key) = if live {
+                            (
+                                app.library.channels[0].name.clone(),
+                                PlayKind::Live,
+                                "live:1",
+                            )
+                        } else {
+                            ("Der letzte Zug".into(), PlayKind::Vod, "vod:1000")
+                        };
+                        app.current_play = Some(PlayItem {
+                            title,
+                            url: String::new(),
+                            kind,
+                            progress_key: key.into(),
+                        });
+                    }
+                    _ => {}
+                }
+                let ctx = egui::Context::default();
+                crate::fonts::install(&ctx);
+                crate::theme::apply(&ctx, false);
+                crate::theme::apply_warm(&ctx);
+                let mut frame = egui::FullOutput::default();
+                for tick in 0..5 {
+                    frame.append(ctx.run(
+                        egui::RawInput {
+                            screen_rect: Some(egui::Rect::from_min_size(
+                                egui::Pos2::ZERO,
+                                egui::vec2(size[0] as f32, size[1] as f32),
+                            )),
+                            time: Some(f64::from(tick) * 0.1),
+                            ..Default::default()
+                        },
+                        |ctx| {
+                            super::mobile::focus::begin(
+                                &[],
+                                1,
+                                false,
+                                app.description_open.is_some(),
+                                true,
+                            );
+                            super::desktop::show(&mut app, ctx);
+                            super::library::description_dialog(&mut app, ctx);
+                            super::mobile::focus::end();
+                        },
+                    ));
+                }
+                let path = directory.join(format!("{layout_name}-{}-{name}.png", size[0]));
+                capture.save(&ctx, frame, size, &path);
+            }
+        }
+    }
+}

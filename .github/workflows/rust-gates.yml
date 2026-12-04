@@ -53,3 +53,17 @@ jobs:
 
       - name: Clippy (warnings are errors)
         run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Render Windows menus
+        if: github.ref == 'refs/heads/main'
+        env:
+          DADO_UI_CAPTURE_DIR: ${{ runner.temp }}/dado-windows-ui
+        run: cargo test --locked windows_catalogue_evidence -- --ignored --nocapture
+
+      - name: Upload Windows menu screenshots
+        if: github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: dado-windows-ui
+          path: ${{ runner.temp }}/dado-windows-ui/*.png
+          if-no-files-found: error
