@@ -477,7 +477,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                             app,
                             ui,
                             section,
-                            (available.y * 0.055).clamp(23.0, 45.0),
+                            available.y,
                             draft.with(index).with("choice"),
                             &mut changed,
                             &mut playback_changed,
@@ -998,7 +998,7 @@ fn panel(
     app: &mut App,
     ui: &mut Ui,
     section: &Section,
-    heading_size: f32,
+    viewport_height: f32,
     draft: egui::Id,
     changed: &mut bool,
     playback_changed: &mut bool,
@@ -1008,16 +1008,23 @@ fn panel(
     let t = |de, en| language.text(de, en);
     let save = t("Änderungen speichern", "Save changes");
     let scale = super::desktop::scale(ui.ctx());
-    let short_phone = super::desktop::handheld() && ui.ctx().screen_rect().height() < 420.0;
-    let (inset, spacing, heading_gap) =
-        if short_phone && section.id == "profiles" && !app.adding_profile {
-            (12.0, 9.0, 16.0)
-        } else if short_phone {
-            (14.0, 12.0, 18.0)
-        } else {
-            let inset = (32.0 * scale).max(16.0);
-            (inset, (32.0 * scale).max(17.0), inset + 10.0)
-        };
+    let heading_size = (viewport_height * 0.055).clamp(23.0, 45.0);
+    let short_phone = super::desktop::handheld() && viewport_height < 420.0;
+    let (inset, spacing, heading_gap) = if short_phone
+        && viewport_height < 335.0
+        && matches!(section.id.as_str(), "general" | "audio")
+    {
+        // These panels have four rows. Recover space around them without
+        // reducing the height of the touch controls.
+        (10.0, 8.0, 14.0)
+    } else if short_phone && section.id == "profiles" && !app.adding_profile {
+        (12.0, 9.0, 16.0)
+    } else if short_phone {
+        (14.0, 12.0, 18.0)
+    } else {
+        let inset = (32.0 * scale).max(16.0);
+        (inset, (32.0 * scale).max(17.0), inset + 10.0)
+    };
     egui::Frame::none()
         .fill(ui.visuals().window_fill)
         .stroke(ui.visuals().window_stroke)
