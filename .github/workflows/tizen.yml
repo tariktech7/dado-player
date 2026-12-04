@@ -55,3 +55,26 @@ jobs:
         with:
           name: tizen-ui-evidence
           path: SmartTV/client/test-results/
+  h264-playback:
+    runs-on: windows-2025
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: SmartTV/client
+    env:
+      DADO_BROWSER_CHANNEL: msedge
+      DADO_REQUIRE_H264: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: SmartTV/client/package-lock.json
+      - run: npm ci
+      - run: npm run test:ui -- --grep 'LG webOS reuses Classic|bundled test video decodes' --output test-results/h264
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tv-h264-ui-evidence
+          path: SmartTV/client/test-results/h264/

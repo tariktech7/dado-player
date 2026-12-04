@@ -114,10 +114,27 @@ test('LG webOS reuses Classic navigation, playback, licensing and device registr
   const video = page.locator('#video-host video');
   await expect(video).toBeVisible();
   const hasH264 = await video.evaluate(video => !!(video as HTMLVideoElement).canPlayType('video/mp4; codecs="avc1.42E01E"'));
+  if (process.env.DADO_REQUIRE_H264 === '1') expect(hasH264, 'The verification browser must support H.264').toBe(true);
   if (hasH264) {
     await expect.poll(() => video.evaluate(element => (element as HTMLVideoElement).currentTime)).toBeGreaterThan(0);
+    const height = await video.evaluate(element => (element as HTMLVideoElement).videoHeight);
+    expect(height).toBeGreaterThan(0);
+    const player = page.locator('.vod-player');
+    await expect(player).not.toHaveClass(/playback-failed/);
+    const transport = player.locator('.transport');
+    const aspect = transport.getByRole('button', {name:'Bildformat', exact:true});
+    await expect(transport.getByRole('button', {name:'Audio', exact:true})).toBeInViewport();
+    await expect(aspect).toBeInViewport();
+    await page.screenshot({path: testInfo.outputPath('lg-wiedergabe.png'), animations: 'disabled'});
+    await aspect.click();
+    const options = player.locator('.player-options');
+    await expect(options.getByRole('button', {name:'Automatisch', exact:true})).toBeInViewport();
+    await page.screenshot({path: testInfo.outputPath('lg-bildformat.png'), animations: 'disabled'});
+    await options.getByRole('button', {name:'Einpassen', exact:true}).click();
+    await expect(aspect).toBeFocused();
+  } else {
+    await page.screenshot({path: testInfo.outputPath('lg-player-ohne-h264.png'), animations: 'disabled'});
   }
-  await page.screenshot({path: testInfo.outputPath('lg-wiedergabe.png'), animations: 'disabled'});
   const back = () => page.evaluate(() => document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, keyCode: 461 })));
   await back();
   await expect(page.locator('.fullscreen')).toHaveCount(0);
@@ -1407,6 +1424,7 @@ test("bundled test video decodes in HTML preview and controls hide then return w
         .createElement("video")
         .canPlayType('video/mp4; codecs="avc1.42E01E, mp4a.40.2"'),
   );
+  if (process.env.DADO_REQUIRE_H264 === '1') expect(h264, 'The verification browser must support H.264 and AAC').toBe(true);
   test.skip(
     !h264,
     "This Chromium distribution has no H.264/AAC decoder; run with DADO_BROWSER_CHANNEL=msedge or validate on the Samsung TV.",
