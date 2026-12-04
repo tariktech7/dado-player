@@ -123,7 +123,43 @@ jobs:
           sleep 5
           cat "$RUNNER_TEMP/home-stderr.log" || true
           xcrun simctl io "$device" screenshot home.png
-          ! grep -q 'iOS drawable/UI mismatch' "$RUNNER_TEMP/home-stderr.log"
+          if grep -q 'iOS drawable/UI mismatch' "$RUNNER_TEMP/home-stderr.log"; then exit 1; fi
+          printf '%s\n' "$device" > "$RUNNER_TEMP/dado-simulator-device"
+      - name: Capture menus in the iPhone app
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          set -euo pipefail
+          device=$(cat "$RUNNER_TEMP/dado-simulator-device")
+          app=com.tarik.dadoplayer
+          mkdir -p ios-menu-screenshots
+          capture() {
+            local name="$1" view="$2" section="${3-}"
+            local log="$RUNNER_TEMP/dado-$name-stderr.log"
+            xcrun simctl terminate "$device" "$app"
+            SIMCTL_CHILD_DADO_LAYOUT_SMOKE=1 SIMCTL_CHILD_IPTV_DEMO=1 \
+              SIMCTL_CHILD_IPTV_DEMO_VIEW="$view" SIMCTL_CHILD_IPTV_DEMO_SETTINGS_SECTION="$section" \
+              xcrun simctl launch --stderr="$log" "$device" "$app"
+            sleep 3
+            xcrun simctl io "$device" screenshot "ios-menu-screenshots/$name.png"
+            if grep -Eq 'iOS drawable/UI mismatch|panicked at' "$log"; then
+              cat "$log"
+              return 1
+            fi
+          }
+          for view in login live movies movie-detail series-grid series favorites continue search settings; do
+            capture "$view" "$view"
+          done
+          sections=$(python3 -c 'import json; print(*(item["id"] for item in json.load(open("shared/settings-sections.json"))), sep="\n")')
+          while IFS= read -r section; do
+            capture "settings-$section" settings "$section"
+          done <<< "$sections"
+      - uses: actions/upload-artifact@v4
+        if: always() && github.ref == 'refs/heads/main'
+        with:
+          name: ios-simulator-menus
+          path: ios-menu-screenshots/*.png
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         if: always()
         with:

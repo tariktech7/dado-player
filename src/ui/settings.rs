@@ -627,9 +627,11 @@ fn centered_contents(
 
 pub(super) fn open_profiles(app: &mut App) {
     app.profiles_from_home = true;
-    app.settings_section = sections()
-        .iter()
-        .position(|section| section.id == "profiles");
+    app.settings_section = section_index("profiles");
+}
+
+pub(crate) fn section_index(id: &str) -> Option<usize> {
+    sections().iter().position(|section| section.id == id)
 }
 
 fn quick_choice<T: Copy + PartialEq>(

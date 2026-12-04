@@ -565,8 +565,10 @@ impl App {
             app.load_demo();
             let requested = env_view.as_deref();
             app.view = match requested {
-                Some("movies") => View::Movies,
-                Some("series") => View::Series,
+                Some("login") => View::Login,
+                Some("live") => View::Live,
+                Some("movies" | "movie-detail") => View::Movies,
+                Some("series" | "series-grid") => View::Series,
                 Some("settings") => View::Settings,
                 Some("continue") => View::Continue,
                 Some("favorites") => View::Favorites,
@@ -577,7 +579,18 @@ impl App {
             if let Some(dark) = env_dark {
                 app.dark_mode_override = Some(dark);
             }
-            if app.view == View::Series {
+            if app.view == View::Login {
+                app.active_profile = None;
+            }
+            if requested == Some("movie-detail") {
+                app.selected_movie = app.library.movies.first().map(|movie| movie.id);
+            }
+            if app.view == View::Settings {
+                app.settings_section = std::env::var("IPTV_DEMO_SETTINGS_SECTION")
+                    .ok()
+                    .and_then(|id| ui::settings::section_index(&id));
+            }
+            if requested == Some("series") {
                 app.selected_series = Some(app.library.series.first().map(|s| s.id).unwrap_or(0));
                 let demo_url = std::env::var("IPTV_TEST_URL").unwrap_or_default();
                 app.series_episodes.insert(
