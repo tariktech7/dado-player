@@ -217,7 +217,9 @@ jobs:
         if: always()
         with:
           name: android-phone-emulator-ui
-          path: android-phone-qa-images/*.png
+          path: |
+            android-phone-qa-images/*.png
+            android-phone-qa-images/*.txt
 
   # ---------------------------------------------------------------------------
   # Release build (signed). Only tag pushes / manual dispatch: repository

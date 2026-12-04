@@ -21,17 +21,51 @@ width, height = struct.unpack_from("<II", raw)
 stride = width * 4
 header = len(raw) - stride * height
 assert header in (12, 16), (width, height, header)
+if sys.argv[1] == "video":
+    # Sample above the controls, where the generated AVI draws color ramps.
+    samples = [raw[offset:offset + 3]
+               for y in range(height // 5, height * 2 // 5, 12)
+               for x in range(width // 3, width * 2 // 3, 12)
+               for offset in (header + y * stride + x * 4,)]
+    if sum(max(rgb) - min(rgb) > 90 for rgb in samples) < len(samples) // 8:
+        sys.exit(1)
+    print(hashlib.sha256(b"".join(samples)).hexdigest())
+    sys.exit(0)
 pixels = (raw[header + y * stride : header + y * stride + stride * 9 // 10]
           for y in range(height // 8, height * 7 // 8))
-print(hashlib.sha256(b"".join(pixels)).hexdigest())'
+print(hashlib.sha256(b"".join(pixels)).hexdigest())' "${1:-app}"
 }
 
+wait_for_test_video() {
+  local deadline=$((SECONDS + 45)) first='' next
+  while (( SECONDS < deadline )); do
+    if next=$(screen_signature video); then
+      if [[ -n "$first" && "$next" != "$first" ]]; then
+        return 0
+      fi
+      first=$next
+    fi
+    sleep 1
+  done
+  return 1
+}
+
+player_proof=missing
 capture() {
   local name=$1
   shift
   adb shell am start -W -n "$activity" "$@" | grep -F 'Status: ok'
   adb shell pidof "$app"
   sleep 4
+  if [[ "$name" == player || "$name" == player-* ]]; then
+    if wait_for_test_video; then
+      echo "Visible test video advanced in $name"
+      if [[ "$name" == player ]]; then player_proof=verified; fi
+    else
+      echo "No advancing test video in $name, capturing the controls as shown" >&2
+    fi
+    adb shell run-as "$app" cat files/mpv.log > "$output/$name-mpv.txt" || true
+  fi
   adb exec-out screencap -p > "$output/$name.png"
   local signature
   signature=$(screen_signature)
@@ -88,3 +122,4 @@ capture_dropdown farbschema general 'Farbschema'
 capture_dropdown audiosprache audio 'Bevorzugte Audiosprache'
 capture_dropdown untertitelsprache audio 'Untertitelsprache'
 capture_dropdown untertitelgroesse audio 'Untertitelgröße'
+printf '%s\n' "$player_proof" > "$output/player-wiedergabe.txt"
