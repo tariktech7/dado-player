@@ -305,15 +305,41 @@ fn select<T: Copy + PartialEq>(
     }) else {
         return false;
     };
-    let chosen = egui::popup_below_widget(ui, id, &response, |ui| {
+    let safe = super::desktop::safe_rect(ui.ctx(), true);
+    let popup_inset = egui::Frame::popup(ui.style()).total_margin().sum().y;
+    let row_font = ui
+        .text_style_height(&egui::TextStyle::Button)
+        .clamp(14.0, 24.0);
+    let row_height = (height * 0.8).max(row_font + 10.0);
+    let gap = 4.0;
+    let list_height =
+        row_height * options.len() as f32 + gap * options.len().saturating_sub(1) as f32;
+    let below = (safe.bottom() - response.rect.bottom() - popup_inset).max(0.0);
+    let above = (response.rect.top() - safe.top() - popup_inset).max(0.0);
+    let (placement, room) = if list_height > below && above > below {
+        (egui::AboveOrBelow::Above, above)
+    } else {
+        (egui::AboveOrBelow::Below, below)
+    };
+    let visible_rows = ((room.min(safe.height() * 0.6) + gap) / (row_height + gap))
+        .floor()
+        .max(1.0)
+        .min(options.len() as f32);
+    let viewport_height = (row_height + gap) * visible_rows - gap;
+    let chosen = egui::popup::popup_above_or_below_widget(ui, id, &response, placement, |ui| {
         let mut clicked = None;
+        ui.spacing_mut().item_spacing.y = gap;
         egui::ScrollArea::vertical()
-            .max_height((ui.ctx().screen_rect().height() * 0.44).max(80.0))
+            .max_height(viewport_height)
+            .auto_shrink([false, true])
             .show(ui, |ui| {
                 for (index, &(_, text)) in options.iter().enumerate() {
-                    let row = ui.selectable_label(
-                        index == menu.index,
-                        choice_label(text, index == current),
+                    let row = ui.add_sized(
+                        [ui.available_width(), row_height],
+                        egui::SelectableLabel::new(
+                            index == menu.index,
+                            choice_label(text, index == current).size(row_font),
+                        ),
                     );
                     if row.clicked() {
                         clicked = Some(index);
