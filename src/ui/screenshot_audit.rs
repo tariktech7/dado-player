@@ -370,16 +370,16 @@ fn capture_dropdown(
         "Normal  ▾" => Some("Sehr groß"),
         _ => None,
     };
-    if let Some(last) = last_short_option {
-        let visible = frame.shapes.iter().any(|clip| {
+    let last_visible = last_short_option.is_none_or(|last| {
+        frame.shapes.iter().any(|clip| {
             if let egui::Shape::Text(text) = &clip.shape {
                 text.galley.job.text == last
                     && clip.clip_rect.contains_rect(text.visual_bounding_rect())
             } else {
                 false
             }
-        });
-        assert!(visible, "last option clipped for {}", path.display());
-    }
+        })
+    });
     capture.save(&ctx, frame, size, path);
+    assert!(last_visible, "last option clipped for {}", path.display());
 }

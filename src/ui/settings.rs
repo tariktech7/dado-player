@@ -310,7 +310,7 @@ fn select<T: Copy + PartialEq>(
     let row_font = ui
         .text_style_height(&egui::TextStyle::Button)
         .clamp(14.0, 24.0);
-    let row_height = (height * 0.8).max(row_font + 10.0);
+    let row_height = (height * 0.8).max(row_font * 1.2 + 8.0);
     let gap = 4.0;
     let list_height =
         row_height * options.len() as f32 + gap * options.len().saturating_sub(1) as f32;
@@ -328,7 +328,10 @@ fn select<T: Copy + PartialEq>(
     let viewport_height = (row_height + gap) * visible_rows - gap;
     let chosen = egui::popup::popup_above_or_below_widget(ui, id, &response, placement, |ui| {
         let mut clicked = None;
-        ui.spacing_mut().item_spacing.y = gap;
+        let spacing = ui.spacing_mut();
+        spacing.item_spacing.y = gap;
+        spacing.interact_size.y = row_height;
+        spacing.button_padding.y = 3.0;
         egui::ScrollArea::vertical()
             .max_height(viewport_height)
             .auto_shrink([false, true])
