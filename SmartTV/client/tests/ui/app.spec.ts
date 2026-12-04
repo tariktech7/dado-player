@@ -2557,6 +2557,53 @@ for (const classic of [false, true]) test(`all settings submenus stay centered i
   }
 });
 
+for (const classic of [false, true]) test(`expert settings and companion fields stay reachable in ${classic ? "Classic" : "Modern"}`, async ({page}, testInfo) => {
+  await fixture(page, true, true, 'permanent', classic);
+  await page.goto('/');
+  await page.locator(classic ? '.classic-actions' : '.navigation')
+    .locator('[data-focus-key="settings"]').click();
+  await openSettingsSection(page, 'advanced');
+  const panel = page.locator('[data-settings-section="advanced"]');
+  await panel.getByRole('checkbox', {name: 'Expertenmodus'}).check();
+  await expect(panel.getByRole('combobox')).toHaveCount(3);
+  await page.screenshot({path: testInfo.outputPath('expertenmodus.png'), animations: 'disabled'});
+
+  for (const [label, file] of [
+    ['Stream-Puffer', 'stream-puffer'],
+    ['Zeitlimit', 'zeitlimit'],
+    ['Anbieterzugriff', 'anbieterzugriff'],
+  ]) {
+    const dropdown = panel.getByRole('combobox', {name: label, exact: true});
+    await dropdown.click();
+    const selection = page.getByRole('listbox', {name: label, exact: true});
+    await expect(selection).toBeInViewport({ratio: .99});
+    await expect(selection.getByRole('option', {selected: true})).toBeFocused();
+    await page.screenshot({path: testInfo.outputPath(file + '.png'), animations: 'disabled'});
+    if (file === 'anbieterzugriff') {
+      await selection.getByRole('option', {name: 'Companion im Heimnetz (API/EPG)'}).click();
+    } else {
+      await page.keyboard.press('Escape');
+    }
+    await expect(selection).toHaveCount(0);
+    await expect(dropdown).toBeFocused();
+  }
+
+  const address = panel.getByRole('textbox', {name: 'Companion-Adresse', exact: true});
+  const accessKey = panel.getByLabel('Companion-Zugangsschlüssel', {exact: true});
+  const reload = panel.getByRole('button', {name: 'Bibliothek neu laden', exact: true});
+  await expect(address).toHaveValue('');
+  await expect(accessKey).toHaveAttribute('type', 'password');
+  await expect(accessKey).toHaveValue('');
+  for (const control of [address, accessKey, reload]) {
+    await page.keyboard.press('ArrowDown');
+    await expect(control).toBeFocused();
+    await expect(control).toBeInViewport({ratio: .99});
+  }
+  await page.screenshot({path: testInfo.outputPath('companion.png'), animations: 'disabled'});
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.settings-sections [data-focus-key="advanced"]')).toBeFocused();
+});
+
 for (const classic of [false, true]) test(`menu positions and header controls in ${classic ? "Classic" : "Modern"}`, async ({page}, testInfo) => {
   await fixture(page, true, true, 'permanent', classic);
   await page.setViewportSize({width: 960, height: 540});
