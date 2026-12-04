@@ -61,6 +61,7 @@ jobs:
           api-level: 36
           target: google-tv
           arch: x86_64
+          profile: tv_1080p
           disable-animations: true
           script: node android/tests/google_tv_screens.mjs google-tv-qa-apk/google-tv-debug.apk google-tv-qa-images
       - uses: actions/upload-artifact@v4

@@ -103,6 +103,7 @@ await new Promise(resolve => server.listen(18498, '127.0.0.1', resolve));
 let page;
 try {
   await mkdir(output, {recursive: true});
+  console.log(adb('shell', 'wm', 'size').toString().trim());
   adb('install', '-r', apk);
   adb('shell', 'am', 'start', '-W', '-n', app + '/.GoogleTvActivity');
   page = await webView();
