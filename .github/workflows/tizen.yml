@@ -22,6 +22,7 @@ jobs:
       - run: npm run check
       - run: npx playwright install --with-deps chromium
       - run: npm run test:ui -- --output test-results/modern
+        id: modern_ui
       - run: npm run package
       - run: npm ci --ignore-scripts --prefix ../webos
       - run: npm run package --prefix ../webos
@@ -34,6 +35,7 @@ jobs:
           path: Releases/Dado-Player-LG-TV.ipk
           if-no-files-found: error
       - run: npm run test:ui -- --output test-results/2019
+        if: ${{ !cancelled() && (steps.modern_ui.outcome == 'success' || steps.modern_ui.outcome == 'failure') }}
         env:
           DADO_TIZEN_PROFILE: '2019'
       - run: npm run package

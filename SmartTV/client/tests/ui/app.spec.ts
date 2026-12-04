@@ -1808,13 +1808,12 @@ test("all home rails scroll horizontally with remote focus and both menus split 
   await expect(rail.locator("button").nth(7)).toBeFocused();
   expect(await page.evaluate(() => (window as any).homeCardReads)).toBeLessThan(45);
   await expect.poll(() => rail.evaluate((e) => e.scrollLeft)).toBeGreaterThan(0);
+  await expect.poll(() => page.evaluate(() => (window as any).homeScrollSteps.size)).toBeGreaterThan(1);
   const scroll = await page.evaluate(() => ({
     total: (window as any).homeScrollWrites,
-    steps: (window as any).homeScrollSteps.size,
     transformed: [...document.querySelectorAll(".home-dashboard,.home-rail-track")].some(el => getComputedStyle(el).transform !== "none"),
   }));
   expect(scroll.total).toBeGreaterThan(0);
-  expect(scroll.steps).toBeGreaterThan(1);
   expect(scroll.transformed).toBe(false);
   await page.locator(".shell").evaluate(async el => {
     await Promise.all(el.getAnimations({subtree:true}).map(a=>a.finished.catch(()=>{})));
