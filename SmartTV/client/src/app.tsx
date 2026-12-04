@@ -1717,7 +1717,7 @@ function App() {
               <p role="status">{t('Versionen werden geladen …', 'Loading versions …')}</p> : <>
                 {versionList.signed.map(item => <button key={item.ref} disabled={checkingUpdate || updateReady}
                   onClick={() => void checkUpdates(false, false, item.ref)}>{item.name} · {t('Im TV prüfen und installieren', 'Check and install on TV')}</button>)}
-                {versionList.published.map(item => <a key={item.tag} href={item.url} target="_blank" rel="noopener noreferrer">
+                {versionList.published.map(item => <a key={item.tag} href={item.url} tabIndex={0} target="_blank" rel="noopener noreferrer">
                   {item.tag} · {t('Paket auf GitHub öffnen', 'Open package on GitHub')}</a>)}
                 {!versionList.signed.length && !versionList.published.length && <p>{t('Keine Version verfügbar.', 'No version available.')}</p>}
               </>}

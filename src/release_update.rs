@@ -70,6 +70,7 @@ impl GitHub {
             .client
             .get(format!("{API}?per_page={page_size}&page={page}"))
             .header("Accept", "application/vnd.github+json")
+            .timeout(Duration::from_secs(15))
             .send()
             .await?;
         ensure!(
@@ -81,7 +82,8 @@ impl GitHub {
 
     async fn history(&self, file: &str, label: &str) -> Result<Vec<Update>> {
         let mut updates = Vec::new();
-        for page in 1.. {
+        let mut page = 1;
+        loop {
             let releases = self.releases(page, 100).await?;
             let last = releases.len() < 100;
             updates.extend(
@@ -113,8 +115,8 @@ impl GitHub {
             if last {
                 return Ok(updates);
             }
+            page += 1;
         }
-        unreachable!()
     }
 
     pub async fn download(&self, update: &Update, path: &Path) -> Result<()> {
