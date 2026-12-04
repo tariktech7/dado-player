@@ -46,6 +46,59 @@ pub(crate) fn activity_class() -> Option<&'static GlobalRef> {
     ACTIVITY_CLASS.get()
 }
 
+pub(super) fn apply_screenshot_demo(app: &android_activity::AndroidApp) {
+    use jni::objects::{JObject, JObjectArray};
+
+    let Ok(vm) = (unsafe { jni::JavaVM::from_raw(app.vm_as_ptr().cast()) }) else {
+        return;
+    };
+    let Ok(mut env) = vm.attach_current_thread() else {
+        return;
+    };
+    // AndroidApp owns this global reference for the lifetime of the activity.
+    let activity = unsafe { JObject::from_raw(app.activity_as_ptr().cast()) };
+    let result: jni::errors::Result<()> = env.with_local_frame(8, |env| {
+        let value = env
+            .call_method(
+                &activity,
+                "screenshotDemoArguments",
+                "()[Ljava/lang/String;",
+                &[],
+            )?
+            .l()?;
+        if value.is_null() {
+            return Ok(());
+        }
+        // The emulator may translate the ARM64 library in a separate libc.
+        // Set the demo environment in Rust so App::new sees the launch options.
+        let values = JObjectArray::from(value);
+        std::env::set_var("IPTV_DEMO", "1");
+        for (index, key) in [
+            "IPTV_DEMO_VIEW",
+            "IPTV_DEMO_SETTINGS_SECTION",
+            "IPTV_DEMO_DROPDOWN",
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let value = JString::from(env.get_object_array_element(&values, index as i32)?);
+            if value.is_null() {
+                continue;
+            }
+            let value: String = env.get_string(&value)?.into();
+            if index == 0 && value == "player" {
+                std::env::set_var("IPTV_TEST_STREAM", "1");
+                std::env::set_var("DADO_KEEP_UI", "1");
+            }
+            std::env::set_var(key, value);
+        }
+        Ok(())
+    });
+    if result.is_err() {
+        let _ = env.exception_clear();
+    }
+}
+
 pub fn player_brightness(requested: f32) -> Option<f32> {
     let app = super::entry::app_handle()?;
     let vm = unsafe { jni::JavaVM::from_raw(app.vm_as_ptr() as *mut jni::sys::JavaVM) }.ok()?;

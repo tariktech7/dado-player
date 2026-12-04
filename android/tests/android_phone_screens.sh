@@ -12,6 +12,20 @@ mkdir -p "$output"
 adb shell getprop ro.product.cpu.abilist | grep -qw arm64-v8a
 adb install --abi arm64-v8a -r "${apks[0]}"
 
+screen_signature() {
+  # Ignore the system bars, which can change while the app stays on the login screen.
+  adb exec-out screencap | python3 -c '
+import hashlib, struct, sys
+raw = sys.stdin.buffer.read()
+width, height = struct.unpack_from("<II", raw)
+stride = width * 4
+header = len(raw) - stride * height
+assert header in (12, 16), (width, height, header)
+pixels = (raw[header + y * stride : header + y * stride + stride * 9 // 10]
+          for y in range(height // 8, height * 7 // 8))
+print(hashlib.sha256(b"".join(pixels)).hexdigest())'
+}
+
 capture() {
   local name=$1
   shift
@@ -19,6 +33,14 @@ capture() {
   adb shell pidof "$app"
   sleep 4
   adb exec-out screencap -p > "$output/$name.png"
+  local signature
+  signature=$(screen_signature)
+  if (( $# == 0 )); then
+    login_signature=$signature
+  elif [[ "$signature" == "$login_signature" ]]; then
+    echo "Expected $name, but the login screen is still visible" >&2
+    return 1
+  fi
   adb shell pidof "$app"
   python3 - "$output/$name.png" <<'PY'
 import struct

@@ -26,6 +26,7 @@ fn android_main(app: AndroidApp) {
     if let Some(dir) = crate::platform::android::jni_bridge::storage_dir() {
         crate::platform::android::jni_bridge::apply_storage_env(dir);
     }
+    crate::platform::android::jni_bridge::apply_screenshot_demo(&app);
 
     // Keep one handle for mpv's native-window lookup (see `native_window()`);
     // the original is moved into the event-loop hook below.
