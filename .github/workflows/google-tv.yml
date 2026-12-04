@@ -37,3 +37,34 @@ jobs:
           name: dado-player-google-tv-debug
           path: android/google-tv/build/outputs/apk/debug/google-tv-debug.apk
           if-no-files-found: error
+  ui-evidence:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          name: dado-player-google-tv-debug
+          path: google-tv-qa-apk
+      - name: Enable the Android emulator accelerator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Capture the APK running in the Google TV emulator
+        uses: reactivecircus/android-emulator-runner@4c44018e59b437e86cdfc41da381398f93ed8808
+        with:
+          api-level: 36
+          target: google-tv
+          arch: x86_64
+          disable-animations: true
+          script: node android/tests/google_tv_screens.mjs google-tv-qa-apk/google-tv-debug.apk google-tv-qa-images
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: google-tv-emulator-ui
+          path: google-tv-qa-images/*.png
