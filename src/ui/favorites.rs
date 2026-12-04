@@ -2,7 +2,7 @@ use crate::app::App;
 use crate::theme;
 use crate::types::{Channel, PlayItem, PlayKind, Series, VodMovie};
 use crate::ui;
-use egui::{Align, Color32, Layout, RichText, Rounding, Sense, Stroke, Ui, Vec2};
+use egui::{RichText, Ui};
 
 pub fn show(app: &mut App, ui: &mut Ui) {
     super::desktop::browse_column(ui, |ui| show_page(app, ui));
@@ -96,101 +96,34 @@ fn section_title(ui: &mut Ui, title: &str, count: usize) {
 
 fn render_channels(app: &mut App, ui: &mut Ui, chans: &[Channel]) {
     let mut play: Option<PlayItem> = None;
-    let scale = super::desktop::browse_scale(ui);
-    for c in chans {
-        let key = format!("live:{}", c.id);
-        let playing = app.is_previewing(&key);
-
-        let (rect, resp) = ui.allocate_exact_size(
-            Vec2::new(ui.available_width(), 66.0 * scale),
-            Sense::click(),
-        );
-        let dark = ui.visuals().dark_mode;
-        let bg = if playing {
-            theme::selection_surface(ui)
-        } else if resp.hovered() {
-            if dark {
-                Color32::from_white_alpha(18)
-            } else {
-                Color32::from_black_alpha(10)
-            }
+    for channel in chans {
+        let key = format!("live:{}", channel.id);
+        let title = if channel.num > 0 {
+            format!("{} · {}", channel.num, channel.name)
         } else {
-            ui.visuals().widgets.inactive.weak_bg_fill
+            channel.name.clone()
         };
-        ui.painter().rect_filled(rect, Rounding::same(10.0), bg);
-        if resp.hovered() {
-            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
-        }
-        if playing {
-            ui.painter().rect_stroke(
-                rect,
-                Rounding::same(10.0),
-                Stroke::new(1.0_f32, theme::accent(ui)),
-            );
-        }
-
-        let mut row = ui.child_ui(rect, Layout::left_to_right(Align::Center));
-        row.add_space(12.0);
-        // Logo
-        ui::image_or_placeholder(
+        let category = app
+            .library
+            .live_categories
+            .iter()
+            .find(|cat| cat.id == channel.category_id)
+            .map_or("", |category| category.name.as_str())
+            .to_owned();
+        if ui::browse_channel_row(
             app,
-            &mut row,
-            &format!("logo:{}", c.id),
-            &c.logo,
-            Vec2::splat(44.0 * scale),
-        );
-        row.add_space(14.0);
-        // Name + channel number
-        row.vertical(|ui| {
-            let name_row = format!(
-                "{}  {}",
-                if c.num > 0 {
-                    format!("{:>3}", c.num)
-                } else {
-                    "".to_string()
-                },
-                c.name
-            );
-            ui::one_line(ui, &name_row, 17.0 * scale, true);
-            let cat = app
-                .library
-                .live_categories
-                .iter()
-                .find(|cat| cat.id == c.category_id)
-                .map(|cat| cat.name.clone())
-                .unwrap_or_default();
-            if !cat.is_empty() {
-                ui.add(egui::Label::new(
-                    RichText::new(cat)
-                        .size(13.0 * scale)
-                        .color(theme::muted(ui)),
-                ));
-            }
-        });
-        row.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            ui.add_space(8.0);
-            ui::fav_button(app, ui, &key);
-            ui.add_space(8.0);
-            if ui.button("▶").on_hover_text("Abspielen").clicked() {
-                play = Some(PlayItem {
-                    title: c.name.clone(),
-                    url: c.stream_url.clone(),
-                    kind: PlayKind::Live,
-                    progress_key: key.clone(),
-                });
-            }
-            ui.add_space(8.0);
-        });
-
-        if crate::ui::mobile::focus::clicked_with_rounding(ui, &resp, 10.0) && play.is_none() {
+            ui,
+            (&title, &category),
+            (&format!("logo:{}", channel.id), &channel.logo),
+            Some(&key),
+        ) {
             play = Some(PlayItem {
-                title: c.name.clone(),
-                url: c.stream_url.clone(),
+                title: channel.name.clone(),
+                url: channel.stream_url.clone(),
                 kind: PlayKind::Live,
-                progress_key: key.clone(),
+                progress_key: key,
             });
         }
-        ui.add_space(5.0 * scale);
     }
     if let Some(item) = play {
         app.play_selected(item);

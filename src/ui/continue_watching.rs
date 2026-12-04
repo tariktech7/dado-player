@@ -1,7 +1,7 @@
 use crate::app::{App, ContinueTab};
 use crate::types::{PlayItem, PlayKind};
 use crate::ui;
-use egui::{RichText, Sense, Ui, Vec2};
+use egui::{RichText, Ui};
 
 pub fn show(app: &mut App, ui: &mut Ui) {
     super::desktop::browse_column(ui, |ui| show_page(app, ui));
@@ -143,68 +143,36 @@ fn live_tab(app: &mut App, ui: &mut Ui) {
     }
 
     let mut play: Option<PlayItem> = None;
-    let scale = super::desktop::browse_scale(ui);
+    let subtitle = app
+        .settings
+        .language
+        .text("Live-TV · zuletzt gesehen", "Live TV · recently watched");
     egui::ScrollArea::vertical()
         .auto_shrink([false, false])
         .show(ui, |ui| {
             for (key, title) in keys {
-                let id: Option<u32> = key.strip_prefix("live:").and_then(|s| s.parse().ok());
-                let ch =
-                    id.and_then(|id| app.library.channels.iter().find(|c| c.id == id).cloned());
-
-                let (rect, resp) = ui.allocate_exact_size(
-                    Vec2::new(ui.available_width(), ui::ROW_H * scale),
-                    Sense::click(),
-                );
-                let visuals = ui.style().interact(&resp);
-                ui.painter()
-                    .rect(rect, 10.0, visuals.weak_bg_fill, visuals.bg_stroke);
-                if resp.hovered() {
-                    ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
-                }
-                let mut row = ui.child_ui(rect, egui::Layout::left_to_right(egui::Align::Center));
-                row.add_space(10.0);
-                let logo = ch.as_ref().map(|c| c.logo.clone()).unwrap_or_default();
-                ui::image_or_placeholder(
+                let id = key
+                    .strip_prefix("live:")
+                    .and_then(|id| id.parse::<u32>().ok());
+                let channel = id
+                    .and_then(|id| app.library.channels.iter().find(|c| c.id == id))
+                    .cloned();
+                let logo = channel.as_ref().map_or("", |c| c.logo.as_str());
+                let hit = ui::browse_channel_row(
                     app,
-                    &mut row,
-                    &format!("logo:{}", id.unwrap_or(0)),
-                    &logo,
-                    Vec2::splat(38.0 * scale),
+                    ui,
+                    (&title, subtitle),
+                    (&format!("logo:{}", id.unwrap_or(0)), logo),
+                    None,
                 );
-                row.add_space(10.0);
-                row.vertical(|ui| {
-                    ui::one_line(ui, &title, 17.0 * scale, true);
-                    ui.add(egui::Label::new(
-                        RichText::new("Live-TV · zuletzt gesehen")
-                            .size(13.0 * scale)
-                            .weak(),
-                    ));
-                });
-                row.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.add_space(8.0);
-                    if ui.button("▶").on_hover_text("Abspielen").clicked() {
-                        if let Some(c) = &ch {
-                            play = Some(PlayItem {
-                                title: c.name.clone(),
-                                url: c.stream_url.clone(),
-                                kind: PlayKind::Live,
-                                progress_key: format!("live:{}", c.id),
-                            });
-                        }
-                    }
-                });
-                if crate::ui::mobile::focus::clicked(ui, &resp) {
-                    if let Some(c) = &ch {
-                        play = Some(PlayItem {
-                            title: c.name.clone(),
-                            url: c.stream_url.clone(),
-                            kind: PlayKind::Live,
-                            progress_key: format!("live:{}", c.id),
-                        });
-                    }
+                if let Some(channel) = channel.filter(|_| hit) {
+                    play = Some(PlayItem {
+                        title: channel.name,
+                        url: channel.stream_url,
+                        kind: PlayKind::Live,
+                        progress_key: key,
+                    });
                 }
-                ui.add_space(5.0 * scale);
             }
         });
 

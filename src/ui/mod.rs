@@ -221,9 +221,6 @@ pub fn contain_rect(bounds: egui::Rect, image_size: Vec2) -> egui::Rect {
     egui::Rect::from_center_size(bounds.center(), image_size * scale)
 }
 
-/// Height of one channel row.
-pub const ROW_H: f32 = 58.0;
-
 /// Non-blocking status banner for a partial catalogue load.
 ///
 /// A single failing Xtream endpoint used to abort the whole login. Now the
@@ -461,6 +458,113 @@ fn browse_tab(ui: &mut Ui, selected: bool, label: &str) -> Response {
         [92.0 * scale, 38.0 * scale],
         egui::SelectableLabel::new(selected, RichText::new(label).size(15.0 * scale)),
     )
+}
+
+fn browse_channel_row(
+    app: &mut App,
+    ui: &mut Ui,
+    (title, subtitle): (&str, &str),
+    (image_key, image_url): (&str, &str),
+    favorite: Option<&str>,
+) -> bool {
+    let scale = desktop::browse_scale(ui);
+    let (rect, response) = ui.allocate_exact_size(
+        Vec2::new(ui.available_width(), 66.0 * scale),
+        Sense::click(),
+    );
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, title));
+    let visuals = ui.style().interact(&response);
+    let rounding = ui.visuals().widgets.inactive.rounding;
+    let painter = ui.painter_at(rect);
+    let (fill, stroke) = if favorite.is_some_and(|key| app.is_previewing(key)) {
+        (
+            theme::selection_surface(ui),
+            Stroke::new(1.0, theme::accent(ui)),
+        )
+    } else {
+        (visuals.weak_bg_fill, visuals.bg_stroke)
+    };
+    painter.rect(rect, rounding, fill, stroke);
+    if response.hovered() {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+    }
+
+    let padding = 12.0 * scale;
+    let icon = 40.0 * scale;
+    let icon_center = |x| egui::pos2(x, rect.center().y);
+    let logo = egui::Rect::from_center_size(
+        icon_center(rect.left() + padding + icon * 0.5),
+        Vec2::splat(icon),
+    );
+    let mut logo_ui = ui.child_ui(logo, egui::Layout::left_to_right(egui::Align::Center));
+    logo_ui.set_clip_rect(logo.intersect(ui.clip_rect()));
+    image_or_placeholder(app, &mut logo_ui, image_key, image_url, logo.size());
+
+    let actions_right = rect.right() - padding;
+    let play_right = actions_right
+        - if favorite.is_some() {
+            48.0 * scale
+        } else {
+            0.0
+        };
+    let play =
+        egui::Rect::from_center_size(icon_center(play_right - icon * 0.5), Vec2::splat(icon));
+    painter.rect_filled(play, rounding, theme::selection_surface(ui));
+    painter.text(
+        play.center(),
+        Align2::CENTER_CENTER,
+        "▶",
+        FontId::proportional(17.0 * scale),
+        theme::accent(ui),
+    );
+    if let Some(key) = favorite {
+        let actions = egui::Rect::from_min_max(
+            egui::pos2(play_right, rect.top()),
+            egui::pos2(actions_right, rect.bottom()),
+        );
+        let mut actions = ui.child_ui(actions, egui::Layout::right_to_left(egui::Align::Center));
+        fav_button(app, &mut actions, key);
+    }
+
+    let text_left = logo.right() + padding;
+    let text_width = (play.left() - padding - text_left).max(0.0);
+    let text = painter.with_clip_rect(egui::Rect::from_min_size(
+        egui::pos2(text_left, rect.top()),
+        Vec2::new(text_width, rect.height()),
+    ));
+    let headline = mobile::components::wrap(
+        ui,
+        title,
+        mobile::tokens::medium(17.0 * scale),
+        ui.visuals().text_color(),
+        text_width,
+        1,
+    );
+    let subline = (!subtitle.is_empty()).then(|| {
+        mobile::components::wrap(
+            ui,
+            subtitle,
+            FontId::proportional(13.0 * scale),
+            theme::muted(ui),
+            text_width,
+            1,
+        )
+    });
+    let sub_height = subline
+        .as_ref()
+        .map_or(0.0, |line| line.size().y + 3.0 * scale);
+    let top = rect.center().y - (headline.size().y + sub_height) * 0.5;
+    let below = top + headline.size().y + 3.0 * scale;
+    text.galley(
+        egui::pos2(text_left, top),
+        headline,
+        ui.visuals().text_color(),
+    );
+    if let Some(line) = subline {
+        text.galley(egui::pos2(text_left, below), line, theme::muted(ui));
+    }
+    ui.add_space(5.0 * scale);
+    mobile::focus::clicked_with_rounding(ui, &response, rounding)
 }
 
 /// Prev/next pager used by every list view.
