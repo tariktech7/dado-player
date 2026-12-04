@@ -54,6 +54,8 @@ env:
   NDK_VERSION: "27.0.12077973"
   # Android build-tools version used for aapt / zipalign / apksigner.
   BUILD_TOOLS_VERSION: "34.0.0"
+  MPV_ANDROID_TAG: "2026-09-17"
+  MPV_ANDROID_SHA256: "0b0e0a534dd6b8d2b117f06952e0600064ad97702e48bff02543e3e32107803d"
 
 jobs:
   # ---------------------------------------------------------------------------
@@ -123,16 +125,14 @@ jobs:
       # shared objects it depends on at load time must also be present, so we
       # extract the whole arm64-v8a lib folder into jniLibs.
       - name: "Fetch prebuilt libmpv (arm64-v8a) from mpv-android"
-        env:
-          MPV_ANDROID_TAG: "2026-09-17"
         run: |
           set -euo pipefail
           TARGET_DIR="android/app/src/main/jniLibs/arm64-v8a"
           mkdir -p "$TARGET_DIR"
-          API="https://api.github.com/repos/mpv-android/mpv-android/releases/tags/${MPV_ANDROID_TAG}"
-          APK_URL="$(curl -sSL "$API" | python3 -c "import sys,json; d=json.load(sys.stdin); print([a['browser_download_url'] for a in d['assets'] if 'arm64-v8a' in a['name'] and a['name'].endswith('.apk')][0])")"
+          APK_URL="https://github.com/mpv-android/mpv-android/releases/download/${MPV_ANDROID_TAG}/app-default-arm64-v8a-release.apk"
           echo "Downloading $APK_URL"
-          curl -fSL -o /tmp/mpv-android.apk "$APK_URL"
+          curl -fSL --retry 4 -o /tmp/mpv-android.apk "$APK_URL"
+          echo "$MPV_ANDROID_SHA256  /tmp/mpv-android.apk" | sha256sum --check
           TMP="$(mktemp -d)"
           unzip -o -q /tmp/mpv-android.apk "lib/arm64-v8a/*" -d "$TMP"
           cp "$TMP/lib/arm64-v8a/"*.so "$TARGET_DIR/"
@@ -287,16 +287,14 @@ jobs:
       # Keep release packaging identical to debug: fetch the pinned official
       # mpv-android APK and extract every native dependency, not just libmpv.so.
       - name: "Fetch prebuilt libmpv (arm64-v8a) from mpv-android"
-        env:
-          MPV_ANDROID_TAG: "2026-09-17"
         run: |
           set -euo pipefail
           TARGET_DIR="android/app/src/main/jniLibs/arm64-v8a"
           mkdir -p "$TARGET_DIR"
-          API="https://api.github.com/repos/mpv-android/mpv-android/releases/tags/${MPV_ANDROID_TAG}"
-          APK_URL="$(curl -sSL "$API" | python3 -c "import sys,json; d=json.load(sys.stdin); print([a['browser_download_url'] for a in d['assets'] if 'arm64-v8a' in a['name'] and a['name'].endswith('.apk')][0])")"
+          APK_URL="https://github.com/mpv-android/mpv-android/releases/download/${MPV_ANDROID_TAG}/app-default-arm64-v8a-release.apk"
           echo "Downloading $APK_URL"
-          curl -fSL -o /tmp/mpv-android.apk "$APK_URL"
+          curl -fSL --retry 4 -o /tmp/mpv-android.apk "$APK_URL"
+          echo "$MPV_ANDROID_SHA256  /tmp/mpv-android.apk" | sha256sum --check
           TMP="$(mktemp -d)"
           unzip -o -q /tmp/mpv-android.apk "lib/arm64-v8a/*" -d "$TMP"
           cp "$TMP/lib/arm64-v8a/"*.so "$TARGET_DIR/"
