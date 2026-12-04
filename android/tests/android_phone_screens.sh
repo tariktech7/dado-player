@@ -12,9 +12,10 @@ mkdir -p "$output"
 adb shell getprop ro.product.cpu.abilist | grep -qw arm64-v8a
 adb install --abi arm64-v8a -r "${apks[0]}"
 
-capture_login() {
+capture() {
   local name=$1
-  adb shell am start -W -n "$activity" | grep -F 'Status: ok'
+  shift
+  adb shell am start -W -n "$activity" "$@" | grep -F 'Status: ok'
   adb shell pidof "$app"
   sleep 4
   adb exec-out screencap -p > "$output/$name.png"
@@ -33,7 +34,21 @@ PY
   adb shell am force-stop "$app"
 }
 
-capture_login anmeldung
+capture anmeldung
+for screen in home live movies movie-detail series-grid series favorites continue search settings; do
+  capture "$screen" --es screenshotDemo "$screen"
+done
+
+mapfile -t sections < <(python3 -c 'import json; print(*(item["id"] for item in json.load(open("shared/settings-sections.json")) if item["id"] != "license"), sep="\n")')
+test "${#sections[@]}" = 11
+for section in "${sections[@]}"; do
+  capture "settings-$section" --es screenshotDemo settings --es screenshotSettings "$section"
+done
+capture player --es screenshotDemo player
+
 adb shell wm size 720x1280
 adb shell wm density 280
-capture_login anmeldung-kompakt
+capture anmeldung-kompakt
+for section in general stream audio profiles; do
+  capture "kompakt-$section" --es screenshotDemo settings --es screenshotSettings "$section"
+done

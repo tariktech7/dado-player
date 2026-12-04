@@ -89,8 +89,8 @@ async function webView() {
         }
         const timer = setTimeout(() => {
           socket.removeEventListener('message', settle);
-          reject(new Error('WebView did not answer Runtime.evaluate'));
-        }, 5000);
+          reject(new Error('WebView did not answer Runtime.evaluate: ' + expression.slice(0, 100)));
+        }, 15_000);
         socket.addEventListener('message', settle);
         socket.send(JSON.stringify({id: command, method: 'Runtime.evaluate',
           params: {expression, returnByValue: true, awaitPromise: true}}));
@@ -120,9 +120,12 @@ try {
   }
   async function capture(name) {
     // The WebView DOM can be ready before Android has presented the new surface.
-    await page.evaluate(`document.fonts.ready.then(() => new Promise(resolve => {
-      requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)));
-    }))`);
+    await page.evaluate(`Promise.race([
+      document.fonts.ready.then(() => new Promise(resolve => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)));
+      })),
+      new Promise(resolve => setTimeout(resolve, 750)),
+    ])`);
     await delay(900);
     const png = adb('exec-out', 'screencap', '-p');
     assert.equal(png.toString('ascii', 1, 4), 'PNG');
@@ -138,12 +141,17 @@ try {
   const profile = {id: 'audit', name: 'TV Demo', kind: 'Xtream', host: origin,
     username: 'demo', password: 'demo', m3uUrl: '', epgUrl: ''};
   for (const layout of ['classic', 'modern']) {
+    console.log('Opening ' + layout + ' layout');
     const home = layout === 'classic' ? '.classic-dashboard' : '.home-hero';
     const state = {version: 1, profiles: [profile], activeProfile: profile.id,
       settings: {interfaceLayout: layout, autoplayLast: false}};
     await page.evaluate('localStorage.setItem("dado.tv.v1", ' + JSON.stringify(JSON.stringify(state)) + ')');
     const beforeReload = await page.evaluate('performance.timeOrigin');
     await page.evaluate('setTimeout(() => location.reload(), 0)');
+    // Reattach after navigation so the old document cannot strand an evaluation.
+    page.close();
+    await delay(750);
+    page = await webView();
     await waitFor(async () => {
       try {
         return await page.evaluate(`performance.timeOrigin !== ${beforeReload}`);

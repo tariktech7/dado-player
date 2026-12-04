@@ -7,6 +7,10 @@ android {
     namespace "com.tarik.dadoplayer"
     compileSdk 34
 
+    buildFeatures {
+        buildConfig true
+    }
+
     defaultConfig {
         applicationId "com.tarik.dadoplayer"
         minSdk 24

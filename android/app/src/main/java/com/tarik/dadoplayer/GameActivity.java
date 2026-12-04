@@ -11,6 +11,8 @@ import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
 import android.os.Build;
 import android.os.Bundle;
+import android.system.ErrnoException;
+import android.system.Os;
 import android.text.InputType;
 import android.util.Log;
 import android.util.Rational;
@@ -373,6 +375,7 @@ public class GameActivity extends com.google.androidgamesdk.GameActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         sSelf = this;
+        if (BuildConfig.DEBUG) configureScreenshotDemo();
         super.onCreate(savedInstanceState);
         // Pushed before any Rust code can run: `android_main` starts from this
         // activity, and nothing in Rust touches `store` until it does.
@@ -383,6 +386,27 @@ public class GameActivity extends com.google.androidgamesdk.GameActivity {
         pipSupported = !isTv && Build.VERSION.SDK_INT >= 26
                 && getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE);
         installBackCallback();
+    }
+
+    private void configureScreenshotDemo() {
+        Intent launch = getIntent();
+        String screen = launch.getStringExtra("screenshotDemo");
+        if (screen == null || !screen.matches("[a-z-]+")) return;
+        String section = launch.getStringExtra("screenshotSettings");
+        try {
+            // The native renderer reads these same demo states in the iPhone simulator.
+            Os.setenv("IPTV_DEMO", "1", true);
+            Os.setenv("IPTV_DEMO_VIEW", screen, true);
+            if (screen.equals("player")) {
+                Os.setenv("IPTV_TEST_STREAM", "1", true);
+                Os.setenv("DADO_KEEP_UI", "1", true);
+            }
+            if (section != null && section.matches("[a-z-]+")) {
+                Os.setenv("IPTV_DEMO_SETTINGS_SECTION", section, true);
+            }
+        } catch (ErrnoException error) {
+            throw new IllegalStateException("Cannot configure screenshot demo", error);
+        }
     }
 
     /**
