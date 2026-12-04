@@ -421,11 +421,16 @@ pub fn show(
     }
     #[cfg(any(target_os = "ios", target_os = "android"))]
     {
+        let show_id = profile_row_height.is_some() && !state.saved.device_id.is_empty();
+        let inline_id = show_id && !state.saved.address.is_empty() && ui.available_width() >= 440.0;
         if !state.saved.address.is_empty() {
             let address = |ui: &mut egui::Ui| {
                 ui.spacing_mut().item_spacing.y = 2.0;
                 ui.small("Geräteadresse (MAC)");
                 ui.label(&state.saved.address);
+                if inline_id {
+                    ui.small(format!("Geräte-ID: {}", state.saved.device_id));
+                }
             };
             let copy = if ui.available_width() >= 230.0 {
                 ui.horizontal(|ui| {
@@ -449,7 +454,7 @@ pub fn show(
         } else if !state.busy {
             ui.small("Für die erste Geräteadresse online „Profile aktualisieren“ wählen.");
         }
-        if profile_row_height.is_some() && !state.saved.device_id.is_empty() {
+        if show_id && !inline_id {
             ui.small(format!("Geräte-ID: {}", state.saved.device_id));
         }
     }

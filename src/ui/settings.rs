@@ -762,8 +762,14 @@ fn profiles(app: &mut App, ui: &mut Ui) {
         ui.vertical(|ui| profile_form(app, ui, scale));
         return;
     }
-    let row_height = ui.spacing().interact_size.y + 12.0;
-    let padding = 6.0;
+    let short_phone = super::desktop::handheld() && ui.ctx().screen_rect().height() < 420.0;
+    let padding = if short_phone { 4.0 } else { 6.0 };
+    let control_height = ui.spacing().interact_size.y;
+    let row_height = if short_phone {
+        control_height.max(44.0)
+    } else {
+        control_height
+    } + 2.0 * padding;
     let row_inset = 14.0;
     let row_width = ui.available_width();
     let mut select = None;
@@ -981,12 +987,15 @@ fn panel(
     let save = t("Änderungen speichern", "Save changes");
     let scale = super::desktop::scale(ui.ctx());
     let short_phone = super::desktop::handheld() && ui.ctx().screen_rect().height() < 420.0;
-    let (inset, spacing, heading_gap) = if short_phone {
-        (14.0, 12.0, 18.0)
-    } else {
-        let inset = (32.0 * scale).max(16.0);
-        (inset, (32.0 * scale).max(17.0), inset + 10.0)
-    };
+    let (inset, spacing, heading_gap) =
+        if short_phone && section.id == "profiles" && !app.adding_profile {
+            (12.0, 9.0, 16.0)
+        } else if short_phone {
+            (14.0, 12.0, 18.0)
+        } else {
+            let inset = (32.0 * scale).max(16.0);
+            (inset, (32.0 * scale).max(17.0), inset + 10.0)
+        };
     egui::Frame::none()
         .fill(ui.visuals().window_fill)
         .stroke(ui.visuals().window_stroke)
