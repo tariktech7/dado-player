@@ -116,6 +116,8 @@ test('LG webOS reuses Classic navigation, playback, licensing and device registr
   const hasH264 = await video.evaluate(video => !!(video as HTMLVideoElement).canPlayType('video/mp4; codecs="avc1.42E01E"'));
   if (process.env.DADO_REQUIRE_H264 === '1') expect(hasH264, 'The verification browser must support H.264').toBe(true);
   if (hasH264) {
+    // Keep the six-second fixture available while the remote actions are checked.
+    await video.evaluate(element => { (element as HTMLVideoElement).loop = true; });
     await expect.poll(() => video.evaluate(element => (element as HTMLVideoElement).currentTime)).toBeGreaterThan(0);
     const height = await video.evaluate(element => (element as HTMLVideoElement).videoHeight);
     expect(height).toBeGreaterThan(0);
@@ -123,6 +125,8 @@ test('LG webOS reuses Classic navigation, playback, licensing and device registr
     await expect(player).not.toHaveClass(/playback-failed/);
     const transport = player.locator('.transport');
     const aspect = transport.getByRole('button', {name:'Bildformat', exact:true});
+    await page.mouse.move(960, 540);
+    await expect(player).not.toHaveClass(/controls-hidden/);
     await player.locator('.player-play-toggle').click();
     await expect(video).toHaveJSProperty('paused', true);
     await expect(transport.getByRole('button', {name:'Audio', exact:true})).toBeInViewport();
