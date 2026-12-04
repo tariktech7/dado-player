@@ -40,129 +40,115 @@ pub fn show(app: &mut App, ui: &mut Ui) {
 
     let mut play = None;
     let mut open_series = None;
-    let desktop = super::desktop::active(ui.ctx());
-    let scale = if desktop {
-        super::desktop::scale(ui.ctx()).clamp(0.9, 1.25)
-    } else {
-        1.0
-    };
-    let width = (ui.ctx().screen_rect().width() * 0.68).clamp(640.0, 1180.0);
-    let side = if desktop {
-        ((ui.available_width() - width) * 0.5).max(0.0)
-    } else {
-        0.0
-    };
+    let scale = super::desktop::browse_scale(ui);
+    super::desktop::browse_column(ui, |ui| {
+        egui::ScrollArea::vertical()
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                let chans: Vec<Channel> = app
+                    .library
+                    .channels
+                    .iter()
+                    .filter(|item| item.name.to_lowercase().contains(&q))
+                    .take(60)
+                    .cloned()
+                    .collect();
+                let movies: Vec<VodMovie> = app
+                    .library
+                    .movies
+                    .iter()
+                    .filter(|item| item.name.to_lowercase().contains(&q))
+                    .take(60)
+                    .cloned()
+                    .collect();
+                let series: Vec<Series> = app
+                    .library
+                    .series
+                    .iter()
+                    .filter(|item| item.name.to_lowercase().contains(&q))
+                    .take(60)
+                    .cloned()
+                    .collect();
 
-    egui::Frame::none()
-        .inner_margin(egui::Margin::symmetric(side, 0.0))
-        .show(ui, |ui| {
-            egui::ScrollArea::vertical()
-                .auto_shrink([false, false])
-                .show(ui, |ui| {
-                    let chans: Vec<Channel> = app
-                        .library
-                        .channels
-                        .iter()
-                        .filter(|item| item.name.to_lowercase().contains(&q))
-                        .take(60)
-                        .cloned()
-                        .collect();
-                    let movies: Vec<VodMovie> = app
-                        .library
-                        .movies
-                        .iter()
-                        .filter(|item| item.name.to_lowercase().contains(&q))
-                        .take(60)
-                        .cloned()
-                        .collect();
-                    let series: Vec<Series> = app
-                        .library
-                        .series
-                        .iter()
-                        .filter(|item| item.name.to_lowercase().contains(&q))
-                        .take(60)
-                        .cloned()
-                        .collect();
+                if chans.is_empty() && movies.is_empty() && series.is_empty() {
+                    ui::mobile::components::empty_state(
+                        ui,
+                        ui::mobile::components::Icon::Search,
+                        t("Keine passenden Titel", "No matching titles"),
+                        t(
+                            "Versuche einen anderen Suchbegriff.",
+                            "Try a different search term.",
+                        ),
+                        None,
+                    );
+                    return;
+                }
 
-                    if chans.is_empty() && movies.is_empty() && series.is_empty() {
-                        ui::mobile::components::empty_state(
-                            ui,
-                            ui::mobile::components::Icon::Search,
-                            t("Keine passenden Titel", "No matching titles"),
-                            t(
-                                "Versuche einen anderen Suchbegriff.",
-                                "Try a different search term.",
-                            ),
-                            None,
-                        );
-                        return;
-                    }
-
-                    ui.vertical_centered(|ui| {
-                        ui.heading(t("Suchergebnisse", "Search results"));
-                    });
-                    ui.add_space(16.0 * scale);
-                    ui.spacing_mut().item_spacing.y = 7.0 * scale;
-
-                    if !chans.is_empty() {
-                        section(ui, t("Kanäle", "Channels"), chans.len(), scale);
-                        for channel in chans {
-                            let key = format!("live:{}", channel.id);
-                            if result_row(
-                                app,
-                                ui,
-                                &channel.name,
-                                (&format!("logo:{}", channel.id), &channel.logo),
-                                "▶",
-                                scale,
-                            ) {
-                                play = Some(PlayItem {
-                                    progress_key: key,
-                                    title: channel.name,
-                                    url: channel.stream_url,
-                                    kind: PlayKind::Live,
-                                });
-                            }
-                        }
-                    }
-                    if !movies.is_empty() {
-                        section(ui, t("Filme", "Movies"), movies.len(), scale);
-                        for movie in movies {
-                            let key = format!("vod:{}", movie.id);
-                            if result_row(
-                                app,
-                                ui,
-                                &movie.name,
-                                (&format!("cover:{}", movie.id), &movie.cover),
-                                "▶",
-                                scale,
-                            ) {
-                                play = Some(PlayItem {
-                                    progress_key: key,
-                                    title: movie.name,
-                                    url: movie.stream_url,
-                                    kind: PlayKind::Vod,
-                                });
-                            }
-                        }
-                    }
-                    if !series.is_empty() {
-                        section(ui, t("Serien", "Series"), series.len(), scale);
-                        for show in series {
-                            if result_row(
-                                app,
-                                ui,
-                                &show.name,
-                                (&format!("cover:{}", show.id), &show.cover),
-                                "›",
-                                scale,
-                            ) {
-                                open_series = Some(show.id);
-                            }
-                        }
-                    }
+                ui.vertical_centered(|ui| {
+                    ui.heading(t("Suchergebnisse", "Search results"));
                 });
-        });
+                ui.add_space(16.0 * scale);
+                ui.spacing_mut().item_spacing.y = 7.0 * scale;
+
+                if !chans.is_empty() {
+                    section(ui, t("Kanäle", "Channels"), chans.len(), scale);
+                    for channel in chans {
+                        let key = format!("live:{}", channel.id);
+                        if result_row(
+                            app,
+                            ui,
+                            &channel.name,
+                            (&format!("logo:{}", channel.id), &channel.logo),
+                            "▶",
+                            scale,
+                        ) {
+                            play = Some(PlayItem {
+                                progress_key: key,
+                                title: channel.name,
+                                url: channel.stream_url,
+                                kind: PlayKind::Live,
+                            });
+                        }
+                    }
+                }
+                if !movies.is_empty() {
+                    section(ui, t("Filme", "Movies"), movies.len(), scale);
+                    for movie in movies {
+                        let key = format!("vod:{}", movie.id);
+                        if result_row(
+                            app,
+                            ui,
+                            &movie.name,
+                            (&format!("cover:{}", movie.id), &movie.cover),
+                            "▶",
+                            scale,
+                        ) {
+                            play = Some(PlayItem {
+                                progress_key: key,
+                                title: movie.name,
+                                url: movie.stream_url,
+                                kind: PlayKind::Vod,
+                            });
+                        }
+                    }
+                }
+                if !series.is_empty() {
+                    section(ui, t("Serien", "Series"), series.len(), scale);
+                    for show in series {
+                        if result_row(
+                            app,
+                            ui,
+                            &show.name,
+                            (&format!("cover:{}", show.id), &show.cover),
+                            "›",
+                            scale,
+                        ) {
+                            open_series = Some(show.id);
+                        }
+                    }
+                }
+            });
+    });
 
     if let Some(item) = play {
         app.play_selected(item);

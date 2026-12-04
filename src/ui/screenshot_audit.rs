@@ -1,4 +1,4 @@
-use crate::app::{App, View};
+use crate::app::{App, ContinueTab, View};
 use crate::types::{Episode, InterfaceLayout, PlayItem, PlayKind, ProfileKind};
 use eframe::egui_wgpu;
 use std::path::{Path, PathBuf};
@@ -118,6 +118,7 @@ fn fixture(layout: InterfaceLayout) -> App {
     app.load_demo();
     app.active_profile.as_mut().unwrap().kind = ProfileKind::M3u;
     app.settings.interface_layout = layout;
+    app.favorites.insert("series:2000".into());
     for channel in &mut app.library.channels {
         channel.stream_url.clear();
     }
@@ -175,7 +176,11 @@ fn windows_catalogue_evidence() {
                 ("series-detail", View::Series),
                 ("search", View::Search),
                 ("favorites", View::Favorites),
+                ("favorites-movies", View::Favorites),
+                ("favorites-series", View::Favorites),
                 ("continue", View::Continue),
+                ("continue-live", View::Continue),
+                ("continue-series", View::Continue),
                 ("live-player", View::Player),
                 ("movie-player", View::Player),
             ] {
@@ -191,6 +196,10 @@ fn windows_catalogue_evidence() {
                     }
                     "series-detail" => app.selected_series = Some(2000),
                     "search" => app.search_q = "Der".into(),
+                    "favorites-movies" => app.favorite_section = 2,
+                    "favorites-series" => app.favorite_section = 1,
+                    "continue-live" => app.continue_tab = ContinueTab::Live,
+                    "continue-series" => app.continue_tab = ContinueTab::Series,
                     "live-player" | "movie-player" => {
                         let live = name == "live-player";
                         let (title, kind, key) = if live {

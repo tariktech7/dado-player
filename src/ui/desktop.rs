@@ -113,6 +113,26 @@ pub fn scale(ctx: &Context) -> f32 {
         .min(screen.height() / 840.0)
         .clamp(0.28, 1.25)
 }
+
+pub(super) fn browse_scale(ui: &Ui) -> f32 {
+    if active(ui.ctx()) {
+        scale(ui.ctx()).clamp(0.9, 1.25)
+    } else {
+        1.0
+    }
+}
+
+pub(super) fn browse_column(ui: &mut Ui, content: impl FnOnce(&mut Ui)) {
+    let width = (ui.ctx().screen_rect().width() * 0.68).clamp(640.0, 1180.0);
+    let inset = if active(ui.ctx()) {
+        ((ui.available_width() - width) * 0.5).max(0.0)
+    } else {
+        0.0
+    };
+    egui::Frame::none()
+        .inner_margin(egui::Margin::symmetric(inset, 0.0))
+        .show(ui, content);
+}
 pub(super) fn safe_rect(ctx: &Context, keyboard: bool) -> Rect {
     let r = ctx.screen_rect();
     let i = crate::platform::insets();

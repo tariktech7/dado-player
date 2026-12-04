@@ -221,10 +221,6 @@ pub fn contain_rect(bounds: egui::Rect, image_size: Vec2) -> egui::Rect {
     egui::Rect::from_center_size(bounds.center(), image_size * scale)
 }
 
-/// Width of one poster card (image + padding).
-pub const CARD_W: f32 = 148.0;
-/// Poster image size, 2:3 like every streaming service.
-pub const CARD_IMG: Vec2 = Vec2::new(132.0, 190.0);
 /// Height of one channel row.
 pub const ROW_H: f32 = 58.0;
 
@@ -371,20 +367,16 @@ fn placeholder_rect(ui: &Ui, rect: egui::Rect) {
 }
 
 /// Clickable 2:3 poster used by the movie and series grids.
-pub fn poster(app: &mut App, ui: &mut Ui, key: &str, url: &str, selected: bool) -> Response {
-    poster_badge(app, ui, key, url, selected, None)
-}
-
-/// Poster with an optional corner badge (used for the rating on movies).
 pub fn poster_badge(
     app: &mut App,
     ui: &mut Ui,
     key: &str,
     url: &str,
+    size: Vec2,
     selected: bool,
     badge: Option<&str>,
 ) -> Response {
-    let (rect, resp) = ui.allocate_exact_size(CARD_IMG, Sense::click());
+    let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
     let rounding = Rounding::same(10.0);
 
     ui.painter()
@@ -457,15 +449,18 @@ pub fn poster_badge(
     resp
 }
 
-/// Columns per row and the gap needed to fill the row evenly.
-/// Subtracts a safety margin so the last column never collides with the
-/// scrollbar.
-pub fn grid_metrics(ui: &Ui) -> (usize, f32) {
-    let avail = (ui.available_width() - 26.0).max(120.0);
-    let per_row = ((avail / (CARD_W + 14.0)).floor() as usize).max(1);
-    let cell = avail / per_row as f32;
-    let gap = (cell - CARD_W - 8.0).max(0.0);
-    (per_row, gap)
+fn browse_poster_size(ui: &Ui) -> (f32, Vec2) {
+    let scale = desktop::browse_scale(ui);
+    let width = (156.0 * scale).min(ui.available_width()).max(1.0);
+    (width, Vec2::new(width, width * 1.45))
+}
+
+fn browse_tab(ui: &mut Ui, selected: bool, label: &str) -> Response {
+    let scale = desktop::browse_scale(ui);
+    ui.add_sized(
+        [92.0 * scale, 38.0 * scale],
+        egui::SelectableLabel::new(selected, RichText::new(label).size(15.0 * scale)),
+    )
 }
 
 /// Prev/next pager used by every list view.

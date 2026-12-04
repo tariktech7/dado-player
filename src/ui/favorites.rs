@@ -5,6 +5,10 @@ use crate::ui;
 use egui::{Align, Color32, Layout, RichText, Rounding, Sense, Stroke, Ui, Vec2};
 
 pub fn show(app: &mut App, ui: &mut Ui) {
+    super::desktop::browse_column(ui, |ui| show_page(app, ui));
+}
+
+fn show_page(app: &mut App, ui: &mut Ui) {
     ui.add_space(4.0);
     ui.vertical_centered(|ui| {
         ui.heading(app.settings.language.text("Favoriten", "Favorites"));
@@ -78,11 +82,12 @@ pub fn show(app: &mut App, ui: &mut Ui) {
 }
 
 fn section_title(ui: &mut Ui, title: &str, count: usize) {
+    let scale = super::desktop::browse_scale(ui);
     ui.horizontal(|ui| {
-        ui.label(RichText::new(title).size(15.0).strong());
+        ui.label(RichText::new(title).size(17.0 * scale).strong());
         ui.label(
             RichText::new(format!("({})", count))
-                .size(11.0)
+                .size(14.0 * scale)
                 .color(theme::muted(ui)),
         );
     });
@@ -91,12 +96,15 @@ fn section_title(ui: &mut Ui, title: &str, count: usize) {
 
 fn render_channels(app: &mut App, ui: &mut Ui, chans: &[Channel]) {
     let mut play: Option<PlayItem> = None;
+    let scale = super::desktop::browse_scale(ui);
     for c in chans {
         let key = format!("live:{}", c.id);
         let playing = app.is_previewing(&key);
 
-        let (rect, resp) =
-            ui.allocate_exact_size(Vec2::new(ui.available_width(), 64.0), Sense::click());
+        let (rect, resp) = ui.allocate_exact_size(
+            Vec2::new(ui.available_width(), 66.0 * scale),
+            Sense::click(),
+        );
         let dark = ui.visuals().dark_mode;
         let bg = if playing {
             theme::selection_surface(ui)
@@ -107,7 +115,7 @@ fn render_channels(app: &mut App, ui: &mut Ui, chans: &[Channel]) {
                 Color32::from_black_alpha(10)
             }
         } else {
-            Color32::TRANSPARENT
+            ui.visuals().widgets.inactive.weak_bg_fill
         };
         ui.painter().rect_filled(rect, Rounding::same(10.0), bg);
         if resp.hovered() {
@@ -129,7 +137,7 @@ fn render_channels(app: &mut App, ui: &mut Ui, chans: &[Channel]) {
             &mut row,
             &format!("logo:{}", c.id),
             &c.logo,
-            Vec2::splat(44.0),
+            Vec2::splat(44.0 * scale),
         );
         row.add_space(14.0);
         // Name + channel number
@@ -143,7 +151,7 @@ fn render_channels(app: &mut App, ui: &mut Ui, chans: &[Channel]) {
                 },
                 c.name
             );
-            ui::one_line(ui, &name_row, 14.0, true);
+            ui::one_line(ui, &name_row, 17.0 * scale, true);
             let cat = app
                 .library
                 .live_categories
@@ -153,7 +161,9 @@ fn render_channels(app: &mut App, ui: &mut Ui, chans: &[Channel]) {
                 .unwrap_or_default();
             if !cat.is_empty() {
                 ui.add(egui::Label::new(
-                    RichText::new(cat).size(10.5).color(theme::muted(ui)),
+                    RichText::new(cat)
+                        .size(13.0 * scale)
+                        .color(theme::muted(ui)),
                 ));
             }
         });
@@ -172,7 +182,7 @@ fn render_channels(app: &mut App, ui: &mut Ui, chans: &[Channel]) {
             ui.add_space(8.0);
         });
 
-        if resp.clicked() && play.is_none() {
+        if crate::ui::mobile::focus::clicked_with_rounding(ui, &resp, 10.0) && play.is_none() {
             play = Some(PlayItem {
                 title: c.name.clone(),
                 url: c.stream_url.clone(),
@@ -180,7 +190,7 @@ fn render_channels(app: &mut App, ui: &mut Ui, chans: &[Channel]) {
                 progress_key: key.clone(),
             });
         }
-        ui.add_space(2.0);
+        ui.add_space(5.0 * scale);
     }
     if let Some(item) = play {
         app.play_selected(item);
@@ -189,6 +199,8 @@ fn render_channels(app: &mut App, ui: &mut Ui, chans: &[Channel]) {
 
 fn render_movies(app: &mut App, ui: &mut Ui, movies: &[VodMovie]) {
     let mut play: Option<PlayItem> = None;
+    let scale = super::desktop::browse_scale(ui);
+    let (width, poster) = ui::browse_poster_size(ui);
     egui::ScrollArea::horizontal()
         .id_source("fav-movies")
         .auto_shrink([false, true])
@@ -197,16 +209,17 @@ fn render_movies(app: &mut App, ui: &mut Ui, movies: &[VodMovie]) {
                 ui.spacing_mut().item_spacing.x = 12.0;
                 for m in movies {
                     ui.vertical(|ui| {
-                        ui.set_width(ui::CARD_W);
+                        ui.set_width(width);
                         let resp = ui::poster_badge(
                             app,
                             ui,
                             &format!("cover:{}", m.id),
                             &m.cover,
+                            poster,
                             false,
                             crate::ui::vod::rating_badge_for_home(&m.rating).as_deref(),
                         );
-                        if resp.clicked() {
+                        if crate::ui::mobile::focus::clicked(ui, &resp) {
                             play = Some(PlayItem {
                                 title: m.name.clone(),
                                 url: m.stream_url.clone(),
@@ -215,7 +228,7 @@ fn render_movies(app: &mut App, ui: &mut Ui, movies: &[VodMovie]) {
                             });
                         }
                         ui.add_space(3.0);
-                        ui::one_line(ui, &m.name, 11.0, true);
+                        ui::one_line(ui, &m.name, 15.0 * scale, true);
                         ui.horizontal(|ui| {
                             ui::fav_button(app, ui, &format!("vod:{}", m.id));
                         });
@@ -230,6 +243,8 @@ fn render_movies(app: &mut App, ui: &mut Ui, movies: &[VodMovie]) {
 
 fn render_series(app: &mut App, ui: &mut Ui, series: &[Series]) {
     let mut open: Option<u32> = None;
+    let scale = super::desktop::browse_scale(ui);
+    let (width, poster) = ui::browse_poster_size(ui);
     egui::ScrollArea::horizontal()
         .id_source("fav-series")
         .auto_shrink([false, true])
@@ -238,15 +253,22 @@ fn render_series(app: &mut App, ui: &mut Ui, series: &[Series]) {
                 ui.spacing_mut().item_spacing.x = 12.0;
                 for s in series {
                     ui.vertical(|ui| {
-                        ui.set_width(ui::CARD_W);
+                        ui.set_width(width);
                         let selected = app.selected_series == Some(s.id);
-                        let resp =
-                            ui::poster(app, ui, &format!("cover:{}", s.id), &s.cover, selected);
-                        if resp.clicked() {
+                        let resp = ui::poster_badge(
+                            app,
+                            ui,
+                            &format!("cover:{}", s.id),
+                            &s.cover,
+                            poster,
+                            selected,
+                            None,
+                        );
+                        if crate::ui::mobile::focus::clicked(ui, &resp) {
                             open = Some(s.id);
                         }
                         ui.add_space(3.0);
-                        ui::one_line(ui, &s.name, 11.0, selected);
+                        ui::one_line(ui, &s.name, 15.0 * scale, selected);
                         ui.horizontal(|ui| {
                             ui::fav_button(app, ui, &format!("series:{}", s.id));
                         });
@@ -262,7 +284,7 @@ fn render_series(app: &mut App, ui: &mut Ui, series: &[Series]) {
 pub fn category_tabs(app: &mut App, ui: &mut Ui) {
     ui.horizontal_wrapped(|ui| {
         for (i, label) in ["Live-TV", "Serien", "Filme"].iter().enumerate() {
-            let r = ui.selectable_label(app.favorite_section == i, *label);
+            let r = super::browse_tab(ui, app.favorite_section == i, label);
             crate::ui::mobile::focus::prefer_entry(r.id);
             let clicked = if app.shared_remote_navigation() {
                 crate::ui::mobile::focus::clicked(ui, &r)

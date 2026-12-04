@@ -4,6 +4,10 @@ use crate::ui;
 use egui::{RichText, Sense, Ui, Vec2};
 
 pub fn show(app: &mut App, ui: &mut Ui) {
+    super::desktop::browse_column(ui, |ui| show_page(app, ui));
+}
+
+fn show_page(app: &mut App, ui: &mut Ui) {
     ui.add_space(4.0);
     ui.vertical_centered(|ui| {
         ui.heading(
@@ -139,6 +143,7 @@ fn live_tab(app: &mut App, ui: &mut Ui) {
     }
 
     let mut play: Option<PlayItem> = None;
+    let scale = super::desktop::browse_scale(ui);
     egui::ScrollArea::vertical()
         .auto_shrink([false, false])
         .show(ui, |ui| {
@@ -148,12 +153,13 @@ fn live_tab(app: &mut App, ui: &mut Ui) {
                     id.and_then(|id| app.library.channels.iter().find(|c| c.id == id).cloned());
 
                 let (rect, resp) = ui.allocate_exact_size(
-                    Vec2::new(ui.available_width(), ui::ROW_H),
+                    Vec2::new(ui.available_width(), ui::ROW_H * scale),
                     Sense::click(),
                 );
+                let visuals = ui.style().interact(&resp);
+                ui.painter()
+                    .rect(rect, 10.0, visuals.weak_bg_fill, visuals.bg_stroke);
                 if resp.hovered() {
-                    ui.painter()
-                        .rect_filled(rect, 10.0, ui.visuals().widgets.hovered.weak_bg_fill);
                     ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
                 }
                 let mut row = ui.child_ui(rect, egui::Layout::left_to_right(egui::Align::Center));
@@ -164,13 +170,15 @@ fn live_tab(app: &mut App, ui: &mut Ui) {
                     &mut row,
                     &format!("logo:{}", id.unwrap_or(0)),
                     &logo,
-                    Vec2::splat(38.0),
+                    Vec2::splat(38.0 * scale),
                 );
                 row.add_space(10.0);
                 row.vertical(|ui| {
-                    ui::one_line(ui, &title, 15.0, true);
+                    ui::one_line(ui, &title, 17.0 * scale, true);
                     ui.add(egui::Label::new(
-                        RichText::new("Live-TV · zuletzt gesehen").size(11.5).weak(),
+                        RichText::new("Live-TV · zuletzt gesehen")
+                            .size(13.0 * scale)
+                            .weak(),
                     ));
                 });
                 row.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -186,7 +194,7 @@ fn live_tab(app: &mut App, ui: &mut Ui) {
                         }
                     }
                 });
-                if resp.clicked() {
+                if crate::ui::mobile::focus::clicked(ui, &resp) {
                     if let Some(c) = &ch {
                         play = Some(PlayItem {
                             title: c.name.clone(),
@@ -196,7 +204,7 @@ fn live_tab(app: &mut App, ui: &mut Ui) {
                         });
                     }
                 }
-                ui.add_space(2.0);
+                ui.add_space(5.0 * scale);
             }
         });
 
@@ -219,10 +227,16 @@ fn movies_tab(app: &mut App, ui: &mut Ui) {
     }
 
     let mut play: Option<PlayItem> = None;
+    let scale = super::desktop::browse_scale(ui);
     egui::ScrollArea::vertical()
         .auto_shrink([false, false])
         .show(ui, |ui| {
-            let (per_row, gap) = ui::grid_metrics(ui);
+            let (width, poster) = ui::browse_poster_size(ui);
+            let gap = 12.0 * scale;
+            let per_row = ((ui.available_width() + gap) / (width + gap))
+                .floor()
+                .max(1.0) as usize;
+            ui.spacing_mut().item_spacing.x = gap;
             for chunk in keys.chunks(per_row) {
                 ui.horizontal_top(|ui| {
                     for (key, title) in chunk {
@@ -233,15 +247,17 @@ fn movies_tab(app: &mut App, ui: &mut Ui) {
                         let at = app.progress.get(key).copied().unwrap_or(0);
 
                         ui.vertical(|ui| {
-                            ui.set_width(ui::CARD_W);
-                            let resp = ui::poster(
+                            ui.set_width(width);
+                            let resp = ui::poster_badge(
                                 app,
                                 ui,
                                 &format!("cover:{}", id.unwrap_or(0)),
                                 &cover,
+                                poster,
                                 false,
+                                None,
                             );
-                            if resp.clicked() {
+                            if crate::ui::mobile::focus::clicked(ui, &resp) {
                                 if let Some(m) = &movie {
                                     play = Some(PlayItem {
                                         title: m.name.clone(),
@@ -252,19 +268,18 @@ fn movies_tab(app: &mut App, ui: &mut Ui) {
                                 }
                             }
                             ui.add_space(4.0);
-                            ui::one_line(ui, title, 13.0, false);
+                            ui::one_line(ui, title, 15.0 * scale, false);
                             if at > 0 {
                                 ui.add(egui::Label::new(
                                     RichText::new(format!(
                                         "Weiter bei {}",
                                         ui::fmt_time(at as f64)
                                     ))
-                                    .size(11.0)
+                                    .size(13.0 * scale)
                                     .color(crate::theme::accent_text(ui)),
                                 ));
                             }
                         });
-                        ui.add_space(gap);
                     }
                 });
                 ui.add_space(10.0);
@@ -292,11 +307,17 @@ fn series_tab(app: &mut App, ui: &mut Ui) {
 
     let mut play: Option<PlayItem> = None;
     let mut history_key: Option<String> = None;
+    let scale = super::desktop::browse_scale(ui);
 
     egui::ScrollArea::vertical()
         .auto_shrink([false, false])
         .show(ui, |ui| {
-            let (per_row, gap) = ui::grid_metrics(ui);
+            let (width, poster) = ui::browse_poster_size(ui);
+            let gap = 12.0 * scale;
+            let per_row = ((ui.available_width() + gap) / (width + gap))
+                .floor()
+                .max(1.0) as usize;
+            ui.spacing_mut().item_spacing.x = gap;
             for chunk in entries.chunks(per_row) {
                 ui.horizontal_top(|ui| {
                     for (key, title, sub) in chunk {
@@ -315,15 +336,17 @@ fn series_tab(app: &mut App, ui: &mut Ui) {
                         });
 
                         ui.vertical(|ui| {
-                            ui.set_width(ui::CARD_W);
-                            let resp = ui::poster(
+                            ui.set_width(width);
+                            let resp = ui::poster_badge(
                                 app,
                                 ui,
                                 &format!("cover:s{}", sid.unwrap_or(0)),
                                 &cover,
+                                poster,
                                 false,
+                                None,
                             );
-                            if resp.clicked() {
+                            if crate::ui::mobile::focus::clicked(ui, &resp) {
                                 match &episode {
                                     Some(e) => {
                                         play = Some(PlayItem {
@@ -337,14 +360,13 @@ fn series_tab(app: &mut App, ui: &mut Ui) {
                                 }
                             }
                             ui.add_space(4.0);
-                            ui::one_line(ui, title, 13.0, false);
+                            ui::one_line(ui, title, 15.0 * scale, false);
                             ui.add(egui::Label::new(
                                 RichText::new(sub)
-                                    .size(11.0)
+                                    .size(13.0 * scale)
                                     .color(crate::theme::accent_text(ui)),
                             ));
                         });
-                        ui.add_space(gap);
                     }
                 });
                 ui.add_space(10.0);
@@ -365,7 +387,7 @@ pub fn category_tabs(app: &mut App, ui: &mut Ui) {
             (ContinueTab::Series, "Serien"),
             (ContinueTab::Movies, "Filme"),
         ] {
-            let r = ui.selectable_label(app.continue_tab == tab, label);
+            let r = super::browse_tab(ui, app.continue_tab == tab, label);
             crate::ui::mobile::focus::prefer_entry(r.id);
             let hit = if app.shared_remote_navigation() {
                 crate::ui::mobile::focus::clicked(ui, &r)
