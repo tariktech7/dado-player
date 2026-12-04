@@ -21,7 +21,7 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:ui
+      - run: npm run test:ui -- --output test-results/modern
       - run: npm run package
       - run: npm ci --ignore-scripts --prefix ../webos
       - run: npm run package --prefix ../webos
@@ -33,7 +33,7 @@ jobs:
           name: dado-lg-webos
           path: Releases/Dado-Player-LG-TV.ipk
           if-no-files-found: error
-      - run: npm run test:ui
+      - run: npm run test:ui -- --output test-results/2019
         env:
           DADO_TIZEN_PROFILE: '2019'
       - run: npm run package

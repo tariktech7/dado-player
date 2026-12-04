@@ -158,7 +158,7 @@ test('catalogue opens a title page and restores the unchanged poster grid', asyn
     await expect(play).toBeInViewport({ratio: 0.99});
     await expect(description).toBeInViewport({ratio: 0.99});
     if (viewport.width === 1920) {
-      await page.screenshot({path: 'test-results/movie-play-detail.png', animations: 'disabled'});
+      await page.screenshot({path: test.info().outputPath('movie-play-detail.png'), animations: 'disabled'});
     }
   }
   await page.setViewportSize({width: 1920, height: 1080});
@@ -193,7 +193,7 @@ for (const layout of ['classic', 'modern']) {
       expect(outer.y + outer.height - box.y - box.height).toBeGreaterThanOrEqual(3);
       expect(await img.evaluate(element => getComputedStyle(element).objectFit)).toBe('contain');
     }
-    await page.screenshot({path: `test-results/live-logos-${layout}.png`, animations: 'disabled'});
+    await page.screenshot({path: test.info().outputPath(`live-logos-${layout}.png`), animations: 'disabled'});
   });
 }
 
@@ -273,7 +273,7 @@ test('Classic persists, keeps its navigation usable and shares the playback layo
   await expect(page.locator('.classic-primary button')).toHaveText(['Live-TV', 'Filme', 'Serien']);
   await expect(page.locator('.classic-actions button svg')).toHaveCount(4);
   await expect(page.getByRole('list', {name: 'Farbtasten'})).toHaveCount(0);
-  await page.screenshot({path: 'test-results/classic-dashboard.png'});
+  await page.screenshot({path: test.info().outputPath('classic-dashboard.png')});
   await page.locator('.classic-primary [data-focus-key="vod"]').click();
   await expect(page.getByRole('button', {name: 'Sortierung: Anbieter'})).toBeVisible();
   await page.getByRole('button', {name: 'Sortierung: Anbieter'}).click();
@@ -282,7 +282,7 @@ test('Classic persists, keeps its navigation usable and shares the playback layo
   await expect(page.getByText('Keine passenden Titel.')).toBeVisible();
   await page.getByRole('button', {name: /Alle Titel/}).click();
   await page.locator('.catalog-poster').first().click();
-  await page.screenshot({path: 'test-results/classic-movies.png'});
+  await page.screenshot({path: test.info().outputPath('classic-movies.png')});
   await page.locator('.catalog-details button.primary').click();
   await expect(page.locator('.vod-player .seek-transport .player-play-toggle')).toBeVisible();
   const transport = page.locator('.vod-player .transport');
@@ -297,7 +297,7 @@ test('Classic persists, keeps its navigation usable and shares the playback layo
   await expect(transport.getByRole('button', {name: /10 s/})).toHaveCount(0);
   expect(await page.locator('.vod-player').evaluate(node => getComputedStyle(node, '::before').backgroundImage)).toContain('linear-gradient');
   await expect(page.locator('.vod-player .seek-bar')).toBeVisible();
-  await page.screenshot({path: 'test-results/compact-vod-player.png'});
+  await page.screenshot({path: test.info().outputPath('compact-vod-player.png')});
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await expect(page.locator('.catalog-details')).toHaveCount(0);
@@ -315,7 +315,7 @@ test('Classic persists, keeps its navigation usable and shares the playback layo
   expect(guide).toEqual(beforePreview);
   expect(guide.y + guide.height).toBeLessThan(picture.y);
   expect(guide.x + guide.width).toBeLessThan(picture.x + picture.width);
-  await page.screenshot({path: 'test-results/classic-live-tv.png'});
+  await page.screenshot({path: test.info().outputPath('classic-live-tv.png')});
   await page.getByRole('button', {name: /Vollbild öffnen/}).click();
   await expect(page.locator('.live-player .on-air')).toContainText('Dado Kanal 0001');
   await expect(page.locator('.live-player .player-top')).toHaveCount(0);
@@ -411,7 +411,7 @@ test('Classic tiles keep their spacing, scale and visible focus on HD and 4K dis
       expect(card.haloGap).toBeGreaterThan(18 * unit);
       expect(card.shadow).not.toBe('none');
     }
-    if (width === 1920) await page.screenshot({path: 'test-results/classic-depth-1920.png'});
+    if (width === 1920) await page.screenshot({path: test.info().outputPath('classic-depth-1920.png')});
   }
 });
 
@@ -429,7 +429,7 @@ test('long live-preview metadata stays inside its own panel and retains a usable
   await page.goto('/');await page.getByRole('button',{name:'▣ Live TV',exact:true}).click();await page.locator('.channel').first().click();
   await expect(page.locator('.epg-detail h3').first()).toBeVisible();
   await page.locator('.channels').evaluate(node => Promise.all(node.getAnimations().map(animation => animation.finished)));
-  await page.screenshot({path:'test-results/tizen-long-preview.png'});
+  await page.screenshot({path:test.info().outputPath('tizen-long-preview.png')});
   const sizes=await page.locator('.preview-panel').evaluate(panel=>{
     const box=panel.getBoundingClientRect(),video=panel.querySelector('.preview-surface')!.getBoundingClientRect(),epg=panel.querySelector('.epg-detail')!;
     return {panelWidth:box.width,epgWidth:epg.clientWidth,epgScrollWidth:epg.scrollWidth,videoHeight:video.height,videoWidth:video.width,headings:[...panel.querySelectorAll('h2,h3')].map(h=>({width:h.getBoundingClientRect().width,scroll:h.scrollWidth}))};
@@ -582,7 +582,7 @@ test("player chrome preserves contrast over dark, bright and colored video", asy
   expect(measurements.panelAlpha).toBe(0);
   expect(measurements.guide).toBeGreaterThan(4.5);
   await page.addStyleTag({content: ".full-surface { background: linear-gradient(104deg,#182b43 0% 27%,#5f92d2 27% 50%,#ffdc99 50% 73%,#f9f8f4 73%); } #video-host { visibility: hidden !important; }"});
-  await page.screenshot({path: 'test-results/live-player-scrim.png'});
+  await page.screenshot({path: test.info().outputPath('live-player-scrim.png')});
 });
 test("blue and the aspect hint cycle the running live decoder without opening a menu", async ({page}) => {
   await fixture(page, true, true);
@@ -653,7 +653,7 @@ test('parental controls persist, block live previews and require PIN for every n
   expect(confirm.height).toBeCloseTo(cancel.height, 0);
   expect(cancel.left).toBeGreaterThan(confirm.left + confirm.width);
   await expect(page.locator('.parental-scrim')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0.54)');
-  await page.screenshot({path:'test-results/parental-centered.png'});
+  await page.screenshot({path:test.info().outputPath('parental-centered.png')});
   await parentalPin(page,'0123',true);await parentalPin(page,'0123',true);
   await modal.getByRole('button',{name:'Freigegeben · Dado Kanal 0001',exact:true}).click();
   await expect(modal.getByRole('button',{name:'Gesperrt · Dado Kanal 0001',exact:true})).toBeVisible();
@@ -663,7 +663,7 @@ test('parental controls persist, block live previews and require PIN for every n
   await expect(modal).toBeVisible();
   expect(await page.evaluate(()=>(window as any).__avLog.filter((x:any)=>x[0]==='open').length)).toBe(0);
   await parentalPin(page,'1111');await expect(modal.locator('p[role="status"]')).toContainText('Falsche PIN');
-  await page.screenshot({path:'test-results/parental-pin.png'});
+  await page.screenshot({path:test.info().outputPath('parental-pin.png')});
   await parentalPin(page,'0123');await expect(modal).not.toBeVisible();
   await expect.poll(()=>page.evaluate(()=>(window as any).__avLog.filter((x:any)=>x[0]==='play').length)).toBe(1);
   await page.keyboard.press('Escape');
@@ -903,7 +903,7 @@ test('blue, midnight and white appearances switch immediately and persist', asyn
     await expect(page.locator('html')).toHaveAttribute('data-theme',value);
     await expect(page.locator('body')).toHaveCSS('background-color',color);
     await expect(page.locator('.navigation '+(value==='dark'?'.brand-dark':'.brand-normal'))).toBeVisible();
-    await page.screenshot({path:`test-results/dado-theme-${value}-074.png`});
+    await page.screenshot({path:test.info().outputPath(`dado-theme-${value}-074.png`)});
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-theme',value);
     await page.getByRole('button',{name:'⚙ Einstellungen',exact:true}).click();
@@ -914,7 +914,7 @@ test('blue, midnight and white appearances switch immediately and persist', asyn
   await page.getByRole('button',{name:'⌂ Startseite',exact:true}).click();
   await page.mouse.move(1880,1040);
   await page.waitForTimeout(500);
-  await page.screenshot({path:'test-results/dado-blue-074.png'});
+  await page.screenshot({path:test.info().outputPath('dado-blue-074.png')});
 });
 
 test('license settings show real MAC and Unlimited, and paid restarts never query the license server',async({page})=>{
@@ -1121,7 +1121,7 @@ test("Full HD and 4K keep aligned headings, ten rows, side-by-side EPG and conta
     expect(geometry.fit).toBe("contain");
     expect(geometry.dom).toBeLessThan(40);
     await page.screenshot({
-      path: `test-results/tizen-live-${size.width}.png`,
+      path: test.info().outputPath(`tizen-live-${size.width}.png`),
     });
   }
 });
@@ -1387,7 +1387,7 @@ test("keyboard height reduction keeps full-size UI and scrolls the focused field
       .locator("#app")
       .evaluate((el) => el.getBoundingClientRect().width),
   ).toBe(1920);
-  await page.screenshot({ path: "test-results/tizen-keyboard-layout.png" });
+  await page.screenshot({ path: test.info().outputPath("tizen-keyboard-layout.png") });
 });
 
 test("bundled test video decodes in HTML preview and controls hide then return with OK", async ({
@@ -1427,7 +1427,7 @@ test("bundled test video decodes in HTML preview and controls hide then return w
     }));
   expect(decoded.width).toBeGreaterThan(0);
   expect(decoded.height).toBeGreaterThan(0);
-  await page.screenshot({ path: "test-results/tizen-html-playback.png" });
+  await page.screenshot({ path: test.info().outputPath("tizen-html-playback.png") });
   await expect(page.locator(".fullscreen")).toHaveClass(/controls-hidden/, {
     timeout: 10000,
   });
@@ -1530,7 +1530,7 @@ test("catalogues keep seasons, favorites and independent section positions; live
   await page.getByRole("button", { name: "Staffel 2", exact: true }).click();
   await expect(page.locator(".episode-list button")).toHaveCount(1);
   await expect(page.locator(".episode-list button")).toHaveAccessibleName("Folge 1");
-  await page.screenshot({path: "test-results/beta2-series-page.png", animations: "disabled"});
+  await page.screenshot({path: test.info().outputPath("beta2-series-page.png"), animations: "disabled"});
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "▷ Filme", exact: true }).click();
   await expect(
@@ -1572,7 +1572,7 @@ test("episode cards display a frame decoded from their media", async ({page}) =>
 
   const frames = page.locator('.episode-list img[src^="data:image/jpeg"]');
   await expect(frames).toHaveCount(2);
-  await page.screenshot({path: "test-results/series-video-previews.png"});
+  await page.screenshot({path: test.info().outputPath("series-video-previews.png")});
   const requests = loads;
   const image = await frames.first().getAttribute("src");
   await page.reload();
@@ -1709,7 +1709,7 @@ test("refresh in the left rail reloads the open library and keeps the live previ
   await expect(refresh).toHaveAttribute("data-refresh-status", "idle", { timeout: 3500 });
   await expect(page.locator(".channel-list")).toContainText("Neuer Sender");
   await expect(page.locator(".preview-panel h2").last()).toHaveText("Dado Kanal 0001");
-  await page.screenshot({path:"test-results/tizen-refresh-076.png"});
+  await page.screenshot({path:test.info().outputPath("tizen-refresh-076.png")});
 });
 
 test("live remote up/down zaps and zero toggles the last two channels", async ({
@@ -1832,7 +1832,7 @@ test("all home rails scroll horizontally with remote focus and both menus split 
   const primary = (await page.locator(".home-primary").boundingBox())!;
   const dashboard = (await page.locator(".home-dashboard").boundingBox())!;
   expect(primary.width).toBeCloseTo(dashboard.width, 0);
-  await page.screenshot({ path: "test-results/tizen-home-014.png" });
+  await page.screenshot({ path: test.info().outputPath("tizen-home-014.png") });
   await page.getByRole("button", { name: "☆ Favoriten", exact: true }).click();
   await expect(page.getByRole("tab")).toHaveText([
     "Live-TV",
@@ -1852,7 +1852,7 @@ test("all home rails scroll horizontally with remote focus and both menus split 
   await expect(
     page.getByRole("tab", { name: "Serien", exact: true }),
   ).toHaveAttribute("aria-selected", "true");
-  await page.screenshot({ path: "test-results/tizen-favorites-014.png" });
+  await page.screenshot({ path: test.info().outputPath("tizen-favorites-014.png") });
 });
 
 test("column return restores semantic category/channel focus and home favorites is reachable", async ({
@@ -2027,7 +2027,7 @@ test("large poster catalogue stays bounded and rail expands only on navigation f
     )
     .not.toBe("0");
   expect(await page.locator(".catalog-poster").count()).toBeLessThan(80);
-  await page.screenshot({ path: "test-results/tizen-poster-grid.png" });
+  await page.screenshot({ path: test.info().outputPath("tizen-poster-grid.png") });
 });
 
 test("series details restore season five and episode six, keep episodes visible, and reuse cached details", async ({
@@ -2099,7 +2099,7 @@ test("series details restore season five and episode six, keep episodes visible,
   ).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await page.screenshot({ path: "test-results/tizen-series-season5.png" });
+  await page.screenshot({ path: test.info().outputPath("tizen-series-season5.png") });
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "▷ Filme", exact: true }).click();
   await page.getByRole("button", { name: "▤ Serien", exact: true }).click();
@@ -2202,7 +2202,7 @@ test("rounded list focus stays inside the first row at the scroll boundary", asy
     expect(geometry.left).toBeGreaterThanOrEqual(4);
     expect(geometry.right).toBeGreaterThanOrEqual(4);
   }
-  await page.screenshot({path:"test-results/tizen-rounded-live-075.png"});
+  await page.screenshot({path:test.info().outputPath("tizen-rounded-live-075.png")});
 });
 
 test("settings tiles support spatial navigation and return to the originating tile", async ({page}) => {
@@ -2213,7 +2213,7 @@ test("settings tiles support spatial navigation and return to the originating ti
   const stream = page.locator('.settings-sections [data-focus-key="stream"]');
   const player = page.locator('.settings-sections [data-focus-key="player"]');
   await general.focus();
-  await page.screenshot({path:"test-results/dado-settings-tiles.png", animations:"disabled"});
+  await page.screenshot({path:test.info().outputPath("dado-settings-tiles.png"), animations:"disabled"});
   await page.keyboard.press("ArrowRight");
   await expect(stream).toBeFocused();
   await page.keyboard.press("ArrowLeft");
@@ -2621,7 +2621,7 @@ test("language and time format persist and the live guide uses the selected time
   await page.getByRole("button", {name: "⚙ Settings", exact: true}).click();
   await openSettingsSection(page, "clock");
   await expect(page.getByRole("button", {name: "12 h · 06:30 PM"})).toHaveAttribute("aria-pressed", "true");
-  await page.screenshot({path:"test-results/dado-settings-clock.png", animations:"disabled"});
+  await page.screenshot({path:test.info().outputPath("dado-settings-clock.png"), animations:"disabled"});
   await page.getByRole("button", {name: "▣ Live TV", exact: true}).click();
   await page.locator(".channel-list button").first().click();
   await expect(page.locator(".epg-detail")).toContainText(/\d{2}:\d{2} (AM|PM)/);
@@ -2643,7 +2643,7 @@ test("stream format and page transitions preserve the selected option and skip r
   await page.getByRole("button", {name: "▣ Live TV", exact: true}).click();
   await expect(page.locator(".channel-list")).toBeVisible();
   await expect.poll(() => page.evaluate(() => (window as any).__pageMoves)).toContain("channel-list");
-  await page.screenshot({path: "test-results/beta2-live.png", animations: "disabled"});
+  await page.screenshot({path: test.info().outputPath("beta2-live.png"), animations: "disabled"});
   await page.getByRole("button", {name: "⚙ Einstellungen", exact: true}).click();
   await openSettingsSection(page, "stream");
   await page.getByRole("button", {name: "MPEG-TS (.ts)", exact: true}).click();
@@ -2658,7 +2658,7 @@ test("stream format and page transitions preserve the selected option and skip r
   await openSettingsSection(page, "stream");
   await expect(page.getByRole("button", {name: "Standard", exact: true})).toHaveAttribute("aria-pressed", "true");
   expect(await page.evaluate(() => (window as any).__pageMoves)).toEqual([]);
-  await page.screenshot({path: "test-results/beta2-stream-format.png", animations: "disabled"});
+  await page.screenshot({path: test.info().outputPath("beta2-stream-format.png"), animations: "disabled"});
 });
 
 test("clearing the app cache reloads EPG without discarding saved preferences", async ({page}) => {
@@ -3070,7 +3070,7 @@ test('Connect portal registration, manual approval, pairing and M3U send work on
  await expect(page.locator('#deviceSelect')).toContainText('Wohnzimmer');await page.locator('#send input[name=providerLabel]').fill('Familienliste');await page.locator('#kind').selectOption('M3u');await page.locator('#send input[name=playlistUrl]').fill('https://provider.invalid/family.m3u');await page.locator('#sendButton').click();
  await expect(page.locator('#history')).toContainText('Familienliste');expect(messages).toHaveLength(1);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
- await page.screenshot({path:'test-results/dado-connect-phone.png',fullPage:true});
+ await page.screenshot({path:test.info().outputPath('dado-connect-phone.png'),fullPage:true});
 });
 
 for(const width of [390,1280])test('Connect saved provider profiles, password visibility and named device picker at '+width,async({page})=>{
@@ -3117,5 +3117,5 @@ for(const width of [390,1280])test('Connect saved provider profiles, password vi
  expect(await page.evaluate(()=>JSON.stringify(localStorage))).not.toContain('ANBIETER-SECRET');
  await page.reload();await expect(page.locator('#deviceCaption strong')).toHaveText('Fernseher Bruder');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
- await page.screenshot({path:'test-results/connect-lavender-'+width+'.png',fullPage:true});
+ await page.screenshot({path:test.info().outputPath('connect-lavender-'+width+'.png'),fullPage:true});
 });
