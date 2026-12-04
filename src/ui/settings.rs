@@ -351,17 +351,41 @@ fn select<T: Copy + PartialEq>(
         let spacing = ui.spacing_mut();
         spacing.item_spacing.y = gap;
         spacing.interact_size.y = row_height;
-        spacing.button_padding.y = 3.0;
+        spacing.button_padding = egui::vec2(spacing.button_padding.x.min(6.0), 3.0);
+        ui.style_mut().wrap = Some(false);
         egui::ScrollArea::vertical()
             .max_height(viewport_height)
             .auto_shrink([false, true])
             .show(ui, |ui| {
+                let text_width =
+                    (ui.available_width() - 2.0 * ui.spacing().button_padding.x - 1.0).max(1.0);
+                let widest =
+                    options
+                        .iter()
+                        .enumerate()
+                        .fold(0.0_f32, |width, (index, (_, text))| {
+                            let label = egui::WidgetText::from(
+                                choice_label(text, index == current).size(row_font),
+                            );
+                            width.max(
+                                label
+                                    .into_galley(
+                                        ui,
+                                        Some(false),
+                                        text_width,
+                                        egui::TextStyle::Button,
+                                    )
+                                    .size()
+                                    .x,
+                            )
+                        });
+                let option_font = row_font * (text_width / widest.max(1.0)).min(1.0);
                 for (index, &(_, text)) in options.iter().enumerate() {
                     let row = ui.add_sized(
                         [ui.available_width(), row_height],
                         egui::SelectableLabel::new(
                             index == menu.index,
-                            choice_label(text, index == current).size(row_font),
+                            choice_label(text, index == current).size(option_font),
                         ),
                     );
                     if row.clicked() {
@@ -496,7 +520,12 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                     });
                     ui.add_space((18.0 * scale).max(10.0));
                     let width = ui.available_width();
-                    let columns = if width < 580.0 { 2 } else { 3 };
+                    let three_column_width = if super::desktop::handheld() {
+                        390.0
+                    } else {
+                        580.0
+                    };
+                    let columns = if width < three_column_width { 2 } else { 3 };
                     let gap = (18.0 * scale).max(10.0);
                     let tile_width =
                         ((width - (columns - 1) as f32 * gap) / columns as f32 - 2.0).max(1.0);
@@ -1294,6 +1323,11 @@ fn panel(
                 "profiles" => profiles(app, ui),
                 "parental" => super::parental::entry(app, ui),
                 "updates" => {
+                    *changed |= switch(
+                        ui,
+                        t("Automatische Updates", "Automatic updates"),
+                        &mut app.settings.automatic_updates,
+                    );
                     #[cfg(target_os = "windows")]
                     crate::platform::windows::update::show(ui);
                     #[cfg(any(target_os = "ios", target_os = "android"))]

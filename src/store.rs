@@ -62,6 +62,16 @@ fn app_dir() -> PathBuf {
 pub fn license_path() -> PathBuf {
     app_dir().join("device-license.json")
 }
+
+#[cfg(windows)]
+pub(crate) fn auto_update_hold() -> u32 {
+    read_json(&app_dir().join("auto-update-hold.json")).unwrap_or_default()
+}
+
+#[cfg(windows)]
+pub(crate) fn hold_auto_updates_through(build: u32) -> Result<()> {
+    write_json(&app_dir().join("auto-update-hold.json"), &build)
+}
 static EPISODE_PREVIEWS: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 pub(crate) fn episode_preview_path(identity: &str) -> PathBuf {

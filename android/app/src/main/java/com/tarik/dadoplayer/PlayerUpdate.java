@@ -58,11 +58,12 @@ public final class PlayerUpdate extends BroadcastReceiver {
         }, "Dado previous APK export").start();
     }
 
-    static void install(Activity activity) {
+    static void install(Activity activity, boolean openPermissionSettings) {
         if (!INSTALLING.compareAndSet(false, true)) return;
         if (Build.VERSION.SDK_INT >= 26 && !activity.getPackageManager().canRequestPackageInstalls()) {
             status = "Erlaube Dado Player die Installation in Android. Tippe danach erneut auf Installieren.";
             INSTALLING.set(false);
+            if (!openPermissionSettings) return;
             try {
                 activity.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                         Uri.parse("package:" + activity.getPackageName())));

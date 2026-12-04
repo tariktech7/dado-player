@@ -25,10 +25,13 @@ const PACKAGE: (&str, &str, u32, &str) = (
 #[derive(Default)]
 struct State {
     busy: bool,
+    startup_checked: bool,
     ready: Option<bool>,
     message: String,
     #[cfg(target_os = "android")]
     attempted_install: bool,
+    #[cfg(target_os = "android")]
+    automatic_install_pending: bool,
 }
 
 fn state() -> &'static Mutex<State> {
@@ -46,10 +49,10 @@ fn directory() -> Result<PathBuf> {
     return Ok(std::env::temp_dir());
 }
 
-fn native(previous: bool) -> Result<()> {
+fn native(previous: bool, automatic: bool) -> Result<()> {
     #[cfg(target_os = "ios")]
     {
-        let _ = previous;
+        let _ = (previous, automatic);
         extern "C" {
             fn dado_host_mobile_update(install: i32);
         }
@@ -59,7 +62,13 @@ fn native(previous: bool) -> Result<()> {
         Ok(())
     }
     #[cfg(target_os = "android")]
-    crate::platform::android::jni_bridge::mobile_update(if previous { 2 } else { 1 })
+    crate::platform::android::jni_bridge::mobile_update(if previous {
+        2
+    } else if automatic {
+        3
+    } else {
+        1
+    })
 }
 
 async fn stage(github: GitHub, update: Update, previous: bool) -> Result<()> {
@@ -83,12 +92,12 @@ async fn stage(github: GitHub, update: Update, previous: bool) -> Result<()> {
     result
 }
 
-fn hand_off(state: &mut State, previous: bool) {
+fn hand_off(state: &mut State, previous: bool, automatic: bool) {
     #[cfg(target_os = "android")]
     {
         state.attempted_install = true;
     }
-    state.message = match native(previous) {
+    state.message = match native(previous, automatic) {
         Err(error) => error.to_string(),
         #[cfg(target_os = "android")]
         Ok(()) if previous => "Android sperrt Downgrades. Du kannst die geprüfte ältere APK speichern.".into(),
@@ -99,11 +108,84 @@ fn hand_off(state: &mut State, previous: bool) {
     };
 }
 
+pub(crate) fn at_startup(ctx: &egui::Context, _idle: bool, enabled: bool) {
+    let mut state = state().lock().unwrap();
+    if enabled && !state.startup_checked {
+        state.startup_checked = true;
+        if !state.busy && state.ready.is_none() {
+            state.busy = true;
+            check(ctx.clone(), false, true, None);
+        }
+    }
+    #[cfg(target_os = "android")]
+    if enabled && _idle && std::mem::take(&mut state.automatic_install_pending) {
+        hand_off(&mut state, false, true);
+    }
+}
+
+fn check(ctx: egui::Context, previous: bool, automatic: bool, selected: Option<Update>) {
+    std::thread::spawn(move || {
+        let result = runtime().and_then(|rt| {
+            rt.block_on(async {
+                let github = GitHub::new()?;
+                let update = match selected {
+                    Some(update) => Some(update),
+                    None => {
+                        github
+                            .check(PACKAGE.0, PACKAGE.1, PACKAGE.2, previous)
+                            .await?
+                    }
+                };
+                if let Some(update) = update {
+                    self::state().lock().unwrap().message = format!(
+                        "Version {} · Build {} wird geladen …",
+                        update.version, update.build
+                    );
+                    ctx.request_repaint();
+                    stage(github, update, previous).await?;
+                    return Ok(true);
+                }
+                Ok(false)
+            })
+        });
+        let mut state = self::state().lock().unwrap();
+        state.busy = false;
+        if matches!(result, Ok(true)) {
+            state.ready = Some(previous);
+            if automatic {
+                #[cfg(target_os = "android")]
+                {
+                    state.automatic_install_pending = true;
+                }
+                #[cfg(target_os = "ios")]
+                {
+                    state.message =
+                        "Update geprüft. Installiere es über AltStore oder öffne die IPA hier."
+                            .into();
+                }
+            } else {
+                hand_off(&mut state, previous, false);
+            }
+        } else {
+            state.message = if automatic {
+                String::new()
+            } else {
+                crate::release_update::status(result, previous)
+            };
+        }
+        ctx.request_repaint();
+    });
+}
+
 pub fn show(ui: &mut egui::Ui) {
     let mut state = state().lock().unwrap();
     if let Some(previous) = crate::ui::settings::update_actions(ui, !state.busy) {
         if state.ready == Some(previous) {
-            hand_off(&mut state, previous);
+            #[cfg(target_os = "android")]
+            {
+                state.automatic_install_pending = false;
+            }
+            hand_off(&mut state, previous, false);
         } else {
             state.busy = true;
             state.ready = None;
@@ -112,37 +194,26 @@ pub fn show(ui: &mut egui::Ui) {
             {
                 state.attempted_install = false;
             }
-            let ctx = ui.ctx().clone();
-            std::thread::spawn(move || {
-                let result = runtime().and_then(|rt| {
-                    rt.block_on(async {
-                        let github = GitHub::new()?;
-                        let update = github
-                            .check(PACKAGE.0, PACKAGE.1, PACKAGE.2, previous)
-                            .await?;
-                        if let Some(update) = update {
-                            self::state().lock().unwrap().message = format!(
-                                "Version {} · Build {} wird geladen …",
-                                update.version, update.build
-                            );
-                            ctx.request_repaint();
-                            stage(github, update, previous).await?;
-                            return Ok(true);
-                        }
-                        Ok(false)
-                    })
-                });
-                let mut state = self::state().lock().unwrap();
-                state.busy = false;
-                if matches!(result, Ok(true)) {
-                    state.ready = Some(previous);
-                    hand_off(&mut state, previous);
-                } else {
-                    state.message = crate::release_update::status(result, previous);
-                }
-                ctx.request_repaint();
-            });
+            check(ui.ctx().clone(), previous, false, None);
         }
+    }
+    if let Some(update) =
+        crate::release_update::version_picker(ui, !state.busy, PACKAGE.0, PACKAGE.1, PACKAGE.2)
+    {
+        state.busy = true;
+        state.ready = None;
+        state.message = "Ausgewählte Version wird geladen und geprüft …".into();
+        #[cfg(target_os = "android")]
+        {
+            state.automatic_install_pending = false;
+            state.attempted_install = false;
+        }
+        check(
+            ui.ctx().clone(),
+            update.build < PACKAGE.2,
+            false,
+            Some(update),
+        );
     }
     if state.busy {
         ui.spinner();

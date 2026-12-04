@@ -491,6 +491,8 @@ pub struct Settings {
     /// Bumped when defaults change in a way that needs migrating old files.
     #[serde(default)]
     pub settings_version: u32,
+    #[serde(default = "default_watch_history")]
+    pub automatic_updates: bool,
 }
 
 fn default_cache() -> u64 {
@@ -529,6 +531,7 @@ impl Default for Settings {
             watch_history: true,
             default_profile: None,
             signed_out: false,
+            automatic_updates: true,
             hwdec: HwDec::AutoSafe,
             vo: VideoOut::Gpu,
             video_sync: VideoSync::Audio,
@@ -573,11 +576,16 @@ impl Settings {
         if self.signed_out {
             return None;
         }
-        match self.default_profile.as_deref() {
-            Some(id) => profiles.iter().find(|p| p.id == id),
-            None if profiles.len() == 1 => profiles.first(),
-            _ => None,
-        }
+        self.default_profile
+            .as_deref()
+            .and_then(|id| profiles.iter().find(|p| p.id == id))
+            .or_else(|| {
+                if profiles.len() == 1 {
+                    profiles.first()
+                } else {
+                    None
+                }
+            })
     }
 
     /// Conservative defaults: works on almost every machine.

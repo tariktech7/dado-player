@@ -22,7 +22,7 @@ mod search;
 mod series;
 pub(super) mod settings;
 #[cfg(any(target_os = "ios", target_os = "android"))]
-pub(super) mod update;
+pub(crate) mod update;
 
 use egui::{Align, Layout as EguiLayout, Rect};
 use egui::{Context, Frame, TopBottomPanel};

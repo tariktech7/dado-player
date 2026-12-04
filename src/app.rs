@@ -217,6 +217,7 @@ pub struct App {
     /// cancel the dialog, not close the activity.
     pub pending_delete: Option<String>,
     pub busy: bool,
+    startup_login: bool,
     /// Monotonic login request ID; stale completions after logout/new login are ignored.
     login_generation: u64,
     pub catalog_refreshing: bool,
@@ -453,6 +454,7 @@ impl App {
             pending_delete: None,
             parental: crate::parental::Controls::load(),
             busy: false,
+            startup_login: false,
             login_generation: 0,
             catalog_refreshing: false,
             catalog_refresh_notice: None,
@@ -697,6 +699,7 @@ impl App {
         }
         if !env_demo && !cfg!(test) {
             if let Some(profile) = app.settings.startup_profile(&app.profiles).cloned() {
+                app.startup_login = true;
                 app.start_login(profile);
             }
         }
@@ -741,6 +744,25 @@ impl App {
 
     pub fn update(&mut self, ctx: &Context, frame: &mut eframe::Frame) {
         let _ = self.tx.context.set(ctx.clone());
+        #[cfg(any(windows, target_os = "android", target_os = "ios"))]
+        if std::env::var_os("IPTV_DEMO").is_none() && std::env::var_os("IPTV_TEST_STREAM").is_none()
+        {
+            let idle = matches!(self.view, View::Home | View::Login | View::Settings)
+                && !self.busy
+                && !self.catalog_refreshing
+                && self.preview.is_none()
+                && self.current_play.is_none()
+                && !self.parental.open
+                && !ctx.wants_keyboard_input();
+            #[cfg(windows)]
+            crate::platform::windows::update::at_startup(
+                ctx,
+                idle,
+                self.settings.automatic_updates,
+            );
+            #[cfg(any(target_os = "android", target_os = "ios"))]
+            crate::ui::mobile::update::at_startup(ctx, idle, self.settings.automatic_updates);
+        }
         if std::env::var_os("IPTV_DEMO").is_none() {
             self.connect
                 .prepare(ctx, self.rt.handle(), &mut self.profiles);
@@ -1439,6 +1461,22 @@ impl App {
     }
 
     fn draw(&mut self, ctx: &Context) {
+        if self.startup_login {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                let language = self.settings.language;
+                let height = ui.available_height();
+                ui.add_space((height * 0.5 - 58.0).max(0.0));
+                ui.vertical_centered(|ui| {
+                    ui::brand_mark(ui, 48.0);
+                    ui.add_space(12.0);
+                    ui.heading(
+                        language.text("Deine Bibliothek wird geladen", "Loading your library"),
+                    );
+                    ui.spinner();
+                });
+            });
+            return;
+        }
         #[cfg(target_os = "android")]
         if self.view == View::Player && crate::platform::android::pip::active() {
             ui::player_gestures::cancel(self, ctx);
@@ -1502,6 +1540,7 @@ impl App {
                     return;
                 }
                 self.busy = false;
+                self.startup_login = false;
                 match *res {
                     Ok((profile, lib)) => {
                         if let Some(existing) =
@@ -1760,6 +1799,7 @@ impl App {
         self.catalog_refresh_result = None;
         self.login_generation = self.login_generation.wrapping_add(1);
         self.busy = false;
+        self.startup_login = false;
     }
 
     #[cfg(test)]

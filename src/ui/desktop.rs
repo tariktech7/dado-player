@@ -1205,6 +1205,13 @@ fn navigation(app: &mut App, ui: &mut Ui, rect: Rect, s: f32, visibility: f32, i
     );
     let mut list = nav.child_ui(list_rect, Layout::top_down(Align::Min));
     list.set_clip_rect(list_rect.intersect(rect));
+    let handheld_view_changed = handheld()
+        && list.data_mut(|data| {
+            let id = list.id().with("last-visible-navigation-view");
+            let previous = data.get_temp::<View>(id);
+            data.insert_temp(id, app.view);
+            previous != Some(app.view)
+        });
     egui::ScrollArea::vertical()
         .id_source("desktop-navigation-list")
         .auto_shrink([false, false])
@@ -1272,6 +1279,9 @@ fn navigation(app: &mut App, ui: &mut Ui, rect: Rect, s: f32, visibility: f32, i
                     Sense::click(),
                 );
                 let selected = view == Some(app.view);
+                if selected && handheld_view_changed && !list_rect.contains_rect(r) {
+                    response.scroll_to_me(Some(Align::Center));
+                }
                 if focus_requested && selected {
                     response.request_focus();
                     if app.shared_remote_navigation() {

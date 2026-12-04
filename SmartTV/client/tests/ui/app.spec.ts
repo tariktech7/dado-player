@@ -24,13 +24,83 @@ async function parentalPin(page:Page,pin:string,setup=false) {
   await modal.getByRole('button',{name:setup?/^(Weiter|PIN speichern)$/:/^Entsperren$/}).click();
 }
 
-async function signedUpdate(page: Page, script: string, offset = 1) {
-  const installed = await page.evaluate(() => window.dadoTvBoot!.installed);
+async function signedUpdate(page: Page, script: string, offset = 1, beforeBoot = false) {
+  const installed = beforeBoot ? JSON.parse(readFileSync('dist/version.json', 'utf8')).update
+    : await page.evaluate(() => window.dadoTvBoot!.installed);
   const key = createPrivateKey({key: JSON.parse(readFileSync(process.env.DADO_LICENSE_TEST_KEYS!, 'utf8')), format: 'jwk'});
   const payload = JSON.stringify({...installed, build: installed.build + offset, script, css: 'body { outline: 0; }'});
   const signature = sign('sha256', Buffer.from(signingContext + payload), {key, dsaEncoding: 'ieee-p1363'}).toString('base64url');
   return {payload, signature};
 }
+
+test('one saved profile loads without showing the profile picker', async ({page}) => {
+  await fixture(page, false);
+  await page.addInitScript((profile) => {
+    localStorage.setItem('dado.tv.v1', JSON.stringify({version: 1, profiles: [profile]}));
+    (window as any).profilePickerShown = false;
+    new MutationObserver(() => {
+      if (document.querySelector('.welcome:not([data-license-gate])')) {
+        (window as any).profilePickerShown = true;
+      }
+    }).observe(document, {childList:true, subtree:true});
+  }, profile);
+  let releaseLogin!: () => void;
+  const waiting = new Promise<void>(resolve => { releaseLogin = resolve; });
+  await page.route('https://provider.invalid/**', async route => { await waiting; await route.fallback(); });
+  try {
+    await page.goto('/');
+    await expect(page.getByRole('heading', {name:'Deine Bibliothek wird geladen'})).toBeVisible();
+    await expect(page.getByRole('heading', {name:'Deine Profile'})).toHaveCount(0);
+  } finally {
+    releaseLogin();
+  }
+  await expect(page.locator('.shell[data-focus-scope="home"]')).toBeVisible();
+  expect(await page.evaluate(() => (window as any).profilePickerShown)).toBe(false);
+});
+
+test('startup stages and applies a signed update without opening settings', async ({page}) => {
+  await fixture(page);
+  const app = readFileSync('dist/app.js', 'utf8');
+  const signed = await signedUpdate(page, app + '\n;document.title = "Dado startup OTA";', 1, true);
+  await page.route('https://api.github.com/repos/tariktech7/dado-player/contents/*', route => {
+    const bytes = Buffer.from(JSON.stringify(signed));
+    return route.fulfill({headers:{'Access-Control-Allow-Origin':'*'}, json:{encoding:'base64', size:bytes.length, content:bytes.toString('base64')}});
+  });
+  await page.goto('/');
+  await expect(page).toHaveTitle('Dado startup OTA', {timeout:20_000});
+  await expect.poll(() => page.evaluate(() => window.dadoTvBoot?.fromUpdate)).toBe(true);
+});
+
+test('update history lists packages and the automatic switch survives a restart', async ({page}) => {
+  await fixture(page);
+  const packageUrl = 'https://github.com/tariktech7/dado-player/releases/tag/v0.7.1-beta';
+  await page.route('https://api.github.com/repos/tariktech7/dado-player/releases?*', route =>
+    route.fulfill({headers:{'Access-Control-Allow-Origin':'*'}, json:[{
+      tag_name:'v0.7.1-beta', draft:false, html_url:packageUrl,
+      assets:[{name:'Dado-Player-Tizen-0.7.1.wgt'}, {name:'Dado-Player-Tizen5-0.7.1.wgt'}],
+    }]}));
+  await page.route('https://api.github.com/repos/tariktech7/dado-player/commits?*', route =>
+    route.fulfill({headers:{'Access-Control-Allow-Origin':'*'}, json:[]}));
+  let checks = 0;
+  await page.route('https://api.github.com/repos/tariktech7/dado-player/contents/*', route => {
+    checks++;
+    return route.fulfill({status:404, headers:{'Access-Control-Allow-Origin':'*'}});
+  });
+  await page.goto('/');
+  await page.getByRole('button', {name:'⚙ Einstellungen', exact:true}).click();
+  await openSettingsSection(page, 'updates');
+  await page.getByRole('button', {name:'Versionsliste', exact:true}).click();
+  await expect(page.getByRole('link', {name:/v0\.7\.1-beta/})).toHaveAttribute('href', packageUrl);
+  const toggle = page.getByRole('checkbox', {name:'Automatische Updates'});
+  await expect(toggle).toBeChecked();
+  await toggle.uncheck();
+  const before = checks;
+  await page.reload();
+  await page.getByRole('button', {name:'⚙ Einstellungen', exact:true}).click();
+  await openSettingsSection(page, 'updates');
+  await expect(toggle).not.toBeChecked();
+  expect(checks).toBe(before);
+});
 
 test('Samsung installs a signed GitHub update and boots it again offline', async ({page}) => {
   await fixture(page);
@@ -709,6 +779,8 @@ test('parental controls persist, block live previews and require PIN for every n
   await expect(modal).not.toBeVisible();
 });
 async function fixture(page: Page, seed = true, native = false, licenseKind: 'permanent'|'expired'|'missing' = 'permanent', withoutLayout = false, target: 'samsung' | 'lg' = 'samsung') {
+  await page.route('https://api.github.com/repos/tariktech7/dado-player/contents/*', route =>
+    route.fulfill({status:404, headers:{'Access-Control-Allow-Origin':'*'}}));
   if(process.env.DADO_TIZEN_PROFILE==='2019')await page.addInitScript(()=>{
     (String.prototype as any).replaceAll=undefined;
     (Array.prototype as any).flatMap=undefined;

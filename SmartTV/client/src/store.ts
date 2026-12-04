@@ -8,6 +8,7 @@ export const defaults: Settings = {
   appearanceVersion: 1,
   autoplayLast: policy.autoplayLast,
   watchHistory: true,
+  automaticUpdates: true,
   liveFormat: "default",
   player: "auto",
   expertMode: false,

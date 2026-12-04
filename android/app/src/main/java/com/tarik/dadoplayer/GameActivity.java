@@ -125,7 +125,7 @@ public class GameActivity extends com.google.androidgamesdk.GameActivity {
         if (activity == null) return 0;
         activity.runOnUiThread(() -> {
             if (action == 2) PlayerUpdate.chooseExportLocation(activity);
-            else PlayerUpdate.install(activity);
+            else PlayerUpdate.install(activity, action != 3);
         });
         return 1;
     }

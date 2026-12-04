@@ -38,7 +38,7 @@ import { FavoriteMark } from "./favorite-mark";
 import {licenseClient} from './licensing';
 import {ConnectPanel,mergeCloudProfiles,prepareCloudDevice} from './connect';
 import { accessStorage } from './update-format';
-import { restorePrevious, stageUpdate } from './update-client';
+import { publishedVersions, restorePrevious, signedVersions, stageUpdate, type PublishedVersion, type SignedVersion } from './update-client';
 import packageInfo from "../package.json";
 const APP_VERSION = releaseInfo.channel === "beta" && "betaNumber" in releaseInfo
   ? `${packageInfo.releaseVersion} Beta ${releaseInfo.betaNumber}`
@@ -224,6 +224,12 @@ function Field({
     </label>
   );
 }
+function startupProfile(saved: Saved): Profile | undefined {
+  if (saved.signedOut) return undefined;
+  return saved.profiles.find(profile => profile.id === saved.activeProfile) ??
+    (saved.profiles.length === 1 ? saved.profiles[0] : undefined);
+}
+
 function App() {
   useEffect(() => window.dadoTvBoot?.ready(), []);
   const [license,setLicense]=useState(licenseClient.state);
@@ -237,7 +243,7 @@ function App() {
   const [,parentalRepaint]=useState(0);
   const [view, setView] = useState<View>("home"),
     [catalog, setCatalog] = useState<Catalog>(emptyCatalog),
-    [busy, setBusy] = useState(false),
+    [busy, setBusy] = useState(() => !!startupProfile(saved)),
     [message, setMessage] = useState("");
   const [session, setSession] = useState<Profile | null>(null),
     [form, setForm] = useState<Profile>(emptyProfile),
@@ -351,6 +357,9 @@ function App() {
     [update, setUpdate] = useState(""),
     [checkingUpdate, setCheckingUpdate] = useState(false);
   const [updateReady, setUpdateReady] = useState(false);
+  const [versionListOpen, setVersionListOpen] = useState(false);
+  const [versionList, setVersionList] = useState<{published: PublishedVersion[]; signed: SignedVersion[]} | null>(null);
+  const [versionListError, setVersionListError] = useState(false);
   useEffect(() => {
     try { localStorage.removeItem(accessStorage); } catch { /* Storage is optional in the browser. */ }
   }, []);
@@ -1181,10 +1190,8 @@ function App() {
     const timer = setInterval(() => {
       if (p.status.state === "playing") record();
     }, 15000);
-    const selected = savedRef.current.profiles.find(
-      (p) => p.id === savedRef.current.activeProfile,
-    );
-    if (selected && !savedRef.current.signedOut) void login(selected, true);
+    const selected = startupProfile(savedRef.current);
+    if (selected) void login(selected, true);
     setTimeout(() => {
       if (document.activeElement === document.body) focusables()[0]?.focus();
     }, 80);
@@ -1438,13 +1445,14 @@ function App() {
         </div>
       </section>
     );
-  const checkUpdates = async (restore = false) => {
+  const checkUpdates = async (restore = false, automatic = false, ref?: string) => {
     if (updateInProgress.current || updateReady) return;
     updateInProgress.current = true;
     setCheckingUpdate(true);
-    setUpdate(t("Version wird geprüft …", "Checking version …"));
+    if (!automatic) setUpdate(t("Version wird geprüft …", "Checking version …"));
     try {
-      const result = restore ? (await restorePrevious() ? 'ready' : 'no-backup') : await stageUpdate();
+      const result = restore ? (await restorePrevious() ? 'ready' : 'no-backup') :
+        await stageUpdate(automatic, ref, () => savedRef.current.settings.automaticUpdates);
       if (result === 'ready') {
         setUpdateReady(true);
         setUpdate(t('Version geprüft. Neustart, sobald keine Wiedergabe läuft.', 'Version verified. Restarting once playback is idle.'));
@@ -1454,19 +1462,33 @@ function App() {
           : webosTv()
             ? t('Installiere das neue LG-TV-IPK von GitHub.', 'Install the new LG TV IPK from GitHub.')
             : t('Diese Version benötigt ein neues signiertes TV-Paket vom PC.', 'This version requires a new signed TV package installed from a PC.'));
-      } else {
+      } else if (!automatic) {
         setUpdate(result === 'current' ? t('Du verwendest die aktuelle Version.', 'You are using the current version.') :
           result === 'no-backup' ? t('Keine frühere Version auf diesem TV verfügbar.', 'No previous version is available on this TV.') :
           result === 'blocked' ? t('Dieses Update wurde nach einem Startfehler zurückgesetzt.', 'This update was rolled back after a startup error.') :
           t('Der öffentliche Update-Kanal ist derzeit nicht erreichbar.', 'The public update channel is currently unavailable.'));
       }
     } catch {
-      setUpdate(t('Die Version konnte nicht sicher geladen werden.', 'The version could not be downloaded safely.'));
+      if (!automatic) setUpdate(t('Die Version konnte nicht sicher geladen werden.', 'The version could not be downloaded safely.'));
     } finally {
       updateInProgress.current = false;
       setCheckingUpdate(false);
     }
   };
+  useEffect(() => { if (savedRef.current.settings.automaticUpdates) void checkUpdates(false, true); }, []);
+  const openVersionList = async () => {
+    setVersionListOpen(true);
+    setVersionList(null);
+    setVersionListError(false);
+    try {
+      const [published, signed] = await Promise.all([
+        publishedVersions(googleTv() ? 'google' : webosTv() ? 'lg' : 'samsung'),
+        signedVersions().catch(() => []),
+      ]);
+      setVersionList({published, signed});
+    } catch { setVersionListError(true); }
+  };
+  useEffect(() => { if (settingsSection !== 'updates') setVersionListOpen(false); }, [settingsSection]);
   useEffect(() => {
     if (!updateReady || busy || preview || full || resume || exit || refreshing ||
         (view !== 'home' && view !== 'settings')) return;
@@ -1675,6 +1697,10 @@ function App() {
           <button onClick={manageParental}>{parental.enabled?'Elternsperre verwalten':'Eltern-PIN einrichten'}</button>
         </>;
         case "updates": return <div class="settings-update-stack" data-settings-ordered>
+          <Field checkbox label={t("Automatische Updates", "Automatic updates")}>
+            <TVInput type="checkbox" checked={saved.settings.automaticUpdates}
+              onChange={event => setting("automaticUpdates", event.currentTarget.checked)} />
+          </Field>
           <div class="settings-update-actions">
             <button disabled={checkingUpdate || updateReady} onClick={() => void checkUpdates()}>
               {t("App-Update prüfen und installieren", "Check for and install app update")}
@@ -1682,7 +1708,20 @@ function App() {
             <button disabled={checkingUpdate || updateReady} onClick={() => void checkUpdates(true)}>
               {t("Vorherige Version wiederherstellen", "Restore previous version")}
             </button>
+            <button onClick={() => versionListOpen ? setVersionListOpen(false) : void openVersionList()}>
+              {versionListOpen ? t('Versionsliste schließen', 'Close version history') : t('Versionsliste', 'Version history')}
+            </button>
           </div>
+          {versionListOpen && <div class="settings-update-actions settings-update-history" aria-label={t('Versionsliste', 'Version history')}>
+            {versionListError ? <p role="status">{t('Versionsliste konnte nicht geladen werden.', 'Could not load version history.')}</p> : !versionList ?
+              <p role="status">{t('Versionen werden geladen …', 'Loading versions …')}</p> : <>
+                {versionList.signed.map(item => <button key={item.ref} disabled={checkingUpdate || updateReady}
+                  onClick={() => void checkUpdates(false, false, item.ref)}>{item.name} · {t('Im TV prüfen und installieren', 'Check and install on TV')}</button>)}
+                {versionList.published.map(item => <a key={item.tag} href={item.url} target="_blank" rel="noopener noreferrer">
+                  {item.tag} · {t('Paket auf GitHub öffnen', 'Open package on GitHub')}</a>)}
+                {!versionList.signed.length && !versionList.published.length && <p>{t('Keine Version verfügbar.', 'No version available.')}</p>}
+              </>}
+          </div>}
           {update && <p role="status">{update}</p>}
         </div>;
         case "license": return <>

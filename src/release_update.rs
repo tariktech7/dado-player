@@ -27,6 +27,7 @@ pub struct Asset {
 pub struct Update {
     pub version: String,
     pub build: u32,
+    tag: String,
     asset: Asset,
 }
 
@@ -53,17 +54,7 @@ impl GitHub {
         current_build: u32,
         previous: bool,
     ) -> Result<Option<Update>> {
-        let response = self
-            .client
-            .get(format!("{API}?per_page=30"))
-            .header("Accept", "application/vnd.github+json")
-            .send()
-            .await?;
-        ensure!(
-            !matches!(response.status().as_u16(), 403 | 429),
-            "GitHub begrenzt die Update-Abfragen. Versuche es später erneut."
-        );
-        let releases = response.error_for_status()?.json::<Vec<Release>>().await?;
+        let releases = self.releases(1, 30).await?;
         Ok(select(
             releases,
             file,
@@ -72,6 +63,58 @@ impl GitHub {
             current_build,
             previous,
         ))
+    }
+
+    async fn releases(&self, page: usize, page_size: usize) -> Result<Vec<Release>> {
+        let response = self
+            .client
+            .get(format!("{API}?per_page={page_size}&page={page}"))
+            .header("Accept", "application/vnd.github+json")
+            .send()
+            .await?;
+        ensure!(
+            !matches!(response.status().as_u16(), 403 | 429),
+            "GitHub begrenzt die Update-Abfragen. Versuche es später erneut."
+        );
+        Ok(response.error_for_status()?.json().await?)
+    }
+
+    async fn history(&self, file: &str, label: &str) -> Result<Vec<Update>> {
+        let mut updates = Vec::new();
+        for page in 1.. {
+            let releases = self.releases(page, 100).await?;
+            let last = releases.len() < 100;
+            updates.extend(
+                releases
+                    .into_iter()
+                    .filter(|release| !release.draft)
+                    .filter_map(|release| {
+                        let asset = release
+                            .assets
+                            .into_iter()
+                            .find(|asset| asset.name == file && asset.digest.is_some())?;
+                        let build = asset
+                            .label
+                            .as_deref()
+                            .and_then(|value| value.strip_prefix(label))
+                            .and_then(|value| value.parse().ok())
+                            .unwrap_or(0);
+                        let version = release_version(&release.tag_name)
+                            .map(|(number, _)| number.to_owned())
+                            .unwrap_or_else(|| release.tag_name.clone());
+                        Some(Update {
+                            version,
+                            build,
+                            tag: release.tag_name,
+                            asset,
+                        })
+                    }),
+            );
+            if last {
+                return Ok(updates);
+            }
+        }
+        unreachable!()
     }
 
     pub async fn download(&self, update: &Update, path: &Path) -> Result<()> {
@@ -118,6 +161,91 @@ impl GitHub {
         file.sync_all()?;
         Ok(())
     }
+}
+
+pub(crate) fn version_picker(
+    ui: &mut egui::Ui,
+    enabled: bool,
+    file: &'static str,
+    label: &'static str,
+    current_build: u32,
+) -> Option<Update> {
+    use std::sync::{Mutex, OnceLock};
+    #[derive(Default)]
+    struct History {
+        open: bool,
+        loading: bool,
+        result: Option<Result<Vec<Update>>>,
+    }
+    static HISTORY: OnceLock<Mutex<History>> = OnceLock::new();
+    let history = HISTORY.get_or_init(Default::default);
+    let mut list = history.lock().unwrap();
+    let button = ui.add_enabled(
+        enabled,
+        egui::Button::new(if list.open {
+            "Versionsliste schließen"
+        } else {
+            "Versionsliste"
+        }),
+    );
+    if crate::ui::settings::activate(ui, &button) {
+        list.open = !list.open;
+        if list.open && !list.loading {
+            list.loading = true;
+            let ctx = ui.ctx().clone();
+            std::thread::spawn(move || {
+                let result = runtime().and_then(|rt| {
+                    rt.block_on(async { GitHub::new()?.history(file, label).await })
+                });
+                let mut list = history.lock().unwrap();
+                list.loading = false;
+                list.result = Some(result);
+                ctx.request_repaint();
+            });
+        }
+    }
+    if !list.open {
+        return None;
+    }
+    if list.loading {
+        ui.spinner();
+    }
+    let Some(result) = &list.result else {
+        return None;
+    };
+    let updates = match result {
+        Ok(updates) => updates,
+        Err(error) => {
+            ui.label(error.to_string());
+            return None;
+        }
+    };
+    if updates.is_empty() {
+        ui.label("Keine Version für diese Plattform verfügbar.");
+    }
+    let max_height = (ui.clip_rect().height() * 0.48).clamp(110.0, 360.0);
+    egui::ScrollArea::vertical()
+        .id_source("app-version-history")
+        .max_height(max_height)
+        .show(ui, |ui| {
+            updates.iter().find_map(|update| {
+                let installed = update.build == current_build;
+                let label = if installed {
+                    format!("{} · installiert", update.tag)
+                } else {
+                    update.tag.clone()
+                };
+                let response = ui.add_enabled(
+                    enabled && !installed,
+                    egui::Button::new(label).min_size(egui::vec2(
+                        ui.available_width(),
+                        ui.spacing().interact_size.y,
+                    )),
+                );
+                crate::ui::settings::activate(ui, &response).then(|| update.clone())
+            })
+        })
+        .inner
 }
 
 pub fn status(result: Result<bool>, previous: bool) -> String {
@@ -207,6 +335,7 @@ fn select(
                 Update {
                     version: tag.into(),
                     build: published_build,
+                    tag: release.tag_name,
                     asset,
                 },
             ))
