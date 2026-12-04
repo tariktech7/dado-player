@@ -479,7 +479,7 @@ fn browse_channel_row(
     let (fill, stroke) = if favorite.is_some_and(|key| app.is_previewing(key)) {
         (
             theme::selection_surface(ui),
-            Stroke::new(1.0, theme::accent(ui)),
+            Stroke::new(1.0_f32, theme::accent(ui)),
         )
     } else {
         (visuals.weak_bg_fill, visuals.bg_stroke)
