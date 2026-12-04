@@ -466,8 +466,9 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         0.0
     };
     let viewport = ui.available_rect_before_wrap();
+    let body_height = (available.y - footer_height).max(1.0);
     egui::ScrollArea::vertical()
-        .max_height((available.y - footer_height).max(1.0))
+        .max_height(body_height)
         .id_source(("settings-page", app.settings_section, app.adding_profile))
         .auto_shrink([false, false])
         .show(ui, |ui| {
@@ -502,7 +503,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                             app,
                             ui,
                             section,
-                            available.y,
+                            body_height,
                             draft.with(index).with("choice"),
                             &mut changed,
                             &mut playback_changed,
@@ -1040,7 +1041,10 @@ fn panel(
     let scale = super::desktop::scale(ui.ctx());
     let heading_size = (viewport_height * 0.055).clamp(23.0, 45.0);
     let short_phone = super::desktop::handheld() && viewport_height < 420.0;
-    let (inset, spacing, heading_gap) = if section.id == "updates" {
+    let compact_updates = section.id == "updates" && viewport_height < 420.0;
+    let (inset, spacing, heading_gap) = if compact_updates {
+        (10.0, 6.0, 14.0)
+    } else if section.id == "updates" {
         let inset = (26.0 * scale).clamp(12.0, 36.0);
         let gap = (14.0 * scale).clamp(7.0, 22.0);
         (inset, gap, inset)
@@ -1091,9 +1095,19 @@ fn panel(
             } else {
                 t(&section.de, &section.en)
             };
-            ui.heading(egui::RichText::new(title).size(heading_size));
+            let heading = ui.heading(egui::RichText::new(title).size(heading_size));
             if !app.adding_profile {
                 ui.add_space((heading_gap - spacing).max(0.0));
+            }
+            if compact_updates {
+                // Reserve the panel padding, title, four gaps and the checkbox frame.
+                let overhead =
+                    2.0 * inset + heading.rect.height() + heading_gap + 4.0 * spacing + 10.0;
+                let spacing = ui.spacing_mut();
+                spacing.interact_size.y = ((viewport_height - overhead) / 5.0)
+                    .max(26.0)
+                    .min(spacing.interact_size.y);
+                spacing.button_padding.y = spacing.button_padding.y.min(4.0);
             }
             match section.id.as_str() {
                 "clock" => {
