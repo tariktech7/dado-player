@@ -123,6 +123,8 @@ test('LG webOS reuses Classic navigation, playback, licensing and device registr
     await expect(player).not.toHaveClass(/playback-failed/);
     const transport = player.locator('.transport');
     const aspect = transport.getByRole('button', {name:'Bildformat', exact:true});
+    await player.locator('.player-play-toggle').click();
+    await expect(video).toHaveJSProperty('paused', true);
     await expect(transport.getByRole('button', {name:'Audio', exact:true})).toBeInViewport();
     await expect(aspect).toBeInViewport();
     await page.screenshot({path: testInfo.outputPath('lg-wiedergabe.png'), animations: 'disabled'});
@@ -132,6 +134,7 @@ test('LG webOS reuses Classic navigation, playback, licensing and device registr
     await page.screenshot({path: testInfo.outputPath('lg-bildformat.png'), animations: 'disabled'});
     await options.getByRole('button', {name:'Einpassen', exact:true}).click();
     await expect(aspect).toBeFocused();
+    await expect(player.locator('.player-aspect-notice')).toHaveText('Einpassen');
   } else {
     await page.screenshot({path: testInfo.outputPath('lg-player-ohne-h264.png'), animations: 'disabled'});
   }
