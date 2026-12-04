@@ -2362,6 +2362,7 @@ test("turning off watch history hides continue and the saved progress prompts", 
 });
 
 for (const classic of [false, true]) test(`all settings submenus stay centered in the ${classic ? "Classic" : "Modern"} layout`, async ({page}, testInfo) => {
+  test.setTimeout(60_000);
   await fixture(page, true, true, 'permanent', classic);
   await page.goto("/");
   const startVersion = page.locator('.classic-dashboard .version-caption');
@@ -2513,6 +2514,31 @@ for (const classic of [false, true]) test(`all settings submenus stay centered i
       expect(Math.min(...gaps)).toBeGreaterThan(30);
     }
     await page.screenshot({path: testInfo.outputPath('settings-' + key + '.png'), animations: 'disabled'});
+    const dropdowns = panel.getByRole('combobox');
+    for (let i = 0, count = await dropdowns.count(); i < count; i++) {
+      const dropdown = dropdowns.nth(i);
+      const label = (await dropdown.getAttribute('aria-label'))!;
+      await dropdown.click();
+      const selection = page.getByRole('listbox', {name: label, exact: true});
+      await expect(selection).toBeInViewport({ratio: .99});
+      await expect(selection.getByRole('option', {selected: true})).toBeFocused();
+      await expect(selection.getByRole('button', {name: 'Abbrechen', exact: true})).toBeInViewport({ratio: .99});
+      const alignment = await selection.getByRole('option').evaluateAll(options => {
+        const first = options[0].getBoundingClientRect();
+        return options.every(option => {
+          const box = option.getBoundingClientRect();
+          return Math.abs(first.left - box.left) < 1 && Math.abs(first.width - box.width) < 1;
+        });
+      });
+      expect(alignment, label).toBe(true);
+      await page.screenshot({
+        path: testInfo.outputPath(`settings-${key}-auswahl-${i + 1}.png`),
+        animations: 'disabled',
+      });
+      await page.keyboard.press('Escape');
+      await expect(selection).toHaveCount(0);
+      await expect(dropdown).toBeFocused();
+    }
     await page.keyboard.press('Escape');
     await expect(tile).toBeFocused();
   }
