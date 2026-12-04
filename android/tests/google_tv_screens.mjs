@@ -218,8 +218,21 @@ try {
     await capture(layout + '-einstellungen');
     for (const section of sections) {
       await click('.settings-sections button[data-focus-key="' + section + '"]');
-      await visible('[data-settings-section="' + section + '"] h2');
+      const panel = '[data-settings-section="' + section + '"]';
+      await visible(panel + ' h2');
       await capture(layout + '-settings-' + section);
+      const dropdowns = query(panel) + '.querySelectorAll(".tv-select")';
+      const dropdownCount = await page.evaluate(dropdowns + '.length');
+      for (let index = 0; index < dropdownCount; index++) {
+        const trigger = dropdowns + '[' + index + ']';
+        await page.evaluate(trigger + '.focus()');
+        adb('shell', 'input', 'keyevent', 'KEYCODE_DPAD_CENTER');
+        await visible('.selection-dialog');
+        await waitFor(() => page.evaluate('document.activeElement?.matches(".selection-dialog [aria-selected=true]")'), 'selected dropdown option');
+        await capture(layout + '-settings-' + section + '-auswahl-' + (index + 1));
+        back();
+        await waitFor(() => page.evaluate(`document.activeElement === ${trigger}`), 'dropdown focus restored');
+      }
       if (section === 'advanced') {
         await page.evaluate('[...document.querySelectorAll("[data-settings-section=advanced] button")].find(b => b.textContent.trim() === "Integriertes Testvideo abspielen").click()');
         await visible('.vod-player');
