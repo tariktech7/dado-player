@@ -1,5 +1,10 @@
 name: iOS
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+    paths: ['src/**', 'ios/**', 'assets/**', 'shared/**', 'vendor/**', 'Cargo.*', 'build.rs', 'release.json', '.github/workflows/ios.yml']
+  pull_request:
+    paths: ['src/**', 'ios/**', 'assets/**', 'shared/**', 'vendor/**', 'Cargo.*', 'build.rs', 'release.json', '.github/workflows/ios.yml']
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:

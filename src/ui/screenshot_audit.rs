@@ -228,38 +228,142 @@ fn windows_catalogue_evidence() {
                     }
                     _ => {}
                 }
-                let ctx = egui::Context::default();
-                crate::fonts::install(&ctx);
-                crate::theme::apply(&ctx, false);
-                crate::theme::apply_warm(&ctx);
+                let ctx = audit_context();
                 let mut frame = egui::FullOutput::default();
                 for tick in 0..5 {
-                    frame.append(ctx.run(
-                        egui::RawInput {
-                            screen_rect: Some(egui::Rect::from_min_size(
-                                egui::Pos2::ZERO,
-                                egui::vec2(size[0] as f32, size[1] as f32),
-                            )),
-                            time: Some(f64::from(tick) * 0.1),
-                            ..Default::default()
-                        },
-                        |ctx| {
-                            super::mobile::focus::begin(
-                                &[],
-                                1,
-                                false,
-                                app.description_open.is_some(),
-                                true,
-                            );
-                            super::desktop::show(&mut app, ctx);
-                            super::library::description_dialog(&mut app, ctx);
-                            super::mobile::focus::end();
-                        },
-                    ));
+                    frame.append(draw_frame(&ctx, &mut app, size, tick, vec![]));
                 }
                 let path = directory.join(format!("{layout_name}-{}-{name}.png", size[0]));
                 capture.save(&ctx, frame, size, &path);
             }
         }
+
+        for size in [[768, 384], [1280, 720], [1920, 1080]] {
+            for (section, name, label, nth) in [
+                (
+                    "general",
+                    "layout",
+                    if layout == InterfaceLayout::Classic {
+                        "Klassisch"
+                    } else {
+                        "Modern"
+                    },
+                    0,
+                ),
+                ("general", "language", "Deutsch", 0),
+                ("general", "theme", "Blau", 0),
+                ("audio", "audio-language", "Automatisch", 0),
+                ("audio", "subtitle-language", "Automatisch", 1),
+                ("audio", "subtitle-size", "Normal", 0),
+            ] {
+                let mut app = fixture(layout);
+                app.view = View::Settings;
+                app.settings_section = super::settings::section_index(section);
+                app.settings.language = crate::types::AppLanguage::De;
+                app.settings.theme = crate::types::Theme::Warm;
+                app.settings.sub_size = 32.0;
+                let path = directory.join(format!("{layout_name}-{}-dropdown-{name}.png", size[0]));
+                capture_dropdown(
+                    &capture,
+                    &mut app,
+                    size,
+                    (&format!("{label}  ▾"), nth),
+                    &path,
+                );
+            }
+        }
     }
+}
+
+fn audit_context() -> egui::Context {
+    let ctx = egui::Context::default();
+    crate::fonts::install(&ctx);
+    crate::theme::apply(&ctx, false);
+    crate::theme::apply_warm(&ctx);
+    ctx
+}
+
+fn draw_frame(
+    ctx: &egui::Context,
+    app: &mut App,
+    size: [u32; 2],
+    tick: u32,
+    events: Vec<egui::Event>,
+) -> egui::FullOutput {
+    ctx.run(
+        egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(size[0] as f32, size[1] as f32),
+            )),
+            time: Some(f64::from(tick) * 0.1),
+            events,
+            ..Default::default()
+        },
+        |ctx| {
+            super::mobile::focus::begin(&[], 1, false, app.description_open.is_some(), true);
+            super::desktop::show(app, ctx);
+            super::library::description_dialog(app, ctx);
+            super::mobile::focus::end();
+        },
+    )
+}
+
+fn capture_dropdown(
+    capture: &Capture,
+    app: &mut App,
+    size: [u32; 2],
+    (label, nth): (&str, usize),
+    path: &Path,
+) {
+    let ctx = audit_context();
+    let mut frame = egui::FullOutput::default();
+    for tick in 0..5 {
+        frame.append(draw_frame(&ctx, app, size, tick, vec![]));
+    }
+    let pointer = frame
+        .shapes
+        .iter()
+        .filter_map(|clip| {
+            if let egui::Shape::Text(text) = &clip.shape {
+                let center = text.visual_bounding_rect().center();
+                if text.galley.job.text == label && clip.clip_rect.contains(center) {
+                    return Some(center);
+                }
+            }
+            None
+        })
+        .nth(nth)
+        .unwrap_or_else(|| {
+            panic!(
+                "missing visible control {label:?} #{nth} for {}",
+                path.display()
+            )
+        });
+    for (tick, pressed) in [(5, true), (6, false)] {
+        frame.append(draw_frame(
+            &ctx,
+            app,
+            size,
+            tick,
+            vec![
+                egui::Event::PointerMoved(pointer),
+                egui::Event::PointerButton {
+                    pos: pointer,
+                    button: egui::PointerButton::Primary,
+                    pressed,
+                    modifiers: egui::Modifiers::NONE,
+                },
+            ],
+        ));
+    }
+    for tick in 7..10 {
+        frame.append(draw_frame(&ctx, app, size, tick, vec![]));
+    }
+    assert!(
+        ctx.memory(|memory| memory.any_popup_open()),
+        "dropdown did not open for {}",
+        path.display()
+    );
+    capture.save(&ctx, frame, size, path);
 }
