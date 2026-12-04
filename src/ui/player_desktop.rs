@@ -1207,23 +1207,45 @@ fn track_menu(
     bottom: Rect,
     scale: f32,
 ) -> (LayerId, Rect) {
-    let s = scale;
+    let s = scale.min(bottom.width() / 660.0);
     let language = app.settings.language;
     let t = |de, en| language.text(de, en);
-    let h = (bottom.top() - title.bottom() - 30.0 * s).clamp(160.0 * s, 450.0 * s);
+    let padding = 18.0 * s;
+    let gap = 12.0 * s;
+    let header_height = 48.0 * s;
+    let row_height = 44.0 * s;
+    let track_count = app.player.as_ref().map_or(0, |player| {
+        if app.sub_menu_open {
+            player.sub_tracks.len()
+        } else {
+            player.audio_tracks.len()
+        }
+    });
+    let content_top = padding + header_height + gap;
+    let wanted =
+        content_top + (track_count + 1) as f32 * row_height + track_count as f32 * gap + padding;
+    let available =
+        (bottom.top() - title.bottom() - 30.0 * s).max(content_top + row_height + padding);
+    let h = wanted.min(available).min(450.0 * s);
     let rect = Rect::from_min_size(
         pos2(bottom.center().x - 330.0 * s, bottom.top() - h - 14.0 * s),
         vec2(660.0 * s, h),
     );
     let (_, layer) = pane(ctx, "tracks", rect, s, |ui| {
-        let row =
-            |x: f32, w: f32| Rect::from_min_size(rect.min + vec2(x, 18.0) * s, vec2(w, 48.0) * s);
+        let button_width = (rect.width() - 2.0 * padding - 2.0 * gap) / 3.0;
+        let tab = |index: f32| {
+            Rect::from_min_size(
+                rect.min + vec2(padding + index * (button_width + gap), padding),
+                vec2(button_width, header_height),
+            )
+        };
+        let font_size = 23.0 * s;
         if button(
             ui,
             "audio",
-            row(18.0, 194.0),
+            tab(0.0),
             t("Ton", "Audio"),
-            23.0 * s,
+            font_size,
             app.audio_menu_open,
         ) {
             app.audio_menu_open = true;
@@ -1232,9 +1254,9 @@ fn track_menu(
         if button(
             ui,
             "subtitles",
-            row(226.0, 240.0),
+            tab(1.0),
             t("Untertitel", "Subtitles"),
-            23.0 * s,
+            font_size,
             app.sub_menu_open,
         ) {
             app.audio_menu_open = false;
@@ -1243,19 +1265,26 @@ fn track_menu(
         if button(
             ui,
             "close",
-            row(480.0, 162.0),
+            tab(2.0),
             t("Schließen", "Close"),
-            23.0 * s,
+            font_size,
             false,
         ) {
             app.audio_menu_open = false;
             app.sub_menu_open = false;
         }
         let area = Rect::from_min_max(
-            rect.min + vec2(20.0, 82.0) * s,
-            rect.max - vec2(20.0, 18.0) * s,
+            rect.min + vec2(padding, content_top),
+            rect.max - vec2(padding, padding),
         );
         let mut content = ui.child_ui(area, Layout::top_down(Align::Min));
+        content.spacing_mut().item_spacing.y = gap;
+        content.spacing_mut().interact_size.y = row_height;
+        for style in [egui::TextStyle::Body, egui::TextStyle::Button] {
+            if let Some(font) = content.style_mut().text_styles.get_mut(&style) {
+                font.size = font_size;
+            }
+        }
         let visuals = content.visuals_mut();
         let p = Palette::get();
         visuals.override_text_color = Some(p.text);
@@ -1273,23 +1302,37 @@ fn track_menu(
         egui::ScrollArea::vertical()
             .max_height(area.height())
             .show(&mut content, |ui| {
-                if app.audio_menu_open
-                    && ui
-                        .add(
-                            egui::Slider::new(&mut app.volume, 0..=100)
-                                .text(t("Lautstärke", "Volume")),
-                        )
-                        .changed()
-                {
-                    if let Some(player) = &app.player {
-                        player.mpv.set_volume(app.volume);
+                if app.audio_menu_open {
+                    let changed = ui
+                        .horizontal(|ui| {
+                            let label = ui.add_sized(
+                                [area.width() * 0.30, row_height],
+                                egui::Label::new(t("Lautstärke", "Volume")),
+                            );
+                            ui.spacing_mut().slider_width =
+                                (ui.available_width() - 72.0 * s).max(1.0);
+                            ui.add(egui::Slider::new(&mut app.volume, 0..=100))
+                                .labelled_by(label.id)
+                                .changed()
+                        })
+                        .inner;
+                    if changed {
+                        if let Some(player) = &app.player {
+                            player.mpv.set_volume(app.volume);
+                        }
                     }
                 }
                 if let Some(player) = &app.player {
                     let subtitles = app.sub_menu_open;
                     if subtitles
                         && ui
-                            .selectable_label(player.current_sub == 0, t("Aus", "Off"))
+                            .add_sized(
+                                [ui.available_width(), row_height],
+                                egui::SelectableLabel::new(
+                                    player.current_sub == 0,
+                                    t("Aus", "Off"),
+                                ),
+                            )
                             .clicked()
                     {
                         player.mpv.disable_sub();
@@ -1301,7 +1344,10 @@ fn track_menu(
                     };
                     for track in tracks {
                         if ui
-                            .selectable_label(track.id == selected, track.label())
+                            .add_sized(
+                                [ui.available_width(), row_height],
+                                egui::SelectableLabel::new(track.id == selected, track.label()),
+                            )
                             .clicked()
                         {
                             if subtitles {
