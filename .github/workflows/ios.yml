@@ -164,19 +164,22 @@ jobs:
               grep -Fx "QA opened player menu: $view" "$log"
             fi
           }
-          for view in login live movies movie-detail series-grid series favorites continue search settings; do
-            capture "$view" "$view"
-          done
+          capture login login
           sections=$(python3 -c 'import json; print(*(item["id"] for item in json.load(open("shared/settings-sections.json")) if item["id"] != "license"), sep="\n")')
-          while IFS= read -r section; do
-            capture "settings-$section" settings "$section"
-          done <<< "$sections"
-          capture auswahl-oberflaeche settings general 'Oberfläche'
-          capture auswahl-app-sprache settings general 'App-Sprache'
-          capture auswahl-farbschema settings general 'Farbschema'
-          capture auswahl-audiosprache settings audio 'Bevorzugte Audiosprache'
-          capture auswahl-untertitelsprache settings audio 'Untertitelsprache'
-          capture auswahl-untertitelgroesse settings audio 'Untertitelgröße'
+          for prefix in '' modern-; do
+            for view in home live movies movie-detail series-grid series favorites continue search settings; do
+              capture "$prefix$view" "$prefix$view"
+            done
+            while IFS= read -r section; do
+              capture "${prefix}settings-$section" "${prefix}settings" "$section"
+            done <<< "$sections"
+            capture "${prefix}auswahl-oberflaeche" "${prefix}settings" general 'Oberfläche'
+            capture "${prefix}auswahl-app-sprache" "${prefix}settings" general 'App-Sprache'
+            capture "${prefix}auswahl-farbschema" "${prefix}settings" general 'Farbschema'
+            capture "${prefix}auswahl-audiosprache" "${prefix}settings" audio 'Bevorzugte Audiosprache'
+            capture "${prefix}auswahl-untertitelsprache" "${prefix}settings" audio 'Untertitelsprache'
+            capture "${prefix}auswahl-untertitelgroesse" "${prefix}settings" audio 'Untertitelgröße'
+          done
           for view in player-aspect player-audio player-subtitles; do
             capture "$view" "$view"
           done

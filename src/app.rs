@@ -563,7 +563,11 @@ impl App {
             .and_then(|s| s.parse::<bool>().ok());
         if env_demo {
             app.load_demo();
-            let requested = env_view.as_deref();
+            let mut requested = env_view.as_deref();
+            if let Some(view) = requested.and_then(|view| view.strip_prefix("modern-")) {
+                app.settings.interface_layout = crate::types::InterfaceLayout::Modern;
+                requested = Some(view);
+            }
             app.view = match requested {
                 Some("login") => View::Login,
                 Some("live") => View::Live,

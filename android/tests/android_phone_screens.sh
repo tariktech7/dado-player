@@ -91,14 +91,15 @@ PY
 }
 
 capture anmeldung
-for screen in home live movies movie-detail series-grid series favorites continue search settings; do
-  capture "$screen" --es screenshotDemo "$screen"
-done
-
 mapfile -t sections < <(python3 -c 'import json; print(*(item["id"] for item in json.load(open("shared/settings-sections.json")) if item["id"] != "license"), sep="\n")')
 test "${#sections[@]}" = 11
-for section in "${sections[@]}"; do
-  capture "settings-$section" --es screenshotDemo settings --es screenshotSettings "$section"
+for prefix in '' modern-; do
+  for screen in home live movies movie-detail series-grid series favorites continue search settings; do
+    capture "$prefix$screen" --es screenshotDemo "$prefix$screen"
+  done
+  for section in "${sections[@]}"; do
+    capture "${prefix}settings-$section" --es screenshotDemo "${prefix}settings" --es screenshotSettings "$section"
+  done
 done
 for screen in player player-aspect player-audio player-subtitles; do
   capture "$screen" --es screenshotDemo "$screen"
@@ -112,14 +113,16 @@ for section in general stream audio profiles; do
 done
 
 capture_dropdown() {
-  local name=$1 section=$2 label=$3
-  capture "auswahl-$name" --es screenshotDemo settings --es screenshotSettings "$section" \
+  local prefix=$1 name=$2 section=$3 label=$4
+  capture "${prefix}auswahl-$name" --es screenshotDemo "${prefix}settings" --es screenshotSettings "$section" \
     --es screenshotDropdown "'$label'"
 }
-capture_dropdown oberflaeche general 'Oberfläche'
-capture_dropdown app-sprache general 'App-Sprache'
-capture_dropdown farbschema general 'Farbschema'
-capture_dropdown audiosprache audio 'Bevorzugte Audiosprache'
-capture_dropdown untertitelsprache audio 'Untertitelsprache'
-capture_dropdown untertitelgroesse audio 'Untertitelgröße'
+for prefix in '' modern-; do
+  capture_dropdown "$prefix" oberflaeche general 'Oberfläche'
+  capture_dropdown "$prefix" app-sprache general 'App-Sprache'
+  capture_dropdown "$prefix" farbschema general 'Farbschema'
+  capture_dropdown "$prefix" audiosprache audio 'Bevorzugte Audiosprache'
+  capture_dropdown "$prefix" untertitelsprache audio 'Untertitelsprache'
+  capture_dropdown "$prefix" untertitelgroesse audio 'Untertitelgröße'
+done
 printf '%s\n' "$player_proof" > "$output/player-wiedergabe.txt"
