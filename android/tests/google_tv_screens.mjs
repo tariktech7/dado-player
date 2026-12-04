@@ -245,10 +245,15 @@ try {
       const dropdownCount = await page.evaluate(dropdowns + '.length');
       for (let index = 0; index < dropdownCount; index++) {
         const trigger = dropdowns + '[' + index + ']';
+        if (await page.evaluate(trigger + '.disabled')) continue;
         await page.evaluate(trigger + '.focus()');
         adb('shell', 'input', 'keyevent', 'KEYCODE_DPAD_CENTER');
         await visible('.selection-dialog');
-        await waitFor(() => page.evaluate('document.activeElement?.matches(".selection-dialog [aria-selected=true]")'), 'selected dropdown option');
+        await waitFor(() => page.evaluate(`(() => {
+          const menu = document.querySelector('.selection-dialog');
+          const initial = menu?.querySelector('[aria-selected=true]') ?? menu?.querySelector('[role=option]');
+          return initial && initial === document.activeElement;
+        })()`), 'initial dropdown option');
         await capture(layout + '-settings-' + section + '-auswahl-' + (index + 1));
         back();
         await waitFor(() => page.evaluate(`document.activeElement === ${trigger}`), 'dropdown focus restored');

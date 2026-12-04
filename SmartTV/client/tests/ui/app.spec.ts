@@ -2590,12 +2590,12 @@ for (const target of menuTargets) for (const classic of [false, true]) test(`${t
       const center = (rect: DOMRect) => rect.left + rect.width / 2;
       const centerDifference = (element: Element) => Math.abs(center(element.getBoundingClientRect()) - center(box));
       const centerY = (rect: DOMRect) => rect.top + rect.height / 2;
-      const actions = [...content.querySelectorAll(':scope > button, .settings-choices button, .settings-update-actions button')];
+      const actions = [...content.querySelectorAll(':scope > button, .settings-choices button, .settings-update-stack > button')];
       const choiceOffsets = [...content.querySelectorAll('.settings-choices button[data-current]')].map(button =>
         Math.abs(centerY(button.querySelector('.settings-choice-check')!.getBoundingClientRect()) -
           centerY(button.querySelector('.settings-choice-label')!.getBoundingClientRect())));
       const dropdownOffsets = [...content.querySelectorAll('.tv-select')].map(button => {
-        const label = button.closest('.field')!.firstElementChild!.getBoundingClientRect();
+        const label = button.closest('.field')?.firstElementChild?.getBoundingClientRect() ?? button.getBoundingClientRect();
         const value = button.firstElementChild!.getBoundingClientRect();
         const arrow = button.lastElementChild!.getBoundingClientRect();
         return Math.max(Math.abs(centerY(value) - centerY(label)), Math.abs(centerY(value) - centerY(arrow)));
@@ -2826,6 +2826,15 @@ test("app updates shows the public update actions and automatic updates", async 
   await expect(panel.getByRole('button')).toHaveCount(3);
   await expect(panel.getByRole('combobox', {name:'Versionsliste', exact:true})).toBeVisible();
   await expect(panel.getByRole('checkbox', {name:'Automatische Updates'})).toBeChecked();
+  const bounds = await panel.locator('.settings-update-stack > .field, .settings-update-stack > button, .settings-update-stack .tv-select')
+    .evaluateAll(rows => rows.map(row => row.getBoundingClientRect().toJSON()));
+  const gap = bounds[1].top - bounds[0].bottom;
+  for (const [index, row] of bounds.entries()) {
+    expect(row.left).toBeCloseTo(bounds[0].left, 0);
+    expect(row.width).toBeCloseTo(bounds[0].width, 0);
+    expect(row.height).toBeCloseTo(bounds[0].height, 0);
+    if (index > 0) expect(row.top - bounds[index - 1].bottom).toBeCloseTo(gap, 0);
+  }
   await page.screenshot({path: testInfo.outputPath('app-updates.png')});
   const check = (await panel.getByRole('button', {name:/Update prüfen und installieren/}).boundingBox())!;
   const restore = panel.getByRole('button', {name:'Vorherige Version wiederherstellen'});

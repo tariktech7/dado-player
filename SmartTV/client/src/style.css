@@ -1925,13 +1925,16 @@ hr {
   --setting-gap: 18px;
   width: 100%; max-width: 860px; padding: var(--setting-inset) 34px;
 }
-.settings-options[data-settings-section="updates"] h2 { margin-bottom: var(--setting-inset); }
+.settings-options[data-settings-section="updates"] h2 { margin-bottom: calc(var(--setting-inset) + 14px); }
 .settings-update-stack { display: grid; grid-gap: var(--setting-gap); }
-.settings-update-stack > p { margin: 0; text-align: left; }
+.settings-update-stack > p, .settings-update-stack > .field { margin: 0; }
+.settings-update-stack > p { text-align: left; }
+.settings-options .settings-update-stack .setting-checkbox { min-height: 42px; }
 .settings-update-stack > button, .settings-update-stack .tv-select {
   width: 100%; min-height: var(--settings-control-height);
   padding: 8px 22px; white-space: normal; text-align: left;
 }
+.settings-update-stack .tv-select { position: relative; padding-right: 52px; }
 .settings-update-stack .tv-select > span:first-child { text-align: left; }
 .settings-choices button[aria-pressed="true"] { border-color: var(--accent); }
 .settings-options .field {
@@ -2394,11 +2397,13 @@ hr {
   position: relative; margin-bottom: 0; padding-left: 52px; padding-right: 52px;
 }
 .settings-options .field .tv-select > span:first-child { text-align: center; }
-.settings-options .field .tv-select > span:last-child {
+.settings-options .field .tv-select > span:last-child,
+.settings-update-stack .tv-select > span:last-child {
   position: absolute; right: 20px; top: 50%; transform: translateY(-50%);
   width: 16px; height: 16px; font-size: 0;
 }
-.settings-options .field .tv-select > span:last-child::before {
+.settings-options .field .tv-select > span:last-child::before,
+.settings-update-stack .tv-select > span:last-child::before {
   content: ""; position: absolute; left: 50%; top: 50%; width: 9px; height: 9px;
   border: solid currentColor; border-width: 0 2px 2px 0;
   transform: translate(-50%, -75%) rotate(45deg);
