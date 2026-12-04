@@ -325,7 +325,7 @@ fn select<T: Copy + PartialEq>(
     }) else {
         return false;
     };
-    let safe = super::desktop::safe_rect(ui.ctx(), true);
+    let safe = super::desktop::safe_rect(ui.ctx(), true).intersect(ui.clip_rect());
     let popup_inset = egui::Frame::popup(ui.style()).total_margin().sum().y;
     let row_font = ui
         .text_style_height(&egui::TextStyle::Button)
@@ -782,7 +782,9 @@ fn profiles(app: &mut App, ui: &mut Ui) {
         ui.vertical(|ui| profile_form(app, ui, scale));
         return;
     }
-    let short_phone = super::desktop::handheld() && ui.ctx().screen_rect().height() < 420.0;
+    // The settings pane has less room than the screen once the header and
+    // system insets are reserved, especially in landscape on Android.
+    let short_phone = super::desktop::handheld() && ui.clip_rect().height() < 420.0;
     let padding = if short_phone { 4.0 } else { 6.0 };
     let control_height = ui.spacing().interact_size.y;
     let row_height = if short_phone {
