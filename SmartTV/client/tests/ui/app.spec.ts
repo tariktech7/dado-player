@@ -71,7 +71,7 @@ test('startup stages and applies a signed update without opening settings', asyn
   await expect.poll(() => page.evaluate(() => window.dadoTvBoot?.fromUpdate)).toBe(true);
 });
 
-test('update history lists packages and the automatic switch survives a restart', async ({page}) => {
+test('update history lists packages and the automatic switch survives a restart', async ({page}, testInfo) => {
   await fixture(page);
   const packageUrl = 'https://github.com/tariktech7/dado-player/releases/tag/v0.7.1-beta';
   await page.route('https://api.github.com/repos/tariktech7/dado-player/releases?*', route =>
@@ -91,6 +91,7 @@ test('update history lists packages and the automatic switch survives a restart'
   await openSettingsSection(page, 'updates');
   await page.getByRole('button', {name:'Versionsliste', exact:true}).click();
   await expect(page.getByRole('link', {name:/v0\.7\.1-beta/})).toHaveAttribute('href', packageUrl);
+  await page.screenshot({path: testInfo.outputPath('update-version-list.png'), animations: 'disabled'});
   const toggle = page.getByRole('checkbox', {name:'Automatische Updates'});
   await expect(toggle).toBeChecked();
   await toggle.uncheck();
@@ -2782,13 +2783,15 @@ for (const target of menuTargets) for (const classic of [false, true]) test(`${t
   await page.screenshot({path: testInfo.outputPath('search-results.png'), animations: 'disabled'});
 });
 
-test("app updates shows only the two public update actions", async ({page}, testInfo) => {
+test("app updates shows the public update actions and automatic updates", async ({page}, testInfo) => {
   await fixture(page, true, true);
   await page.goto("/");
   await page.getByRole('button', {name:'⚙ Einstellungen',exact:true}).click();
   await openSettingsSection(page, 'updates');
   const panel = page.locator('[data-settings-section="updates"]');
-  await expect(panel.getByRole('button')).toHaveCount(2);
+  await expect(panel.getByRole('button')).toHaveCount(3);
+  await expect(panel.getByRole('button', {name:'Versionsliste', exact:true})).toBeVisible();
+  await expect(panel.getByRole('checkbox', {name:'Automatische Updates'})).toBeChecked();
   await page.screenshot({path: testInfo.outputPath('app-updates.png')});
   const check = (await panel.getByRole('button', {name:/Update prüfen und installieren/}).boundingBox())!;
   const restore = panel.getByRole('button', {name:'Vorherige Version wiederherstellen'});
