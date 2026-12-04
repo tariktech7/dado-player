@@ -2564,8 +2564,11 @@ for (const classic of [false, true]) test(`expert settings and companion fields 
     .locator('[data-focus-key="settings"]').click();
   await openSettingsSection(page, 'advanced');
   const panel = page.locator('[data-settings-section="advanced"]');
+  const reload = panel.getByRole('button', {name: 'Bibliothek neu laden', exact: true});
   await panel.getByRole('checkbox', {name: 'Expertenmodus'}).check();
   await expect(panel.getByRole('combobox')).toHaveCount(3);
+  await expect(panel.getByRole('heading', {name: 'Erweitert'})).toBeInViewport({ratio: .99});
+  await expect(reload).toBeInViewport({ratio: .99});
   await page.screenshot({path: testInfo.outputPath('expertenmodus.png'), animations: 'disabled'});
 
   for (const [label, file] of [
@@ -2580,7 +2583,7 @@ for (const classic of [false, true]) test(`expert settings and companion fields 
     await expect(selection.getByRole('option', {selected: true})).toBeFocused();
     await page.screenshot({path: testInfo.outputPath(file + '.png'), animations: 'disabled'});
     if (file === 'anbieterzugriff') {
-      await selection.getByRole('option', {name: 'Companion im Heimnetz (API/EPG)'}).click();
+      await selection.getByRole('option', {name: 'Companion im Heimnetz', exact: true}).click();
     } else {
       await page.keyboard.press('Escape');
     }
@@ -2590,7 +2593,9 @@ for (const classic of [false, true]) test(`expert settings and companion fields 
 
   const address = panel.getByRole('textbox', {name: 'Companion-Adresse', exact: true});
   const accessKey = panel.getByLabel('Companion-Zugangsschlüssel', {exact: true});
-  const reload = panel.getByRole('button', {name: 'Bibliothek neu laden', exact: true});
+  const selectedMode = panel.getByRole('combobox', {name: 'Anbieterzugriff', exact: true}).locator('span').first();
+  await expect(selectedMode).toHaveText('Companion im Heimnetz');
+  expect(await selectedMode.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   await expect(address).toHaveValue('');
   await expect(accessKey).toHaveAttribute('type', 'password');
   await expect(accessKey).toHaveValue('');

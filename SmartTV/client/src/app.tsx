@@ -1753,8 +1753,8 @@ function App() {
               saved.settings.networkMode,
               (v) => setting("networkMode", v as Settings["networkMode"]),
               [
-                ["direct", "Direkt"],
-                ["companion", "Companion im Heimnetz (API/EPG)"],
+                ["direct", t("Direkt", "Direct")],
+                ["companion", t("Companion im Heimnetz", "Companion on local network")],
               ],
             )}
           </Field>
@@ -1780,11 +1780,10 @@ function App() {
               </Field>
             </>
           )}
-          <p class="muted">
-            TLS-Zertifikate werden geprüft. Ein deaktivierter TLS-Schutz oder
-            MPV-/Direct3D-Filter stehen auf {tvPlatformName} nicht zur Verfügung.
-            Netzwerkänderungen greifen beim erneuten Laden.
-          </p>
+          <p class="muted">{t(
+            "TLS bleibt aktiv. Netzwerkänderungen greifen nach dem Neuladen der Bibliothek.",
+            "TLS stays enabled. Reload the library to apply network changes.",
+          )}</p>
           <button onClick={() => void refreshCatalog()} disabled={refreshing}>
             Bibliothek neu laden
           </button>
@@ -1813,6 +1812,7 @@ function App() {
           ))}
         </nav></section> : <section key={active.id} id="settings-options" class="glass settings-options"
             data-focus-zone="settings-options" data-settings-section={active.id}
+            data-expert-layout={active.id === "advanced" && saved.settings.expertMode ? "" : undefined}
             data-license-status={active.id === "license" ? "" : undefined}>
           <h2>{active[saved.settings.language]}</h2>
           <div class="settings-content">{renderSection(active.id)}</div>

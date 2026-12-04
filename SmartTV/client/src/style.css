@@ -1880,6 +1880,11 @@ hr {
   width: 91%; min-width: 0; max-width: var(--settings-panel-width); margin: auto;
   padding: var(--setting-inset) 54px; border-radius: var(--settings-panel-radius);
 }
+.settings-options[data-expert-layout] {
+  --setting-inset: 24px;
+  --setting-gap: 16px;
+}
+.settings-options[data-settings-section="advanced"] .settings-content > button { text-align: center; }
 .settings-choices { display: grid; grid-gap: var(--setting-gap); }
 .settings-choices button {
   display: block; position: relative; width: 100%; min-height: 86.4px;
