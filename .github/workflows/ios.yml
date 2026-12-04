@@ -139,17 +139,21 @@ jobs:
           app=com.tarik.dadoplayer
           mkdir -p ios-menu-screenshots
           capture() {
-            local name="$1" view="$2" section="${3-}"
+            local name="$1" view="$2" section="${3-}" dropdown="${4-}"
             local log="$RUNNER_TEMP/dado-$name-stderr.log"
             xcrun simctl terminate "$device" "$app"
             SIMCTL_CHILD_DADO_LAYOUT_SMOKE=1 SIMCTL_CHILD_IPTV_DEMO=1 \
               SIMCTL_CHILD_IPTV_DEMO_VIEW="$view" SIMCTL_CHILD_IPTV_DEMO_SETTINGS_SECTION="$section" \
+              SIMCTL_CHILD_IPTV_DEMO_DROPDOWN="$dropdown" \
               xcrun simctl launch --stderr="$log" "$device" "$app"
             sleep 3
             xcrun simctl io "$device" screenshot "ios-menu-screenshots/$name.png"
             if grep -Eq 'iOS drawable/UI mismatch|panicked at' "$log"; then
               cat "$log"
               return 1
+            fi
+            if [[ -n "$dropdown" ]]; then
+              grep -Fx "QA opened settings dropdown: $dropdown" "$log"
             fi
           }
           for view in login live movies movie-detail series-grid series favorites continue search settings; do
@@ -159,6 +163,12 @@ jobs:
           while IFS= read -r section; do
             capture "settings-$section" settings "$section"
           done <<< "$sections"
+          capture auswahl-oberflaeche settings general 'Oberfläche'
+          capture auswahl-app-sprache settings general 'App-Sprache'
+          capture auswahl-farbschema settings general 'Farbschema'
+          capture auswahl-audiosprache settings audio 'Bevorzugte Audiosprache'
+          capture auswahl-untertitelsprache settings audio 'Untertitelsprache'
+          capture auswahl-untertitelgroesse settings audio 'Untertitelgröße'
       - uses: actions/upload-artifact@v4
         if: always() && github.ref == 'refs/heads/main'
         with:

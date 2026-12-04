@@ -252,6 +252,26 @@ fn setting_row(
         .inner
 }
 
+fn demo_dropdown_requested(ui: &Ui, label: &str) -> bool {
+    static LABEL: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+    let requested = LABEL.get_or_init(|| {
+        std::env::var_os("IPTV_DEMO")?;
+        std::env::var("IPTV_DEMO_DROPDOWN").ok()
+    });
+    if requested.as_deref() != Some(label) {
+        return false;
+    }
+    ui.data_mut(|data| {
+        let opened = egui::Id::new("demo-dropdown-opened");
+        if data.get_temp::<bool>(opened).unwrap_or(false) {
+            return false;
+        }
+        data.insert_temp(opened, true);
+        eprintln!("QA opened settings dropdown: {label}");
+        true
+    })
+}
+
 fn select<T: Copy + PartialEq>(
     ui: &mut Ui,
     label: &str,
@@ -281,7 +301,7 @@ fn select<T: Copy + PartialEq>(
         (false, control)
     };
     let id = response.id.with("settings-dropdown");
-    if activate(ui, &response) || label_clicked {
+    if activate(ui, &response) || label_clicked || demo_dropdown_requested(ui, label) {
         if ui.memory(|memory| memory.is_popup_open(id)) {
             close_dropdown(ui.ctx());
         } else {

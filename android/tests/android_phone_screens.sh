@@ -52,3 +52,15 @@ capture anmeldung-kompakt
 for section in general stream audio profiles; do
   capture "kompakt-$section" --es screenshotDemo settings --es screenshotSettings "$section"
 done
+
+capture_dropdown() {
+  local name=$1 section=$2 label=$3
+  capture "auswahl-$name" --es screenshotDemo settings --es screenshotSettings "$section" \
+    --es screenshotDropdown "'$label'"
+}
+capture_dropdown oberflaeche general 'Oberfläche'
+capture_dropdown app-sprache general 'App-Sprache'
+capture_dropdown farbschema general 'Farbschema'
+capture_dropdown audiosprache audio 'Bevorzugte Audiosprache'
+capture_dropdown untertitelsprache audio 'Untertitelsprache'
+capture_dropdown untertitelgroesse audio 'Untertitelgröße'

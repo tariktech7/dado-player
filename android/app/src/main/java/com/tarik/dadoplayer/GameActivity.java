@@ -393,6 +393,7 @@ public class GameActivity extends com.google.androidgamesdk.GameActivity {
         String screen = launch.getStringExtra("screenshotDemo");
         if (screen == null || !screen.matches("[a-z-]+")) return;
         String section = launch.getStringExtra("screenshotSettings");
+        String dropdown = launch.getStringExtra("screenshotDropdown");
         try {
             // The native renderer reads these same demo states in the iPhone simulator.
             Os.setenv("IPTV_DEMO", "1", true);
@@ -403,6 +404,9 @@ public class GameActivity extends com.google.androidgamesdk.GameActivity {
             }
             if (section != null && section.matches("[a-z-]+")) {
                 Os.setenv("IPTV_DEMO_SETTINGS_SECTION", section, true);
+            }
+            if (dropdown != null) {
+                Os.setenv("IPTV_DEMO_DROPDOWN", dropdown, true);
             }
         } catch (ErrnoException error) {
             throw new IllegalStateException("Cannot configure screenshot demo", error);
