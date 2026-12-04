@@ -51,13 +51,16 @@
 .selection-dialog {
   width: 800px;
   max-height: 900px;
+  --selection-row-height: 60px;
+  --selection-row-gap: 12px;
+  --selection-inset: 6px;
 }
 .selection-options {
   display: flex;
   flex-direction: column;
-  max-height: 600px;
+  max-height: calc(8 * var(--selection-row-height) + 7 * var(--selection-row-gap) + 2 * var(--selection-inset));
   overflow: auto;
-  padding: 6px;
+  padding: var(--selection-inset);
   margin: 20px 0;
 }
 .selection-options > button {
@@ -65,6 +68,14 @@
   justify-content: space-between;
   align-items: center;
   width: 100%;
+  min-height: var(--selection-row-height);
+}
+.selection-dialog > button {
+  display: block;
+  width: calc(100% - 2 * var(--selection-inset));
+  min-height: var(--selection-row-height);
+  margin: 0 var(--selection-inset);
+  text-align: center;
 }
 .selection-dialog > p {
   font-size: 24px;
@@ -74,5 +85,5 @@
 }
 
 .tv-select > * + * { margin-left: 20px; }
-.selection-options > * + * { margin-top: 12px; }
+.selection-options > * + * { margin-top: var(--selection-row-gap); }
 .selection-options > button > * + * { margin-left: 24px; }

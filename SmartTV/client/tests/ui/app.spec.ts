@@ -2521,7 +2521,8 @@ for (const classic of [false, true]) test(`all settings submenus stay centered i
       const selection = page.getByRole('listbox', {name: label, exact: true});
       await expect(selection).toBeInViewport({ratio: .99});
       await expect(selection.getByRole('option', {selected: true})).toBeFocused();
-      await expect(selection.getByRole('button', {name: 'Abbrechen', exact: true})).toBeInViewport({ratio: .99});
+      const cancel = selection.getByRole('button', {name: 'Abbrechen', exact: true});
+      await expect(cancel).toBeInViewport({ratio: .99});
       const alignment = await selection.getByRole('option').evaluateAll(options => {
         const first = options[0].getBoundingClientRect();
         return options.every(option => {
@@ -2530,6 +2531,19 @@ for (const classic of [false, true]) test(`all settings submenus stay centered i
         });
       });
       expect(alignment, label).toBe(true);
+      const firstOption = (await selection.getByRole('option').first().boundingBox())!;
+      const footer = (await cancel.boundingBox())!;
+      expect(Math.abs(firstOption.x - footer.x), label).toBeLessThan(1);
+      expect(Math.abs(firstOption.width - footer.width), label).toBeLessThan(1);
+      const partialRow = await selection.locator('.selection-options').evaluate(list => {
+        if (list.scrollTop > 1) return false;
+        const bottom = list.getBoundingClientRect().bottom;
+        return [...list.children].some(option => {
+          const box = option.getBoundingClientRect();
+          return box.top < bottom - 1 && box.bottom > bottom + 1;
+        });
+      });
+      expect(partialRow, label).toBe(false);
       await page.screenshot({
         path: testInfo.outputPath(`settings-${key}-auswahl-${i + 1}.png`),
         animations: 'disabled',
