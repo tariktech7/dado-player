@@ -1,6 +1,7 @@
 package com.tarik.dadoplayer;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -26,6 +27,7 @@ public final class PlayerUpdate extends BroadcastReceiver {
     }
 
     static final int EXPORT_REQUEST = 7260;
+    static final int PERMISSION_REQUEST = 7261;
     private static final String PREVIOUS_APK = "Dado-Player-vorherige-Version.apk";
 
     static void chooseExportLocation(Activity activity) {
@@ -63,18 +65,36 @@ public final class PlayerUpdate extends BroadcastReceiver {
         if (Build.VERSION.SDK_INT >= 26 && !activity.getPackageManager().canRequestPackageInstalls()) {
             status = "Erlaube Dado Player die Installation in Android. Tippe danach erneut auf Installieren.";
             INSTALLING.set(false);
-            if (!openPermissionSettings) return;
-            try {
-                activity.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                        Uri.parse("package:" + activity.getPackageName())));
-            } catch (RuntimeException ignored) {
-                status = "Aktiviere in Android den Zugriff „Unbekannte Apps installieren“ für Dado Player.";
+            if (openPermissionSettings) {
+                askForInstallPermission(activity);
+            } else if (!activity.isFinishing()) {
+                new AlertDialog.Builder(activity)
+                        .setTitle("Dado Player aktualisieren")
+                        .setMessage("Das Update ist bereit. Erlaube Dado Player einmalig, Updates zu installieren.")
+                        .setPositiveButton("Einstellungen öffnen", (dialog, button) -> askForInstallPermission(activity))
+                        .setNegativeButton("Später", null)
+                        .show();
             }
             return;
         }
         status = "Android installiert das Update …";
         Context app = activity.getApplicationContext();
         new Thread(() -> submit(app), "Dado package updater").start();
+    }
+
+    private static void askForInstallPermission(Activity activity) {
+        try {
+            activity.startActivityForResult(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:" + activity.getPackageName())), PERMISSION_REQUEST);
+        } catch (RuntimeException ignored) {
+            status = "Aktiviere in Android den Zugriff „Unbekannte Apps installieren“ für Dado Player.";
+        }
+    }
+
+    static void installPermissionReturned(Activity activity) {
+        if (Build.VERSION.SDK_INT >= 26 && activity.getPackageManager().canRequestPackageInstalls()) {
+            install(activity, false);
+        }
     }
 
     private static void submit(Context app) {

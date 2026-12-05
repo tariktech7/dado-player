@@ -12,7 +12,7 @@ Gemeinsamer Download für Windows, Android, iOS, Samsung Tizen, Google TV und LG
 | --- | --- |
 | Windows | `Dado-Player.exe` herunterladen und direkt starten. |
 | Android | `Dado-Player-arm64-debug.apk` herunterladen und über Android installieren. |
-| Google TV / Android TV | `Dado-Player-Google-TV.apk` auf dem Fernseher oder TV-Stick installieren. Die App erscheint als **Dado Player TV** und verwendet dieselbe Oberfläche wie auf Samsung. [TV-Build und Installation](docs/BUILD.md#google-tv-und-android-tv) |
+| Google TV / Android TV / Fire TV Stick | `Dado-Player-Google-TV.apk` auf dem Fernseher oder TV-Stick installieren. Das TV-Paket ist für 32- und 64-Bit-Fire-OS ab Android API 22 ausgelegt. Die App erscheint als **Dado Player TV** und verwendet dieselbe Oberfläche wie auf Samsung. [TV-Build und Installation](docs/BUILD.md#google-tv-und-android-tv) |
 | iOS | Die [Dado-Quelle für AltStore Classic](https://raw.githubusercontent.com/tariktech7/dado-player/altstore/altstore.json) unter **Sources → +** hinzufügen. Alternativ die IPA aus dem Release herunterladen. [iOS-Anleitung](ios/README.md) |
 | LG webOS | `Dado-Player-LG-TV.ipk` als Entwicklungsbuild im Developer Mode installieren. [LG-Anleitung](SmartTV/webos/README.md) |
 | Samsung Tizen | Das WGT für dein Modell herunterladen und mit deinem Samsung-Entwicklerzertifikat signieren. Eine installierte App prüft unter **Einstellungen → App-Updates** den TV-Kanal. [Samsung-Anleitung](SmartTV/client/README.md) |

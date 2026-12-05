@@ -2,11 +2,36 @@ use anyhow::{ensure, Context, Result};
 use serde::Deserialize;
 use std::io::Write;
 use std::path::Path;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 const API: &str = "https://api.github.com/repos/tariktech7/dado-player/releases";
 const MIN_UPDATE_VERSION: [u32; 4] = [0, 8, 3, 0];
 const MAX_PACKAGE: u64 = 128 * 1024 * 1024;
+
+#[derive(Default)]
+pub(crate) struct StartupCheck {
+    attempts: usize,
+    retry_at: Option<Instant>,
+}
+
+impl StartupCheck {
+    const RETRY_DELAYS: [Duration; 2] = [Duration::from_secs(3), Duration::from_secs(15)];
+
+    pub(crate) fn due(&mut self, now: Instant) -> bool {
+        if self.attempts != 0 && !self.retry_at.is_some_and(|retry| now >= retry) {
+            return false;
+        }
+        self.retry_at = None;
+        self.attempts += 1;
+        true
+    }
+
+    pub(crate) fn retry(&mut self, now: Instant) -> Option<Duration> {
+        let delay = *Self::RETRY_DELAYS.get(self.attempts.checked_sub(1)?)?;
+        self.retry_at = Some(now + delay);
+        Some(delay)
+    }
+}
 
 #[derive(Deserialize)]
 struct Release {
@@ -76,6 +101,7 @@ impl GitHub {
             .client
             .get(format!("{API}?per_page={page_size}&page={page}"))
             .header("Accept", "application/vnd.github+json")
+            .header(reqwest::header::CACHE_CONTROL, "no-cache")
             .timeout(Duration::from_secs(15))
             .send()
             .await
@@ -405,6 +431,22 @@ fn select(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn startup_retries_an_error_but_stops_after_success_or_the_last_attempt() {
+        let now = Instant::now();
+        let mut check = StartupCheck::default();
+        assert!(check.due(now));
+        assert!(!check.due(now));
+        let retry = now + check.retry(now).unwrap();
+        assert!(!check.due(now));
+        assert!(check.due(retry));
+        assert!(!check.due(retry + Duration::from_secs(60)));
+        let last = retry + check.retry(retry).unwrap();
+        assert!(check.due(last));
+        assert!(check.retry(last).is_none());
+        assert!(!check.due(last + Duration::from_secs(60)));
+    }
 
     #[test]
     fn selects_the_newest_compatible_beta_with_an_exact_canonical_asset() {

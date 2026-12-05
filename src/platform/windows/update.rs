@@ -1,14 +1,15 @@
-use crate::release_update::{runtime, GitHub, Update};
+use crate::release_update::{runtime, GitHub, StartupCheck, Update};
 use anyhow::{ensure, Result};
 use std::path::Path;
 use std::sync::{Mutex, OnceLock};
+use std::time::Instant;
 
 const BUILD: u32 = crate::release_info::WINDOWS_BUILD;
 
 #[derive(Default)]
 struct State {
     busy: bool,
-    startup_checked: bool,
+    startup: StartupCheck,
     restart_ready: Option<bool>,
     beta_excluded: bool,
     message: String,
@@ -49,12 +50,9 @@ pub(crate) fn at_startup(ctx: &egui::Context, idle: bool, enabled: bool, beta_up
     };
     let mut state = state().lock().unwrap();
     state.beta_excluded = !beta_updates;
-    if enabled && !state.startup_checked {
-        state.startup_checked = true;
-        if !state.busy {
-            state.busy = true;
-            check(ctx.clone(), dir.clone(), false, true, beta_updates, None);
-        }
+    if enabled && !state.busy && state.startup.due(Instant::now()) {
+        state.busy = true;
+        check(ctx.clone(), dir.clone(), false, true, beta_updates, None);
     }
     let permitted = enabled
         && state
@@ -120,6 +118,11 @@ fn check(
             })
         });
         let mut state = self::state().lock().unwrap();
+        if automatic && result.is_err() {
+            if let Some(delay) = state.startup.retry(Instant::now()) {
+                ctx.request_repaint_after(delay);
+            }
+        }
         let result = result.and_then(|candidate| {
             if candidate == Some(true) && state.beta_excluded {
                 let staged = if automatic {

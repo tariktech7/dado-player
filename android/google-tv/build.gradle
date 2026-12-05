@@ -44,7 +44,7 @@ android {
     compileSdk 34
     defaultConfig {
         applicationId "com.tarik.dadoplayer.tv"
-        minSdk 24
+        minSdk 22
         targetSdk 34
         versionCode product.androidBuild as int
         versionName sharedVersion

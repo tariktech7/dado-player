@@ -132,6 +132,9 @@ public class GameActivity extends com.google.androidgamesdk.GameActivity {
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if (request == PlayerUpdate.PERMISSION_REQUEST) {
+            PlayerUpdate.installPermissionReturned(this);
+        }
         if (request == PlayerUpdate.EXPORT_REQUEST && result == RESULT_OK && data != null
                 && data.getData() != null) {
             PlayerUpdate.exportPrevious(this, data.getData());

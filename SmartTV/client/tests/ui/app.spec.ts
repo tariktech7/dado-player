@@ -58,16 +58,19 @@ test('one saved profile loads without showing the profile picker', async ({page}
   expect(await page.evaluate(() => (window as any).profilePickerShown)).toBe(false);
 });
 
-test('startup stages and applies a signed update without opening settings', async ({page}) => {
+test('startup retries and applies a signed update without opening settings', async ({page}) => {
   await fixture(page);
   const app = readFileSync('dist/app.js', 'utf8');
   const signed = await signedUpdate(page, app + '\n;document.title = "Dado startup OTA";', 1, true);
+  let calls = 0;
   await page.route('https://api.github.com/repos/tariktech7/dado-player/contents/*', route => {
+    if (++calls === 1) return route.fulfill({status:503, headers:{'Access-Control-Allow-Origin':'*'}});
     const bytes = Buffer.from(JSON.stringify(signed));
     return route.fulfill({headers:{'Access-Control-Allow-Origin':'*'}, json:{encoding:'base64', size:bytes.length, content:bytes.toString('base64')}});
   });
   await page.goto('/');
   await expect(page).toHaveTitle('Dado startup OTA', {timeout:20_000});
+  expect(calls).toBeGreaterThanOrEqual(2);
   await expect.poll(() => page.evaluate(() => window.dadoTvBoot?.fromUpdate)).toBe(true);
 });
 

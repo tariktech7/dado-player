@@ -1,10 +1,11 @@
-use crate::release_update::{runtime, GitHub, Update};
+use crate::release_update::{runtime, GitHub, StartupCheck, Update};
 #[cfg(target_os = "android")]
 use anyhow::Context;
 use anyhow::Result;
 use std::{
     path::PathBuf,
     sync::{Mutex, OnceLock},
+    time::Instant,
 };
 
 #[cfg(target_os = "android")]
@@ -25,7 +26,7 @@ const PACKAGE: (&str, &str, u32, &str) = (
 #[derive(Default)]
 struct State {
     busy: bool,
-    startup_checked: bool,
+    startup: StartupCheck,
     ready: Option<(bool, bool)>,
     beta_excluded: bool,
     message: String,
@@ -33,6 +34,8 @@ struct State {
     attempted_install: bool,
     #[cfg(target_os = "android")]
     automatic_install_pending: bool,
+    #[cfg(target_os = "ios")]
+    startup_notice: bool,
 }
 
 fn state() -> &'static Mutex<State> {
@@ -109,23 +112,39 @@ fn hand_off(state: &mut State, previous: bool, automatic: bool) {
     };
 }
 
-pub(crate) fn at_startup(ctx: &egui::Context, _idle: bool, enabled: bool, beta_updates: bool) {
+pub(crate) fn at_startup(ctx: &egui::Context, idle: bool, enabled: bool, beta_updates: bool) {
     let mut state = state().lock().unwrap();
     state.beta_excluded = !beta_updates;
-    if enabled && !state.startup_checked {
-        state.startup_checked = true;
-        if !state.busy && state.ready.is_none() {
-            state.busy = true;
-            check(ctx.clone(), false, true, beta_updates, None);
-        }
+    if enabled && !state.busy && state.ready.is_none() && state.startup.due(Instant::now()) {
+        state.busy = true;
+        check(ctx.clone(), false, true, beta_updates, None);
     }
     #[cfg(target_os = "android")]
     if enabled
-        && _idle
+        && idle
         && std::mem::take(&mut state.automatic_install_pending)
         && state.ready.is_some_and(|(_, beta)| beta_updates || !beta)
     {
         hand_off(&mut state, false, true);
+    }
+    #[cfg(target_os = "ios")]
+    if enabled
+        && idle
+        && state.startup_notice
+        && state.ready.is_some_and(|(_, beta)| beta_updates || !beta)
+    {
+        egui::TopBottomPanel::bottom("available-ios-update").show(ctx, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                ui.label("Ein Update ist bereit. Installiere es mit AltStore.");
+                if ui.button("IPA öffnen").clicked() {
+                    state.startup_notice = false;
+                    hand_off(&mut state, false, false);
+                }
+                if ui.button("Später").clicked() {
+                    state.startup_notice = false;
+                }
+            });
+        });
     }
 }
 
@@ -163,6 +182,11 @@ fn check(
         });
         let mut state = self::state().lock().unwrap();
         state.busy = false;
+        if automatic && result.is_err() {
+            if let Some(delay) = state.startup.retry(Instant::now()) {
+                ctx.request_repaint_after(delay);
+            }
+        }
         let result = result.and_then(|candidate| {
             if candidate == Some(true) && state.beta_excluded {
                 anyhow::bail!("Beta-Updates sind deaktiviert.");
@@ -178,6 +202,7 @@ fn check(
                 }
                 #[cfg(target_os = "ios")]
                 {
+                    state.startup_notice = true;
                     state.message =
                         "Update geprüft. Installiere es über AltStore oder öffne die IPA hier."
                             .into();

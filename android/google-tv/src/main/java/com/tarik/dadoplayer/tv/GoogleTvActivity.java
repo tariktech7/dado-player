@@ -2,7 +2,6 @@ package com.tarik.dadoplayer.tv;
 
 import android.app.Activity;
 import android.graphics.Color;
-import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.KeyEvent;
@@ -10,11 +9,12 @@ import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
 import android.widget.FrameLayout;
-import android.widget.TextView;
+import androidx.core.util.Consumer;
 import androidx.webkit.WebViewAssetLoader;
 import androidx.webkit.WebViewClientCompat;
 import androidx.webkit.WebViewCompat;
@@ -36,16 +36,7 @@ public final class GoogleTvActivity extends Activity {
         root.setBackgroundColor(Color.BLACK);
         setContentView(root);
         immersive();
-        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
-            TextView notice = new TextView(this);
-            notice.setText(R.string.tv_webview_required);
-            notice.setTextColor(Color.WHITE);
-            notice.setTextSize(22);
-            notice.setGravity(android.view.Gravity.CENTER);
-            root.addView(notice, new FrameLayout.LayoutParams(-1, -1));
-            return;
-        }
-
+        boolean modernBridge = WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER);
         web = new WebView(this);
         web.setBackgroundColor(Color.TRANSPARENT);
         web.setFocusable(true);
@@ -69,10 +60,21 @@ public final class GoogleTvActivity extends Activity {
         web.setWebViewClient(new WebViewClientCompat() {
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 WebResourceResponse packaged = assets.shouldInterceptRequest(request.getUrl());
+                if (packaged != null && !modernBridge && INDEX.equals(request.getUrl().toString())) {
+                    // Older WebViews expose JavascriptInterface to every frame.
+                    // Keep the bridge in the packaged document and forbid child documents.
+                    java.util.Map<String, String> headers = new java.util.HashMap<>();
+                    headers.put("Content-Security-Policy",
+                            "frame-src 'none'; child-src 'none'; object-src 'none'; base-uri 'none'; script-src 'self' 'unsafe-inline'");
+                    packaged.setResponseHeaders(headers);
+                }
                 return packaged == null ? providers.intercept(request) : packaged;
             }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 return !request.isForMainFrame() || !INDEX.equals(request.getUrl().toString());
+            }
+            @Override public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                return !INDEX.equals(url);
             }
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
                 clientReady = false;
@@ -82,26 +84,47 @@ public final class GoogleTvActivity extends Activity {
                 clientReady = INDEX.equals(url);
             }
         });
-        WebViewCompat.addWebMessageListener(web, "DadoGoogleTv", java.util.Collections.singleton(ORIGIN),
-                (view, message, sourceOrigin, mainFrame, reply) -> {
-                    if (!mainFrame || !ORIGIN.equals(sourceOrigin.toString()) || !INDEX.equals(view.getUrl())) return;
-                    try {
-                        JSONObject data = new JSONObject(message.getData());
-                        String command = data.getString("command");
-                        switch (command) {
-                            case "screensaver" -> {
-                                if (data.optBoolean("enabled")) getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-                                else getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-                            }
-                            case "exit" -> finish();
-                            default -> playback.command(command, data, reply);
-                        }
-                    } catch (JSONException ignored) {
-                        // The app only accepts structured commands from its own HTML.
-                    }
-                });
+        if (modernBridge) {
+            WebViewCompat.addWebMessageListener(web, "DadoGoogleTv", java.util.Collections.singleton(ORIGIN),
+                    (view, message, sourceOrigin, mainFrame, reply) -> {
+                        if (mainFrame && ORIGIN.equals(sourceOrigin.toString()))
+                            handleCommand(view, message.getData(), reply::postMessage);
+                    });
+        } else {
+            web.addJavascriptInterface(new LegacyBridge(), "DadoGoogleTvNative");
+        }
         web.loadUrl(INDEX);
         web.requestFocus();
+    }
+
+    private final class LegacyBridge {
+        @JavascriptInterface
+        public void postMessage(String raw) {
+            runOnUiThread(() -> handleCommand(web, raw, message -> {
+                if (web != null && INDEX.equals(web.getUrl())) {
+                    web.evaluateJavascript("window.DadoGoogleTv && window.DadoGoogleTv.onmessage && "
+                            + "window.DadoGoogleTv.onmessage({data:" + JSONObject.quote(message) + "})", null);
+                }
+            }));
+        }
+    }
+
+    private void handleCommand(WebView view, String raw, Consumer<String> reply) {
+        if (view == null || !INDEX.equals(view.getUrl()) || raw == null || raw.length() > 65_536) return;
+        try {
+            JSONObject data = new JSONObject(raw);
+            String command = data.getString("command");
+            switch (command) {
+                case "screensaver" -> {
+                    if (data.optBoolean("enabled")) getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                    else getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                }
+                case "exit" -> finish();
+                default -> playback.command(command, data, reply);
+            }
+        } catch (JSONException ignored) {
+            // Accept only structured commands from the packaged interface.
+        }
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
@@ -183,6 +206,7 @@ public final class GoogleTvActivity extends Activity {
             playback.close();
             ((FrameLayout) web.getParent()).removeView(web);
             web.destroy();
+            web = null;
         }
         super.onDestroy();
     }

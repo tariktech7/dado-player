@@ -1446,7 +1446,8 @@ function App() {
       </section>
     );
   const checkUpdates = async (restore = false, automatic = false, ref?: string) => {
-    if (updateInProgress.current || updateReady) return;
+    if (updateReady) return false;
+    if (updateInProgress.current) return true;
     updateInProgress.current = true;
     setCheckingUpdate(true);
     if (!automatic) setUpdate(t("Version wird geprüft …", "Checking version …"));
@@ -1469,14 +1470,38 @@ function App() {
           result === 'blocked' ? t('Dieses Update wurde nach einem Startfehler zurückgesetzt.', 'This update was rolled back after a startup error.') :
           t('Der öffentliche Update-Kanal ist derzeit nicht erreichbar.', 'The public update channel is currently unavailable.'));
       }
+      return result === 'unavailable';
     } catch {
       if (!automatic) setUpdate(t('Die Version konnte nicht sicher geladen werden.', 'The version could not be downloaded safely.'));
+      return true;
     } finally {
       updateInProgress.current = false;
       setCheckingUpdate(false);
     }
   };
-  useEffect(() => { if (savedRef.current.settings.automaticUpdates) void checkUpdates(false, true); }, []);
+  useEffect(() => {
+    const retryDelays = [3000, 15000];
+    let retries = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let stopped = false;
+    let checking = false;
+    const run = async () => {
+      if (stopped || checking || !savedRef.current.settings.automaticUpdates) return;
+      clearTimeout(timer);
+      checking = true;
+      const retry = await checkUpdates(false, true);
+      checking = false;
+      if (!retry) stopped = true;
+      if (!stopped && retries < retryDelays.length) timer = setTimeout(run, retryDelays[retries++]);
+    };
+    void run();
+    window.addEventListener('online', run);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      window.removeEventListener('online', run);
+    };
+  }, []);
   const loadVersionList = async () => {
     setVersionList(null);
     setVersionListError(false);
@@ -1492,14 +1517,13 @@ function App() {
     if (settingsSection === 'updates' && !versionList) void loadVersionList();
   }, [settingsSection]);
   useEffect(() => {
-    if (!updateReady || busy || preview || full || resume || exit || refreshing ||
-        (view !== 'home' && view !== 'settings')) return;
+    if (!updateReady || busy || preview || full || resume || exit || refreshing || editing) return;
     const restart = setInterval(() => {
-      if (!previewRef.current && !fullRef.current &&
+      if (!document.hidden && !previewRef.current && !fullRef.current &&
           !document.querySelector('.modal, input:focus:not([readonly])')) location.reload();
     }, 2500);
     return () => clearInterval(restart);
-  }, [updateReady, busy, preview, full, resume, exit, view, refreshing]);
+  }, [updateReady, busy, preview, full, resume, exit, editing, refreshing]);
   const choose = (
     value: string,
     onChange: (v: string) => void,

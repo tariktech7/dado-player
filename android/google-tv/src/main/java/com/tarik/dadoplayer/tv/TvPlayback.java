@@ -32,7 +32,7 @@ import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.ui.AspectRatioFrameLayout;
-import androidx.webkit.JavaScriptReplyProxy;
+import androidx.core.util.Consumer;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -52,7 +52,7 @@ final class TvPlayback {
     private final List<Track> tracks = new ArrayList<>();
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final String testVideo;
-    private JavaScriptReplyProxy reply;
+    private Consumer<String> reply;
     private ExoPlayer player;
     private long session;
     private boolean firstFrame;
@@ -87,7 +87,7 @@ final class TvPlayback {
         root.addOnLayoutChangeListener((view, l, t, r, b, oldL, oldT, oldR, oldB) -> position());
     }
 
-    void command(String command, JSONObject data, JavaScriptReplyProxy source) throws JSONException {
+    void command(String command, JSONObject data, Consumer<String> source) throws JSONException {
         long requested = data.optLong("session");
         if ("open".equals(command) && requested > 0) {
             close();
@@ -287,7 +287,7 @@ final class TvPlayback {
                 if (!event.equals("status") && !event.equals("buffer")) snapshot.put("tracks", list);
                 message.put("player", snapshot);
             }
-            reply.postMessage(message.toString());
+            reply.accept(message.toString());
         } catch (JSONException | IllegalStateException ignored) {
             // The WebView may have closed or reloaded the page.
         }

@@ -38,7 +38,7 @@ export async function stageUpdate(automatic = false, ref?: string, enabled?: () 
         }, 20_000);
       }),
     ]);
-    if (response.status === 404 || response.status === 401 || response.status === 403) return 'unavailable';
+    if (response.status === 404 || response.status === 401 || response.status === 403 || response.status === 429) return 'unavailable';
     if (!response.ok) throw new Error('Update request failed');
     const file = await response.json() as { encoding: string; content: string; size: number };
     if (file.encoding !== 'base64' || file.size < 1 || file.size > maxEnvelope ||

@@ -6,10 +6,18 @@ interface Bridge {
 declare global {
   interface Window {
     DadoGoogleTv?: Bridge;
+    DadoGoogleTvNative?: Pick<Bridge, "postMessage">;
   }
 }
 
-const bridge = () => typeof window === "undefined" ? undefined : window.DadoGoogleTv;
+function bridge(): Bridge | undefined {
+  if (typeof window === "undefined") return undefined;
+  const native = window.DadoGoogleTvNative;
+  if (!window.DadoGoogleTv && native) {
+    window.DadoGoogleTv = { postMessage: message => native.postMessage(message), onmessage: null };
+  }
+  return window.DadoGoogleTv;
+}
 export const googleTv = () => !!bridge();
 
 export function configureGoogleTvViewport(): void {

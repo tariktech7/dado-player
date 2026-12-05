@@ -110,9 +110,10 @@ final class ProviderRequests {
     }
 
     private static String header(WebResourceRequest request, String key) {
-        return request.getRequestHeaders().entrySet().stream()
-                .filter(entry -> key.equalsIgnoreCase(entry.getKey()))
-                .map(Map.Entry::getValue).findFirst().orElse(null);
+        for (Map.Entry<String, String> entry : request.getRequestHeaders().entrySet()) {
+            if (key.equalsIgnoreCase(entry.getKey())) return entry.getValue();
+        }
+        return null;
     }
 
     private Map<String, String> responseHeaders() {
