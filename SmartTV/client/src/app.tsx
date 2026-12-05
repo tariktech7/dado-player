@@ -2039,21 +2039,37 @@ function App() {
   );
   if (!license.allowed) return (
     <div class="welcome" data-license-gate>
-      <div class="welcome-panel glass" role="region" aria-label="Lizenz & Freischaltung">
-        <span class="eyebrow">DADO PLAYER · LIZENZ & GERÄT</span>
-        <h1>{!license.ready ? 'Lizenz wird geprüft …' : license.claims?.kind==='trial' ? 'Ihre Testversion ist abgelaufen' : 'Willkommen bei Dado Player'}</h1>
-        <p>{license.claims?.kind==='trial' ? 'Die 7 Tage Testzeit sind vorbei. Zur weiteren Nutzung benötigen Sie eine dauerhafte Freischaltung.' : 'Testen Sie Dado Player 7 Tage kostenlos. Starten Sie die Testversion einmal online oder rufen Sie Ihre vorhandene Freischaltung ab.'}</p>
-        <p><strong>{license.text}</strong></p>
-        <p>Geräte-ID: <strong>{license.deviceId}</strong></p>
-        <p>MAC-Adresse: <strong>{license.mac || 'Nicht verfügbar'}</strong></p>
-        <p class="muted">Nennen Sie für die manuelle Freigabe die Geräte-ID oder Ihre registrierte MAC-Adresse. Wählen Sie nach der Freigabe „Freischaltung abrufen“. Profile und Favoriten bleiben gespeichert.</p>
+      <div class="welcome-panel license-panel glass" role="region" aria-label="Lizenz & Freischaltung">
+        <header class="welcome-header">
+          <img class="brand-normal" src="d7.svg" alt="" />
+          <img class="brand-dark" src="d7-dark.svg" alt="" />
+          <div>
+            <p>Dado Player · Lizenz & Gerät</p>
+            <h1>{!license.ready ? 'Lizenz wird geprüft …' : license.claims?.kind === 'trial'
+              ? 'Deine Testzeit ist abgelaufen' : '7 Tage Testzeit'}</h1>
+          </div>
+        </header>
+        <p class="license-intro">{license.claims?.kind === 'trial'
+          ? 'Lass dein Gerät freischalten und rufe die Freigabe mit deiner Geräte-ID ab.'
+          : 'Starte die Testphase einmal online. Danach kannst du Dado Player auch offline nutzen.'}</p>
+        <dl class="license-identity">
+          <dt>Geräte-ID</dt>
+          <dd>{license.deviceId}</dd>
+          {license.mac && <>
+            <dt>MAC-Adresse</dt>
+            <dd>{license.mac}</dd>
+          </>}
+        </dl>
         {license.error && <p role="status">{license.error}</p>}
-        {!license.claims && <button disabled={license.busy || !license.ready} onClick={()=>void licenseClient.startTrial()}>7 Tage kostenlos testen</button>}
-        <button disabled={license.busy || !license.ready} onClick={()=>void licenseClient.refresh()}>
-          {license.busy?'Wird abgerufen …':'Freischaltung abrufen'}
-        </button>
-        <button onClick={()=>exitApp()}>App schließen</button>
-        <p class="muted">Nach der dauerhaften Freischaltung: Unlimited, ohne automatische Lizenz-Serverabfragen.</p>
+        <div class="license-actions">
+          {!license.claims && <button class="primary" disabled={license.busy || !license.ready}
+            onClick={() => void licenseClient.startTrial()}>7 Tage kostenlos testen</button>}
+          <button class={license.claims ? "primary" : ""} disabled={license.busy || !license.ready}
+            onClick={() => void licenseClient.refresh()}>
+            {license.busy ? 'Wird abgerufen …' : 'Freischaltung abrufen'}
+          </button>
+          <button onClick={exitApp}>App schließen</button>
+        </div>
       </div>
     </div>
   );

@@ -424,8 +424,11 @@ fn license_controls(ui: &mut Ui, in_settings: bool, compact: bool) {
                 value_text = value_text.size(13.0);
             }
             ui.label(value_text);
-            let copy_size = if compact { [96.0, 32.0] } else { [118.0, 34.0] };
-            let copy = ui.add_sized(copy_size, egui::Button::new(action));
+            let copy_size = if compact { [84.0, 32.0] } else { [118.0, 34.0] };
+            let copy = ui.add_sized(
+                copy_size,
+                egui::Button::new(if compact { "Kopieren" } else { action }),
+            );
             if clicked(ui, &copy) {
                 ui.output_mut(|output| output.copied_text = value.to_owned());
             }
@@ -437,7 +440,7 @@ fn license_controls(ui: &mut Ui, in_settings: bool, compact: bool) {
     if ui.available_width() >= grid_min {
         egui::Grid::new("license-addresses")
             .num_columns(3)
-            .spacing(if compact { [12.0, 6.0] } else { [16.0, 10.0] })
+            .spacing(if compact { [10.0, 6.0] } else { [16.0, 10.0] })
             .show(ui, |ui| {
                 for data in rows {
                     row(ui, data);

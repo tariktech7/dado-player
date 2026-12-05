@@ -727,14 +727,48 @@ hr {
 .welcome[data-license-gate] {
   grid-template-columns: minmax(0, 1100px);
 }
-.welcome[data-license-gate] .welcome-panel {
+.welcome .license-panel {
   width: 100%;
-  max-height: 100%;
-  word-wrap: break-word;
+  padding: 38px 44px;
+  overflow-wrap: break-word;
   overflow-wrap: anywhere;
 }
-.welcome[data-license-gate] button {
-  margin: 12px 20px 0 0;
+.license-panel .welcome-header {
+  margin-bottom: 22px;
+}
+.license-panel .welcome-header h1 {
+  margin: 4px 0 0;
+  font-size: 44px;
+  line-height: 1.15;
+}
+.license-panel .license-intro {
+  margin: 0;
+  font-size: 26px;
+  line-height: 1.4;
+}
+.license-identity {
+  display: grid;
+  grid-template-columns: minmax(148px, max-content) minmax(0, 1fr);
+  grid-gap: 12px 24px;
+  padding: 20px 24px;
+  margin: 24px 0;
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+  background: var(--card);
+  font-size: 24px;
+}
+.license-identity dt { color: var(--muted); }
+.license-identity dd { margin: 0; font-weight: 600; }
+.license-actions {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-gap: 14px;
+}
+.license-actions button {
+  min-height: 60px;
+  font-size: 24px;
+  text-align: center;
 }
 .welcome-panel {
   padding: 44px;

@@ -1104,7 +1104,7 @@ test('expired trial replaces catalogue with device gate and verified activation 
   await page.route('https://license-fixture.invalid/v1/license/activation',async route=>{calls++;await route.fulfill({json:{license:token}});});
   await page.goto('/');
   const gate=page.locator('[data-license-gate]');
-  await expect(gate.getByRole('heading',{name:'Ihre Testversion ist abgelaufen'})).toBeVisible();
+  await expect(gate.getByRole('heading',{name:'Deine Testzeit ist abgelaufen'})).toBeVisible();
   await expect(gate).toContainText('AA:BB:CC:DD:EE:10');
   await expect(gate).toContainText('D7-');
   expect((await gate.locator('.welcome-panel').boundingBox())!.width).toBeGreaterThan(800);
@@ -1125,6 +1125,18 @@ test('first launch requires explicit trial start and offline failure keeps devic
   const gate=page.locator('[data-license-gate]');
   const start=gate.getByRole('button',{name:'7 Tage kostenlos testen',exact:true});
   await expect(start).toBeEnabled();expect(calls).toBe(0);
+  const buttons = await gate.locator('.license-actions button').evaluateAll(elements => elements.map(element => {
+    const {top, bottom, width} = element.getBoundingClientRect();
+    return {top, bottom, width};
+  }));
+  expect(buttons).toHaveLength(3);
+  const height = await page.evaluate(() => innerHeight);
+  for (const button of buttons) {
+    expect(Math.abs(button.top - buttons[0].top)).toBeLessThan(2);
+    expect(Math.abs(button.width - buttons[0].width)).toBeLessThan(2);
+    expect(button.bottom).toBeLessThan(height);
+  }
+  await page.screenshot({path:test.info().outputPath('license-first-launch.png')});
   await start.click();await expect(gate.getByRole('status')).toBeVisible();
   await expect(start).toBeEnabled();await expect(gate).toContainText('AA:BB:CC:DD:EE:10');
   expect(calls).toBe(1);
