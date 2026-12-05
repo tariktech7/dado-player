@@ -1,0 +1,190 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
+import { createHmac } from "node:crypto";
+import { createCheckoutHandler } from "./worker.mjs";
+import { deviceCode, fingerprint, verifyLicense } from "../shared/protocol.mjs";
+
+const now = 1800000000;
+const origin = "https://dado.example";
+const secret = "fixture_webhook";
+const DEMO_CODE = "D7-0000-0000-0000-0000-0000-0001";
+const iso = new URL("./schema.sql", import.meta.url);
+function database() {
+  const sqlite = new DatabaseSync(":memory:");
+  sqlite.exec(readFileSync(iso, "utf8"));
+  const prepare = (sql, args = []) => ({
+    bind: (...values) => prepare(sql, values),
+    sql, args,
+    first: async () => sqlite.prepare(sql).get(...args),
+    all: async () => ({ results: sqlite.prepare(sql).all(...args) }),
+    run: async () => sqlite.prepare(sql).run(...args),
+  });
+  return {
+    prepare,
+    async batch(statements) {
+      sqlite.exec("BEGIN");
+      try {
+        const results = statements.map(({ sql, args }) => /RETURNING count/.test(sql)
+          ? { results: sqlite.prepare(sql).all(...args) }
+          : sqlite.prepare(sql).run(...args));
+        sqlite.exec("COMMIT");
+        return results;
+      } catch (error) {
+        sqlite.exec("ROLLBACK");
+        throw error;
+      }
+    },
+  };
+}
+async function setup() {
+  const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+  const privateKey = await crypto.subtle.exportKey("jwk", pair.privateKey);
+  const publicKey = await crypto.subtle.exportKey("jwk", pair.publicKey);
+  const env = {
+    CHECKOUT_MODE: "test", PAYMENTS_DB: database(), STRIPE_SECRET_KEY: "sk_test_fixture",
+    STRIPE_WEBHOOK_SECRET: secret, ENROLLMENT_SECRET: "fixture-enrollment",
+    PAYMENT_SIGNING_JWK: JSON.stringify(privateKey), PAYMENT_KEY_ID: "fixture",
+  };
+  let orderId;
+  let session;
+  let payment;
+  let dispute;
+  let timestamp = now;
+  let created = 0;
+  const handler = createCheckoutHandler({ clock: () => timestamp, admin: async r => r.headers.get("x-test-owner"),
+    stripe: async (_, path, params, key) => {
+      if (params) {
+        assert.equal(path, "/checkout/sessions");
+        assert.equal(params["line_items[0][price_data][unit_amount]"], "1000");
+        assert.equal(params["adaptive_pricing[enabled]"], "true");
+        assert.equal(key, params["metadata[dado_order]"]);
+        orderId = key;
+        created++;
+        session = { id: "cs_test_checkout", livemode: false, status: "open", payment_status: "unpaid",
+          amount_total: 1000, currency: "eur", url: "https://checkout.stripe.com/test", metadata: { dado_order: orderId } };
+        payment = { id: "pi_test", metadata: { dado_order: orderId }, status: "requires_payment_method" };
+        return session;
+      }
+      if (path.startsWith("/checkout/sessions/")) return { ...session, payment_intent: payment };
+      if (path.startsWith("/payment_intents/")) return payment;
+      if (path.startsWith("/disputes?")) return { data: dispute ? [dispute] : [] };
+      throw new Error("unexpected Stripe request");
+    },
+  });
+  const post = (path, data, headers = {}) => handler(new Request(origin + path, { method: "POST",
+    headers: { Origin: origin, "Content-Type": "application/json", ...headers }, body: JSON.stringify(data) }), env);
+  function webhook(type, id, valid = true, live = false) {
+    const body = JSON.stringify({ type, id: "evt_" + id, livemode: live,
+      data: { object: { id: "cs_test_checkout", metadata: { dado_order: orderId }, payment_intent: "pi_test" } } });
+    const signature = createHmac("sha256", secret).update(`${timestamp}.${body}`).digest("hex");
+    return handler(new Request(origin + "/api/stripe/webhook", { method: "POST",
+      headers: { "Stripe-Signature": `t=${timestamp},v1=${valid ? signature : "0".repeat(64)}` }, body }), env);
+  }
+  async function enroll(raw, mac, details = {}) {
+    const subject = await fingerprint("android-tv", raw);
+    const response = await post("/api/enroll", { subject, platform: "android-tv", mac, ...details },
+      { Authorization: "Bearer fixture-enrollment" });
+    assert.equal(response.status, 201);
+    const { credential } = await response.json();
+    return { subject, code: deviceCode(subject), auth: { Authorization: "Bearer " + credential } };
+  }
+  function pay({ currency = "usd", paid = 1174, refunded = false, partial = false, disputeStatus } = {}) {
+    session.status = "complete";
+    session.payment_status = "paid";
+    dispute = disputeStatus ? { status: disputeStatus } : null;
+    payment.status = "succeeded";
+    payment.latest_charge = { amount: 1000, currency: "eur", refunded, amount_refunded: refunded ? 1000 : partial ? 100 : 0,
+      disputed: Boolean(dispute), presentment_details: { presentment_amount: paid, presentment_currency: currency },
+      balance_transaction: { fee: 40, net: 960, currency: "eur" } };
+  }
+  return { env, post, webhook, enroll, pay, order: () => orderId, created: () => created,
+    advance: seconds => { timestamp += seconds; }, publicKey };
+}
+
+test("demo only accepts the example and never creates orders", async () => {
+  const f = await setup();
+  f.env.CHECKOUT_MODE = "demo";
+  assert.equal((await f.post("/api/device", { identifier: "AA:BB:CC:DD:EE:FF" })).status, 404);
+  const selected = await (await f.post("/api/device", { identifier: DEMO_CODE })).json();
+  assert.equal(selected.selection, "demo");
+  assert.equal((await f.post("/api/checkout", selected)).status, 404);
+  assert.deepEqual(await (await f.post("/api/checkout", { ...selected, confirmed: true })).json(), { simulated: true });
+  assert.equal(f.created(), 0);
+});
+
+test("QR is single-use, a shared MAC requires the full device ID, and a checkout is reused", async () => {
+  const f = await setup();
+  const one = await f.enroll("first-device", "AA:BB:CC:DD:EE:FF", {
+    deviceType: "fire-tv", trialStartedAt: now - 2 * 86400,
+  });
+  await f.enroll("second-device", "AA:BB:CC:DD:EE:FF");
+  assert.equal((await f.post("/api/device", { identifier: "AA:BB:CC:DD:EE:FF" })).status, 404);
+  const { pairing } = await (await f.post("/api/pair/create", { subject: one.subject }, one.auth)).json();
+  assert.equal((await f.post("/api/checkout", { selection: pairing, confirmed: true })).status, 404);
+  const { selection, platform, trial } = await (await f.post("/api/pair/resolve", { pairing })).json();
+  assert.equal(platform, "Fire TV");
+  assert.deepEqual(trial, { started: now - 2 * 86400, ends: now + 5 * 86400, elapsed: 2 * 86400, remaining: 5 * 86400 });
+  assert.equal((await f.post("/api/pair/resolve", { pairing })).status, 404);
+  assert.equal((await f.post("/api/checkout", { selection })).status, 400);
+  assert.equal((await f.post("/api/checkout", { selection, confirmed: true })).status, 200);
+  assert.equal((await f.post("/api/checkout", { selection, confirmed: true })).status, 200);
+  assert.equal(f.created(), 1);
+});
+
+test("only verified test webhooks grant a lease, USD is recorded, and old v1 clients reject the lease", async () => {
+  const f = await setup();
+  const device = await f.enroll("paid-device");
+  const { selection } = await (await f.post("/api/device", { identifier: device.code })).json();
+  assert.equal((await f.post("/api/checkout", { selection, confirmed: true })).status, 200);
+  assert.equal((await f.post("/api/license", { subject: device.subject }, device.auth)).status, 403);
+  f.pay();
+  assert.equal((await f.webhook("checkout.session.completed", "bad", false)).status, 400);
+  assert.equal((await f.webhook("checkout.session.completed", "live", true, true)).status, 400);
+  assert.equal((await f.webhook("checkout.session.completed", "paid")).status, 200);
+  assert.equal((await f.webhook("checkout.session.completed", "paid")).status, 200);
+  assert.equal((await f.post("/api/admin/orders", {})).status, 403);
+  const { orders } = await (await f.post("/api/admin/orders", { query: device.code }, { "x-test-owner": "owner" })).json();
+  assert.deepEqual([orders[0].paid_currency, orders[0].paid_amount, orders[0].net], ["usd", 1174, 960]);
+  const lease = await (await f.post("/api/license", { subject: device.subject }, device.auth)).json();
+  assert.equal(lease.expiresAt, now + 604800);
+  await assert.rejects(verifyLicense(lease.lease, { fixture: f.publicKey }, device.subject, "android-tv", now));
+  const recovered = await f.post("/api/device/recover", { subject: device.subject, platform: "android-tv" },
+    { Authorization: "Bearer fixture-enrollment" });
+  assert.equal(recovered.status, 200);
+  const restoredAuth = { Authorization: "Bearer " + (await recovered.json()).credential };
+  assert.equal((await f.post("/api/license", { subject: device.subject }, device.auth)).status, 403);
+  assert.equal((await f.post("/api/license", { subject: device.subject }, restoredAuth)).status, 200);
+  device.auth = restoredAuth;
+  f.pay({ disputeStatus: "needs_response" });
+  assert.equal((await f.webhook("charge.dispute.created", "dispute")).status, 200);
+  assert.equal((await f.post("/api/license", { subject: device.subject }, device.auth)).status, 403);
+  f.pay({ disputeStatus: "won" });
+  assert.equal((await f.webhook("charge.dispute.closed", "won")).status, 200);
+  assert.equal((await f.post("/api/license", { subject: device.subject }, device.auth)).status, 200);
+  f.pay({ partial: true });
+  assert.equal((await f.webhook("charge.refunded", "partial")).status, 200);
+  assert.equal((await f.post("/api/license", { subject: device.subject }, device.auth)).status, 200);
+  const replacement = await f.enroll("replacement-device");
+  const beforeTransfer = await (await f.post("/api/device", { identifier: replacement.code })).json();
+  const transfer = { order: f.order(), from: device.code, to: replacement.code, payment: "pi_test", reason: "Verified receipt" };
+  assert.equal((await f.post("/api/admin/transfer", transfer)).status, 403);
+  const owner = { "x-test-owner": "owner" };
+  assert.equal((await f.post("/api/admin/transfer", { ...transfer, payment: "pi_wrong" }, owner)).status, 409);
+  assert.equal((await f.post("/api/admin/transfer", transfer, owner)).status, 200);
+  assert.equal((await f.post("/api/admin/transfer", transfer, owner)).status, 409);
+  assert.equal((await f.post("/api/license", { subject: device.subject }, device.auth)).status, 403);
+  assert.equal((await f.post("/api/license", { subject: replacement.subject }, replacement.auth)).status, 200);
+  const selected = await (await f.post("/api/device", { identifier: replacement.code })).json();
+  assert.equal(selected.existing, "paid");
+  assert.equal(selected.selection, undefined);
+  assert.equal((await f.post("/api/checkout", { selection: beforeTransfer.selection, confirmed: true })).status, 409);
+  assert.equal(f.created(), 1);
+  f.pay({ refunded: true });
+  assert.equal((await f.webhook("charge.refunded", "refund")).status, 200);
+  f.pay();
+  assert.equal((await f.webhook("checkout.session.completed", "late")).status, 200);
+  assert.equal((await f.post("/api/license", { subject: replacement.subject }, replacement.auth)).status, 403);
+  assert.equal((await (await f.post("/api/status", { order: f.order() })).json()).state, "refunded");
+});

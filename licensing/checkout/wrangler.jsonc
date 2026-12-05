@@ -1,0 +1,22 @@
+{
+  "name": "dadopay",
+  "pages_build_output_dir": "./dist",
+  "compatibility_date": "2026-11-14",
+  "vars": {
+    "CHECKOUT_MODE": "demo"
+  },
+  "env": {
+    "preview": {
+      "vars": {
+        "CHECKOUT_MODE": "test"
+      },
+      "d1_databases": [
+        {
+          "binding": "PAYMENTS_DB",
+          "database_name": "dado-pay-test",
+          "database_id": "3162d5f3-af90-4063-bc3f-4b20b5cc63ad"
+        }
+      ]
+    }
+  }
+}

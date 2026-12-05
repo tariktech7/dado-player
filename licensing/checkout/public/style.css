@@ -1,0 +1,85 @@
+:root {
+  color-scheme: dark;
+  font: 16px/1.5 system-ui, sans-serif;
+  color: #f3f6ff;
+  background: #0a1020;
+  --muted: #bec9de;
+  --line: #435174;
+  --accent: #cbd6ff;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  min-height: 100dvh;
+  margin: 0;
+  background: radial-gradient(ellipse at 18% 0%, #233359, transparent 62%),
+              radial-gradient(ellipse at 94% 85%, #1a2a3f, transparent 52%), #0a1020;
+}
+main { max-width: 1264px; margin: auto; padding: 32px clamp(22px, 5vw, 72px) 48px; }
+.brand { display: flex; align-items: center; gap: 12px; font-size: 1.08rem; font-weight: 680; padding-bottom: 24px; border-bottom: 1px solid #ffffff20; }
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(340px, .87fr);
+  gap: clamp(42px, 8vw, 110px);
+  align-items: center;
+  min-height: clamp(510px, 71vh, 790px);
+  padding-block: 36px;
+}
+h1 { margin: 0; font-size: clamp(3rem, 6.3vw, 6rem); font-weight: 670; line-height: 1; letter-spacing: -.071em; }
+h1 span { color: #b8c8ff; }
+.summary > p { max-width: 37ch; color: var(--muted); font-size: 1.09rem; margin: 24px 0 0; }
+.summary p strong { color: #edf2ff; font-weight: 630; }
+.price { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 16px; margin-top: 30px; }
+.price strong { font-size: 2rem; font-weight: 690; letter-spacing: -.045em; }
+.price span { color: var(--muted); font-size: .94rem; }
+.card {
+  padding: clamp(24px, 3.6vw, 44px);
+  border: 1px solid #445172;
+  border-radius: 28px;
+  background: linear-gradient(150deg, #1d2841, #141d31 75%);
+  box-shadow: 0 28px 68px #02071157;
+}
+h2 { font-size: clamp(1.45rem, 2.2vw, 1.92rem); line-height: 1.2; letter-spacing: -.035em; margin: 0 0 25px; }
+label { display: block; color: #d3ddf2; font-size: .94rem; margin-bottom: 8px; }
+input:not([type="checkbox"]), button {
+  display: block;
+  width: 100%;
+  min-height: 50px;
+  border-radius: 12px;
+  padding: 11px 16px;
+  font: inherit;
+}
+input { color: inherit; background: #0f172a; border: 1px solid var(--line); }
+input::placeholder { color: #a4b1ce; }
+button { margin-top: 14px; border: 1px solid transparent; background: var(--accent); color: #131e35; font-weight: 700; cursor: pointer; }
+button:hover:not(:disabled) { background: #e0e7ff; }
+.secondary { background: transparent; border-color: var(--line); color: inherit; }
+.secondary:hover:not(:disabled) { background: #2a3756; }
+button:disabled { opacity: .53; cursor: not-allowed; }
+:focus-visible { outline: 2px solid #eef2ff; outline-offset: 3px; }
+.notice { color: var(--muted); font-size: .86rem; margin: 22px 0 0; padding-top: 16px; border-top: 1px solid var(--line); }
+.device { margin: 0 0 18px; padding: 0 16px; border: 1px solid var(--line); border-radius: 14px; background: #111a2c; }
+.device > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 12px; align-items: baseline; padding-block: 10px; font-size: .87rem; }
+.device > div + div { border-top: 1px solid #313d56; }
+.device dt { color: var(--muted); }
+.device dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+.confirmation { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-bottom: 0; cursor: pointer; }
+.confirmation input { flex: 0 0 auto; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+#status:empty { display: none; }
+#status { color: var(--muted); margin: 16px 0 0; overflow-wrap: anywhere; }
+.admin { margin-top: 40px; }
+.admin h1 { font-size: clamp(2.4rem, 5vw, 3.8rem); margin-bottom: 24px; }
+.admin details { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 16px; }
+.admin summary { cursor: pointer; overflow-wrap: anywhere; }
+.admin dl { display: grid; grid-template-columns: minmax(110px, 1fr) 2fr; gap: 8px; }
+.admin dd { margin: 0; overflow-wrap: anywhere; }
+.admin details form + form { border-top: 1px solid var(--line); padding-top: 16px; margin-top: 20px; }
+@media (max-width: 760px) {
+  main { padding-top: 18px; }
+  .brand { padding-bottom: 16px; }
+  .layout { grid-template-columns: minmax(0, 1fr); min-height: 0; padding-top: 34px; gap: 26px; }
+  .summary > p { font-size: 1rem; margin-top: 14px; }
+  .price { margin-top: 14px; }
+  .price strong { font-size: 1.65rem; }
+  .card { border-radius: 22px; }
+}

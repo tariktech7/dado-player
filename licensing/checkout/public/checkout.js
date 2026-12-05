@@ -1,0 +1,139 @@
+const byId = id => document.getElementById(id);
+let selection;
+let demo = false;
+let pollTimer;
+
+async function api(path, body) {
+  const response = await fetch(path, body ? {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  } : undefined);
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error);
+  return data;
+}
+
+function message(text) { byId("status").textContent = text; }
+
+function date(seconds) {
+  return new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short" })
+    .format(new Date(seconds * 1000));
+}
+
+function term(label, value) {
+  const title = document.createElement("dt");
+  const description = document.createElement("dd");
+  title.textContent = label;
+  description.textContent = value;
+  const row = document.createElement("div");
+  row.append(title, description);
+  byId("device").append(row);
+}
+
+function select(data) {
+  selection = data;
+  byId("device-heading").textContent = "Gerät bestätigen";
+  byId("device").replaceChildren();
+  term("Plattform", data.platform);
+  term("Geräte-ID endet auf", data.maskedCode.replace("D7-…-", ""));
+  if (data.registeredAt) term("Registriert", date(data.registeredAt));
+  if (data.trial?.started !== null && data.trial?.started !== undefined) {
+    term("Testzeit gestartet", date(data.trial.started));
+    const elapsedDays = Math.floor(data.trial.elapsed / 86400);
+    term("Seit Teststart", elapsedDays === 0 ? "Weniger als ein Tag" : `${elapsedDays} ${elapsedDays === 1 ? "Tag" : "Tage"}`);
+    term("Testzeit endet", date(data.trial.ends));
+    const hours = Math.ceil(data.trial.remaining / 3600);
+    const days = Math.ceil(hours / 24);
+    term("Restdauer", !hours ? "Abgelaufen" : hours < 24 ? `${hours} Std.` : `${days} ${days === 1 ? "Tag" : "Tage"}`);
+  } else {
+    term("Testzeit", "Noch nicht gestartet");
+  }
+  byId("confirm-device").checked = false;
+  byId("confirm-device").closest("label").hidden = !data.selection;
+  byId("pay").hidden = !data.selection;
+  byId("pay").disabled = true;
+  byId("selected").hidden = false;
+  byId("lookup").hidden = true;
+  if (data.existing === "paid") message("Dieses Gerät wurde bereits bezahlt. Rufe die Freischaltung in der App ab.");
+  else if (data.existing) message("Für dieses Gerät wird eine vorhandene Zahlung geprüft.");
+  (data.selection ? byId("confirm-device") : byId("reset")).focus();
+}
+
+async function action(button, run) {
+  button.disabled = true;
+  message("");
+  try { await run(); }
+  catch (error) { message(error.message || "Bitte versuche es erneut."); }
+  finally { button.disabled = button.id === "pay" && !byId("confirm-device").checked; }
+}
+
+const form = byId("lookup");
+form.addEventListener("submit", event => {
+  event.preventDefault();
+  void action(form.querySelector('button[type="submit"]'), async () => {
+    select(await api("/api/device", { identifier: byId("identifier").value }));
+  });
+});
+byId("sample").addEventListener("click", () => {
+  byId("identifier").value = "D7-0000-0000-0000-0000-0000-0001";
+  form.requestSubmit();
+});
+byId("reset").addEventListener("click", () => {
+  selection = undefined;
+  byId("device-heading").textContent = "Gerät auswählen";
+  byId("selected").hidden = true;
+  byId("lookup").hidden = false;
+  message("");
+  byId("identifier").focus();
+});
+byId("confirm-device").addEventListener("change", event => {
+  byId("pay").disabled = !event.currentTarget.checked;
+});
+byId("pay").addEventListener("click", event => {
+  void action(event.currentTarget, async () => {
+    const data = await api("/api/checkout", { selection: selection.selection, confirmed: byId("confirm-device").checked });
+    if (demo) {
+      message("Der Beispiel-Checkout war erfolgreich. Im Livebetrieb öffnet sich hier Stripe.");
+      return;
+    }
+    const destination = new URL(data.url);
+    if (destination.origin !== "https://checkout.stripe.com") throw new Error("Checkout weitergeleitet an eine unbekannte Adresse.");
+    location.assign(destination.href);
+  });
+});
+
+async function showOrder(order) {
+  const statuses = {
+    pending: "Wir warten auf die Zahlungsbestätigung. Du kannst diese Seite offen lassen.",
+    paid: "Zahlung bestätigt. Öffne am Gerät „Freischaltung abrufen“.",
+    refunded: "Diese Zahlung wurde erstattet.",
+    expired: "Dieser Checkout ist abgelaufen.",
+    disputed: "Diese Zahlung wird geprüft.",
+    revoked: "Die Freischaltung zu dieser Bestellung ist gesperrt.",
+  };
+  byId("device-heading").textContent = "Bestellstatus";
+  byId("lookup").hidden = true;
+  const until = Date.now() + 120_000;
+  async function check() {
+    try {
+      const data = await api("/api/status", { order });
+      const state = statuses[data.state] || "Der Bestellstatus wird geprüft.";
+      message(data.state === "paid" ? `${state} Bestellnummer für den Support: ${order}` : state);
+      if (data.state === "pending" && Date.now() < until) pollTimer = setTimeout(check, 5000);
+    } catch (error) { message(error.message); }
+  }
+  await check();
+}
+window.addEventListener("pagehide", () => clearTimeout(pollTimer));
+
+try {
+  ({ demo } = await api("/api/config"));
+  byId("demo").hidden = byId("sample").hidden = !demo;
+  const fragment = new URLSearchParams(location.hash.slice(1));
+  if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+  const pairing = fragment.get("p");
+  const order = new URLSearchParams(location.search).get("order");
+  if (order) await showOrder(order);
+  else if (pairing) select(await api("/api/pair/resolve", { pairing }));
+} catch (error) { message(error.message || "Der Dienst ist vorübergehend nicht erreichbar."); }

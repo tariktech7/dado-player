@@ -1,0 +1,379 @@
+import { createRemoteJWKSet, jwtVerify } from "jose";
+import { deviceCode, fingerprint, macAlias, signLicense } from "../shared/protocol.mjs";
+import { paymentSnapshot, stripeRequest, validSignature } from "./stripe.mjs";
+
+const PRICE = 1000;
+const DAY = 86400;
+const CODE = /^D7(?:-[0-9A-F]{4}){6}$/;
+const SUBJECT = /^[a-f0-9]{64}$/;
+const TOKEN = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+const DEMO_CODE = "D7-0000-0000-0000-0000-0000-0001";
+const platforms = new Set(["windows", "android", "android-tv", "samsung", "lg"]);
+const labels = new Map([
+  ["windows", "Windows"], ["android", "Android"], ["android-tv", "Google TV / Fire TV"],
+  ["samsung", "Samsung TV"], ["lg", "LG webOS"],
+]);
+const deviceTypes = new Map([["fire-tv", "Fire TV"], ["google-tv", "Google TV"]]);
+const events = new Set([
+  "checkout.session.completed", "checkout.session.async_payment_succeeded",
+  "checkout.session.async_payment_failed", "checkout.session.expired", "charge.refunded",
+  "charge.dispute.created", "charge.dispute.updated", "charge.dispute.closed",
+]);
+const json = (value, status = 200) => Response.json(value, {
+  status, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" },
+});
+const fail = (status, error) => json({ error }, status);
+const digest = value => fingerprint("checkout", value);
+const changed = result => Number(result.meta?.changes ?? result.changes ?? 0) > 0;
+const bearer = request => request.headers.get("authorization")?.match(/^Bearer (\S+)$/i)?.[1];
+
+async function bodyBytes(request, limit) {
+  const stream = request.body?.getReader();
+  if (!stream) throw new TypeError("Leere Anfrage");
+  const parts = [];
+  let length = 0;
+  for (;;) {
+    const { done, value } = await stream.read();
+    if (done) break;
+    length += value.length;
+    if (length > limit) { await stream.cancel(); throw new RangeError("Anfrage zu groß"); }
+    parts.push(value);
+  }
+  const bytes = new Uint8Array(length);
+  let offset = 0;
+  for (const part of parts) { bytes.set(part, offset); offset += part.length; }
+  return bytes.buffer;
+}
+
+async function lookup(db, identifier) {
+  const code = String(identifier || "").trim().toUpperCase();
+  if (CODE.test(code)) {
+    const row = await db.prepare("SELECT * FROM checkout_devices WHERE code=?").bind(code).first();
+    return row ? [row] : [];
+  }
+  const alias = await macAlias(code);
+  if (!alias) return [];
+  return (await db.prepare(
+    "SELECT d.* FROM checkout_devices d JOIN checkout_aliases a ON a.subject=d.subject WHERE a.mac_hash=? LIMIT 2",
+  ).bind(alias).all()).results;
+}
+
+async function createPair(db, subject, now, purpose) {
+  const token = crypto.randomUUID();
+  await db.batch([
+    db.prepare("DELETE FROM checkout_pairs WHERE expires_at<=?").bind(now),
+    db.prepare("INSERT INTO checkout_pairs VALUES(?,?,?)").bind(await digest(`${purpose}:${token}`), subject, now + 600),
+  ]);
+  return token;
+}
+
+async function deviceSummary(db, device, now) {
+  const details = await db.prepare("SELECT * FROM checkout_device_details WHERE subject=?").bind(device.subject).first();
+  const started = details?.trial_started_at ?? null;
+  const ends = started === null ? null : started + 7 * DAY;
+  return {
+    platform: deviceTypes.get(details?.device_type) || labels.get(device.platform),
+    maskedCode: `D7-…-${device.code.split("-").slice(-2).join("-")}`,
+    registeredAt: details?.registered_at ?? null,
+    trial: { started, ends, elapsed: started === null ? null : Math.max(0, now - started),
+      remaining: ends === null ? null : Math.max(0, ends - now) },
+  };
+}
+
+async function resolvePair(db, token, now, purpose) {
+  if (!TOKEN.test(token || "")) return null;
+  const hash = await digest(`${purpose}:${token}`);
+  const row = await db.prepare(
+    "SELECT d.* FROM checkout_pairs p JOIN checkout_devices d ON d.subject=p.subject WHERE p.token_hash=? AND p.expires_at>?",
+  ).bind(hash, now).first();
+  if (purpose === "qr" && row && !changed(await db.prepare("DELETE FROM checkout_pairs WHERE token_hash=?").bind(hash).run())) return null;
+  return row;
+}
+
+async function adminIdentity(request, env) {
+  const token = request.headers.get("Cf-Access-Jwt-Assertion");
+  if (!token || !env.ACCESS_TEAM || !env.ACCESS_AUD || !env.ADMIN_EMAIL) return null;
+  const issuer = `https://${env.ACCESS_TEAM}.cloudflareaccess.com`;
+  try {
+    const { payload } = await jwtVerify(token, createRemoteJWKSet(new URL("/cdn-cgi/access/certs", issuer)),
+      { issuer, audience: env.ACCESS_AUD, algorithms: ["RS256"] });
+    const email = String(payload.email || "").toLowerCase();
+    return email === env.ADMIN_EMAIL.toLowerCase() ? email : null;
+  } catch { return null; }
+}
+
+async function authenticateDevice(db, request, subject) {
+  const credential = bearer(request);
+  if (!SUBJECT.test(subject || "") || !TOKEN.test(credential || "")) return null;
+  return db.prepare("SELECT * FROM checkout_devices WHERE subject=? AND credential_hash=?")
+    .bind(subject, await digest(credential)).first();
+}
+
+async function handleWebhook(request, db, env, stripe, now) {
+  const raw = await bodyBytes(request, 262144);
+  if (!await validSignature(raw, request.headers.get("stripe-signature"), env.STRIPE_WEBHOOK_SECRET, now)) {
+    return fail(400, "Ungültige Webhook-Signatur.");
+  }
+  const event = JSON.parse(new TextDecoder().decode(raw));
+  if (event.livemode !== false) return fail(400, "Dieses Portal akzeptiert nur Stripe-Testereignisse.");
+  if (!events.has(event.type)) return json({ received: true });
+  if (!/^evt_[a-zA-Z0-9]+$/.test(event.id || "")) return fail(400, "Ungültiges Ereignis.");
+  if (await db.prepare("SELECT 1 FROM checkout_events WHERE key=?").bind(event.id).first()) return json({ received: true });
+  const object = event.data?.object;
+  const call = (path, params, key) => stripe(env.STRIPE_SECRET_KEY, path, params, key);
+  let orderId = object?.metadata?.dado_order;
+  if (!orderId && object?.payment_intent) {
+    const payment = await call(`/payment_intents/${encodeURIComponent(object.payment_intent)}`);
+    orderId = payment.metadata?.dado_order;
+  }
+  if (!TOKEN.test(orderId || "")) return json({ received: true });
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const order = await db.prepare("SELECT * FROM checkout_orders WHERE id=?").bind(orderId).first();
+    if (!order) return json({ received: true });
+    const sessionId = order.session_id || (event.type.startsWith("checkout.session.") ? object.id : null);
+    if (!sessionId) return fail(503, "Checkout wird noch zugeordnet.");
+    const session = await call(`/checkout/sessions/${encodeURIComponent(sessionId)}?expand[]=payment_intent.latest_charge.balance_transaction`);
+    if (session.metadata?.dado_order !== order.id || session.amount_total !== order.amount ||
+        session.currency !== order.currency || session.livemode !== false) {
+      return fail(400, "Bestellung und Zahlung stimmen nicht überein.");
+    }
+    const payment = session.payment_intent;
+    const charge = payment?.latest_charge;
+    const disputes = charge?.disputed || event.type.startsWith("charge.dispute.")
+      ? await call(`/disputes?payment_intent=${encodeURIComponent(payment.id)}&limit=1`)
+      : null;
+    const snapshot = paymentSnapshot(session, payment, charge, disputes?.data?.[0]);
+    // Preserve completed outcomes when Stripe still shows an open checkout.
+    let state = snapshot.state;
+    if (order.state === "revoked" || order.state === "refunded" ||
+        (state === "pending" && order.state !== "pending") ||
+        (order.state === "disputed" && state === "paid" && !disputes?.data?.length)) state = order.state;
+    const [update] = await db.batch([
+      db.prepare(`UPDATE checkout_orders SET state=?, updated_at=?, revision=revision+1, session_id=?,
+        payment_id=COALESCE(?,payment_id), paid_amount=COALESCE(?,paid_amount),
+        paid_currency=COALESCE(?,paid_currency), fee=COALESCE(?,fee), net=COALESCE(?,net),
+        settlement_currency=COALESCE(?,settlement_currency), refunded_amount=COALESCE(?,refunded_amount)
+        WHERE id=? AND revision=? AND NOT EXISTS (SELECT 1 FROM checkout_events WHERE key=?)`)
+        .bind(state, now, session.id, payment?.id ?? null, snapshot.paidAmount ?? null,
+          snapshot.paidCurrency ?? null, snapshot.fee ?? null, snapshot.net ?? null,
+          snapshot.settlementCurrency ?? null, snapshot.refundedAmount ?? null, order.id, order.revision, event.id),
+      db.prepare(`INSERT OR IGNORE INTO checkout_events(key,order_id,at,kind,state)
+        SELECT ?,?,?,?,? WHERE changes()=1`).bind(event.id, order.id, now, event.type, state),
+    ]);
+    if (changed(update) || await db.prepare("SELECT 1 FROM checkout_events WHERE key=?").bind(event.id).first()) {
+      return json({ received: true });
+    }
+  }
+  return fail(503, "Zahlungsstatus wird bereits aktualisiert.");
+}
+
+export function createCheckoutHandler({ stripe = stripeRequest, clock = () => Math.floor(Date.now() / 1000), admin = adminIdentity } = {}) {
+  return async (request, env) => {
+    const { pathname, origin } = new URL(request.url);
+    const demo = env.CHECKOUT_MODE === "demo";
+    if (pathname === "/api/config" && request.method === "GET") return json({ demo });
+    if (["/admin", "/admin.html", "/admin.markup"].includes(pathname)) {
+      if (demo || !await admin(request, env)) return fail(403, "Nur für die Verwaltung.");
+      const asset = await env.ASSETS.fetch(new Request(new URL("/admin.markup", origin), request));
+      const headers = new Headers(asset.headers);
+      headers.set("Content-Type", "text/html; charset=utf-8");
+      headers.set("Cache-Control", "no-store");
+      return new Response(asset.body, { status: asset.status, headers });
+    }
+    if (!pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
+    const db = env.PAYMENTS_DB;
+    const now = clock();
+    try {
+      if (request.method !== "POST") return fail(405, "Methode nicht verfügbar.");
+      const isTest = env.CHECKOUT_MODE === "test" && /^(sk|rk)_test_/.test(env.STRIPE_SECRET_KEY || "");
+      if (pathname === "/api/stripe/webhook" && isTest && db) {
+        return await handleWebhook(request, db, env, stripe, now);
+      }
+      const browser = !["/api/enroll", "/api/device/sync", "/api/device/recover", "/api/pair/create", "/api/license"].includes(pathname);
+      if (browser && request.headers.get("origin") !== origin) return fail(403, "Ungültiger Ursprung.");
+      const input = JSON.parse(new TextDecoder().decode(await bodyBytes(request, 4096)));
+      if (!input || typeof input !== "object" || Array.isArray(input)) return fail(400, "Ungültige Anfrage.");
+      if (demo) {
+        if (pathname === "/api/device" && String(input.identifier).toUpperCase() === DEMO_CODE) {
+          return json({ selection: "demo", platform: "Fire TV", maskedCode: "D7-…-0000-0001",
+            registeredAt: now - 2 * DAY,
+            trial: { started: now - 2 * DAY, ends: now + 5 * DAY, elapsed: 2 * DAY, remaining: 5 * DAY } });
+        }
+        if (pathname === "/api/checkout" && input.selection === "demo" && input.confirmed === true) return json({ simulated: true });
+        return fail(404, "Für diese Vorschau steht das Beispielgerät bereit.");
+      }
+      if (!db || !isTest) {
+        return fail(503, "Der Test-Checkout ist noch nicht eingerichtet.");
+      }
+      if (browser) {
+        const bucket = await digest(`${Math.floor(now / 60)}:${request.headers.get("CF-Connecting-IP") || "local"}`);
+        const [, count] = await db.batch([
+          db.prepare("DELETE FROM checkout_limits WHERE expires_at<=?").bind(now),
+          db.prepare(`INSERT INTO checkout_limits VALUES(?,1,?) ON CONFLICT(bucket)
+             DO UPDATE SET count=count+1 RETURNING count`).bind(bucket, now + 120),
+        ]);
+        if (count.results[0].count > 30) return fail(429, "Bitte versuche es in einer Minute erneut.");
+      }
+      if (["/api/enroll", "/api/device/sync", "/api/device/recover"].includes(pathname)) {
+        if (!env.ENROLLMENT_SECRET || bearer(request) !== env.ENROLLMENT_SECRET) return fail(403, "Registrierung nicht erlaubt.");
+        if (!SUBJECT.test(input.subject || "") || !platforms.has(input.platform)) return fail(400, "Ungültiges Gerät.");
+        const started = input.trialStartedAt ?? null;
+        if (started !== null && (!Number.isSafeInteger(started) || started <= 0 || started > now)) {
+          return fail(400, "Ungültiger Testbeginn.");
+        }
+        const deviceType = input.platform === "android-tv" && deviceTypes.has(input.deviceType) ? input.deviceType : null;
+        const credential = crypto.randomUUID();
+        if (pathname === "/api/device/recover") {
+          const result = await db.prepare("UPDATE checkout_devices SET credential_hash=? WHERE subject=? AND platform=?")
+            .bind(await digest(credential), input.subject, input.platform).run();
+          return changed(result) ? json({ credential }) : fail(404, "Gerät nicht gefunden.");
+        }
+        const alias = await macAlias(input.mac);
+        const details = db.prepare(`INSERT INTO checkout_device_details(subject,registered_at,trial_started_at,device_type)
+          SELECT subject,?,?,? FROM checkout_devices WHERE subject=? AND platform=?
+          ON CONFLICT(subject) DO UPDATE SET
+            trial_started_at=COALESCE(checkout_device_details.trial_started_at,excluded.trial_started_at),
+            device_type=COALESCE(excluded.device_type,checkout_device_details.device_type)`)
+          .bind(now, started, deviceType, input.subject, input.platform);
+        const aliasUpdate = alias ? [db.prepare(`INSERT OR IGNORE INTO checkout_aliases
+          SELECT ?,subject FROM checkout_devices WHERE subject=? AND platform=?`)
+          .bind(alias, input.subject, input.platform)] : [];
+        if (pathname === "/api/device/sync") {
+          const [result] = await db.batch([details, ...aliasUpdate]);
+          return changed(result) ? json({ updated: true }) : fail(404, "Gerät nicht gefunden.");
+        }
+        const [result] = await db.batch([
+          db.prepare("INSERT OR IGNORE INTO checkout_devices VALUES(?,?,?,?)")
+            .bind(input.subject, deviceCode(input.subject), input.platform, await digest(credential)),
+          details, ...aliasUpdate,
+        ]);
+        if (!changed(result)) return fail(409, "Gerät bereits registriert.");
+        return json({ credential }, 201);
+      }
+      if (pathname === "/api/pair/create" || pathname === "/api/license") {
+        const device = await authenticateDevice(db, request, input.subject);
+        if (!device) return fail(403, "Gerät nicht autorisiert.");
+        if (pathname === "/api/pair/create") return json({ pairing: await createPair(db, device.subject, now, "qr") });
+        const order = await db.prepare(`SELECT id FROM checkout_orders WHERE subject=? AND state='paid' AND manual_hold=0
+          ORDER BY created_at DESC LIMIT 1`).bind(device.subject).first();
+        if (!order) return fail(403, "Keine aktive Kauflizenz.");
+        if (!env.PAYMENT_SIGNING_JWK || !env.PAYMENT_KEY_ID) return fail(503, "Lizenzsignierung nicht eingerichtet.");
+        const expiresAt = now + 7 * DAY;
+        const lease = await signLicense({ v: 2, product: "dado-player", kind: "purchase",
+          subject: device.subject, platform: device.platform, license_id: order.id,
+          issued_at: now, expires_at: expiresAt }, JSON.parse(env.PAYMENT_SIGNING_JWK), env.PAYMENT_KEY_ID);
+        const result = await db.prepare(`UPDATE checkout_orders SET last_lease_at=?
+          WHERE id=? AND subject=? AND state='paid' AND manual_hold=0
+          AND EXISTS (SELECT 1 FROM checkout_devices WHERE subject=? AND credential_hash=?)`)
+          .bind(now, order.id, device.subject, device.subject, device.credential_hash).run();
+        if (!changed(result)) return fail(403, "Keine aktive Kauflizenz.");
+        return json({ lease, expiresAt });
+      }
+      if (pathname === "/api/device" || pathname === "/api/pair/resolve") {
+        const matches = pathname === "/api/device" ? await lookup(db, input.identifier)
+          : [await resolvePair(db, input.pairing, now, "qr")].filter(Boolean);
+        if (matches.length !== 1) return fail(404, "Gerät nicht eindeutig zugeordnet. Gib die vollständige D7-Geräte-ID ein.");
+        const [device] = matches;
+        const existing = await db.prepare(`SELECT state,manual_hold FROM checkout_orders
+          WHERE subject=? AND (state IN ('paid','disputed') OR (state='pending' AND manual_hold=1))`)
+          .bind(device.subject).first();
+        const summary = await deviceSummary(db, device, now);
+        if (existing) return json({ ...summary, existing: existing.manual_hold ? "held" : existing.state });
+        return json({ ...summary, selection: await createPair(db, device.subject, now, "checkout") });
+      }
+      if (pathname === "/api/checkout") {
+        if (input.confirmed !== true) return fail(400, "Bitte bestätige zuerst dein Gerät.");
+        const device = await resolvePair(db, input.selection, now, "checkout");
+        if (!device) return fail(404, "Die Geräteauswahl ist abgelaufen. Bitte wähle das Gerät erneut.");
+        await db.prepare("INSERT OR IGNORE INTO checkout_orders(id,subject,amount,currency,created_at,updated_at) VALUES(?,?,?,'eur',?,?)")
+          .bind(crypto.randomUUID(), device.subject, PRICE, now, now).run();
+        const order = await db.prepare("SELECT * FROM checkout_orders WHERE subject=? AND state IN ('pending','paid','disputed')")
+          .bind(device.subject).first();
+        if (order?.state !== "pending" || order.manual_hold) return fail(409, "Für dieses Gerät liegt bereits eine Zahlung vor.");
+        const params = {
+          mode: "payment",
+          "line_items[0][price_data][currency]": "eur",
+          "line_items[0][price_data][unit_amount]": String(order.amount),
+          "line_items[0][price_data][product_data][name]": "Dado Player – Gerätefreischaltung",
+          "line_items[0][quantity]": "1",
+          "adaptive_pricing[enabled]": "true",
+          "metadata[dado_order]": order.id,
+          "payment_intent_data[metadata][dado_order]": order.id,
+          success_url: `${origin}/?order=${order.id}`,
+          cancel_url: origin + "/",
+        };
+        const session = order.session_id
+          ? await stripe(env.STRIPE_SECRET_KEY, `/checkout/sessions/${encodeURIComponent(order.session_id)}`)
+          : await stripe(env.STRIPE_SECRET_KEY, "/checkout/sessions", params, order.id);
+        if (session.status !== "open" || !session.url) return fail(409, "Dieser Checkout wird bereits verarbeitet oder ist abgelaufen.");
+        await db.prepare("UPDATE checkout_orders SET session_id=? WHERE id=? AND session_id IS NULL")
+          .bind(session.id, order.id).run();
+        return json({ url: session.url });
+      }
+      if (pathname === "/api/status") {
+        const order = TOKEN.test(input.order || "")
+          ? await db.prepare("SELECT state,manual_hold FROM checkout_orders WHERE id=?").bind(input.order).first() : null;
+        return order ? json({ state: order.manual_hold ? "revoked" : order.state }) : fail(404, "Bestellung nicht gefunden.");
+      }
+      if (["/api/admin/orders", "/api/admin/hold", "/api/admin/transfer"].includes(pathname)) {
+        const actor = await admin(request, env);
+        if (!actor) return fail(403, "Nur für die Verwaltung.");
+        if (pathname === "/api/admin/transfer") {
+          const from = String(input.from || "").trim().toUpperCase();
+          const to = String(input.to || "").trim().toUpperCase();
+          const reference = String(input.payment || "").trim();
+          const reason = String(input.reason || "").trim();
+          if (!TOKEN.test(input.order || "") || !CODE.test(from) || !CODE.test(to) || from === to ||
+              !/^pi_[a-zA-Z0-9_]{1,128}$/.test(reference) || !reason || reason.length > 200) {
+            return fail(400, "Bestellung, bisherige und neue D7-ID, Zahlungsreferenz und Grund angeben.");
+          }
+          const [update] = await db.batch([
+            db.prepare(`UPDATE checkout_orders SET subject=(SELECT subject FROM checkout_devices WHERE code=?),
+              updated_at=?, revision=revision+1, last_lease_at=NULL
+              WHERE id=? AND payment_id=? AND state='paid' AND manual_hold=0 AND
+                subject=(SELECT subject FROM checkout_devices WHERE code=?) AND
+                EXISTS (SELECT 1 FROM checkout_devices WHERE code=?) AND
+                NOT EXISTS (SELECT 1 FROM checkout_orders o JOIN checkout_devices d ON o.subject=d.subject
+                  WHERE d.code=? AND o.state IN ('pending','paid','disputed'))`)
+              .bind(to, now, input.order, reference, from, to, to),
+            db.prepare(`INSERT INTO checkout_events(key,order_id,at,kind,state,actor)
+               SELECT ?,?,?,'device_transfer',?,? WHERE changes()=1`)
+              .bind(crypto.randomUUID(), input.order, now, `${from} → ${to} · ${reason}`, actor),
+          ]);
+          return changed(update) ? json({ updated: true }) : fail(409, "Bestellung, Zahlung oder Gerätebindung passen nicht. Das Zielgerät muss registriert sein und darf keine offene oder aktive Bestellung haben.");
+        }
+        if (pathname === "/api/admin/hold") {
+          const reason = String(input.reason || "").trim();
+          if (!TOKEN.test(input.order || "") || typeof input.hold !== "boolean" || !reason || reason.length > 200) {
+            return fail(400, "Bestellung und Grund angeben.");
+          }
+          const [update] = await db.batch([
+            db.prepare("UPDATE checkout_orders SET manual_hold=?,updated_at=?,revision=revision+1 WHERE id=?")
+              .bind(Number(input.hold), now, input.order),
+            db.prepare(`INSERT INTO checkout_events(key,order_id,at,kind,state,actor)
+               SELECT ?,?,?,?,?,? WHERE changes()=1`)
+              .bind(crypto.randomUUID(), input.order, now, input.hold ? "manual_hold" : "manual_release", reason, actor),
+          ]);
+          return changed(update) ? json({ updated: true }) : fail(404, "Bestellung nicht gefunden.");
+        }
+        const query = String(input.query || "").trim();
+        const sql = `SELECT o.*, d.code, d.platform,
+          (SELECT MIN(e.at) FROM checkout_events e WHERE e.order_id=o.id AND e.state='paid' AND e.actor IS NULL) AS confirmed_at
+          FROM checkout_orders o JOIN checkout_devices d ON d.subject=o.subject`;
+        const orders = query ? await db.prepare(sql + ` WHERE o.id=? OR o.payment_id=? OR o.session_id=?
+          OR d.code=? OR o.subject IN (SELECT subject FROM checkout_aliases WHERE mac_hash=?)
+          ORDER BY o.created_at DESC LIMIT 100`)
+          .bind(query, query, query, query.toUpperCase(), await macAlias(query)).all()
+          : await db.prepare(sql + " ORDER BY o.created_at DESC LIMIT 100").all();
+        return json({ orders: orders.results.map(({ subject, ...order }) => order) });
+      }
+      return fail(404, "Nicht gefunden.");
+    } catch (error) {
+      if (error instanceof SyntaxError || error instanceof TypeError && error.message === "Leere Anfrage") return fail(400, "Ungültige Anfrage.");
+      if (error instanceof RangeError && error.message === "Anfrage zu groß") return fail(413, "Anfrage zu groß.");
+      return fail(503, "Der Dienst ist vorübergehend nicht erreichbar.");
+    }
+  };
+}
+
+export default { fetch: createCheckoutHandler() };

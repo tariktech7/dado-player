@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Dado Player · Zahlungen</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/admin.js"></script>
+</head>
+<body>
+  <main>
+    <header class="brand"><img src="/d7.svg" alt="" width="42" height="42"> Dado Player</header>
+    <section class="admin card">
+      <h1>Zahlungen</h1>
+      <form id="search">
+        <label for="query">D7-ID, MAC-Adresse oder Bestellreferenz</label>
+        <input id="query" name="query" autocomplete="off">
+        <button type="submit">Suchen</button>
+      </form>
+      <p id="status" role="status"></p>
+      <div id="orders"></div>
+    </section>
+  </main>
+</body>
+</html>
