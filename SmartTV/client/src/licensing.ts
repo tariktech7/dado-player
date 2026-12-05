@@ -5,12 +5,13 @@ import {fingerprint,deviceCode,normalizeMac,macAlias,verifyLicense,statusText,ty
 
 export interface LicenseSnapshot {
  deviceId:string; subject:string; mac:string|null; identitySource:string;
- claims:Claims|null; busy:boolean; ready:boolean; error:string; text:string; allowed:boolean;
+ claims:Claims|null; busy:boolean; ready:boolean; error:string; warning:string; text:string; allowed:boolean;
 }
 const STORAGE='dado.license.v1';
+const HOST_ID='dado.license.host-device';
 type LicenseConfig={enabled:boolean;apiUrl:string;keys:Record<string,JsonWebKey>};
 export class LicenseClient {
- state:LicenseSnapshot={deviceId:'Wird ermittelt …',subject:'',mac:null,identitySource:'',claims:null,busy:false,ready:false,error:'',text:'Testzeit noch nicht gestartet',allowed:true};
+ state:LicenseSnapshot={deviceId:'Wird ermittelt …',subject:'',mac:null,identitySource:'',claims:null,busy:false,ready:false,error:'',warning:'',text:'Testzeit noch nicht gestartet',allowed:true};
  private settings:LicenseConfig;
  private readonly platform = googleTv() ? 'android-tv' : webosTv() ? 'lg' : 'samsung';
  constructor(options:LicenseConfig=config){this.settings=options;this.state.allowed=!options.enabled;}
@@ -35,26 +36,46 @@ export class LicenseClient {
  }
  private persist(){localStorage.setItem(STORAGE,JSON.stringify({token:this.token,high:this.now()}));}
  init(){return this.initialized ||= this.initialize();}
+ // A missing device identity must never lock the app: the host keeps a stable
+ // fallback id and the client shows a hint instead of a blocking error.
+ private provisionalId(){
+  try {
+   const saved=localStorage.getItem(HOST_ID);
+   if(saved && /^[0-9a-f]{16}$/.test(saved)) return saved;
+   const created=[...crypto.getRandomValues(new Uint8Array(8))].map(b=>b.toString(16).padStart(2,'0')).join('');
+   localStorage.setItem(HOST_ID,created);
+   return created;
+  } catch { return crypto.randomUUID().replace(/-/g,'').slice(0,16); }
+ }
+ private async identify():Promise<{raw:string;source:string;warning:string;mac:string|null}>{
+  if (this.platform === 'android-tv') {
+   const device = await androidTvIdentity().catch(() => null);
+   if(device?.id) return {raw:device.id,source:'Android-Gerätekennung',warning:'',mac:normalizeMac(device.mac||'')};
+   return {raw:this.provisionalId(),source:'Vorläufige Gerätekennung',mac:null,
+    warning:'Die Geräte-ID des Sticks ist nicht verfügbar. Live-TV ist trotzdem nutzbar; für eine dauerhafte Freischaltung die aktuelle TV-APK installieren.'};
+  }
+  const api=(window as any).webapis;
+  let raw='',mac:string|null=null;
+  try {raw=String(api?.productinfo?.getDuid()||'');} catch { /* unavailable */ }
+  try {mac=normalizeMac(api?.network?.getMac()||'');} catch { /* MAC not exposed */ }
+  if(raw) return {raw,source:'Samsung DUID',warning:'',mac};
+  try {
+   const saved=localStorage.getItem('dado.preview-device')||crypto.randomUUID();
+   localStorage.setItem('dado.preview-device',saved);
+   return {raw:saved,source:this.platform==='lg' ? 'App-Gerätekennung' : 'Browser-Testgerät',mac,
+    warning:api?.avplay?'Die Gerätekennung des TVs ist nicht verfügbar. Live-TV ist trotzdem nutzbar; die Freischaltung gelingt nach einem Neustart.':''};
+  } catch {
+   return {raw:this.provisionalId(),source:'Vorläufige Gerätekennung',mac,
+    warning:'Die Gerätekennung des TVs ist nicht verfügbar. Live-TV ist trotzdem nutzbar.'};
+  }
+ }
  private async initialize(){
   try {
-   let raw='';
-   if (this.platform === 'android-tv') {
-    const device = await androidTvIdentity().catch(() => null);
-    if (!device) throw Error('Installiere die aktuelle TV-APK, damit deine Geräte-ID ermittelt werden kann.');
-    raw = device.id;
-    this.state.mac = normalizeMac(device.mac || '');
-    this.state.identitySource = 'Android-Gerätekennung';
-   } else {
-    const api=(window as any).webapis;
-    try {raw=String(api?.productinfo?.getDuid()||'');} catch { /* unavailable */ }
-    if(!raw){
-     if(api?.avplay) throw Error('Gerätekennung nicht verfügbar. App-Berechtigung prüfen.');
-     raw=localStorage.getItem('dado.preview-device')||crypto.randomUUID();
-     localStorage.setItem('dado.preview-device',raw);
-     this.state.identitySource=this.platform==='lg' ? 'App-Gerätekennung' : 'Browser-Testgerät';
-    } else this.state.identitySource='Samsung DUID';
-    try {this.state.mac=normalizeMac(api?.network?.getMac()||'');} catch { /* MAC not exposed */ }
-   }
+   const identity=await this.identify();
+   const raw=identity.raw;
+   this.state.mac=identity.mac;
+   this.state.identitySource=identity.source;
+   this.state.warning=identity.warning;
    this.state.subject=await fingerprint(this.platform,raw);this.state.deviceId=deviceCode(this.state.subject);
    let saved:{token?:string;high?:number}={};
    try {saved=JSON.parse(localStorage.getItem(STORAGE)||'{}');} catch {this.state.error='Gespeicherte Lizenz ist beschädigt. Bitte wiederherstellen.';}
@@ -68,7 +89,19 @@ export class LicenseClient {
    if(this.settings.enabled && this.state.claims?.kind!=='permanent') await this.request('startup');
    const resume=()=>{if(this.state.claims?.kind==='trial'){this.update();try{this.persist();}catch{this.state.error='Lizenzspeicher nicht verfügbar';}this.emit();}};
    this.resume=resume;document.addEventListener('visibilitychange',resume);window.addEventListener('focus',resume);
-  }catch(e){this.state.ready=true;this.state.error=String((e as Error).message);this.emit();}
+  }catch(e){
+   this.state.ready=true;
+   if(!this.state.subject){
+    try {
+     const raw=this.provisionalId();
+     this.state.subject=await fingerprint(this.platform,raw);
+     this.state.deviceId=deviceCode(this.state.subject);
+     this.state.identitySource=this.state.identitySource||'Vorläufige Gerätekennung';
+     this.state.warning=this.state.warning||'Die Gerätekennung ist nicht verfügbar. Live-TV ist trotzdem nutzbar.';
+    } catch { this.state.error=String((e as Error).message); }
+   } else if(!this.state.warning) this.state.error=String((e as Error).message);
+   this.update();this.emit();
+  }
  }
  startTrial(){return this.request('trial');}
  refresh(){return this.request('activation');}

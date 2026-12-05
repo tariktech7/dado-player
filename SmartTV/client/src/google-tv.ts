@@ -20,12 +20,12 @@ function bridge(): Bridge | undefined {
 }
 export const googleTv = () => !!bridge();
 
-export async function androidTvIdentity(): Promise<{id:string; mac?:string} | null> {
+export async function androidTvIdentity(): Promise<{id:string; mac?:string; source?:string} | null> {
   const response = await fetch('/assets/tv/device-identity.json', {cache:'no-store'});
   if (!response.ok) return null;
-  const device = await response.json() as {id?:string; mac?:string};
+  const device = await response.json() as {id?:string; mac?:string; source?:string};
   return typeof device.id === 'string' && /^[a-f0-9]{16}$/i.test(device.id)
-    ? {id:device.id.toLowerCase(), mac:device.mac}
+    ? {id:device.id.toLowerCase(), mac:device.mac, source:device.source}
     : null;
 }
 

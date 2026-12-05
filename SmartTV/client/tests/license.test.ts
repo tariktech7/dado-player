@@ -84,3 +84,25 @@ test('Android TV restores approval once at boot and then works offline',async t=
  assert.equal(f.calls(),2);
  third.dispose();
 });
+
+test('Android TV without a host device identity stays usable instead of blocking the viewer',async t=>{
+ const f=await fixture(t,'trial',false,'android-tv');
+ const original=globalThis.fetch;
+ globalThis.fetch=async(input,options)=>String(input).endsWith('/device-identity.json')
+  ?new Response('',{status:404}):original(input,options);
+ await f.client.init();
+ assert.equal(f.client.state.ready,true);
+ assert.equal(f.client.state.error,'');
+ assert.match(f.client.state.identitySource,/Vorläufige/);
+ assert.match(f.client.state.warning,/Geräte-ID/);
+ assert.match(f.client.state.deviceId,/^D7-/);
+ assert.ok(f.client.state.subject.length>0,'subject must exist so the gate buttons stay usable');
+ const second=f.create();
+ await second.init();
+ assert.equal(second.state.subject,f.client.state.subject);
+ assert.equal(second.state.error,'');
+ second.dispose();
+ globalThis.fetch=original;
+ await f.client.startTrial();
+ assert.ok(f.paths.includes('/v1/trial/start'),'trial start must reach the license service');
+});

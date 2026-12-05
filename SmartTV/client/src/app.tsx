@@ -1788,6 +1788,7 @@ function App() {
             <dt>MAC-Adresse</dt>
             <dd>{license.mac || 'Nicht verfügbar'}</dd>
           </dl>
+          {license.warning && <p class="muted" data-license-warning>{license.warning}</p>}
           {license.error && <p role="status">{license.error}</p>}
           <p class="muted">{license.identitySource}. Die Geräte-ID bleibt die Kennung für deine Freischaltung.</p>
           {!license.claims && <button disabled={license.busy || !license.subject} onClick={() => void licenseClient.startTrial()}>7 Tage kostenlos testen</button>}
@@ -2072,6 +2073,7 @@ function App() {
           <dt>MAC-Adresse</dt>
           <dd>{license.mac || 'Nicht verfügbar'}</dd>
         </dl>
+        {license.warning && <p class="muted" data-license-warning>{license.warning}</p>}
         {license.error && <p role="status">{license.error}</p>}
         <div class="license-actions">
           {!license.claims && <button class="primary" disabled={license.busy || !license.subject}
