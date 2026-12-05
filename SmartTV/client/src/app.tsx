@@ -1781,10 +1781,14 @@ function App() {
           </div>;
         }
         case "license": return <>
-          <p><strong>{license.text}</strong></p>
-          <p>Geräte-ID: <strong>{license.deviceId}</strong></p>
+          <p class="license-state"><strong>{license.text}</strong></p>
+          <dl class="license-identity">
+            <dt>Geräte-ID</dt>
+            <dd>{license.deviceId}</dd>
+            <dt>MAC-Adresse</dt>
+            <dd>{license.mac || 'Nicht verfügbar'}</dd>
+          </dl>
           {license.error && <p role="status">{license.error}</p>}
-          <p>MAC-Adresse: <strong>{license.mac || 'Nicht verfügbar'}</strong></p>
           <p class="muted">{license.identitySource}. Die Geräte-ID bleibt die Kennung für deine Freischaltung.</p>
           {!license.claims && <button disabled={license.busy || !license.subject} onClick={() => void licenseClient.startTrial()}>7 Tage kostenlos testen</button>}
           {license.claims?.kind !== 'permanent' && <button disabled={license.busy || !license.subject} onClick={() => void licenseClient.refresh()}>
@@ -1904,7 +1908,9 @@ function App() {
               setSettingsSection(section.id);
               requestAnimationFrame(() => {
                 const options = document.querySelector(`[data-settings-section="${section.id}"]`);
-                if (options) focusables(options)[0]?.focus({preventScroll:true});
+                if (!options) return;
+                const first = focusables(options)[0] ?? options.querySelector<HTMLElement>("h2");
+                first?.focus({preventScroll: true});
               });
             }}>
               <SettingsTileIcon section={section.id} />
@@ -1915,7 +1921,7 @@ function App() {
             data-focus-zone="settings-options" data-settings-section={active.id}
             data-expert-layout={active.id === "advanced" && saved.settings.expertMode ? "" : undefined}
             data-license-status={active.id === "license" ? "" : undefined}>
-          <h2>{active[saved.settings.language]}</h2>
+          <h2 tabindex={-1}>{active[saved.settings.language]}</h2>
           <div class="settings-content">{renderSection(active.id)}</div>
         </section>}
         {active?.id === "updates" && <small class="version-caption">Version {APP_VERSION}</small>}

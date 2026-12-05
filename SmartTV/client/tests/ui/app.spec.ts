@@ -2624,7 +2624,22 @@ for (const target of menuTargets) for (const classic of [false, true]) test(`${t
       expect(footer.y).toBeGreaterThan(card.y + card.height);
       expect(surface.y + surface.height - footer.y - footer.height).toBeLessThan(25);
     }
-    await expect(panel.locator('button:not([disabled]):not([tabindex="-1"]):visible, input:not([disabled]):visible, select:not([disabled]):visible').first()).toBeFocused();
+    const firstControl = panel.locator('button:not([disabled]):not([tabindex="-1"]):visible, input:not([disabled]):visible, select:not([disabled]):visible').first();
+    if (key === 'license') {
+      await expect(firstControl).toHaveCount(0);
+      const heading = panel.getByRole('heading', {level: 2});
+      await expect(heading).toBeFocused();
+      await expect(heading).toHaveCSS('box-shadow', 'none');
+      const identity = panel.locator('.license-identity');
+      await expect(identity.locator('dt')).toHaveText(['Geräte-ID', 'MAC-Adresse']);
+      const rows = await identity.locator('dt, dd').evaluateAll(elements =>
+        elements.map(element => element.getBoundingClientRect().toJSON()));
+      expect(rows[1].left).toBeCloseTo(rows[3].left, 1);
+      expect(rows[0].top).toBeCloseTo(rows[1].top, 1);
+      expect(rows[2].top).toBeCloseTo(rows[3].top, 1);
+    } else {
+      await expect(firstControl).toBeFocused();
+    }
     await expect(back).toHaveAccessibleName('‹ Alle Einstellungen');
     expect((await back.boundingBox())!.y - backTop).toBeGreaterThanOrEqual(0);
     await expect(panel.getByRole('button', {name:'‹ Alle Einstellungen'})).toHaveCount(0);
@@ -2669,7 +2684,7 @@ for (const target of menuTargets) for (const classic of [false, true]) test(`${t
         dropdownOffset: Math.max(0, ...dropdownOffsets),
       };
     });
-    expect(layout.count, key).toBeGreaterThan(0);
+    if (key !== 'license') expect(layout.count, key).toBeGreaterThan(0);
     expect(layout.overflow, key).toBe(false);
     expect(layout.columnOffset, key).toBeLessThan(2);
     expect(layout.actionOffset, key).toBeLessThan(2);
