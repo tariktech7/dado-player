@@ -500,7 +500,7 @@ fn license_controls(ui: &mut Ui, in_settings: bool, compact: bool) {
         }
     };
     if !started && ui.available_width() >= 424.0 {
-        let width = ((ui.available_width() - ui.spacing().item_spacing.x) * 0.5).min(248.0);
+        let width = ((ui.available_width() - ui.spacing().item_spacing.x) * 0.5).floor();
         ui.horizontal(|ui| actions(ui, width));
     } else {
         actions(ui, ui.available_width().min(360.0));
@@ -526,44 +526,69 @@ pub fn blocked_screen(ctx: &Context) {
         .as_ref()
         .is_some_and(|c| c.kind == "trial");
     let safe = crate::ui::desktop::safe_rect(ctx, false);
+    let (title, intro) = if expired {
+        (
+            "Deine Testzeit ist abgelaufen",
+            "Lass dein Gerät freischalten und rufe die Freigabe mit deiner Geräte-ID ab.",
+        )
+    } else {
+        (
+            "7 Tage Testzeit",
+            "Starte die Testphase einmal online. Danach kannst du Dado Player auch offline nutzen.",
+        )
+    };
     egui::CentralPanel::default().show(ctx, |ui| {
         let area = safe.intersect(ui.max_rect());
         ui.allocate_ui_at_rect(area, |ui| {
-            egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-                let available = ui.available_size();
-                let compact = available.y < 460.0;
-                let padding = if compact || available.x < 480.0 { 14.0 } else { 28.0 };
-                let content_width = (available.x - padding * 2.0 - 20.0).clamp(1.0, 568.0);
-                let top = if compact { 6.0 } else { ((available.y - 400.0) * 0.5).clamp(12.0, 160.0) };
-                ui.vertical_centered(|ui| {
-                    ui.add_space(top);
-                    egui::Frame::none()
-                        .fill(ui.visuals().window_fill)
-                        .stroke(ui.visuals().widgets.noninteractive.bg_stroke)
-                        .rounding(24.0)
-                        .inner_margin(egui::Margin::same(padding))
-                        .show(ui, |ui| {
-                            ui.set_width(content_width);
-                            ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
-                                let gap = if compact { 6.0 } else { 12.0 };
-                                ui.spacing_mut().item_spacing.y = gap;
-                                ui.horizontal(|ui| {
-                                    crate::ui::brand_mark(ui, if compact { 34.0 } else { 44.0 });
-                                    ui.label(egui::RichText::new("Dado Player").size(if compact { 19.0 } else { 23.0 }).strong());
+            egui::ScrollArea::vertical()
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    let available = ui.available_size();
+                    let compact = available.y < 460.0;
+                    let padding = if compact || available.x < 480.0 {
+                        14.0
+                    } else {
+                        28.0
+                    };
+                    let content_width = (available.x - padding * 2.0 - 20.0).clamp(1.0, 568.0);
+                    let viewport_padding = if compact { 6.0 } else { 12.0 };
+                    let estimated_height = if compact { 286.0 } else { 360.0 };
+                    ui.vertical_centered(|ui| {
+                        crate::ui::centered_block(ui, "license-gate", estimated_height, |ui| {
+                            let card = egui::Frame::none()
+                                .fill(ui.visuals().window_fill)
+                                .stroke(ui.visuals().widgets.noninteractive.bg_stroke)
+                                .rounding(24.0)
+                                .outer_margin(egui::Margin::symmetric(0.0, viewport_padding))
+                                .inner_margin(egui::Margin::same(padding));
+                            card.show(ui, |ui| {
+                                ui.set_width(content_width);
+                                ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
+                                    ui.spacing_mut().item_spacing.y = viewport_padding;
+                                    ui.horizontal(|ui| {
+                                        crate::ui::brand_mark(
+                                            ui,
+                                            if compact { 34.0 } else { 44.0 },
+                                        );
+                                        ui.label(
+                                            egui::RichText::new("Dado Player")
+                                                .size(if compact { 19.0 } else { 23.0 })
+                                                .strong(),
+                                        );
+                                    });
+                                    ui.label(
+                                        egui::RichText::new(title)
+                                            .size(if compact { 22.0 } else { 27.0 })
+                                            .strong(),
+                                    );
+                                    ui.label(intro);
+                                    ui.separator();
+                                    license_controls(ui, false, compact);
                                 });
-                                ui.label(egui::RichText::new(if expired { "Deine Testzeit ist abgelaufen" } else { "7 Tage Testzeit" }).size(if compact { 22.0 } else { 27.0 }).strong());
-                                ui.label(if expired {
-                                    "Lass dein Gerät freischalten und rufe die Freigabe mit deiner Geräte-ID ab."
-                                } else {
-                                    "Starte die Testphase einmal online. Danach kannst du Dado Player auch offline nutzen."
-                                });
-                                ui.separator();
-                                license_controls(ui, false, compact);
                             });
                         });
-                    ui.add_space(if compact { 6.0 } else { 12.0 });
+                    });
                 });
-            });
         });
     });
 }

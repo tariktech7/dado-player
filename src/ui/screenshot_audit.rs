@@ -337,6 +337,24 @@ fn windows_license_evidence() {
         let activation =
             button_label(&frame, "Freischaltung abrufen").expect("visible activation button");
         assert!((trial.center().y - activation.center().y).abs() < 1.0);
+        let panel = frame
+            .shapes
+            .iter()
+            .find_map(|clipped| match &clipped.shape {
+                egui::Shape::Rect(rect)
+                    if rect.rounding.nw == 24.0
+                        && rect.rect.contains_rect(trial)
+                        && rect.rect.contains_rect(activation) =>
+                {
+                    Some(rect.rect)
+                }
+                _ => None,
+            })
+            .expect("visible license card");
+        assert!(
+            (panel.center().y - screen.center().y).abs() <= 2.0,
+            "license card is off center at {size:?}: {panel:?}"
+        );
         capture.save(
             &ctx,
             frame,

@@ -126,7 +126,7 @@ pub(super) fn version_caption(ui: &mut Ui, surface: egui::Rect) {
         );
 }
 
-pub(super) fn centered_block<R>(
+pub(crate) fn centered_block<R>(
     ui: &mut Ui,
     id: impl std::hash::Hash,
     initial_height: f32,
