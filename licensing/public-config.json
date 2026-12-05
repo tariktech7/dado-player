@@ -1,5 +1,5 @@
 {
-  "enabled": true,
+  "enabled": false,
   "apiUrl": "https://dado-license.dado-licensing.workers.dev",
   "keys": {
     "production-2026-11": {
