@@ -72,12 +72,18 @@ impl GitHub {
             .header("Accept", "application/vnd.github+json")
             .timeout(Duration::from_secs(15))
             .send()
-            .await?;
+            .await
+            .context("GitHub-Release-API nicht erreichbar")?;
         ensure!(
             !matches!(response.status().as_u16(), 403 | 429),
             "GitHub begrenzt die Update-Abfragen. Versuche es später erneut."
         );
-        Ok(response.error_for_status()?.json().await?)
+        response
+            .error_for_status()
+            .context("GitHub-Release-API meldet einen HTTP-Fehler")?
+            .json()
+            .await
+            .context("GitHub-Releases konnten nicht gelesen werden")
     }
 
     async fn history(&self, file: &str, label: &str) -> Result<Vec<Update>> {
@@ -250,6 +256,20 @@ pub(crate) fn version_picker(
         std::thread::spawn(move || {
             let result = runtime()
                 .and_then(|rt| rt.block_on(async { GitHub::new()?.history(file, label).await }));
+            if std::env::var_os("IPTV_DEMO").is_some() {
+                let report = match &result {
+                    Ok(updates) => format!("QA version history: {} packages", updates.len()),
+                    Err(error) => format!("QA version history: {error:#}"),
+                };
+                eprintln!("{report}");
+                #[cfg(target_os = "android")]
+                if let Some(directory) = crate::platform::android::jni_bridge::storage_dir() {
+                    let _ = std::fs::write(
+                        Path::new(directory).join("release-history-qa.txt"),
+                        &report,
+                    );
+                }
+            }
             let mut list = history.lock().unwrap();
             list.loading = false;
             list.result = Some(result);

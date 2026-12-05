@@ -66,6 +66,15 @@ capture() {
     fi
     adb shell run-as "$app" cat files/mpv.log > "$output/$name-mpv.txt" || true
   fi
+  if [[ "$name" == settings-updates ]]; then
+    for attempt in {1..18}; do
+      if adb shell run-as "$app" cat files/release-history-qa.txt 2>/dev/null | grep -F 'QA version history:' > "$output/release-history-qa.txt"; then
+        cat "$output/release-history-qa.txt"
+        break
+      fi
+      sleep 1
+    done
+  fi
   adb exec-out screencap -p > "$output/$name.png"
   local signature
   signature=$(screen_signature)

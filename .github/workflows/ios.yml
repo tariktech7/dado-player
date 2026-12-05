@@ -156,6 +156,12 @@ jobs:
                 xcrun simctl launch --stderr="$log" "$device" "$app"
             )
             sleep 3
+            if [[ "$name" == settings-updates ]]; then
+              for attempt in {1..18}; do
+                if grep -F 'QA version history:' "$log"; then break; fi
+                sleep 1
+              done
+            fi
             xcrun simctl io "$device" screenshot "ios-menu-screenshots/$name.png"
             if grep -Eq 'iOS drawable/UI mismatch|panicked at' "$log"; then
               cat "$log"
