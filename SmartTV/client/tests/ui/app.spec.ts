@@ -1828,6 +1828,29 @@ test("random series playback leaves the saved episode and timestamp untouched", 
     .filter((event: any[]) => event[0] === "seek").slice(-1)[0]?.[1])).toBe(213000);
 });
 
+test("choosing a live category clears the search and restores its channel list", async ({page}) => {
+  await fixture(page, true, true);
+  await page.goto("/");
+  await page.getByRole("button", {name: "▣ Live TV", exact: true}).click();
+  const first = page.locator('.channel[data-channel="1"]');
+  await first.click();
+  await page.getByRole('button', {name:'Sender als Favorit', exact:true}).click();
+  const search = page.getByRole("searchbox", {name: "Suchen"});
+  const categories = page.locator(".category-list");
+  await search.fill("Dado Kanal 0002");
+  await expect(page.locator('.channel[data-channel="2"]')).toBeVisible();
+  await expect(first).toHaveCount(0);
+  await categories.getByRole("button", {name: "Favoriten", exact: true}).click();
+  await expect(search).toHaveValue("");
+  await expect(first).toBeVisible();
+  await expect(page.locator('.channel[data-channel="2"]')).toHaveCount(0);
+  await search.fill("Dado Kanal 0002");
+  await categories.getByRole("button", {name: "Favoriten", exact: true}).focus();
+  await page.keyboard.press("Enter");
+  await expect(search).toHaveValue("");
+  await expect(first).toBeVisible();
+});
+
 test("changing live categories leaves the preview open and zero recalls the previous channel in preview", async ({page}) => {
   await fixture(page, true, true);
   await page.goto("/");

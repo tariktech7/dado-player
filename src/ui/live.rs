@@ -622,12 +622,7 @@ fn categories(app: &mut App, ui: &mut Ui, heading: bool) {
             }
         });
     if let Some(id) = selected {
-        if app.live_cat != id {
-            app.nav_collapsed = true;
-            app.live_cat = id;
-            app.live_page = 0;
-            app.scroll_to = None;
-        }
+        app.select_live_category(id);
     }
 }
 

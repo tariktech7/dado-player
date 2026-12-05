@@ -24,14 +24,14 @@ pub fn show(app: &mut App, ui: &mut Ui, l: &Layout) {
         labels.push((c.name.clone(), app.live_cat == c.id));
     }
     if let Some(i) = components::chip_row(ui, &labels, l.pad) {
-        app.live_cat = if i == 0 {
+        let category = if i == 0 {
             "all".to_string()
         } else if i == 1 {
             "favorites".to_string()
         } else {
             app.library.live_categories[i - 2].id.clone()
         };
-        app.live_page = 0;
+        app.select_live_category(category);
     }
     ui.add_space(6.0);
 

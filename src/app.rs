@@ -3378,6 +3378,16 @@ impl App {
         self.stop_play();
     }
 
+    pub(crate) fn select_live_category(&mut self, category: String) {
+        if self.live_cat != category || !self.live_q.is_empty() {
+            self.nav_collapsed = true;
+            self.live_cat = category;
+            self.live_q.clear();
+            self.live_page = 0;
+            self.scroll_to = None;
+        }
+    }
+
     pub(crate) fn open_live_list(&mut self) {
         if let Some(item) = &self.current_play {
             if let Some(channel) = item

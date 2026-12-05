@@ -1260,6 +1260,10 @@ function App() {
   useLayoutEffect(() => {
     playerRef.current?.position();
   });
+  const selectLiveCategory = (id: string) => {
+    setQuery("");
+    setCategory(id);
+  };
   const liveFavorites = category === "favorites" ? favoriteKeys : null;
   const filteredLive = useMemo(
     () => {
@@ -2278,18 +2282,14 @@ function App() {
                   <div class="category-list">
                     <button
                       class={`${category === "all" ? "selected" : ""}${classic ? " with-category-count" : ""}`}
-                      onClick={() => {
-                        setCategory("all");
-                      }}
+                      onClick={() => selectLiveCategory("all")}
                     >
                       {t("Alle Sender", "All channels")}
                       {classic && <small class="category-count">{catalog.live.length}</small>}
                     </button>
                     <button
                       class={`${category === "favorites" ? "selected" : ""}${classic ? " with-category-count" : ""}`}
-                      onClick={() => {
-                        setCategory("favorites");
-                      }}
+                      onClick={() => selectLiveCategory("favorites")}
                     >
                       {t("Favoriten", "Favorites")}
                       {classic && <small class="category-count">{favoriteRows.length}</small>}
@@ -2297,9 +2297,7 @@ function App() {
                     {catalog.categories.live.map((c) => (
                       <button
                         class={`${category === c.id ? "selected" : ""}${classic ? " with-category-count" : ""}`}
-                        onClick={() => {
-                          setCategory(c.id);
-                        }}
+                        onClick={() => selectLiveCategory(c.id)}
                       >
                         {c.name}
                         {classic && <small class="category-count">{liveCategoryCounts.get(c.id) || 0}</small>}
