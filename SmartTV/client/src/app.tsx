@@ -2060,25 +2060,31 @@ function App() {
           <img class="brand-dark" src="d7-dark.svg" alt="" />
           <div>
             <p>Dado Player · Lizenz & Gerät</p>
-            <h1>{!license.ready ? 'Lizenz wird geprüft …' : license.claims?.kind === 'trial'
+          <h1>{!license.ready ? 'Lizenz wird geprüft …' : license.canSkip
+              ? 'Gerätekennung nicht verfügbar' : license.claims?.kind === 'trial'
               ? 'Deine Testzeit ist abgelaufen' : '7 Tage Testzeit'}</h1>
           </div>
         </header>
-        <p class="license-intro">{license.claims?.kind === 'trial'
+        <p class="license-intro">{license.canSkip
+          ? 'Der TV meldet weder eine Geräte-ID noch eine MAC-Adresse. Du kannst Dado Player für diese Sitzung nutzen.'
+          : license.claims?.kind === 'trial'
           ? 'Lass dein Gerät freischalten und rufe die Freigabe mit deiner Geräte-ID ab.'
           : 'Starte die Testphase einmal online. Danach kannst du Dado Player auch offline nutzen.'}</p>
         <dl class="license-identity">
           <dt>Geräte-ID</dt>
-          <dd>{license.deviceId}</dd>
+          <dd>{license.canSkip ? 'Nicht verfügbar' : license.deviceId}</dd>
           <dt>MAC-Adresse</dt>
           <dd>{license.mac || 'Nicht verfügbar'}</dd>
         </dl>
-        {license.warning && <p class="muted" data-license-warning>{license.warning}</p>}
+        {!license.canSkip && license.warning && <p class="muted" data-license-warning>{license.warning}</p>}
         {license.error && <p role="status">{license.error}</p>}
-        <div class="license-actions">
-          {!license.claims && <button class="primary" disabled={license.busy || !license.subject}
+        <div class="license-actions" data-skip-available={license.canSkip ? "" : undefined}>
+          {license.canSkip && <button class="primary" onClick={() => licenseClient.continueWithoutIdentity()}>
+            Ohne Gerätekennung fortfahren
+          </button>}
+          {!license.claims && <button class={license.canSkip ? "" : "primary"} disabled={license.busy || !license.subject}
             onClick={() => void licenseClient.startTrial()}>7 Tage kostenlos testen</button>}
-          <button class={license.claims ? "primary" : ""} disabled={license.busy || !license.subject}
+          <button class={license.claims && !license.canSkip ? "primary" : ""} disabled={license.busy || !license.subject}
             onClick={() => void licenseClient.refresh()}>
             {license.busy ? 'Wird abgerufen …' : 'Freischaltung abrufen'}
           </button>

@@ -11,6 +11,8 @@ Thumbs.db
 
 # WorkBuddy project data (memory, logs) — not part of the source
 .workbuddy-ai/
+/.netlify/
+/docs/handover/
 
 # Prebuilt native libs (libmpv + ffmpeg/c++ deps) are fetched at build time
 # (CI) or extracted locally into jniLibs — never committed.

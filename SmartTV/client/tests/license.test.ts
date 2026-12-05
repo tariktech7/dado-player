@@ -24,14 +24,23 @@ async function fixture(t:any,kind:'trial'|'permanent',saved=true,platform:'samsu
  globalThis.fetch=async(input,options)=>{
   if(String(input).endsWith('/device-identity.json'))return Response.json({id,mac:'AA:BB:CC:DD:EE:10'});
   calls++;const path=new URL(String(input)).pathname;paths.push(path);
-  requests.push(JSON.parse(String(options?.body)));
+  const request=JSON.parse(String(options?.body));
+  requests.push(request);
+  if(request.subject!==claims.subject || request.platform!==claims.platform){
+   return Response.json({code:path.endsWith('/activation')?'NOT_APPROVED':'TRIAL_NOT_STARTED'},{status:404});
+  }
   if(path.endsWith('/activation')&&!approved)return Response.json({code:'NOT_APPROVED'},{status:404});
   const license=approved&&kind==='trial'?await signLicense({...claims,kind:'permanent',expires_at:null},secret,'test'):token;
   return Response.json({license,server_time:now});
  };
- const create=()=>new LicenseClient({enabled:true,apiUrl:'https://licenses.example',keys:{test:pub}});
+ const clients=new Set<LicenseClient>();
+ const create=()=>{
+  const instance=new LicenseClient({enabled:true,apiUrl:'https://licenses.example',keys:{test:pub}});
+  clients.add(instance);
+  return instance;
+ };
  const client=create();
- t.after(()=>{client.dispose();Object.assign(globalThis,prior);});
+ t.after(()=>{for(const instance of clients) instance.dispose();Object.assign(globalThis,prior);});
  return {client,values,claims,now,calls:()=>calls,win,paths,requests,create,approve:()=>{approved=true;},token};
 }
 test('saved permanent license starts Unlimited with zero network requests',async t=>{
@@ -143,4 +152,102 @@ test('a host that never answers the identity request still yields a usable devic
  assert.equal(f.client.state.error,'');
  assert.match(f.client.state.deviceId,/^D7-/);
  globalThis.fetch=original;
+});
+
+test('cached Android TV approval survives a later host failure without a server call',async t=>{
+ const f=await fixture(t,'permanent',true,'android-tv');
+ await f.client.init();
+ f.client.dispose();
+ const original=globalThis.fetch;
+ globalThis.fetch=async(input,options)=>String(input).endsWith('/device-identity.json')
+  ?Response.json({mac:'AA:BB:CC:DD:EE:10'}):original(input,options);
+ const second=f.create();
+ await second.init();
+ assert.equal(second.state.subject,f.claims.subject);
+ assert.equal(second.state.allowed,true);
+ assert.equal(second.state.mac,'AA:BB:CC:DD:EE:10');
+ assert.equal(f.calls(),0);
+});
+
+test('Android TV restores a host fallback license when Android starts reporting its real ID',async t=>{
+ const f=await fixture(t,'permanent',true,'android-tv');
+ const original=globalThis.fetch;
+ globalThis.fetch=async(input,options)=>String(input).endsWith('/device-identity.json')
+  ?Response.json({id:'cfd1a86ee7952643',fallbackId:'e3c33a82f87ac165'}):original(input,options);
+ await f.client.init();
+ assert.equal(f.client.state.subject,f.claims.subject);
+ assert.equal(f.client.state.allowed,true);
+ assert.equal(f.calls(),0);
+});
+
+test('Android TV retrieves an older approval without a local token or a new trial',async t=>{
+ const f=await fixture(t,'permanent',false,'android-tv',true);
+ await f.client.init();
+ assert.deepEqual(f.paths,['/v1/license/activation','/v1/license/activation']);
+ assert.equal(f.client.state.subject,f.claims.subject);
+ assert.equal(f.client.state.allowed,true);
+ f.client.dispose();
+ const second=f.create();
+ await second.init();
+ assert.equal(second.state.allowed,true);
+ assert.equal(f.calls(),2);
+});
+
+test('a cached Samsung approval survives an unavailable DUID',async t=>{
+ const f=await fixture(t,'permanent');
+ await f.client.init();
+ f.client.dispose();
+ f.win.webapis.productinfo.getDuid=()=>{throw Error('unavailable');};
+ const second=f.create();
+ await second.init();
+ assert.equal(second.state.subject,f.claims.subject);
+ assert.equal(second.state.allowed,true);
+ assert.equal(f.calls(),0);
+});
+
+test('starting a trial reuses the old trial record across an Android TV identity change',async t=>{
+ const f=await fixture(t,'trial',false,'android-tv',true);
+ await f.client.init();
+ assert.equal(f.client.state.allowed,false);
+ await f.client.startTrial();
+ assert.equal(f.client.state.allowed,true);
+ assert.equal(f.client.state.subject,f.claims.subject);
+ assert.equal(f.client.state.claims?.started_at,f.claims.started_at);
+ assert.deepEqual(f.paths,['/v1/license/activation','/v1/license/activation','/v1/license','/v1/license']);
+});
+
+test('license requests can complete in a WebView without AbortController',async t=>{
+ const f=await fixture(t,'trial',false,'android-tv');
+ const controller=globalThis.AbortController;
+ Object.assign(globalThis,{AbortController:undefined});
+ t.after(()=>Object.assign(globalThis,{AbortController:controller}));
+ // The mocked response does not use fetch's network machinery.
+ await f.client.init();
+ await f.client.startTrial();
+ assert.equal(f.client.state.allowed,true);
+});
+
+for (const [label,identity] of [
+ ['keine Kennung',{}],
+ ['nur Geräte-ID',{id:'e3c33a82f87ac165'}],
+ ['nur MAC',{mac:'AA:BB:CC:DD:EE:10'}],
+] as const) test(`Fire TV: Überspringen mit ${label}`,async t=>{
+ const f=await fixture(t,'trial',false,'android-tv');
+ const original=globalThis.fetch;
+ globalThis.fetch=async(input,options)=>String(input).endsWith('/device-identity.json')
+  ?Response.json(identity):original(input,options);
+ const eligible=label==='keine Kennung';
+ f.client.continueWithoutIdentity();
+ assert.equal(f.client.state.allowed,false);
+ await f.client.init();
+ assert.equal(f.client.state.canSkip,eligible);
+ f.client.continueWithoutIdentity();
+ assert.equal(f.client.state.allowed,eligible);
+ assert.equal(f.client.state.temporaryAccess,eligible);
+ assert.equal(f.client.state.claims,null);
+ assert.equal(f.values.has('dado.license.v1'),false);
+ assert.ok(!f.paths.includes('/v1/trial/start'));
+ const reopened=f.create();
+ await reopened.init();
+ assert.equal(reopened.state.allowed,false);
 });

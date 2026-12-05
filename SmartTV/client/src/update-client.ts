@@ -4,8 +4,10 @@ const previousStorage = 'dado.tv-previous-update.v1';
 const automaticHoldStorage = 'dado.tv-automatic-update-hold.v1';
 const betaBranch = 'tizen-updates';
 const stableBranch = 'tizen-updates-stable';
+const retiredTvVersions = new Set(['0.8.7.3', '0.8.7.4']);
 
 function supportedVersion(version: string): boolean {
+  if (retiredTvVersions.has(version.replace(/^v/, ''))) return false;
   const match = /^v?(\d+)\.(\d+)\.(\d+)(?:\.\d+)?(?:-[\w.-]+)?$/.exec(version);
   if (!match) return false;
   const [major, minor, patch] = match.slice(1).map(Number);

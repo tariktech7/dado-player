@@ -10,7 +10,8 @@
 #   - pull_request to master/main     -> builds Debug only (no secrets available)
 #   - workflow_dispatch               -> manual run (Debug; Release needs secrets)
 #
-# Required repository secrets for the Release job:
+# Optional repository secrets for CI release signing. With all four absent,
+# the workflow checks the unsigned build and production signing stays local.
 #   SIGNING_KEY         base64-encoded Java keystore (.jks / .keystore)
 #   KEY_ALIAS           key alias inside the keystore
 #   KEY_PASSWORD        password for the key
@@ -223,11 +224,11 @@ jobs:
 
   # ---------------------------------------------------------------------------
   # Release build (signed). Only tag pushes / manual dispatch: repository
-  # secrets are unavailable in PRs, and an unsigned "release" on every push
-  # would just produce a permanently red job on any fork without secrets.
+  # Secrets are unavailable in PRs. Without signing secrets, build the
+  # unsigned release for validation and leave distribution signing local.
   # ---------------------------------------------------------------------------
   build-release:
-    name: Build & Sign Release APK
+    name: Verify Release APK and optionally sign
     runs-on: ubuntu-latest
     if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
     steps:
@@ -322,21 +323,57 @@ jobs:
         working-directory: android
         run: ./gradlew :app:assembleRelease --no-daemon
 
-      - name: Sign Release APK
-        uses: r0adkll/sign-android-release@v1
-        id: sign_apk
-        with:
-          releaseDirectory: android/app/build/outputs/apk/release
-          signingKeyBase64: ${{ secrets.SIGNING_KEY }}
-          alias: ${{ secrets.KEY_ALIAS }}
-          keyStorePassword: ${{ secrets.KEY_STORE_PASSWORD }}
-          keyPassword: ${{ secrets.KEY_PASSWORD }}
+      - name: Check release signing configuration
+        id: signing
+        shell: bash
         env:
-          BUILD_TOOLS_VERSION: ${{ env.BUILD_TOOLS_VERSION }}
+          DADO_SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          DADO_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          DADO_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
+          DADO_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          configured=0
+          for name in DADO_SIGNING_KEY DADO_KEY_ALIAS DADO_STORE_PASSWORD DADO_KEY_PASSWORD; do
+            if [[ -n "${!name}" ]]; then configured=$((configured + 1)); fi
+          done
+          if [[ "$configured" == 0 ]]; then
+            echo '::notice::Release APK assembled. The distribution APK is signed locally.'
+          elif [[ "$configured" == 4 ]]; then
+            echo 'enabled=true' >> "$GITHUB_OUTPUT"
+          else
+            echo '::error::Configure all Android signing secrets or leave all four unset for local signing.'
+            exit 1
+          fi
+
+      - name: Sign and verify Release APK
+        if: steps.signing.outputs.enabled == 'true'
+        id: sign_apk
+        shell: bash
+        env:
+          DADO_SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          DADO_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          DADO_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
+          DADO_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          stage=$(mktemp -d)
+          trap 'rm -rf -- "$stage"' EXIT
+          printf '%s' "$DADO_SIGNING_KEY" | base64 --decode > "$stage/distribution.jks"
+          tools="$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION"
+          unsigned=android/app/build/outputs/apk/release/app-release-unsigned.apk
+          signed="$RUNNER_TEMP/Dado-Player-android-signed.apk"
+          "$tools/zipalign" -p -f 4 "$unsigned" "$stage/aligned.apk"
+          "$tools/apksigner" sign --ks "$stage/distribution.jks" --ks-key-alias "$DADO_KEY_ALIAS" \
+            --ks-pass env:DADO_STORE_PASSWORD --key-pass env:DADO_KEY_PASSWORD \
+            --out "$signed" "$stage/aligned.apk"
+          "$tools/apksigner" verify "$signed"
+          echo "path=$signed" >> "$GITHUB_OUTPUT"
 
       - name: Upload Signed Release APK
+        if: steps.signing.outputs.enabled == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: dado-player-release-apk
-          path: ${{ steps.sign_apk.outputs.signedReleaseFile }}
+          path: ${{ steps.sign_apk.outputs.path }}
           if-no-files-found: error

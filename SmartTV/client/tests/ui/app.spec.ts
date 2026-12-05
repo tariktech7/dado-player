@@ -78,7 +78,8 @@ test('update history lists packages and the automatic switch survives a restart'
   await fixture(page);
   const url = 'https://github.com/tariktech7/dado-player/releases/tag/';
   const packageUrl = url + 'v0.8.3-beta';
-  const packages = ['v0.8.3-beta', 'v0.8.2', ...Array.from({length: 9}, (_, i) => `v0.8.5.${i + 1}`)]
+  const packages = ['v0.8.3-beta', 'v0.8.2', ...Array.from({length: 9}, (_, i) => `v0.8.5.${i + 1}`),
+    'v0.8.7.3', 'v0.8.7.4', 'v0.8.7.5']
     .map(tag_name => ({tag_name, draft:false, html_url:url + tag_name,
       assets:[{name:'Dado-Player-Tizen-test.wgt'}, {name:'Dado-Player-Tizen5-test.wgt'}]}));
 
@@ -103,6 +104,8 @@ test('update history lists packages and the automatic switch survives a restart'
   const older = page.getByRole('option', {name:/v0\.8\.3-beta/});
   await expect(older).toBeFocused();
   await expect(page.getByRole('option', {name:/v0\.8\.2/})).toHaveCount(0);
+  await expect(page.getByRole('option', {name:/v0\.8\.7\.[34]/})).toHaveCount(0);
+  await expect(page.getByRole('option', {name:/v0\.8\.7\.5/})).toHaveCount(1);
   const options = page.locator('.selection-options');
   await options.hover();
   await page.mouse.wheel(0, 900);
@@ -831,7 +834,7 @@ test('parental controls persist, block live previews and require PIN for every n
   await parentalPin(page,'0123');await modal.getByRole('button',{name:'Elternsperre ausschalten'}).click();
   await expect(modal).not.toBeVisible();
 });
-async function fixture(page: Page, seed = true, native = false, licenseKind: 'permanent'|'expired'|'missing' = 'permanent', withoutLayout = false, target: 'samsung' | 'lg' = 'samsung') {
+async function fixture(page: Page, seed = true, native = false, licenseKind: 'permanent'|'expired'|'missing' = 'permanent', withoutLayout = false, target: 'samsung' | 'lg' = 'samsung', deviceIdentity = true) {
   await page.route('https://license-fixture.invalid/**', route =>
     route.fulfill({status:404,json:{code:'NOT_APPROVED'}}));
   for (const resource of ['releases', 'commits']) {
@@ -854,16 +857,17 @@ async function fixture(page: Page, seed = true, native = false, licenseKind: 'pe
   const subject=await fingerprint(target,'tv-ui-fixture'),now=Math.floor(Date.now()/1000);
   const key=JSON.parse(readFileSync(process.env.DADO_LICENSE_TEST_KEYS!,'utf8'));
   const token=await signLicense({v:1,product:'dado-player',subject,platform:target,license_id:'ui-only',kind:licenseKind==='expired'?'trial':'permanent',started_at:licenseKind==='expired'?now-604801:now,issued_at:now,expires_at:licenseKind==='expired'?now-1:null},key,'ui-test');
-  await page.addInitScript(({token,now,licenseKind,target})=>{
+  await page.addInitScript(({token,now,licenseKind,target,deviceIdentity})=>{
     if (target === 'lg') {
       Object.defineProperty(navigator, 'userAgent', {value:'Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/537.36 Chrome/68.0.3440.106 Safari/537.36 WebAppManager'});
       localStorage.setItem('dado.preview-device','tv-ui-fixture');
     } else {
       const api=(window as any).webapis ||= {};
-      api.productinfo={getDuid:()=> 'tv-ui-fixture'};api.network={getMac:()=> 'AA:BB:CC:DD:EE:10'};
+      api.productinfo={getDuid:()=> deviceIdentity ? 'tv-ui-fixture' : ''};
+      api.network={getMac:()=> deviceIdentity ? 'AA:BB:CC:DD:EE:10' : ''};
     }
     if(licenseKind!=='missing' && !localStorage.getItem('dado.license.v1'))localStorage.setItem('dado.license.v1',JSON.stringify({token,high:now,lastCheck:now}));
-  },{token,now,licenseKind,target});
+  },{token,now,licenseKind,target,deviceIdentity});
   await page.route("https://provider.invalid/**", async (route) => {
     const url = new URL(route.request().url()),
       action = url.searchParams.get("action"),
@@ -982,7 +986,7 @@ async function fixture(page: Page, seed = true, native = false, licenseKind: 'pe
     await page.route("**/$WEBAPIS/webapis/webapis.js", (route) =>
       route.fulfill({ contentType: "text/javascript", body: "" }),
     );
-    await page.addInitScript(() => {
+    await page.addInitScript((deviceIdentity) => {
       let state = "NONE",
         time = 0;
       const log: any[] = [];
@@ -994,8 +998,8 @@ async function fixture(page: Page, seed = true, native = false, licenseKind: 'pe
         },
       };
       (window as any).webapis = {
-        productinfo:{getDuid:()=> 'tv-ui-fixture'},
-        network:{getMac:()=> 'AA:BB:CC:DD:EE:10'},
+        productinfo:{getDuid:()=> deviceIdentity ? 'tv-ui-fixture' : ''},
+        network:{getMac:()=> deviceIdentity ? 'AA:BB:CC:DD:EE:10' : ''},
         appcommon: {
           setScreenSaver: (...a: any[]) => log.push(["screensaver", a[0]]),
         },
@@ -1052,7 +1056,7 @@ async function fixture(page: Page, seed = true, native = false, licenseKind: 'pe
           },
         },
       };
-    });
+    },deviceIdentity);
   }
 }
 test('blue, midnight and white appearances switch immediately and persist', async({page})=>{
@@ -1126,6 +1130,7 @@ test('first launch requires explicit trial start and offline failure keeps devic
   await page.goto('/');
   const gate=page.locator('[data-license-gate]');
   const start=gate.getByRole('button',{name:'7 Tage kostenlos testen',exact:true});
+  await expect(gate.getByRole('button',{name:'Ohne Gerätekennung fortfahren'})).toHaveCount(0);
   await expect(start).toBeEnabled();expect(calls).toBe(0);
   const buttons = await gate.locator('.license-actions button').evaluateAll(elements => elements.map(element => {
     const {top, bottom, width} = element.getBoundingClientRect();
@@ -1142,6 +1147,29 @@ test('first launch requires explicit trial start and offline failure keeps devic
   await start.click();await expect(gate.getByRole('status')).toBeVisible();
   await expect(start).toBeEnabled();await expect(gate).toContainText('AA:BB:CC:DD:EE:10');
   expect(calls).toBe(1);
+});
+
+test('TV can skip for one session when both device ID and MAC are unavailable',async({page})=>{
+  await fixture(page,true,true,'missing',false,'samsung',false);
+  let trialRequests=0;
+  await page.route('https://license-fixture.invalid/v1/trial/start',async route=>{
+    trialRequests++;
+    await route.abort();
+  });
+  await page.goto('/');
+  const gate=page.locator('[data-license-gate]');
+  const skip=gate.getByRole('button',{name:'Ohne Gerätekennung fortfahren',exact:true});
+  await expect(skip).toBeEnabled();
+  await expect(gate.locator('dd')).toHaveText(['Nicht verfügbar','Nicht verfügbar']);
+  await page.screenshot({path:test.info().outputPath('license-without-device-identity.png')});
+  await skip.focus();
+  await page.keyboard.press('Enter');
+  await expect(gate).toHaveCount(0);
+  await expect(page.locator('.shell[data-focus-scope="home"]')).toBeVisible();
+  expect(trialRequests).toBe(0);
+  expect(await page.evaluate(()=>localStorage.getItem('dado.license.v1'))).toBeNull();
+  await page.reload();
+  await expect(skip).toBeVisible();
 });
 
 test('activation cannot start a trial; explicit start shows remaining days and paid activation removes badge',async({page})=>{

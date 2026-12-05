@@ -20,13 +20,24 @@ function bridge(): Bridge | undefined {
 }
 export const googleTv = () => !!bridge();
 
-export async function androidTvIdentity(): Promise<{id:string; mac?:string; source?:string} | null> {
-  const response = await fetch('/assets/tv/device-identity.json', {cache:'no-store'});
+export async function androidTvIdentity(signal?: AbortSignal): Promise<{
+  id?: string;
+  fallbackId?: string;
+  mac?: string;
+  source?: string;
+} | null> {
+  const response = await fetch('/assets/tv/device-identity.json', {cache:'no-store', signal});
   if (!response.ok) return null;
-  const device = await response.json() as {id?:string; mac?:string; source?:string};
-  return typeof device.id === 'string' && /^[a-f0-9]{16}$/i.test(device.id)
-    ? {id:device.id.toLowerCase(), mac:device.mac, source:device.source}
-    : null;
+  const device = await response.json();
+  if (!device || typeof device !== 'object') return null;
+  const parseId = (value: unknown) =>
+    typeof value === 'string' && /^[a-f0-9]{16}$/i.test(value) ? value.toLowerCase() : undefined;
+  return {
+    id: parseId(device.id),
+    fallbackId: parseId(device.fallbackId),
+    mac: typeof device.mac === 'string' ? device.mac : undefined,
+    source: typeof device.source === 'string' ? device.source : undefined,
+  };
 }
 
 export function configureGoogleTvViewport(): void {

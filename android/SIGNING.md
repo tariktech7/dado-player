@@ -1,8 +1,10 @@
 # Release-Signierung (GitHub Secrets)
 
-Die Release-APK wird in CI mit `r0adkll/sign-android-release@v1` signiert. Dafür
-werden vier Repository-Secrets benötigt. Der Keystore selbst wird **nicht** ins
-Repo committet (`.gitignore` deckt `*.keystore` / `*.jks` ab).
+Die CI prüft die unsignierte Release-APK. Sind alle vier Repository-Secrets
+konfiguriert, signiert und prüft der Android-SDK-Befehl `apksigner` die APK in CI.
+Ohne diese Secrets bleibt die Produktion­ssignierung bei der lokalen Buildkette.
+Der Keystore bleibt außerhalb des Repositorys. Für Updates muss das Zertifikat
+mit der bereits ausgelieferten APK übereinstimmen.
 
 ## 1. Keystore erzeugen (lokal, JDK 17 nötig)
 

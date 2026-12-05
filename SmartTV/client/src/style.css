@@ -770,6 +770,10 @@ hr {
   font-size: 24px;
   text-align: center;
 }
+.license-actions[data-skip-available] {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 .welcome-panel {
   padding: 44px;
   max-height: 100%;

@@ -30,11 +30,13 @@ final class TvDeviceIdentity {
             // host-generated id stored on the device instead of leaving the app without
             // any identity, which used to block the viewer behind the license screen.
             String source = "android-id";
+            String fallback = hostIdentity(context, false);
             if (id == null || !id.matches("(?i)[0-9a-f]{16}") || id.equalsIgnoreCase("9774d56d682e549c")) {
-                id = hostIdentity(context);
+                id = fallback != null ? fallback : hostIdentity(context, true);
                 source = id == null ? "unavailable" : "host-fallback";
             }
             if (id != null) data.put("id", id.toLowerCase(Locale.ROOT));
+            if (fallback != null && !fallback.equalsIgnoreCase(id)) data.put("fallbackId", fallback);
             data.put("source", source);
             data.put("mac", mac());
         } catch (JSONException ignored) {
@@ -46,11 +48,12 @@ final class TvDeviceIdentity {
         return response;
     }
 
-    private static String hostIdentity(Context context) {
+    private static synchronized String hostIdentity(Context context, boolean create) {
         try {
             SharedPreferences preferences = context.getSharedPreferences("dado-device", Context.MODE_PRIVATE);
             String saved = preferences.getString("host_id", null);
             if (saved != null && saved.matches("(?i)[0-9a-f]{16}")) return saved;
+            if (!create) return null;
             byte[] raw = new byte[8];
             new java.security.SecureRandom().nextBytes(raw);
             StringBuilder hex = new StringBuilder(16);
@@ -59,8 +62,9 @@ final class TvDeviceIdentity {
             // commit() instead of apply(): the id must survive a power cut right
             // after the first start, otherwise the device code would change and
             // an approval would no longer match.
-            preferences.edit().putString("host_id", created).commit();
-            return created;
+            if (preferences.edit().putString("host_id", created).commit()) return created;
+            preferences.edit().remove("host_id").apply();
+            return null;
         } catch (RuntimeException ignored) {
             return null;
         }
