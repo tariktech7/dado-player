@@ -352,7 +352,8 @@ fn request(ctx: &Context, mode: RequestMode) {
     });
 }
 pub fn settings(ui: &mut Ui) {
-    license_controls(ui, true);
+    let compact = ui.clip_rect().height() < 430.0;
+    license_controls(ui, true, compact);
 }
 
 pub fn trial_badge(ui: &mut Ui, compact: bool) {
@@ -381,7 +382,7 @@ pub fn trial_badge(ui: &mut Ui, compact: bool) {
     }
 }
 
-fn license_controls(ui: &mut Ui, in_settings: bool) {
+fn license_controls(ui: &mut Ui, in_settings: bool, compact: bool) {
     let clicked = |ui: &Ui, response: &egui::Response| {
         if in_settings {
             crate::ui::settings::activate(ui, response)
@@ -406,7 +407,7 @@ fn license_controls(ui: &mut Ui, in_settings: bool) {
             .color(crate::theme::accent(ui))
             .strong(),
     );
-    ui.add_space(4.0);
+    ui.add_space(if compact { 2.0 } else { 6.0 });
     let mut rows = vec![("Geräte-ID", Some(code.as_str()), "ID kopieren")];
     if cfg!(target_os = "windows") {
         rows.push((
@@ -418,8 +419,13 @@ fn license_controls(ui: &mut Ui, in_settings: bool) {
     let row = |ui: &mut Ui, (label, value, action): (&str, Option<&str>, &str)| {
         ui.label(label);
         if let Some(value) = value {
-            ui.label(egui::RichText::new(value).monospace());
-            let copy = ui.add_sized([118.0, 34.0], egui::Button::new(action));
+            let mut value_text = egui::RichText::new(value).monospace();
+            if compact {
+                value_text = value_text.size(13.0);
+            }
+            ui.label(value_text);
+            let copy_size = if compact { [96.0, 32.0] } else { [118.0, 34.0] };
+            let copy = ui.add_sized(copy_size, egui::Button::new(action));
             if clicked(ui, &copy) {
                 ui.output_mut(|output| output.copied_text = value.to_owned());
             }
@@ -427,10 +433,11 @@ fn license_controls(ui: &mut Ui, in_settings: bool) {
             ui.label("Nicht verfügbar");
         }
     };
-    if ui.available_width() >= 500.0 {
+    let grid_min = if compact { 386.0 } else { 500.0 };
+    if ui.available_width() >= grid_min {
         egui::Grid::new("license-addresses")
             .num_columns(3)
-            .spacing([16.0, 10.0])
+            .spacing(if compact { [12.0, 6.0] } else { [16.0, 10.0] })
             .show(ui, |ui| {
                 for data in rows {
                     row(ui, data);
@@ -442,55 +449,69 @@ fn license_controls(ui: &mut Ui, in_settings: bool) {
             ui.horizontal_wrapped(|ui| row(ui, data));
         }
     }
-    ui.add_space(8.0);
+    ui.add_space(if compact { 4.0 } else { 10.0 });
     if !error.is_empty() {
         ui.colored_label(crate::theme::DANGER, error);
     }
-    if !enabled() {
+    if !config().enabled {
         ui.label("Lizenzdienst wird eingerichtet. Noch keine Testzeit gestartet.");
     }
-    let action_size = egui::vec2(ui.available_width().min(360.0), 42.0);
-    let request_license = ui.add_enabled(
-        enabled() && !busy,
-        egui::Button::new(
-            egui::RichText::new(if busy {
-                "Wird abgerufen …"
-            } else {
-                if permanent {
-                    "Lizenz wiederherstellen"
-                } else if started {
-                    "Freischaltung abrufen"
-                } else {
-                    "7 Tage kostenlos testen"
-                }
+    let label = if busy {
+        "Wird abgerufen …"
+    } else if permanent {
+        "Lizenz wiederherstellen"
+    } else if started {
+        "Freischaltung abrufen"
+    } else {
+        "7 Tage kostenlos testen"
+    };
+    let actions = |ui: &mut Ui, width: f32| {
+        let control = egui::vec2(width, if compact { 38.0 } else { 42.0 });
+        let (trial, activation) = ui
+            .add_enabled_ui(enabled() && !busy, |ui| {
+                let primary = ui.add_sized(
+                    control,
+                    egui::Button::new(egui::RichText::new(label).color(egui::Color32::WHITE))
+                        .fill(crate::theme::accent_fill(ui)),
+                );
+                let activation = (!started)
+                    .then(|| ui.add_sized(control, egui::Button::new("Freischaltung abrufen")));
+                (primary, activation)
             })
-            .color(egui::Color32::WHITE),
-        )
-        .min_size(action_size)
-        .fill(crate::theme::accent_fill(ui)),
-    );
-    if clicked(ui, &request_license) {
-        request(
-            ui.ctx(),
-            if started {
-                RequestMode::Activation
-            } else {
-                RequestMode::Trial
-            },
-        );
-    }
-    if !started {
-        let refresh_license = ui.add_enabled(
-            !busy && enabled(),
-            egui::Button::new("Bereits freigeschaltet? Lizenz abrufen").min_size(action_size),
-        );
-        if clicked(ui, &refresh_license) {
+            .inner;
+        if clicked(ui, &trial) {
+            request(
+                ui.ctx(),
+                if started {
+                    RequestMode::Activation
+                } else {
+                    RequestMode::Trial
+                },
+            );
+        }
+        if activation
+            .as_ref()
+            .is_some_and(|button| clicked(ui, button))
+        {
             refresh(ui.ctx());
         }
+    };
+    if !started && ui.available_width() >= 424.0 {
+        let width = ((ui.available_width() - ui.spacing().item_spacing.x) * 0.5).min(248.0);
+        ui.horizontal(|ui| actions(ui, width));
+    } else {
+        actions(ui, ui.available_width().min(360.0));
     }
-    ui.add_space(8.0);
-    ui.label(egui::RichText::new("Nach der Freigabe einmal abrufen. Danach Unlimited – ohne automatische Lizenz-Serverabfragen.").small().color(crate::theme::muted(ui)));
-    ui.add_space(12.0);
+    if in_settings && !compact {
+        ui.add_space(8.0);
+        ui.label(
+            egui::RichText::new(
+                "Nach der Freischaltung bleibt die App auf diesem Gerät dauerhaft nutzbar.",
+            )
+            .small()
+            .color(crate::theme::muted(ui)),
+        );
+    }
 }
 
 /// Runs before login, navigation or player rendering.
@@ -501,41 +522,44 @@ pub fn blocked_screen(ctx: &Context) {
         .claims
         .as_ref()
         .is_some_and(|c| c.kind == "trial");
+    let safe = crate::ui::desktop::safe_rect(ctx, false);
     egui::CentralPanel::default().show(ctx, |ui| {
-        egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-            let available = ui.available_size();
-            let padding = if available.x < 480.0 { 16.0 } else { 32.0 };
-            let content_width = (available.x - padding * 2.0 - 32.0).clamp(120.0, 540.0);
-            ui.allocate_ui_with_layout(available, egui::Layout::top_down(egui::Align::Center), |ui| {
-                ui.add_space(((available.y - 510.0) * 0.5).clamp(12.0, 180.0));
-                egui::Frame::none()
-                    .fill(ui.visuals().window_fill)
-                    .stroke(egui::Stroke::new(1.0_f32, ui.visuals().widgets.noninteractive.bg_stroke.color))
-                    .rounding(24.0)
-                    .inner_margin(egui::Margin::same(padding))
-                    .show(ui, |ui| {
-                        ui.set_width(content_width);
-                        ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
-                            ui.horizontal(|ui| {
-                                crate::ui::brand_mark(ui, 48.0);
-                                ui.add_space(8.0);
-                                ui.vertical(|ui| {
-                                    ui.label(egui::RichText::new("Dado Player").size(23.0).strong());
-                                    ui.label(egui::RichText::new("LIZENZ & GERÄT").size(11.0).color(crate::theme::muted(ui)));
+        let area = safe.intersect(ui.max_rect());
+        ui.allocate_ui_at_rect(area, |ui| {
+            egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+                let available = ui.available_size();
+                let compact = available.y < 460.0;
+                let padding = if compact || available.x < 480.0 { 14.0 } else { 28.0 };
+                let content_width = (available.x - padding * 2.0 - 20.0).clamp(1.0, 568.0);
+                let top = if compact { 6.0 } else { ((available.y - 400.0) * 0.5).clamp(12.0, 160.0) };
+                ui.vertical_centered(|ui| {
+                    ui.add_space(top);
+                    egui::Frame::none()
+                        .fill(ui.visuals().window_fill)
+                        .stroke(ui.visuals().widgets.noninteractive.bg_stroke)
+                        .rounding(24.0)
+                        .inner_margin(egui::Margin::same(padding))
+                        .show(ui, |ui| {
+                            ui.set_width(content_width);
+                            ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
+                                let gap = if compact { 6.0 } else { 12.0 };
+                                ui.spacing_mut().item_spacing.y = gap;
+                                ui.horizontal(|ui| {
+                                    crate::ui::brand_mark(ui, if compact { 34.0 } else { 44.0 });
+                                    ui.label(egui::RichText::new("Dado Player").size(if compact { 19.0 } else { 23.0 }).strong());
                                 });
+                                ui.label(egui::RichText::new(if expired { "Deine Testzeit ist abgelaufen" } else { "7 Tage Testzeit" }).size(if compact { 22.0 } else { 27.0 }).strong());
+                                ui.label(if expired {
+                                    "Lass dein Gerät freischalten und rufe die Freigabe mit deiner Geräte-ID ab."
+                                } else {
+                                    "Starte die Testphase einmal online. Danach kannst du Dado Player auch offline nutzen."
+                                });
+                                ui.separator();
+                                license_controls(ui, false, compact);
                             });
-                            ui.add_space(22.0);
-                            ui.label(egui::RichText::new(if expired { "Ihre Testversion ist abgelaufen" } else { "Dein Player. 7 Tage kostenlos." }).size(27.0).strong());
-                            ui.add_space(8.0);
-                            ui.label(if expired { "Deine Testzeit ist vorbei. Lass dein Gerät manuell freischalten und rufe die Freigabe hier ab." } else { "Starte deine Testversion einmal online. Danach kannst du Dado Player 7 Tage nutzen – auch offline." });
-                            ui.add_space(20.0);
-                            ui.separator();
-                            ui.add_space(12.0);
-                            license_controls(ui, false);
-                            ui.label(egui::RichText::new("Für die manuelle Freigabe genügt deine Geräte-ID. Profile und Favoriten bleiben erhalten.").small().color(crate::theme::muted(ui)));
                         });
-                    });
-                ui.add_space(16.0);
+                    ui.add_space(if compact { 6.0 } else { 12.0 });
+                });
             });
         });
     });

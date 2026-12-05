@@ -133,7 +133,7 @@ pub(super) fn browse_column(ui: &mut Ui, content: impl FnOnce(&mut Ui)) {
         .inner_margin(egui::Margin::symmetric(inset, 0.0))
         .show(ui, content);
 }
-pub(super) fn safe_rect(ctx: &Context, keyboard: bool) -> Rect {
+pub(crate) fn safe_rect(ctx: &Context, keyboard: bool) -> Rect {
     let r = ctx.screen_rect();
     let i = crate::platform::insets();
     let ppp = ctx.pixels_per_point();

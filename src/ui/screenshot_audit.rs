@@ -298,6 +298,80 @@ fn windows_catalogue_evidence() {
     }
 }
 
+#[test]
+#[ignore = "writes screenshot evidence; run explicitly with DADO_UI_CAPTURE_DIR"]
+fn windows_license_evidence() {
+    let directory = PathBuf::from(std::env::var_os("DADO_UI_CAPTURE_DIR").unwrap());
+    std::fs::create_dir_all(&directory).unwrap();
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let capture = runtime.block_on(Capture::new());
+    for size in [[640, 320], [768, 384], [1280, 720]] {
+        let ctx = audit_context();
+        let screen =
+            egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(size[0] as f32, size[1] as f32));
+        let mut frame = egui::FullOutput::default();
+        for tick in 0..5 {
+            frame.append(ctx.run(
+                egui::RawInput {
+                    screen_rect: Some(screen),
+                    time: Some(f64::from(tick) * 0.1),
+                    ..Default::default()
+                },
+                crate::licensing::blocked_screen,
+            ));
+        }
+        let button_label = |frame: &egui::FullOutput, label: &str| {
+            frame.shapes.iter().find_map(|clipped| {
+                let egui::Shape::Text(text) = &clipped.shape else {
+                    return None;
+                };
+                let bounds = text.visual_bounding_rect();
+                (text.galley.job.text == label && clipped.clip_rect.contains_rect(bounds))
+                    .then_some(bounds)
+            })
+        };
+        let trial = button_label(&frame, "7 Tage kostenlos testen").expect("visible trial button");
+        let activation =
+            button_label(&frame, "Freischaltung abrufen").expect("visible activation button");
+        assert!((trial.center().y - activation.center().y).abs() < 1.0);
+        capture.save(
+            &ctx,
+            frame,
+            size,
+            &directory.join(format!("{}-lizenz-start.png", size[0])),
+        );
+        for layout in [InterfaceLayout::Classic, InterfaceLayout::Modern] {
+            let mut app = fixture(layout);
+            app.view = View::Settings;
+            app.settings_section = super::settings::section_index("license");
+            let ctx = audit_context();
+            let mut frame = egui::FullOutput::default();
+            for tick in 0..5 {
+                frame.append(draw_frame(&ctx, &mut app, size, tick, vec![]));
+            }
+            let name = match layout {
+                InterfaceLayout::Classic => "klassisch",
+                InterfaceLayout::Modern => "modern",
+            };
+            for label in ["7 Tage kostenlos testen", "Freischaltung abrufen"] {
+                assert!(
+                    button_label(&frame, label).is_some(),
+                    "{label} is clipped in {name} at {size:?}"
+                );
+            }
+            capture.save(
+                &ctx,
+                frame,
+                size,
+                &directory.join(format!("{}-{}-lizenz-einstellungen.png", size[0], name)),
+            );
+        }
+    }
+}
+
 fn audit_context() -> egui::Context {
     let ctx = egui::Context::default();
     crate::fonts::install(&ctx);

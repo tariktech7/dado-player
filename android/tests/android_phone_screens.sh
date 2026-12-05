@@ -117,11 +117,13 @@ done
 
 adb shell wm size 720x1280
 adb shell wm density 280
+capture lizenz-start-kompakt
 capture anmeldung-kompakt --es screenshotDemo login
-for section in general stream audio profiles updates; do
+for section in general stream audio profiles updates license; do
   capture "kompakt-$section" --es screenshotDemo settings --es screenshotSettings "$section"
 done
 capture modern-kompakt-updates --es screenshotDemo modern-settings --es screenshotSettings updates
+capture modern-kompakt-license --es screenshotDemo modern-settings --es screenshotSettings license
 
 capture_dropdown() {
   local prefix=$1 name=$2 section=$3 label=$4

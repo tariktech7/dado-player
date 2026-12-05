@@ -58,7 +58,7 @@ jobs:
         if: github.ref == 'refs/heads/main'
         env:
           DADO_UI_CAPTURE_DIR: ${{ runner.temp }}/dado-windows-ui
-        run: cargo test --locked windows_catalogue_evidence -- --ignored --nocapture
+        run: cargo test --locked ui::screenshot_audit -- --ignored --nocapture --test-threads=1
 
       - name: Upload Windows menu screenshots
         if: always() && github.ref == 'refs/heads/main'
