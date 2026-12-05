@@ -1,5 +1,5 @@
 import config from '../../../licensing/public-config.json';
-import {googleTv} from './google-tv';
+import {androidTvIdentity, googleTv} from './google-tv';
 import {webosTv} from './platform';
 import {fingerprint,deviceCode,normalizeMac,macAlias,verifyLicense,statusText,type Claims} from '../../../licensing/shared/protocol.mjs';
 
@@ -12,11 +12,10 @@ type LicenseConfig={enabled:boolean;apiUrl:string;keys:Record<string,JsonWebKey>
 export class LicenseClient {
  state:LicenseSnapshot={deviceId:'Wird ermittelt …',subject:'',mac:null,identitySource:'',claims:null,busy:false,ready:false,error:'',text:'Testzeit noch nicht gestartet',allowed:true};
  private settings:LicenseConfig;
- private platform = webosTv() ? 'lg' : 'samsung';
+ private readonly platform = googleTv() ? 'android-tv' : webosTv() ? 'lg' : 'samsung';
  constructor(options:LicenseConfig=config){this.settings=options;this.state.allowed=!options.enabled;}
  private resume:(()=>void)|undefined;
- dispose(){if(this.timer)clearTimeout(this.timer);if(this.resume){document.removeEventListener('visibilitychange',this.resume);window.removeEventListener('focus',this.resume);}this.listeners.clear();}
- private lastCheck=0;
+ dispose(){if(this.timer)clearTimeout(this.timer);if(this.resume){document.removeEventListener('visibilitychange',this.resume);window.removeEventListener('focus',this.resume);this.resume=undefined;}this.listeners.clear();}
  private listeners=new Set<()=>void>();
  private high=0; private originTime=0; private originTick=performance.now();
  private token=''; private timer:ReturnType<typeof setTimeout>|undefined;
@@ -26,7 +25,7 @@ export class LicenseClient {
  private emit(){this.state={...this.state};for(const l of this.listeners)l();}
  private update(){
   const now=this.now(), c=this.state.claims;
-  this.state.text=googleTv() ? 'Wiedergabe freigegeben' : statusText(c,now);
+  this.state.text=statusText(c,now);
   this.state.allowed=!this.settings.enabled || !!c && (c.kind==='permanent'||now<c.expires_at!);
   if(this.timer) clearTimeout(this.timer);
   if(c?.kind==='trial' && now<c.expires_at!) {
@@ -34,53 +33,65 @@ export class LicenseClient {
    this.timer=setTimeout(()=>{this.update();this.emit();},Math.min(remaining,(remaining%86400)||86400)*1000+50);
   }
  }
- private persist(lastCheck:number){this.lastCheck=lastCheck;localStorage.setItem(STORAGE,JSON.stringify({token:this.token,high:this.now(),lastCheck}));}
+ private persist(){localStorage.setItem(STORAGE,JSON.stringify({token:this.token,high:this.now()}));}
  init(){return this.initialized ||= this.initialize();}
  private async initialize(){
   try {
-   const api=(window as any).webapis;
    let raw='';
-   try {raw=String(api?.productinfo?.getDuid()||'');} catch { /* unavailable */ }
-   if(!raw){
-    if(api?.avplay) throw Error('Gerätekennung nicht verfügbar. App-Berechtigung prüfen.');
-    raw=localStorage.getItem('dado.preview-device')||crypto.randomUUID();
-    localStorage.setItem('dado.preview-device',raw);
-    this.state.identitySource=googleTv() || webosTv() ? 'App-Gerätekennung' : 'Browser-Testgerät';
-   } else this.state.identitySource='Samsung DUID';
-   try {this.state.mac=normalizeMac(api?.network?.getMac()||'');} catch { /* MAC not exposed */ }
-   this.state.subject=await fingerprint(googleTv() ? 'android-tv' : this.platform,raw);this.state.deviceId=deviceCode(this.state.subject);
-   let saved:{token?:string;high?:number;lastCheck?:number}={};
+   if (this.platform === 'android-tv') {
+    const device = await androidTvIdentity().catch(() => null);
+    if (!device) throw Error('Installiere die aktuelle TV-APK, damit deine Geräte-ID ermittelt werden kann.');
+    raw = device.id;
+    this.state.mac = normalizeMac(device.mac || '');
+    this.state.identitySource = 'Android-Gerätekennung';
+   } else {
+    const api=(window as any).webapis;
+    try {raw=String(api?.productinfo?.getDuid()||'');} catch { /* unavailable */ }
+    if(!raw){
+     if(api?.avplay) throw Error('Gerätekennung nicht verfügbar. App-Berechtigung prüfen.');
+     raw=localStorage.getItem('dado.preview-device')||crypto.randomUUID();
+     localStorage.setItem('dado.preview-device',raw);
+     this.state.identitySource=this.platform==='lg' ? 'App-Gerätekennung' : 'Browser-Testgerät';
+    } else this.state.identitySource='Samsung DUID';
+    try {this.state.mac=normalizeMac(api?.network?.getMac()||'');} catch { /* MAC not exposed */ }
+   }
+   this.state.subject=await fingerprint(this.platform,raw);this.state.deviceId=deviceCode(this.state.subject);
+   let saved:{token?:string;high?:number}={};
    try {saved=JSON.parse(localStorage.getItem(STORAGE)||'{}');} catch {this.state.error='Gespeicherte Lizenz ist beschädigt. Bitte wiederherstellen.';}
-   this.lastCheck=saved.lastCheck||0;this.high=Number.isSafeInteger(saved.high)?saved.high!:0;this.originTime=this.now();
+   this.high=Number.isSafeInteger(saved.high)?saved.high!:0;this.originTime=this.now();
    if(saved.token){
     try {this.state.claims=await verifyLicense(saved.token,this.settings.keys,this.state.subject,this.platform,this.now());this.token=saved.token;this.high=Math.max(this.high,this.state.claims.issued_at);}
     catch {this.state.error='Lizenz konnte nicht geprüft werden. Bitte wiederherstellen.';}
    }
    this.state.ready=true;this.update();this.emit();
    // A permanent cached entitlement never triggers an automatic server request.
-   if(this.settings.enabled && this.state.claims?.kind==='trial' && this.now()-(saved.lastCheck||0)>=21600) await this.request('status');
-   const resume=()=>{if(this.state.claims?.kind==='trial'){this.update();try{this.persist(this.lastCheck);}catch{this.state.error='Lizenzspeicher nicht verfügbar';}this.emit();}};
+   if(this.settings.enabled && this.state.claims?.kind!=='permanent') await this.request('startup');
+   const resume=()=>{if(this.state.claims?.kind==='trial'){this.update();try{this.persist();}catch{this.state.error='Lizenzspeicher nicht verfügbar';}this.emit();}};
    this.resume=resume;document.addEventListener('visibilitychange',resume);window.addEventListener('focus',resume);
   }catch(e){this.state.ready=true;this.state.error=String((e as Error).message);this.emit();}
  }
  startTrial(){return this.request('trial');}
  refresh(){return this.request('activation');}
- private async request(mode:'trial'|'activation'|'status'){
+ private async request(mode:'trial'|'activation'|'startup'){
   if(this.state.busy || !this.state.subject) return;
   if(!this.settings.enabled || !this.settings.apiUrl){this.state.error='Der Lizenzdienst ist noch nicht eingerichtet.';this.emit();return;}
-  this.state.busy=true;this.state.error='';this.emit();
-  const controller=new AbortController(), timeout=setTimeout(()=>controller.abort(),10000);
+  const startup=mode==='startup';
+  const activation=mode==='activation'||(startup&&!this.state.claims);
+  this.state.busy=true;
+  if(!startup)this.state.error='';
+  this.emit();
+  const controller=new AbortController(), timeout=setTimeout(()=>controller.abort(),startup?5000:10000);
   try {
-   const path=mode==='trial'?'/v1/trial/start':mode==='activation'?'/v1/license/activation':'/v1/license';
+   const path=mode==='trial'?'/v1/trial/start':activation?'/v1/license/activation':'/v1/license';
    const response=await fetch(this.settings.apiUrl+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({subject:this.state.subject,platform:this.platform,mac_hash:this.state.mac?await macAlias(this.state.mac):null}),signal:controller.signal});
    const data=await response.json();
    if(!response.ok) throw Error(data.code==='NOT_APPROVED'?'Noch keine Freischaltung vorhanden.':data.code==='TRIAL_NOT_STARTED'?'Testversion noch nicht gestartet.':'Freischaltung derzeit nicht abrufbar. Bitte erneut versuchen.');
    const claims=await verifyLicense(data.license,this.settings.keys,this.state.subject,this.platform,this.now());
-   if(mode==='activation' && claims.kind!=='permanent') throw Error('Noch keine Freischaltung vorhanden.');
+   if(activation && claims.kind!=='permanent') throw Error('Noch keine Freischaltung vorhanden.');
    this.high=Math.max(this.now(),claims.issued_at);this.originTime=this.high;this.originTick=performance.now();this.token=data.license;
-   this.persist(this.now());this.state.claims=claims;this.update();
-  }catch(e){this.state.error=(e as Error).message;}
+   this.persist();this.state.claims=claims;this.state.error='';this.update();
+  }catch(e){if(!startup)this.state.error=(e as Error).message;}
   finally{clearTimeout(timeout);this.state.busy=false;this.emit();}
  }
 }
-export const licenseClient=new LicenseClient(googleTv() ? {...config,enabled:false} : config);
+export const licenseClient=new LicenseClient();

@@ -832,6 +832,8 @@ test('parental controls persist, block live previews and require PIN for every n
   await expect(modal).not.toBeVisible();
 });
 async function fixture(page: Page, seed = true, native = false, licenseKind: 'permanent'|'expired'|'missing' = 'permanent', withoutLayout = false, target: 'samsung' | 'lg' = 'samsung') {
+  await page.route('https://license-fixture.invalid/**', route =>
+    route.fulfill({status:404,json:{code:'NOT_APPROVED'}}));
   for (const resource of ['releases', 'commits']) {
     await page.route(`https://api.github.com/repos/tariktech7/dado-player/${resource}?*`, route =>
       route.fulfill({headers:{'Access-Control-Allow-Origin':'*'}, json:[]}));
@@ -1159,7 +1161,7 @@ test('activation cannot start a trial; explicit start shows remaining days and p
   await page.goto('/');const gate=page.locator('[data-license-gate]');
   await gate.getByRole('button',{name:'Freischaltung abrufen',exact:true}).click();
   await expect(gate.getByRole('status')).toHaveText('Noch keine Freischaltung vorhanden.');
-  await expect(gate).toBeVisible();expect(paths).toEqual(['/v1/license/activation']);
+  await expect(gate).toBeVisible();expect(paths).toEqual(['/v1/license/activation','/v1/license/activation']);
   await gate.getByRole('button',{name:'7 Tage kostenlos testen',exact:true}).click();
   await expect(gate).toHaveCount(0);
   await expect(page.locator('[data-trial-badge]')).toContainText('7 Tage');
@@ -1178,7 +1180,7 @@ test('activation cannot start a trial; explicit start shows remaining days and p
   await expect(status.getByText('Unlimited',{exact:true})).toBeVisible();
   await expect(page.locator('[data-trial-badge]')).toHaveCount(0);
   await page.reload();await expect(gate).toHaveCount(0);
-  expect(paths).toEqual(['/v1/license/activation','/v1/trial/start','/v1/license/activation']);
+  expect(paths).toEqual(['/v1/license/activation','/v1/license/activation','/v1/trial/start','/v1/license/activation']);
 });
 
 for (const target of menuTargets) test(`${target === 'lg' ? 'LG webOS ' : ''}login is inline, saved profile resumes without a profile prompt`, async ({

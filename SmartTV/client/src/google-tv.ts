@@ -20,6 +20,15 @@ function bridge(): Bridge | undefined {
 }
 export const googleTv = () => !!bridge();
 
+export async function androidTvIdentity(): Promise<{id:string; mac?:string} | null> {
+  const response = await fetch('/assets/tv/device-identity.json', {cache:'no-store'});
+  if (!response.ok) return null;
+  const device = await response.json() as {id?:string; mac?:string};
+  return typeof device.id === 'string' && /^[a-f0-9]{16}$/i.test(device.id)
+    ? {id:device.id.toLowerCase(), mac:device.mac}
+    : null;
+}
+
 export function configureGoogleTvViewport(): void {
   if (!googleTv()) return;
   document.querySelector('meta[name="viewport"]')?.setAttribute(

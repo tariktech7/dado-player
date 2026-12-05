@@ -7,12 +7,16 @@
         android:allowBackup="false"
         android:banner="@drawable/d7_banner"
         android:enableOnBackInvokedCallback="false"
-        android:icon="@mipmap/ic_launcher"
+        android:icon="@drawable/d7_tv_launcher"
+        android:logo="@drawable/d7_tv_launcher"
         android:label="@string/tv_app_name"
         android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen"
         android:usesCleartextTraffic="true">
         <activity
             android:name=".GoogleTvActivity"
+            android:icon="@drawable/d7_tv_launcher"
+            android:logo="@drawable/d7_tv_launcher"
+            android:banner="@drawable/d7_banner"
             android:configChanges="orientation|screenSize|keyboardHidden|keyboard"
             android:exported="true"
             android:launchMode="singleTask"

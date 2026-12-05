@@ -4,8 +4,9 @@ import {mkdir, readFile, writeFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import {join} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
+import {fingerprint, signLicense} from '../../licensing/shared/protocol.mjs';
 
-const [apk, output] = process.argv.slice(2);
+const [apk, output, fixtureKey] = process.argv.slice(2);
 const app = 'com.tarik.dadoplayer.tv';
 const origin = 'http://10.0.2.2:18498';
 const adb = (...args) => execFileSync('adb', args, {timeout: 30_000, maxBuffer: 16 * 1024 * 1024});
@@ -159,8 +160,23 @@ try {
     }, 'presented classic home frame');
   }
   const back = () => adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
-  await visible('.welcome .profile-form');
+  await visible('[data-license-gate] .license-actions');
   assert.equal(await page.evaluate('typeof window.DadoGoogleTv.postMessage'), 'function');
+  const identity = await page.evaluate("fetch('/assets/tv/device-identity.json').then(response => response.json())");
+  assert.match(identity.id, /^[a-f0-9]{16}$/);
+  await waitFor(() => page.evaluate('!document.querySelector(".license-actions button").disabled'), 'available trial button');
+  await capture('lizenz-start');
+  const now = Math.floor(Date.now()/1000);
+  const subject = await fingerprint('android-tv',identity.id);
+  const token = await signLicense({v:1,product:'dado-player',subject,platform:'android-tv',
+    license_id:'ui-fixture',kind:'permanent',started_at:now,issued_at:now,expires_at:null},
+    JSON.parse(await readFile(fixtureKey,'utf8')),'ui-test');
+  await page.evaluate('localStorage.setItem("dado.license.v1", ' + JSON.stringify(JSON.stringify({token,high:now})) + ')');
+  await page.evaluate('setTimeout(() => location.reload(), 0)');
+  page.close();
+  await delay(750);
+  page = await webView();
+  await visible('.welcome .profile-form');
   await capture('anmeldung');
 
   const profile = {id: 'audit', name: 'TV Demo', kind: 'Xtream', host: origin,

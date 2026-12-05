@@ -235,7 +235,7 @@ function App() {
   const [license,setLicense]=useState(licenseClient.state);
   useEffect(()=>{void prepareCloudDevice().catch(()=>{});},[]);
   useEffect(()=>{const unsubscribe=licenseClient.subscribe(()=>setLicense(licenseClient.state));void licenseClient.init();return unsubscribe;},[]);
-  useEffect(()=>{if(license.ready && !license.allowed){playerRef.current?.stop();setFull(false);}},[license.ready,license.allowed]);
+  useEffect(() => { if (license.ready && !license.allowed) stop(); }, [license.ready, license.allowed]);
   const [saved, setSaved] = useState<Saved>(load),
     savedRef = useRef(saved);
   savedRef.current = saved;
@@ -1190,10 +1190,10 @@ function App() {
     const timer = setInterval(() => {
       if (p.status.state === "playing") record();
     }, 15000);
-    const selected = startupProfile(savedRef.current);
-    if (selected) void login(selected, true);
     setTimeout(() => {
-      if (document.activeElement === document.body) focusables()[0]?.focus();
+      const current = licenseClient.state;
+      if ((current.allowed || (current.ready && !current.busy)) && document.activeElement === document.body)
+        focusables()[0]?.focus();
     }, 80);
     return () => {
       clearInterval(timer);
@@ -1237,7 +1237,7 @@ function App() {
   }, [saved.settings]);
   useEffect(() => {
     const id = setTimeout(() => {
-      if (restoringPosterFocus.current) return;
+      if (restoringPosterFocus.current || (!license.allowed && (!license.ready || license.busy))) return;
       const root =
         [...document.querySelectorAll(".modal")].pop() ||
         document.querySelector(".fullscreen") ||
@@ -1248,7 +1248,14 @@ function App() {
       }
     }, 50);
     return () => clearTimeout(id);
-  }, [view, !!session, editing, !!detail, !!resume, tracks, exit, full, license.ready, license.allowed]);
+  }, [view, !!session, editing, !!detail, !!resume, tracks, exit, full, license.ready, license.allowed, license.busy]);
+  const startupProfileHandled = useRef(false);
+  useEffect(() => {
+    if (!license.allowed || startupProfileHandled.current) return;
+    startupProfileHandled.current = true;
+    const profile = startupProfile(savedRef.current);
+    if (profile) void login(profile, true);
+  }, [license.allowed]);
   const surface = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     playerRef.current?.position();
@@ -1773,15 +1780,12 @@ function App() {
           <p><strong>{license.text}</strong></p>
           <p>Geräte-ID: <strong>{license.deviceId}</strong></p>
           {license.error && <p role="status">{license.error}</p>}
-          {googleTv() ? <p class="muted">Für die Profilzuordnung steht eine Geräteadresse in den Profilen bereit.</p> : <>
-            {!webosTv() && <p>MAC-Adresse: <strong>{license.mac || 'Nicht verfügbar'}</strong></p>}
-            <p class="muted">{license.identitySource}. Die Geräte-ID bleibt die Kennung für deine Freischaltung.</p>
-            {!license.claims && <button disabled={license.busy || !license.ready} onClick={()=>void licenseClient.startTrial()}>7 Tage kostenlos testen</button>}
-            <button disabled={license.busy || !license.ready} onClick={()=>void licenseClient.refresh()}>
-              {license.busy?'Wird abgerufen …':license.claims?.kind==='permanent'?'Lizenz wiederherstellen':'Freischaltung abrufen'}
-            </button>
-            <p class="muted">Nach manueller Freischaltung einmal abrufen. Unlimited-Lizenzen werden anschließend offline genutzt.</p>
-          </>}
+          <p>MAC-Adresse: <strong>{license.mac || 'Nicht verfügbar'}</strong></p>
+          <p class="muted">{license.identitySource}. Die Geräte-ID bleibt die Kennung für deine Freischaltung.</p>
+          {!license.claims && <button disabled={license.busy || !license.subject} onClick={() => void licenseClient.startTrial()}>7 Tage kostenlos testen</button>}
+          {license.claims?.kind !== 'permanent' && <button disabled={license.busy || !license.subject} onClick={() => void licenseClient.refresh()}>
+            {license.busy ? 'Wird abgerufen …' : 'Freischaltung abrufen'}
+          </button>}
         </>;
         case "advanced": return <>
           <Field checkbox label={t("Expertenmodus", "Expert mode")}>
@@ -2055,16 +2059,14 @@ function App() {
         <dl class="license-identity">
           <dt>Geräte-ID</dt>
           <dd>{license.deviceId}</dd>
-          {license.mac && <>
-            <dt>MAC-Adresse</dt>
-            <dd>{license.mac}</dd>
-          </>}
+          <dt>MAC-Adresse</dt>
+          <dd>{license.mac || 'Nicht verfügbar'}</dd>
         </dl>
         {license.error && <p role="status">{license.error}</p>}
         <div class="license-actions">
-          {!license.claims && <button class="primary" disabled={license.busy || !license.ready}
+          {!license.claims && <button class="primary" disabled={license.busy || !license.subject}
             onClick={() => void licenseClient.startTrial()}>7 Tage kostenlos testen</button>}
-          <button class={license.claims ? "primary" : ""} disabled={license.busy || !license.ready}
+          <button class={license.claims ? "primary" : ""} disabled={license.busy || !license.subject}
             onClick={() => void licenseClient.refresh()}>
             {license.busy ? 'Wird abgerufen …' : 'Freischaltung abrufen'}
           </button>

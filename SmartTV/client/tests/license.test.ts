@@ -3,21 +3,34 @@ import assert from 'node:assert/strict';
 import {LicenseClient} from '../src/licensing';
 import {fingerprint,signLicense,TRIAL_SECONDS,type Claims} from '../../../licensing/shared/protocol.mjs';
 
-async function fixture(t:any,kind:'trial'|'permanent',saved=true){
- const now=Math.floor(Date.now()/1000), subject=await fingerprint('samsung','TV-test-only');
+async function fixture(t:any,kind:'trial'|'permanent',saved=true,platform:'samsung'|'android-tv'='samsung'){
+ const id=platform==='android-tv'?'e3c33a82f87ac165':'TV-test-only';
+ const now=Math.floor(Date.now()/1000), subject=await fingerprint(platform,id);
  const pair=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);
  const pub=await crypto.subtle.exportKey('jwk',pair.publicKey),secret=await crypto.subtle.exportKey('jwk',pair.privateKey);
- const claims:Claims={v:1,product:'dado-player',platform:'samsung',subject,kind,issued_at:now,started_at:now,expires_at:kind==='trial'?now+TRIAL_SECONDS:null,license_id:'test-license'};
+ const claims:Claims={v:1,product:'dado-player',platform,subject,kind,issued_at:now,started_at:now,expires_at:kind==='trial'?now+TRIAL_SECONDS:null,license_id:'test-license'};
  const token=await signLicense(claims,secret,'test');
  const values=new Map<string,string>();if(saved)values.set('dado.license.v1',JSON.stringify({token,high:now,lastCheck:now}));
  const prior={window:globalThis.window,document:globalThis.document,localStorage:globalThis.localStorage,fetch:globalThis.fetch};
- const win=new EventTarget() as any;win.webapis={productinfo:{getDuid:()=> 'TV-test-only'},network:{getMac:()=> 'aa:bb:cc:dd:ee:10'},avplay:{}};
+ const win=new EventTarget() as any;
+ if(platform==='android-tv')win.DadoGoogleTv={postMessage(){}};
+ else win.webapis={productinfo:{getDuid:()=>id},network:{getMac:()=> 'aa:bb:cc:dd:ee:10'},avplay:{}};
+ const requests:unknown[]=[];
  Object.assign(globalThis,{window:win,document:new EventTarget(),localStorage:{getItem:(key:string)=>values.get(key)||null,setItem:(key:string,value:string)=>values.set(key,value)}});
  let calls=0;const paths:string[]=[];
- globalThis.fetch=async(input)=>{calls++;paths.push(new URL(String(input)).pathname);return new Response(JSON.stringify({license:token,server_time:now}),{status:200});};
- const client=new LicenseClient({enabled:true,apiUrl:'https://licenses.example',keys:{test:pub}});
+ let approved=kind==='permanent';
+ globalThis.fetch=async(input,options)=>{
+  if(String(input).endsWith('/device-identity.json'))return Response.json({id,mac:'AA:BB:CC:DD:EE:10'});
+  calls++;const path=new URL(String(input)).pathname;paths.push(path);
+  requests.push(JSON.parse(String(options?.body)));
+  if(path.endsWith('/activation')&&!approved)return Response.json({code:'NOT_APPROVED'},{status:404});
+  const license=approved&&kind==='trial'?await signLicense({...claims,kind:'permanent',expires_at:null},secret,'test'):token;
+  return Response.json({license,server_time:now});
+ };
+ const create=()=>new LicenseClient({enabled:true,apiUrl:'https://licenses.example',keys:{test:pub}});
+ const client=create();
  t.after(()=>{client.dispose();Object.assign(globalThis,prior);});
- return {client,values,claims,now,calls:()=>calls,win,paths};
+ return {client,values,claims,now,calls:()=>calls,win,paths,requests,create,approve:()=>{approved=true;},token};
 }
 test('saved permanent license starts Unlimited with zero network requests',async t=>{
  const f=await fixture(t,'permanent');await f.client.init();
@@ -26,17 +39,17 @@ test('saved permanent license starts Unlimited with zero network requests',async
  f.win.dispatchEvent(new Event('focus'));assert.equal(f.calls(),0);
 });
 test('trial registers once, persists signed token and reuses fresh cache without another call',async t=>{
- const f=await fixture(t,'trial',false);await f.client.init();assert.equal(f.calls(),0);await f.client.startTrial();
- assert.equal(f.calls(),1);assert.equal(f.client.state.allowed,true);assert.match(f.client.state.text,/7 Tage/);
+ const f=await fixture(t,'trial',false);await f.client.init();assert.equal(f.calls(),1);await f.client.startTrial();
+ assert.equal(f.calls(),2);assert.equal(f.client.state.allowed,true);assert.match(f.client.state.text,/7 Tage/);
  assert.ok(JSON.parse(f.values.get('dado.license.v1')!).token);
- assert.deepEqual(f.paths,['/v1/trial/start']);
- f.win.dispatchEvent(new Event('focus'));assert.equal(f.calls(),1);
+ assert.deepEqual(f.paths,['/v1/license/activation','/v1/trial/start']);
+ f.win.dispatchEvent(new Event('focus'));assert.equal(f.calls(),2);
 });
 test('expiry after resume blocks playback locally without a heartbeat',async t=>{
  const f=await fixture(t,'trial');await f.client.init();
  const original=Date.now;t.after(()=>{Date.now=original;});Date.now=()=> (f.now+TRIAL_SECONDS)*1000;
  f.win.dispatchEvent(new Event('focus'));
- assert.equal(f.client.state.allowed,false);assert.equal(f.client.state.text,'Testzeit abgelaufen');assert.equal(f.calls(),0);
+ assert.equal(f.client.state.allowed,false);assert.equal(f.client.state.text,'Testzeit abgelaufen');assert.equal(f.calls(),1);
 });
 test('a failed refresh preserves a previously verified permanent license',async t=>{
  const f=await fixture(t,'permanent');await f.client.init();globalThis.fetch=async()=>{throw Error('offline');};
@@ -44,16 +57,30 @@ test('a failed refresh preserves a previously verified permanent license',async 
 });
 
 test('activation rejects even a correctly signed trial returned by a misconfigured server',async t=>{
- const f=await fixture(t,'trial',false);await f.client.init();await f.client.refresh();
+ const f=await fixture(t,'trial',false);await f.client.init();
+ const original=globalThis.fetch;globalThis.fetch=async()=>Response.json({license:f.token});
+ await f.client.refresh();globalThis.fetch=original;
  assert.deepEqual(f.paths,['/v1/license/activation']);
  assert.equal(f.client.state.allowed,false);assert.equal(f.client.state.claims,null);
  assert.equal(f.values.has('dado.license.v1'),false);assert.match(f.client.state.error,/Noch keine Freischaltung/);
  await f.client.startTrial();assert.equal(f.client.state.allowed,true);
 });
 
-test('background refresh only reads existing trial status and never starts one',async t=>{
- const f=await fixture(t,'trial');
- const saved=JSON.parse(f.values.get('dado.license.v1')!);saved.lastCheck=f.now-21600;
- f.values.set('dado.license.v1',JSON.stringify(saved));
- await f.client.init();assert.deepEqual(f.paths,['/v1/license']);assert.equal(f.client.state.allowed,true);
+test('Android TV restores approval once at boot and then works offline',async t=>{
+ const f=await fixture(t,'trial',true,'android-tv');await f.client.init();
+ assert.deepEqual(f.paths,['/v1/license']);
+ assert.equal(f.client.state.allowed,true);
+ assert.equal(f.client.state.mac,'AA:BB:CC:DD:EE:10');
+ assert.deepEqual(f.requests[0],{subject:f.claims.subject,platform:'android-tv',
+  mac_hash:await fingerprint('mac-alias','AA:BB:CC:DD:EE:10')});
+ f.client.dispose();f.approve();
+ const second=f.create();await second.init();
+ assert.equal(second.state.text,'Unlimited');
+ assert.deepEqual(f.paths,['/v1/license','/v1/license']);
+ second.dispose();
+ const third=f.create();await third.init();
+ assert.equal(third.state.allowed,true);
+ assert.equal(third.state.text,'Unlimited');
+ assert.equal(f.calls(),2);
+ third.dispose();
 });

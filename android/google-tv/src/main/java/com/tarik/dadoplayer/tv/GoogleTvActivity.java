@@ -26,6 +26,7 @@ public final class GoogleTvActivity extends Activity {
     private static final String ORIGIN = "https://appassets.androidplatform.net";
     private static final String ASSETS = ORIGIN + "/assets/tv/";
     private static final String INDEX = ASSETS + "index.html";
+    private static final String DEVICE_IDENTITY = ASSETS + "device-identity.json";
     private WebView web;
     private TvPlayback playback;
     private boolean clientReady;
@@ -59,6 +60,10 @@ public final class GoogleTvActivity extends Activity {
                 .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this)).build();
         web.setWebViewClient(new WebViewClientCompat() {
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                if (!request.isForMainFrame() && "GET".equals(request.getMethod())
+                        && DEVICE_IDENTITY.equals(request.getUrl().toString())) {
+                    return TvDeviceIdentity.response(GoogleTvActivity.this);
+                }
                 WebResourceResponse packaged = assets.shouldInterceptRequest(request.getUrl());
                 if (packaged != null && !modernBridge && INDEX.equals(request.getUrl().toString())) {
                     // Older WebViews expose JavascriptInterface to every frame.

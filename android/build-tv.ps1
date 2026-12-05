@@ -2,10 +2,14 @@ param(
     [ValidateSet('Debug', 'Release')][string]$Configuration = 'Release',
     [string]$KeyFile,
     [string]$Certificate,
-    [switch]$Offline
+    [switch]$Offline,
+    [switch]$UiLicenseFixture
 )
 
 $ErrorActionPreference = 'Stop'
+if ($UiLicenseFixture -and ($Configuration -ne 'Debug' -or -not $env:DADO_LICENSE_TEST_CONFIG)) {
+    throw 'UI license fixtures require a debug build and an explicit test configuration.'
+}
 $root = Split-Path -Parent $PSScriptRoot
 if (-not $env:ANDROID_HOME) { $env:ANDROID_HOME = $env:ANDROID_SDK_ROOT }
 if ($IsWindows -or $env:OS -eq 'Windows_NT') {
@@ -51,6 +55,7 @@ try {
 Push-Location $PSScriptRoot
 try {
     $gradleArgs = @(":google-tv:assemble$Configuration", '--no-daemon')
+    if ($UiLicenseFixture) { $gradleArgs += '-PdadoUiLicenseFixture' }
     if ($Offline) { $gradleArgs += '--offline' }
     if ($exe) { & $wrapper @gradleArgs }
     else { & bash $wrapper @gradleArgs }

@@ -13,7 +13,9 @@ tasks.register('checkTvClient') {
         def metadata = new File(tvClient, 'dist/version.json')
         if (!metadata.isFile()) throw new GradleException('Build SmartTV/client before building Google TV.')
         def widget = new groovy.json.JsonSlurper().parse(metadata)
-        if (widget.licenseTestBuild || widget.releaseVersion != sharedVersion ||
+        def uiFixture = project.hasProperty('dadoUiLicenseFixture') &&
+                gradle.startParameter.taskNames == [':google-tv:assembleDebug']
+        if ((widget.licenseTestBuild && !uiFixture) || widget.releaseVersion != sharedVersion ||
                 widget.update.build != product.tizenBuild || widget.update.variant != 'modern') {
             throw new GradleException('Google TV needs the current production TV web client.')
         }
@@ -35,6 +37,10 @@ tasks.register('syncTvBrand', Sync) {
     from('../app/src/main/res') {
         include 'mipmap-*/ic_launcher.*', 'values/colors.xml',
                 'drawable-nodpi/d7_foreground.png', 'drawable-nodpi/d7_banner.png'
+    }
+    from(rootProject.file('../assets/icon.png')) {
+        rename { 'd7_tv_launcher.png' }
+        into 'drawable-nodpi'
     }
     into tvBrand
 }

@@ -46,10 +46,21 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - uses: actions/download-artifact@v4
+      - uses: actions/setup-java@v4
         with:
-          name: dado-player-google-tv-debug
-          path: google-tv-qa-apk
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platforms;android-34 build-tools;34.0.0
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build a debug APK with an ephemeral UI license key
+        shell: pwsh
+        run: |
+          node android/tests/create_tv_license_fixture.mjs $env:RUNNER_TEMP
+          if ($LASTEXITCODE) { exit 1 }
+          $env:DADO_LICENSE_TEST_CONFIG = Join-Path $env:RUNNER_TEMP 'tv-license-test-config.json'
+          ./android/build-tv.ps1 -Configuration Debug -UiLicenseFixture
       - name: Enable the Android emulator accelerator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -63,7 +74,7 @@ jobs:
           arch: x86_64
           profile: tv_1080p
           disable-animations: true
-          script: node android/tests/google_tv_screens.mjs google-tv-qa-apk/google-tv-debug.apk google-tv-qa-images
+          script: node android/tests/google_tv_screens.mjs android/google-tv/build/outputs/apk/debug/google-tv-debug.apk google-tv-qa-images "${RUNNER_TEMP}/tv-license-test-key.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

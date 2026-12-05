@@ -43,7 +43,7 @@ test('server owns trial start; reinstall cannot renew; admin activation creates 
 const awaitableSubject='a'.repeat(64);
 
 test('only explicit trial start creates a trial; activation never returns a trial on Android, Windows, Samsung or LG',async()=>{
- for(const platform of ['android','windows','samsung','lg']) {
+ for(const platform of ['android','windows','samsung','lg','android-tv']) {
   const s=await setup(),subject=await fingerprint(platform,'explicit-start-only'),input={subject,platform};
   assert.equal((await s.post('/v1/license',input)).status,404);
   let r=await s.post('/v1/license/activation',input);

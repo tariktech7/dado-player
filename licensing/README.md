@@ -1,6 +1,6 @@
 # Manuelle Dado-Freischaltungen
 
-Android, Windows, Samsung und LG verwenden eine siebentägige Testversion mit manueller Freischaltung. iOS und der separate Google-TV-Build behalten ihre Ausnahme.
+Android, Windows, Samsung, LG, Google TV und Fire TV verwenden eine siebentägige Testversion mit manueller Freischaltung. iOS behält die Ausnahme.
 
 ## Bedienung
 
@@ -8,15 +8,15 @@ Android, Windows, Samsung und LG verwenden eine siebentägige Testversion mit ma
 2. Kunde nennt die angezeigte Geräte-ID oder eine registrierte MAC-Adresse. Rohkennungen bleiben am Gerät; der Dienst speichert Fingerabdrücke und MAC-Hashes. Windows kann mehrere Netzwerkadressen anzeigen.
 3. Zahlung selbst prüfen. Preis und Zahlungsabwicklung sind außerhalb dieses Systems.
 4. [Private Verwaltung öffnen](https://dado-admin.dado-licensing.workers.dev/admin), mit dem für „Nur Tarik“ zugelassenen Konto anmelden, Gerätekennung suchen, Ziel prüfen und dauerhaft freischalten. Eine kurze Referenz ist optional.
-5. Kunde wählt „Freischaltung abrufen“. Erst nach erfolgreicher Signaturprüfung und Speicherung zeigt die App „Unlimited“. Danach keine automatischen Lizenz-Serveraufrufe. Bei gelöschter Lizenz ist ein ausdrücklicher Wiederherstellungsabruf nötig.
+5. Kunde wählt „Freischaltung abrufen“. Erst nach erfolgreicher Signaturprüfung und Speicherung zeigt die App „Unlimited“. Danach keine automatischen Lizenz-Serveraufrufe. Auf dem Fernseher wird die gespeicherte Freischaltung bei Bedarf beim Start abgerufen.
 
 ## Verhalten der Apps
 
 - Ohne gespeicherte Lizenz erscheint vor Anmeldung und Katalog ein eigener Startbildschirm. Windows 0.5.8 und Samsung 0.1.8 trennen „7 Tage kostenlos testen“ und „Freischaltung abrufen“ auch technisch. Nur der Teststart darf einen Trial anlegen. Ohne genehmigte Dauerlizenz meldet der Freischaltabruf „Noch keine Freischaltung vorhanden“ und startet keinen Trial. Beide Clients lehnen bei dieser Aktion auch eine gültig signierte Trial-Antwort ab. Bereits gestartete Testfristen bleiben erhalten.
 - Während einer Testversion zeigt die Navigation unter dem App-Namen die verbleibenden Tage. Eingeklappt bleibt eine Kurzform sichtbar. Die Anzeige aktualisiert sich lokal; sie verursacht keine zusätzlichen Serverabfragen. Bei Dauerfreigabe entfällt der Trial-Hinweis.
 - Ab Windows 0.5.7: kompakte, bei kleinen Fenstern scrollbar bleibende Karte mit D7-Logo. Angezeigt und als MAC-Suchalias registriert wird derselbe bevorzugte Netzwerkadapter; virtuelle Wi-Fi-Direct-/VPN-Duplikate werden ausgefiltert. Die Gerätebindung bleibt unverändert.
-- Nach genau 7 × 24 Stunden erscheint „Ihre Testversion ist abgelaufen“. Katalog und Wiedergabe bleiben gesperrt, auch im Windows-TV-Modus. Laufende Wiedergabe wird beendet. MAC-Adresse (sofern verfügbar), Geräte-ID, Fehlermeldungen und „Freischaltung abrufen“ bleiben erreichbar. Das ist unabhängig vom IPTV-Anbieterlogin. Es werden keine Profile oder Favoriten gelöscht.
-- Hintergrundabrufe: ausschließlich während einer gespeicherten Testversion beim App-Start, wenn der letzte erfolgreiche Abruf mindestens sechs Stunden zurückliegt. Windows versucht zusätzlich einmal bei erkanntem Ablauf, eine eventuell schon genehmigte Freigabe abzuholen. Samsung sperrt beim Ablauf lokal und bietet den manuellen Abruf. Kein dauerhaftes Polling und keine Abfrage pro Kanalwechsel. Für Hintergrundabrufe erscheint kein Bestätigungsdialog.
+- Nach genau 7 × 24 Stunden erscheint „Deine Testzeit ist abgelaufen“. Katalog und Wiedergabe bleiben gesperrt, auch im Windows-TV-Modus. Laufende Wiedergabe wird beendet. MAC-Adresse (sofern verfügbar), Geräte-ID, Fehlermeldungen und „Freischaltung abrufen“ bleiben erreichbar. Das ist unabhängig vom IPTV-Anbieterlogin. Es werden keine Profile oder Favoriten gelöscht.
+- TV-Apps prüfen bei jedem Start einmal auf eine Freischaltung, solange lokal keine gültige Dauerlizenz vorliegt. Windows und Android prüfen den Teststatus nach ihrem bestehenden Zeitplan. Die Abfragen starten oder verlängern keine Testphase. Eine abgelaufene Testphase sperrt die Wiedergabe lokal.
 - Netzfehler entziehen keine noch gültige Test- oder Dauerlizenz. Eine abgelaufene Testversion bleibt auch bei Netzfehler gesperrt. Eine fehlende/beschädigte lokale Lizenz kann über denselben Knopf wiederhergestellt werden; ein bereits abgelaufener Server-Trial beginnt dadurch nicht erneut.
 - Eine gespeicherte Dauerlizenz wird beim Start lokal kryptografisch und auf Gerätebindung geprüft. Sie hat kein Ablaufdatum. Weder Neustart noch Standby lösen automatische Serverabfragen aus. Der ausdrücklich gewählte Wiederherstellungsabruf benötigt weiterhin Internet.
 
