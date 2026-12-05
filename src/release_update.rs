@@ -101,7 +101,6 @@ impl GitHub {
             updates.extend(releases.into_iter().filter_map(|release| {
                 let (version, _, beta) = eligible_release(&release)?;
                 let version = version.to_owned();
-                let tag = tag.to_owned();
                 let asset = release
                     .assets
                     .into_iter()
