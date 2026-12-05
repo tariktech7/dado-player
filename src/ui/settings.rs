@@ -1728,6 +1728,77 @@ mod tests {
     }
 
     #[test]
+    fn release_placeholder_never_appears_as_a_choice() {
+        let context = egui::Context::default();
+        let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(640.0, 360.0));
+        let versions = [(1, "v0.8.7"), (2, "v0.8.6")];
+        let placeholder = "Version auswählen";
+        let mut selected = 0;
+        let mut draw = |events| {
+            context.run(
+                egui::RawInput {
+                    screen_rect: Some(viewport),
+                    events,
+                    ..Default::default()
+                },
+                |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        select_with_placeholder(
+                            ui,
+                            "",
+                            &mut selected,
+                            &versions,
+                            Some(placeholder),
+                        );
+                    });
+                },
+            )
+        };
+        let initial = draw(Vec::new());
+        let Some(position) = initial
+            .shapes
+            .iter()
+            .find_map(|clipped| match &clipped.shape {
+                egui::Shape::Text(text) if text.galley.text().contains(placeholder) => {
+                    Some(text.visual_bounding_rect().center())
+                }
+                _ => None,
+            })
+        else {
+            panic!("missing closed version picker");
+        };
+        let click = |pressed| egui::Event::PointerButton {
+            pos: position,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        draw(vec![egui::Event::PointerMoved(position), click(true)]);
+        draw(vec![click(false)]);
+        let opened = draw(Vec::new());
+        let labels: Vec<_> = opened
+            .shapes
+            .iter()
+            .filter_map(|shape| match &shape.shape {
+                egui::Shape::Text(text) => Some(text.galley.text()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            labels
+                .iter()
+                .filter(|label| label.contains(placeholder))
+                .count(),
+            1
+        );
+        assert!(labels.contains(&"v0.8.7"));
+        assert!(!labels.iter().any(|label| label.contains('✓')));
+        dropdown_keys(&context, &mut vec![crate::platform::RemoteKey::Ok]);
+        draw(Vec::new());
+        assert_eq!(selected, 1);
+    }
+
+    #[test]
     fn short_labels_do_not_pull_controls_away_from_the_right_inset() {
         let context = egui::Context::default();
         let _ = context.run(

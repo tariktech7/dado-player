@@ -5,6 +5,7 @@ import { resolve, join } from 'node:path';
 
 const directory = resolve(process.argv[2] || '../../Releases/Tizen-Updates');
 const release = JSON.parse(await readFile('../../release.json', 'utf8'));
+const publicVersion = release.revision ? `${release.version}.${release.revision}` : release.version;
 const key = createPublicKey({ key: JSON.parse(await readFile('tizen/update-key.json', 'utf8')), format: 'jwk' });
 function git(args, input) {
   const result = spawnSync('git', args, { input, encoding: 'utf8', maxBuffer: 2_000_000 });
@@ -44,7 +45,7 @@ const updates = refs.flatMap(ref => {
   }
   if (parent && tree === git(['rev-parse', `${parent}^{tree}`])) return [];
   const commit = git(['commit-tree', tree, ...(parent ? ['-p', parent] : []), '-m',
-    `Tizen ${release.version} build ${release.tizenBuild} (${release.channel})`]);
+    `Tizen ${publicVersion} build ${release.tizenBuild} (${release.channel})`]);
   return [{ref, commit}];
 });
 if (updates.length) {
