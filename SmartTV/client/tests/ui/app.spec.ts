@@ -73,17 +73,21 @@ test('startup stages and applies a signed update without opening settings', asyn
 
 test('update history lists packages and the automatic switch survives a restart', async ({page}, testInfo) => {
   await fixture(page);
-  const packageUrl = 'https://github.com/tariktech7/dado-player/releases/tag/v0.7.1-beta';
+  const url = 'https://github.com/tariktech7/dado-player/releases/tag/';
+  const packageUrl = url + 'v0.8.3-beta';
+  const packages = ['v0.8.3-beta', 'v0.8.2', ...Array.from({length: 7}, (_, i) => `v0.8.5.${i + 1}`)]
+    .map(tag_name => ({tag_name, draft:false, html_url:url + tag_name,
+      assets:[{name:'Dado-Player-Tizen-test.wgt'}, {name:'Dado-Player-Tizen5-test.wgt'}]}));
+
   await page.route('https://api.github.com/repos/tariktech7/dado-player/releases?*', route =>
-    route.fulfill({headers:{'Access-Control-Allow-Origin':'*'}, json:[{
-      tag_name:'v0.7.1-beta', draft:false, html_url:packageUrl,
-      assets:[{name:'Dado-Player-Tizen-0.7.1.wgt'}, {name:'Dado-Player-Tizen5-0.7.1.wgt'}],
-    }]}));
+    route.fulfill({headers:{'Access-Control-Allow-Origin':'*'}, json:packages}));
   await page.route('https://api.github.com/repos/tariktech7/dado-player/commits?*', route =>
     route.fulfill({headers:{'Access-Control-Allow-Origin':'*'}, json:[]}));
   let checks = 0;
+  let requestedBranch = '';
   await page.route('https://api.github.com/repos/tariktech7/dado-player/contents/*', route => {
     checks++;
+    requestedBranch = new URL(route.request().url()).searchParams.get('ref') || '';
     return route.fulfill({status:404, headers:{'Access-Control-Allow-Origin':'*'}});
   });
   await page.goto('/');
@@ -93,8 +97,15 @@ test('update history lists packages and the automatic switch survives a restart'
   const install = page.getByRole('button', {name:'Version installieren', exact:true});
   await expect(install).toBeDisabled();
   await closed.click();
-  const older = page.getByRole('option', {name:/v0\.7\.1-beta/});
+  const older = page.getByRole('option', {name:/v0\.8\.3-beta/});
   await expect(older).toBeFocused();
+  await expect(page.getByRole('option', {name:/v0\.8\.2/})).toHaveCount(0);
+  const options = page.locator('.selection-options');
+  await options.hover();
+  await page.mouse.wheel(0, 900);
+  await expect.poll(() => options.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+  await expect(older).toBeFocused();
+
   await page.screenshot({path: testInfo.outputPath('update-version-dropdown.png'), animations: 'disabled'});
   await page.evaluate(() => {
     window.open = (url) => {
@@ -103,7 +114,7 @@ test('update history lists packages and the automatic switch survives a restart'
     };
   });
   await page.keyboard.press('Enter');
-  await expect(closed).toContainText('v0.7.1-beta');
+  await expect(closed).toContainText('v0.8.3-beta');
   await expect(page.locator('body')).not.toHaveAttribute('data-test-opened-version');
   await page.screenshot({path: testInfo.outputPath('update-version-list.png'), animations: 'disabled'});
   await page.getByRole('button', {name:'Installationspaket öffnen', exact:true}).click();
@@ -117,6 +128,14 @@ test('update history lists packages and the automatic switch survives a restart'
   await openSettingsSection(page, 'updates');
   await expect(toggle).not.toBeChecked();
   expect(checks).toBe(before);
+  const beta = page.getByRole('checkbox', {name:'Beta-Updates erhalten'});
+  await expect(beta).toBeChecked();
+  await beta.uncheck();
+  await closed.click();
+  await expect(older).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', {name:'App-Update prüfen und installieren'}).click();
+  await expect.poll(() => requestedBranch).toBe('tizen-updates-stable');
 });
 
 test('Samsung installs a signed GitHub update and boots it again offline', async ({page}) => {

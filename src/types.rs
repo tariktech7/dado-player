@@ -493,6 +493,8 @@ pub struct Settings {
     pub settings_version: u32,
     #[serde(default = "default_watch_history")]
     pub automatic_updates: bool,
+    #[serde(default = "default_watch_history")]
+    pub beta_updates: bool,
 }
 
 fn default_cache() -> u64 {
@@ -532,6 +534,7 @@ impl Default for Settings {
             default_profile: None,
             signed_out: false,
             automatic_updates: true,
+            beta_updates: true,
             hwdec: HwDec::AutoSafe,
             vo: VideoOut::Gpu,
             video_sync: VideoSync::Audio,

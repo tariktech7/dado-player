@@ -10,7 +10,8 @@ const key = createPrivateKey(await readFile(process.env.DADO_TV_KEY_FILE || join
 const publicKey = JSON.parse(await readFile('tizen/update-key.json', 'utf8'));
 const actual = createPublicKey(key).export({ format: 'jwk' });
 if (actual.x !== publicKey.x || actual.y !== publicKey.y) throw new Error('Incorrect update signing key');
-const payload = JSON.stringify({ ...metadata.update,
+const release = JSON.parse(await readFile('../../release.json', 'utf8'));
+const payload = JSON.stringify({ ...metadata.update, channel: release.channel,
   script: await readFile('dist/app.js', 'utf8'), css: await readFile('dist/app.css', 'utf8') });
 const signature = sign('sha256', Buffer.from('Dado Player Tizen update v1\n' + payload),
   { key, dsaEncoding: 'ieee-p1363' }).toString('base64url');

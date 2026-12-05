@@ -26,7 +26,8 @@ const PACKAGE: (&str, &str, u32, &str) = (
 struct State {
     busy: bool,
     startup_checked: bool,
-    ready: Option<bool>,
+    ready: Option<(bool, bool)>,
+    beta_excluded: bool,
     message: String,
     #[cfg(target_os = "android")]
     attempted_install: bool,
@@ -108,22 +109,33 @@ fn hand_off(state: &mut State, previous: bool, automatic: bool) {
     };
 }
 
-pub(crate) fn at_startup(ctx: &egui::Context, _idle: bool, enabled: bool) {
+pub(crate) fn at_startup(ctx: &egui::Context, _idle: bool, enabled: bool, beta_updates: bool) {
     let mut state = state().lock().unwrap();
+    state.beta_excluded = !beta_updates;
     if enabled && !state.startup_checked {
         state.startup_checked = true;
         if !state.busy && state.ready.is_none() {
             state.busy = true;
-            check(ctx.clone(), false, true, None);
+            check(ctx.clone(), false, true, beta_updates, None);
         }
     }
     #[cfg(target_os = "android")]
-    if enabled && _idle && std::mem::take(&mut state.automatic_install_pending) {
+    if enabled
+        && _idle
+        && std::mem::take(&mut state.automatic_install_pending)
+        && state.ready.is_some_and(|(_, beta)| beta_updates || !beta)
+    {
         hand_off(&mut state, false, true);
     }
 }
 
-fn check(ctx: egui::Context, previous: bool, automatic: bool, selected: Option<Update>) {
+fn check(
+    ctx: egui::Context,
+    previous: bool,
+    automatic: bool,
+    beta_updates: bool,
+    selected: Option<Update>,
+) {
     std::thread::spawn(move || {
         let result = runtime().and_then(|rt| {
             rt.block_on(async {
@@ -132,7 +144,7 @@ fn check(ctx: egui::Context, previous: bool, automatic: bool, selected: Option<U
                     Some(update) => Some(update),
                     None => {
                         github
-                            .check(PACKAGE.0, PACKAGE.1, PACKAGE.2, previous)
+                            .check(PACKAGE.0, PACKAGE.1, PACKAGE.2, previous, beta_updates)
                             .await?
                     }
                 };
@@ -142,16 +154,23 @@ fn check(ctx: egui::Context, previous: bool, automatic: bool, selected: Option<U
                         update.version, update.build
                     );
                     ctx.request_repaint();
+                    let beta = update.beta;
                     stage(github, update, previous).await?;
-                    return Ok(true);
+                    return Ok(Some(beta));
                 }
-                Ok(false)
+                Ok(None)
             })
         });
         let mut state = self::state().lock().unwrap();
         state.busy = false;
-        if matches!(result, Ok(true)) {
-            state.ready = Some(previous);
+        let result = result.and_then(|candidate| {
+            if candidate == Some(true) && state.beta_excluded {
+                anyhow::bail!("Beta-Updates sind deaktiviert.");
+            }
+            Ok(candidate)
+        });
+        if let Ok(Some(beta)) = result {
+            state.ready = Some((previous, beta));
             if automatic {
                 #[cfg(target_os = "android")]
                 {
@@ -170,17 +189,20 @@ fn check(ctx: egui::Context, previous: bool, automatic: bool, selected: Option<U
             state.message = if automatic {
                 String::new()
             } else {
-                crate::release_update::status(result, previous)
+                crate::release_update::status(result.map(|candidate| candidate.is_some()), previous)
             };
         }
         ctx.request_repaint();
     });
 }
 
-pub fn show(ui: &mut egui::Ui) {
+pub fn show(ui: &mut egui::Ui, beta_updates: bool) {
     let mut state = state().lock().unwrap();
+    state.beta_excluded = !beta_updates;
     if let Some(previous) = crate::ui::settings::update_actions(ui, !state.busy) {
-        if state.ready == Some(previous) {
+        if state.ready.is_some_and(|(ready_previous, beta)| {
+            ready_previous == previous && (beta_updates || !beta)
+        }) {
             #[cfg(target_os = "android")]
             {
                 state.automatic_install_pending = false;
@@ -194,12 +216,17 @@ pub fn show(ui: &mut egui::Ui) {
             {
                 state.attempted_install = false;
             }
-            check(ui.ctx().clone(), previous, false, None);
+            check(ui.ctx().clone(), previous, false, beta_updates, None);
         }
     }
-    if let Some(update) =
-        crate::release_update::version_picker(ui, !state.busy, PACKAGE.0, PACKAGE.1, PACKAGE.2)
-    {
+    if let Some(update) = crate::release_update::version_picker(
+        ui,
+        !state.busy,
+        PACKAGE.0,
+        PACKAGE.1,
+        PACKAGE.2,
+        beta_updates,
+    ) {
         state.busy = true;
         state.ready = None;
         state.message = "Ausgewählte Version wird geladen und geprüft …".into();
@@ -212,6 +239,7 @@ pub fn show(ui: &mut egui::Ui) {
             ui.ctx().clone(),
             update.build < PACKAGE.2,
             false,
+            beta_updates,
             Some(update),
         );
     }

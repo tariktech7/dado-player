@@ -68,7 +68,7 @@ export function createHandler({clock=()=>Math.floor(Date.now()/1000), authentica
    if(!['/v1/license','/v1/trial/start','/v1/license/activation'].includes(url.pathname) || request.method!=='POST') return json({error:'Nicht gefunden'},404);
    if(!env.SIGNING_JWK || !env.KEY_ID) return json({error:'Lizenzdienst wird eingerichtet'},503);
    const input=await body(request);
-   if(!/^[a-f0-9]{64}$/.test(input.subject || '') || !['windows','samsung','lg','android-tv'].includes(input.platform) || (input.mac_hash != null && !/^[a-f0-9]{64}$/.test(input.mac_hash))) return json({error:'Ungültige Gerätekennung'},400);
+   if(!/^[a-f0-9]{64}$/.test(input.subject || '') || !['windows','samsung','lg','android-tv','android'].includes(input.platform) || (input.mac_hash != null && !/^[a-f0-9]{64}$/.test(input.mac_hash))) return json({error:'Ungültige Gerätekennung'},400);
    // Persistent per-IP minute budget; no in-memory-only limiter on distributed isolates.
    const now=clock(), minute=Math.floor(now/60), ip=request.headers.get('CF-Connecting-IP') || 'local';
    const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(ip));

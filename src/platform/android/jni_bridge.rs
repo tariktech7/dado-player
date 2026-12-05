@@ -172,6 +172,11 @@ static KEY_QUEUE: Mutex<VecDeque<RemoteKey>> = Mutex::new(VecDeque::new());
 
 /// The app's private files directory, pushed from `GameActivity.onCreate`.
 static STORAGE_DIR: OnceLock<String> = OnceLock::new();
+static ANDROID_ID: OnceLock<String> = OnceLock::new();
+
+pub(crate) fn android_id() -> Option<&'static str> {
+    ANDROID_ID.get().map(String::as_str)
+}
 
 /// Handle to the egui context, so a JNI callback running on the Java UI thread
 /// can wake the render loop.
@@ -597,6 +602,7 @@ pub extern "system" fn Java_com_tarik_dadoplayer_GameActivity_nativeOnStorage(
     mut env: JNIEnv,
     _class: JClass,
     path: JString,
+    android_id: JString,
 ) {
     // Earliest reliable point to grab the VM: `onCreate`, before any playback.
     capture_vm(&mut env);
@@ -612,6 +618,22 @@ pub extern "system" fn Java_com_tarik_dadoplayer_GameActivity_nativeOnStorage(
     // fallback in case this callback ever lands late; see `entry.rs`.
     apply_storage_env(&dir);
     let _ = STORAGE_DIR.set(dir);
+    if !android_id.is_null() {
+        match env.get_string(&android_id) {
+            Ok(raw) => {
+                let id: String = raw.into();
+                if id.len() == 16
+                    && id.bytes().all(|byte| byte.is_ascii_hexdigit())
+                    && id != "9774d56d682e549c"
+                {
+                    let _ = ANDROID_ID.set(id.to_ascii_lowercase());
+                }
+            }
+            Err(_) => {
+                let _ = env.exception_clear();
+            }
+        }
+    }
 }
 
 #[no_mangle]

@@ -47,7 +47,7 @@ Die Werte für Zeitgrenzen, Verlaufslimit und den Standard für automatischen St
 | Puffer/Timeout | libmpv-Netzwerkoptionen | Automatisch AVPlayer für HLS / VLC für Dateien, begrenzter Fallback; Puffer und Lade-Watchdog | AVPlay-Optionen nach Geräteunterstützung |
 
 Tizen, Tizen 5, Google TV und LG webOS teilen Layout, Ansichten und Fokuslogik. Google TV spielt über
-Android Media3 oder HTML-Video ab, verwendet die Android-Lizenzausnahme und wird als APK installiert.
+Android Media3 oder HTML-Video ab, verwendet eine eigene Lizenzausnahme und wird als APK installiert.
 LG verwendet HTML5-Video und den gemeinsamen Lizenzablauf. Die App wird für Developer Mode als IPK gebaut.
 Ein User-Agent erweitert keine Codec-Unterstützung. Samsung-USB-Demo-Lizenzen sind unabhängig
 von der Dado-Dauerlizenz und können selbst zeitlich oder auf Geräte beschränkt sein.

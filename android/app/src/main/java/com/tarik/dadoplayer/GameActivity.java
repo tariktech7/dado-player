@@ -175,7 +175,7 @@ public class GameActivity extends com.google.androidgamesdk.GameActivity {
      * process's working directory is {@code "/"}, which is not writable. Every
      * save then failed and every failure was swallowed.
      */
-    private static native void nativeOnStorage(String filesDir);
+    private static native void nativeOnStorage(String filesDir, String androidId);
 
     /**
      * Whether the device reports {@code UI_MODE_TYPE_TELEVISION}. Rust has no
@@ -376,7 +376,9 @@ public class GameActivity extends com.google.androidgamesdk.GameActivity {
         super.onCreate(savedInstanceState);
         // Pushed before any Rust code can run: `android_main` starts from this
         // activity, and nothing in Rust touches `store` until it does.
-        nativeOnStorage(getFilesDir().getAbsolutePath());
+        nativeOnStorage(getFilesDir().getAbsolutePath(),
+                android.provider.Settings.Secure.getString(getContentResolver(),
+                        android.provider.Settings.Secure.ANDROID_ID));
         UiModeManager ui = (UiModeManager) getSystemService(Context.UI_MODE_SERVICE);
         boolean isTv = ui != null && ui.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION;
         nativeOnTvDevice(isTv);

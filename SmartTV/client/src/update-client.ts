@@ -2,19 +2,30 @@ import { maxEnvelope, readSlot, saveSlot, verifyBundle, type SignedBundle } from
 
 const previousStorage = 'dado.tv-previous-update.v1';
 const automaticHoldStorage = 'dado.tv-automatic-update-hold.v1';
+const betaBranch = 'tizen-updates';
+const stableBranch = 'tizen-updates-stable';
+
+function supportedVersion(version: string): boolean {
+  const match = /^v?(\d+)\.(\d+)\.(\d+)(?:\.\d+)?(?:-[\w.-]+)?$/.exec(version);
+  if (!match) return false;
+  const [major, minor, patch] = match.slice(1).map(Number);
+  return major > 0 || minor > 8 || (minor === 8 && patch >= 3);
+}
 const repo = 'https://api.github.com/repos/tariktech7/dado-player';
 export type CheckResult = 'current' | 'ready' | 'reinstall' | 'unavailable' | 'blocked';
-export type PublishedVersion = { tag: string; url: string };
-export type SignedVersion = { name: string; ref: string };
+export type PublishedVersion = { tag: string; url: string; beta: boolean };
+export type SignedVersion = { name: string; ref: string; beta: boolean };
 
-export async function stageUpdate(automatic = false, ref = 'tizen-updates', enabled?: () => boolean): Promise<CheckResult> {
+export async function stageUpdate(automatic = false, ref?: string, enabled?: () => boolean, acceptBeta: () => boolean = () => true): Promise<CheckResult> {
   const boot = window.dadoTvBoot;
   if (!boot) return 'unavailable';
+  const branch = acceptBeta() ? betaBranch : stableBranch;
+  const target = ref ?? branch;
   const controller = typeof AbortController === 'function' ? new AbortController() : undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const response = await Promise.race([
-      fetch(`${repo}/contents/dado-tizen-${boot.installed.variant}.json?ref=${encodeURIComponent(ref)}`, {
+      fetch(`${repo}/contents/dado-tizen-${boot.installed.variant}.json?ref=${encodeURIComponent(target)}`, {
         headers: { Accept: 'application/vnd.github+json' },
         cache: 'no-store',
         redirect: 'error',
@@ -37,7 +48,9 @@ export async function stageUpdate(automatic = false, ref = 'tizen-updates', enab
     const signed = JSON.parse(new TextDecoder().decode(bytes)) as SignedBundle;
     const bundle = await verifyBundle(signed);
     if (bundle.variant !== boot.installed.variant) throw new Error('Incorrect TV profile');
-    const historical = ref !== 'tizen-updates';
+    const historical = ref !== undefined;
+    if (!supportedVersion(bundle.version) ||
+        (!acceptBeta() && (bundle as {channel?: string}).channel !== 'stable')) return 'unavailable';
     if (bundle.build === boot.running.build || (!historical && bundle.build < boot.running.build)) return 'current';
     if (bundle.build <= boot.installed.build) return 'reinstall';
     if (automatic && bundle.build <= Number(localStorage.getItem(automaticHoldStorage) || 0)) return 'current';
@@ -71,27 +84,27 @@ async function pages<T>(resource: string, query = ''): Promise<T[]> {
 }
 
 export async function publishedVersions(platform: 'samsung' | 'google' | 'lg'): Promise<PublishedVersion[]> {
-  type Release = {tag_name: string; draft: boolean; html_url: string; assets: {name: string}[]};
+  type Release = {tag_name: string; draft: boolean; prerelease?: boolean; html_url: string; assets: {name: string}[]};
   const releases = await pages<Release>('releases');
   const tizen = window.dadoTvBoot?.installed.variant === 'legacy' ? /^Dado-Player-Tizen5-.*\.wgt$/i : /^Dado-Player-Tizen-.*\.wgt$/i;
   const asset = platform === 'google' ? /^Dado-Player-Google-TV\.apk$/i : platform === 'lg' ? /^Dado-Player-LG-TV\.ipk$/i : tizen;
-  return releases.filter(item => !item.draft && item.assets.some(file => asset.test(file.name)) &&
+  return releases.filter(item => !item.draft && supportedVersion(item.tag_name) && item.assets.some(file => asset.test(file.name)) &&
     item.html_url.startsWith('https://github.com/tariktech7/dado-player/releases/tag/'))
-    .map(item => ({tag:item.tag_name, url:item.html_url}));
+    .map(item => ({tag:item.tag_name, url:item.html_url, beta: !!item.prerelease || item.tag_name.includes('-')}));
 }
 
 export async function signedVersions(): Promise<SignedVersion[]> {
   type Commit = {sha: string; commit: {message: string}};
   const versions: SignedVersion[] = [];
   for (const item of await pages<Commit>('commits', '&sha=tizen-updates')) {
-    const label = /^Tizen ([\d.]+) build (\d+)$/.exec(item.commit.message.trim());
-    if (label && /^[a-f0-9]{40}$/.test(item.sha) && Number(label[2]) > (window.dadoTvBoot?.installed.build ?? 0))
-      versions.push({name:`${label[1]} · Build ${label[2]}`, ref:item.sha});
+    const label = /^Tizen ([\d.]+) build (\d+)(?: \((stable|beta)\))?$/.exec(item.commit.message.trim());
+    if (label && supportedVersion(label[1]) && /^[a-f0-9]{40}$/.test(item.sha) && Number(label[2]) > (window.dadoTvBoot?.installed.build ?? 0))
+      versions.push({name:`${label[1]} · Build ${label[2]}`, ref:item.sha, beta: label[3] !== 'stable'});
   }
   return versions;
 }
 
-export async function restorePrevious(): Promise<boolean> {
+export async function restorePrevious(acceptBeta: () => boolean = () => true): Promise<boolean> {
   const boot = window.dadoTvBoot;
   if (!boot?.fromUpdate) return false;
 
@@ -101,12 +114,15 @@ export async function restorePrevious(): Promise<boolean> {
     const saved = JSON.parse(localStorage.getItem(previousStorage) || 'null');
     if (saved?.forBuild === boot.running.build) {
       const bundle = await verifyBundle(saved.bundle);
-      if (bundle.variant === boot.installed.variant &&
+      if (supportedVersion(bundle.version) &&
+          (acceptBeta() || (bundle as {channel?: string}).channel === 'stable') &&
+          bundle.variant === boot.installed.variant &&
           bundle.compatibility === boot.installed.compatibility &&
           bundle.build > Math.max(boot.installed.build, blocked || 0) &&
           bundle.build < boot.running.build) previous = saved.bundle;
     }
   } catch { /* A missing or invalid backup falls back to the signed installed package. */ }
+  if (!previous && (!supportedVersion(boot.installed.version) || !acceptBeta())) return false;
   saveSlot({ bundle: previous, blocked });
   localStorage.setItem(automaticHoldStorage, String(boot.running.build));
   return true;

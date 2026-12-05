@@ -1,4 +1,4 @@
-export type Platform = 'samsung' | 'windows' | 'android-tv' | 'lg';
+export type Platform = 'samsung' | 'windows' | 'android-tv' | 'lg' | 'android';
 export type Claims = {v:1;product:string;subject:string;platform:Platform;license_id:string;kind:'trial'|'permanent';issued_at:number;started_at:number;expires_at:number|null;expired?:boolean};
 export const PRODUCT: string;
 export const TRIAL_SECONDS: number;

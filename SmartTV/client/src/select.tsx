@@ -1,5 +1,6 @@
 import { createPortal } from "preact/compat";
 import { isBackKey } from "./platform";
+import { cancelScroll } from "./scroll-motion";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 export function TVSelect({
   value,
@@ -80,9 +81,14 @@ export function TVSelect({
               <p class="muted">
                 Mit Pfeilen auswählen · OK bestätigen · Zurück abbrechen
               </p>
-              <div class="selection-options">
+              <div class="selection-options"
+                onWheel={event => cancelScroll(event.currentTarget)}
+                onTouchStart={event => cancelScroll(event.currentTarget)}
+                onPointerDown={event => cancelScroll(event.currentTarget)}
+              >
                 {options.map(([v, text]) => (
                   <button
+                    key={v}
                     type="button"
                     role="option"
                     aria-selected={v === value}

@@ -12,7 +12,7 @@ pub mod client;
 pub mod connect;
 pub mod demo;
 pub mod fonts;
-#[cfg(target_os = "windows")]
+#[cfg(any(target_os = "windows", target_os = "android"))]
 pub mod licensing;
 pub mod release_info;
 #[cfg(any(target_os = "windows", target_os = "android", target_os = "ios"))]

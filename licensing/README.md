@@ -1,6 +1,6 @@
 # Manuelle Dado-Freischaltungen
 
-Stand: 14.11.2026. Windows und Samsung haben eine siebentägige Testversion. Android/iOS erhalten in diesem Schritt keine Kaufsperre. LG und Android TV sind noch keine implementierten Lizenz-Clients.
+Android, Windows, Samsung und LG verwenden eine siebentägige Testversion mit manueller Freischaltung. iOS und der separate Google-TV-Build behalten ihre Ausnahme.
 
 ## Bedienung
 

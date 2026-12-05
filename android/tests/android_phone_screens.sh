@@ -78,9 +78,9 @@ capture() {
   adb exec-out screencap -p > "$output/$name.png"
   local signature
   signature=$(screen_signature)
-  if (( $# == 0 )); then
+  if [[ "$name" == anmeldung || "$name" == anmeldung-kompakt ]]; then
     login_signature=$signature
-  elif [[ "$signature" == "$login_signature" ]]; then
+  elif [[ -n "${login_signature:-}" && "$signature" == "$login_signature" ]]; then
     echo "Expected $name, but the login screen is still visible" >&2
     return 1
   fi
@@ -99,9 +99,10 @@ PY
   adb shell am force-stop "$app"
 }
 
-capture anmeldung
-mapfile -t sections < <(python3 -c 'import json; print(*(item["id"] for item in json.load(open("shared/settings-sections.json")) if item["id"] != "license"), sep="\n")')
-test "${#sections[@]}" = 11
+capture lizenz-start
+capture anmeldung --es screenshotDemo login
+mapfile -t sections < <(python3 -c 'import json; print(*(item["id"] for item in json.load(open("shared/settings-sections.json"))), sep="\n")')
+test "${#sections[@]}" = 12
 for prefix in '' modern-; do
   for screen in home live movies movie-detail series-grid series favorites continue search settings; do
     capture "$prefix$screen" --es screenshotDemo "$prefix$screen"
@@ -116,7 +117,7 @@ done
 
 adb shell wm size 720x1280
 adb shell wm density 280
-capture anmeldung-kompakt
+capture anmeldung-kompakt --es screenshotDemo login
 for section in general stream audio profiles updates; do
   capture "kompakt-$section" --es screenshotDemo settings --es screenshotSettings "$section"
 done

@@ -759,15 +759,21 @@ impl App {
                 ctx,
                 idle,
                 self.settings.automatic_updates,
+                self.settings.beta_updates,
             );
             #[cfg(any(target_os = "android", target_os = "ios"))]
-            crate::ui::mobile::update::at_startup(ctx, idle, self.settings.automatic_updates);
+            crate::ui::mobile::update::at_startup(
+                ctx,
+                idle,
+                self.settings.automatic_updates,
+                self.settings.beta_updates,
+            );
         }
         if std::env::var_os("IPTV_DEMO").is_none() {
             self.connect
                 .prepare(ctx, self.rt.handle(), &mut self.profiles);
         }
-        #[cfg(target_os = "windows")]
+        #[cfg(any(target_os = "windows", target_os = "android"))]
         crate::licensing::tick(ctx);
         #[cfg(target_os = "ios")]
         {
@@ -1461,6 +1467,19 @@ impl App {
     }
 
     fn draw(&mut self, ctx: &Context) {
+        #[cfg(any(target_os = "windows", target_os = "android"))]
+        if crate::licensing::enabled() && !crate::licensing::allowed() {
+            if self.current_play.is_some() {
+                self.stop_play();
+            }
+            if self.preview.is_some() {
+                self.close_preview();
+            }
+            #[cfg(target_os = "windows")]
+            self.desktop_overlay.hide();
+            crate::licensing::blocked_screen(ctx);
+            return;
+        }
         if self.startup_login {
             egui::CentralPanel::default().show(ctx, |ui| {
                 let language = self.settings.language;
@@ -1491,17 +1510,6 @@ impl App {
         #[cfg(target_os = "windows")]
         if self.parental.open || self.view != View::Player || self.palette_open {
             self.desktop_overlay.hide();
-        }
-        #[cfg(target_os = "windows")]
-        if crate::licensing::enabled() && !crate::licensing::allowed() {
-            if self.current_play.is_some() {
-                self.stop_play();
-            }
-            if self.preview.is_some() {
-                self.close_preview();
-            }
-            crate::licensing::blocked_screen(ctx);
-            return;
         }
         // Leaving the channel list closes the preview (and stops its audio).
         if self.view != View::Live && self.preview.is_some() {
@@ -2309,7 +2317,7 @@ impl App {
         self.cancel_player_gesture();
         self.cancel_episode_frame();
         self.pending_history_key = None;
-        #[cfg(target_os = "windows")]
+        #[cfg(any(target_os = "windows", target_os = "android"))]
         if crate::licensing::enabled() && !crate::licensing::allowed() {
             self.view = View::Settings;
             return;

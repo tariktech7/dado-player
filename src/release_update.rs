@@ -5,12 +5,15 @@ use std::path::Path;
 use std::time::Duration;
 
 const API: &str = "https://api.github.com/repos/tariktech7/dado-player/releases";
+const MIN_UPDATE_VERSION: [u32; 4] = [0, 8, 3, 0];
 const MAX_PACKAGE: u64 = 128 * 1024 * 1024;
 
 #[derive(Deserialize)]
 struct Release {
     tag_name: String,
     draft: bool,
+    #[serde(default)]
+    prerelease: bool,
     assets: Vec<Asset>,
 }
 
@@ -27,6 +30,7 @@ pub struct Asset {
 pub struct Update {
     pub version: String,
     pub build: u32,
+    pub beta: bool,
     tag: String,
     asset: Asset,
 }
@@ -53,6 +57,7 @@ impl GitHub {
         label: &str,
         current_build: u32,
         previous: bool,
+        beta_updates: bool,
     ) -> Result<Option<Update>> {
         let releases = self.releases(1, 30).await?;
         Ok(select(
@@ -62,6 +67,7 @@ impl GitHub {
             version(crate::release_info::VERSION).expect("packaged version"),
             current_build,
             previous,
+            beta_updates,
         ))
     }
 
@@ -92,32 +98,28 @@ impl GitHub {
         loop {
             let releases = self.releases(page, 100).await?;
             let last = releases.len() < 100;
-            updates.extend(
-                releases
+            updates.extend(releases.into_iter().filter_map(|release| {
+                let (version, _, beta) = eligible_release(&release)?;
+                let version = version.to_owned();
+                let tag = tag.to_owned();
+                let asset = release
+                    .assets
                     .into_iter()
-                    .filter(|release| !release.draft)
-                    .filter_map(|release| {
-                        let asset = release
-                            .assets
-                            .into_iter()
-                            .find(|asset| asset.name == file && asset.digest.is_some())?;
-                        let build = asset
-                            .label
-                            .as_deref()
-                            .and_then(|value| value.strip_prefix(label))
-                            .and_then(|value| value.parse().ok())
-                            .unwrap_or(0);
-                        let version = release_version(&release.tag_name)
-                            .map(|(number, _)| number.to_owned())
-                            .unwrap_or_else(|| release.tag_name.clone());
-                        Some(Update {
-                            version,
-                            build,
-                            tag: release.tag_name,
-                            asset,
-                        })
-                    }),
-            );
+                    .find(|asset| asset.name == file && asset.digest.is_some())?;
+                let build = asset
+                    .label
+                    .as_deref()
+                    .and_then(|value| value.strip_prefix(label))
+                    .and_then(|value| value.parse().ok())
+                    .unwrap_or(0);
+                Some(Update {
+                    version,
+                    build,
+                    beta,
+                    tag: release.tag_name,
+                    asset,
+                })
+            }));
             if last {
                 return Ok(updates);
             }
@@ -177,6 +179,7 @@ pub(crate) fn version_picker(
     file: &'static str,
     label: &'static str,
     current_build: u32,
+    beta_updates: bool,
 ) -> Option<Update> {
     use crate::ui::settings::{activate, select};
     use std::sync::{Mutex, OnceLock};
@@ -186,11 +189,16 @@ pub(crate) fn version_picker(
         loading: bool,
         result: Option<Result<Vec<Update>>>,
         selected: usize,
+        beta_updates: Option<bool>,
     }
 
     static HISTORY: OnceLock<Mutex<History>> = OnceLock::new();
     let history = HISTORY.get_or_init(Default::default);
     let mut list = history.lock().unwrap();
+    if list.beta_updates.replace(beta_updates) != Some(beta_updates) {
+        list.selected = 0;
+        crate::ui::settings::close_dropdown(ui.ctx());
+    }
     let size = [ui.available_width(), ui.spacing().interact_size.y];
     let mut load = list.result.is_none() && !list.loading;
     let mut selected = list.selected;
@@ -198,7 +206,11 @@ pub(crate) fn version_picker(
     let update = ui
         .add_enabled_ui(enabled, |ui| {
             let chosen = match &list.result {
-                Some(Ok(updates)) if !updates.is_empty() => {
+                Some(Ok(updates)) if updates.iter().any(|update| beta_updates || !update.beta) => {
+                    let updates: Vec<_> = updates
+                        .iter()
+                        .filter(|update| beta_updates || !update.beta)
+                        .collect();
                     let labels: Vec<_> = updates
                         .iter()
                         .map(|update| {
@@ -218,7 +230,9 @@ pub(crate) fn version_picker(
                         )
                         .collect();
                     select(ui, "", &mut selected, &options);
-                    selected.checked_sub(1).and_then(|index| updates.get(index))
+                    selected
+                        .checked_sub(1)
+                        .and_then(|index| updates.get(index).copied())
                 }
                 Some(Err(error)) if !list.loading => {
                     let retry = ui.add_sized(size, egui::Button::new("Versionsliste erneut laden"));
@@ -334,6 +348,15 @@ fn release_version(tag: &str) -> Option<(&str, [u32; 4])> {
     Some((number, parsed))
 }
 
+fn eligible_release(release: &Release) -> Option<(&str, [u32; 4], bool)> {
+    let (version, number) = release_version(&release.tag_name)?;
+    (!release.draft && number >= MIN_UPDATE_VERSION).then_some((
+        version,
+        number,
+        release.prerelease || release.tag_name.contains('-'),
+    ))
+}
+
 fn select(
     releases: Vec<Release>,
     file: &str,
@@ -341,14 +364,16 @@ fn select(
     current_version: [u32; 4],
     current_build: u32,
     previous: bool,
+    beta_updates: bool,
 ) -> Option<Update> {
     releases
         .into_iter()
         .filter_map(|release| {
-            if release.draft {
+            let (tag, version, beta) = eligible_release(&release)?;
+            if beta && !beta_updates {
                 return None;
             }
-            let (tag, version) = release_version(&release.tag_name)?;
+            let tag = tag.to_owned();
             let asset = release
                 .assets
                 .into_iter()
@@ -366,8 +391,9 @@ fn select(
             eligible.then_some((
                 (version, published_build),
                 Update {
-                    version: tag.into(),
+                    version: tag,
                     build: published_build,
+                    beta,
                     tag: release.tag_name,
                     asset,
                 },
@@ -386,26 +412,28 @@ mod tests {
         let releases = serde_json::from_value(serde_json::json!([
             {"tag_name":"v1.0.0","draft":true,"assets":[{"name":"file","browser_download_url":"https://github.com/tariktech7/dado-player/releases/download/test/1","size":42,"label":"build-50"}]},
             {"tag_name":"v0.6.0","draft":false,"assets":[{"name":"file","browser_download_url":"https://github.com/tariktech7/dado-player/releases/download/test/2","size":42,"label":"build-60"}]},
-            {"tag_name":"v0.7.9-beta","draft":false,"assets":[{"name":"file","browser_download_url":"https://github.com/tariktech7/dado-player/releases/download/test/3","size":42,"label":"build-31"}]},
-            {"tag_name":"v0.7.10-beta","draft":false,"assets":[{"name":"incoming-file","browser_download_url":"https://github.com/tariktech7/dado-player/releases/download/test/4","size":42,"label":"build-32"}]},
-            {"tag_name":"v0.7.9-beta.2","draft":false,"assets":[{"name":"file","browser_download_url":"https://github.com/tariktech7/dado-player/releases/download/test/6","size":42,"label":"build-32"}]},
-            {"tag_name":"v0.7.9-beta.0","draft":false,"assets":[{"name":"file","browser_download_url":"https://github.com/tariktech7/dado-player/releases/download/test/7","size":42,"label":"build-99"}]},
-            {"tag_name":"v0.7.9","draft":false,"assets":[{"name":"file","browser_download_url":"https://github.com/tariktech7/dado-player/releases/download/test/5","size":42,"label":"build-30"}]}
+            {"tag_name":"v0.8.6-beta","draft":false,"assets":[{"name":"file","browser_download_url":"https://github.com/tariktech7/dado-player/releases/download/test/3","size":42,"label":"build-31"}]},
+            {"tag_name":"v0.8.7-beta","draft":false,"assets":[{"name":"incoming-file","browser_download_url":"https://github.com/tariktech7/dado-player/releases/download/test/4","size":42,"label":"build-32"}]},
+            {"tag_name":"v0.8.6-beta.2","draft":false,"assets":[{"name":"file","browser_download_url":"https://github.com/tariktech7/dado-player/releases/download/test/6","size":42,"label":"build-32"}]},
+            {"tag_name":"v0.8.6-beta.0","draft":false,"assets":[{"name":"file","browser_download_url":"https://github.com/tariktech7/dado-player/releases/download/test/7","size":42,"label":"build-99"}]},
+            {"tag_name":"v0.8.6","draft":false,"assets":[{"name":"file","browser_download_url":"https://github.com/tariktech7/dado-player/releases/download/test/5","size":42,"label":"build-30"}]}
         ])).unwrap();
-        let update = select(releases, "file", "build-", [0, 7, 9, 0], 30, false).unwrap();
-        assert_eq!(update.version, "0.7.9");
+        let update = select(releases, "file", "build-", [0, 8, 6, 0], 30, false, true).unwrap();
+        assert_eq!(update.version, "0.8.6");
         assert_eq!(update.build, 32);
         assert!(update.asset.browser_download_url.ends_with("/6"));
         let older = select(
             vec![Release {
-                tag_name: "v0.7.9-beta.2".into(),
+                tag_name: "v0.8.6-beta.2".into(),
                 draft: false,
+                prerelease: false,
                 assets: vec![update.asset],
             }],
             "file",
             "build-",
-            [0, 8, 0, 0],
+            [0, 8, 7, 0],
             33,
+            true,
             true,
         )
         .unwrap();
@@ -428,6 +456,7 @@ mod tests {
             .map(|(tag, build)| Release {
                 tag_name: tag.into(),
                 draft: false,
+                prerelease: false,
                 assets: vec![Asset {
                     name: "file".into(),
                     label: Some(format!("build-{build}")),
@@ -438,11 +467,11 @@ mod tests {
             })
             .collect()
         };
-        let next = select(releases(), "file", "build-", [0, 8, 5, 0], 23, false).unwrap();
+        let next = select(releases(), "file", "build-", [0, 8, 5, 0], 23, false, false).unwrap();
         assert_eq!((next.version.as_str(), next.build), ("0.8.5.9", 25));
-        let previous = select(releases(), "file", "build-", [0, 8, 5, 9], 25, true).unwrap();
+        let previous = select(releases(), "file", "build-", [0, 8, 5, 9], 25, true, false).unwrap();
         assert_eq!((previous.version.as_str(), previous.build), ("0.8.5.1", 24));
-        assert!(select(releases(), "file", "build-", [0, 8, 5, 9], 25, false).is_none());
+        assert!(select(releases(), "file", "build-", [0, 8, 5, 9], 25, false, false).is_none());
         assert!(version("0.8.5.9").unwrap() < version("0.8.6").unwrap());
     }
 }

@@ -168,6 +168,7 @@ struct Dropdown {
     index: usize,
     count: usize,
     accept: bool,
+    reveal: bool,
 }
 
 fn dropdown_key() -> egui::Id {
@@ -194,6 +195,7 @@ pub(crate) fn dropdown_keys(ctx: &egui::Context, keys: &mut Vec<crate::platform:
         return;
     };
     let mut close = false;
+    let previous = menu.index;
     keys.retain(|key| match key {
         RemoteKey::Up => {
             menu.index = menu.index.saturating_sub(1);
@@ -217,6 +219,7 @@ pub(crate) fn dropdown_keys(ctx: &egui::Context, keys: &mut Vec<crate::platform:
     if close {
         close_dropdown(ctx);
     } else {
+        menu.reveal |= menu.index != previous;
         ctx.data_mut(|data| data.insert_temp(dropdown_key(), menu));
     }
 }
@@ -323,6 +326,7 @@ pub(crate) fn select<T: Copy + PartialEq>(
                         index: current,
                         count: options.len(),
                         accept: false,
+                        reveal: true,
                     },
                 )
             });
@@ -400,7 +404,8 @@ pub(crate) fn select<T: Copy + PartialEq>(
                     if row.clicked() {
                         clicked = Some(index);
                     }
-                    if index == menu.index && !ui.clip_rect().contains_rect(row.rect) {
+                    if menu.reveal && index == menu.index && !ui.clip_rect().contains_rect(row.rect)
+                    {
                         row.scroll_to_me(None);
                     }
                 }
@@ -408,6 +413,17 @@ pub(crate) fn select<T: Copy + PartialEq>(
         clicked
     })
     .flatten();
+    if menu.reveal {
+        ui.data_mut(|data| {
+            data.insert_temp(
+                dropdown_key(),
+                Dropdown {
+                    reveal: false,
+                    ..menu
+                },
+            )
+        });
+    }
     if let Some(index) = chosen.or_else(|| menu.accept.then_some(menu.index)) {
         close_dropdown(ui.ctx());
         let next = options[index].0;
@@ -727,7 +743,7 @@ pub(crate) fn section_index(id: &str) -> Option<usize> {
 }
 
 fn section_available(id: &str) -> bool {
-    id != "license" || cfg!(windows)
+    id != "license" || cfg!(any(windows, target_os = "android"))
 }
 
 fn quick_choice<T: Copy + PartialEq>(
@@ -1110,11 +1126,11 @@ fn panel(
                 ui.add_space((heading_gap - spacing).max(0.0));
             }
             if compact_updates {
-                // Reserve the panel padding, title, four gaps and the checkbox frame.
+                // Reserve the padding, title, five gaps and both checkbox frames.
                 let overhead =
-                    2.0 * inset + heading.rect.height() + heading_gap + 4.0 * spacing + 10.0;
+                    2.0 * inset + heading.rect.height() + heading_gap + 5.0 * spacing + 18.0;
                 let spacing = ui.spacing_mut();
-                spacing.interact_size.y = ((viewport_height - overhead) / 5.0)
+                spacing.interact_size.y = ((viewport_height - overhead) / 6.0)
                     .max(26.0)
                     .min(spacing.interact_size.y);
                 spacing.button_padding.y = spacing.button_padding.y.min(4.0);
@@ -1357,13 +1373,18 @@ fn panel(
                         t("Automatische Updates", "Automatic updates"),
                         &mut app.settings.automatic_updates,
                     );
+                    *changed |= switch(
+                        ui,
+                        t("Beta-Updates erhalten", "Include beta updates"),
+                        &mut app.settings.beta_updates,
+                    );
                     #[cfg(target_os = "windows")]
-                    crate::platform::windows::update::show(ui);
+                    crate::platform::windows::update::show(ui, app.settings.beta_updates);
                     #[cfg(any(target_os = "ios", target_os = "android"))]
-                    super::mobile::update::show(ui);
+                    super::mobile::update::show(ui, app.settings.beta_updates);
                 }
                 "license" => {
-                    #[cfg(target_os = "windows")]
+                    #[cfg(any(target_os = "windows", target_os = "android"))]
                     crate::licensing::settings(ui);
                 }
                 "advanced" => {

@@ -9,6 +9,7 @@ export const defaults: Settings = {
   autoplayLast: policy.autoplayLast,
   watchHistory: true,
   automaticUpdates: true,
+  betaUpdates: true,
   liveFormat: "default",
   player: "auto",
   expertMode: false,

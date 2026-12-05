@@ -67,6 +67,7 @@ export interface Settings {
   autoplayLast: boolean;
   watchHistory: boolean;
   automaticUpdates: boolean;
+  betaUpdates: boolean;
   liveFormat: "default" | "m3u8" | "ts";
   player: "auto" | "avplay" | "html";
   expertMode: boolean;

@@ -1451,8 +1451,9 @@ function App() {
     setCheckingUpdate(true);
     if (!automatic) setUpdate(t("Version wird geprüft …", "Checking version …"));
     try {
-      const result = restore ? (await restorePrevious() ? 'ready' : 'no-backup') :
-        await stageUpdate(automatic, ref, () => savedRef.current.settings.automaticUpdates);
+      const acceptBeta = () => savedRef.current.settings.betaUpdates;
+      const result = restore ? (await restorePrevious(acceptBeta) ? 'ready' : 'no-backup') :
+        await stageUpdate(automatic, ref, () => savedRef.current.settings.automaticUpdates, acceptBeta);
       if (result === 'ready') {
         setUpdateReady(true);
         setUpdate(t('Version geprüft. Neustart, sobald keine Wiedergabe läuft.', 'Version verified. Restarting once playback is idle.'));
@@ -1699,18 +1700,27 @@ function App() {
         </>;
         case "updates": {
           const versionLabel = t('Versionsliste', 'Version history');
+          const signedVersions = versionList?.signed.filter(item => saved.settings.betaUpdates || !item.beta) ?? [];
+          const publishedVersions = versionList?.published.filter(item => saved.settings.betaUpdates || !item.beta) ?? [];
           const versions: [string, string][] = [
-            ...(versionList?.signed.map(({ref, name}): [string, string] => [ref, name]) ?? []),
-            ...(versionList?.published.map(({tag}): [string, string] =>
-              [tag, `${tag} · ${t('GitHub-Paket', 'GitHub package')}`]) ?? []),
+            ...signedVersions.map(({ref, name}): [string, string] => [ref, name]),
+            ...publishedVersions.map(({tag}): [string, string] =>
+              [tag, `${tag} · ${t('GitHub-Paket', 'GitHub package')}`]),
           ];
-          const signed = versionList?.signed.find(item => item.ref === selectedVersion);
-          const published = versionList?.published.find(item => item.tag === selectedVersion);
+          const signed = signedVersions.find(item => item.ref === selectedVersion);
+          const published = publishedVersions.find(item => item.tag === selectedVersion);
           const disabled = checkingUpdate || updateReady;
           return <div class="settings-update-stack" data-settings-ordered>
             <Field checkbox label={t("Automatische Updates", "Automatic updates")}>
               <TVInput type="checkbox" checked={saved.settings.automaticUpdates}
                 onChange={event => setting("automaticUpdates", event.currentTarget.checked)} />
+            </Field>
+            <Field checkbox label={t("Beta-Updates erhalten", "Receive beta updates")}>
+              <TVInput type="checkbox" checked={saved.settings.betaUpdates}
+                onChange={event => {
+                  setSelectedVersion("");
+                  setting("betaUpdates", event.currentTarget.checked);
+                }} />
             </Field>
             <button disabled={disabled} onClick={() => void checkUpdates()}>
               {t("App-Update prüfen und installieren", "Check for and install app update")}

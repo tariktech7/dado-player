@@ -42,8 +42,8 @@ test('server owns trial start; reinstall cannot renew; admin activation creates 
 });
 const awaitableSubject='a'.repeat(64);
 
-test('only explicit trial start creates a trial; activation never returns a trial on Windows, Samsung or LG',async()=>{
- for(const platform of ['windows','samsung','lg']) {
+test('only explicit trial start creates a trial; activation never returns a trial on Android, Windows, Samsung or LG',async()=>{
+ for(const platform of ['android','windows','samsung','lg']) {
   const s=await setup(),subject=await fingerprint(platform,'explicit-start-only'),input={subject,platform};
   assert.equal((await s.post('/v1/license',input)).status,404);
   let r=await s.post('/v1/license/activation',input);
@@ -58,6 +58,9 @@ test('only explicit trial start creates a trial; activation never returns a tria
   r=await s.post('/v1/trial/start',input);
   const repeated=await verifyLicense((await r.json()).license,s.keys,subject,platform,s.getTime());
   assert.equal(repeated.started_at,started);assert.equal(repeated.expires_at,started+TRIAL_SECONDS);
+  s.setTime(started+TRIAL_SECONDS);
+  const expired=await verifyLicense((await (await s.post('/v1/license',input)).json()).license,s.keys,subject,platform,s.getTime());
+  assert.equal(expired.expired,true);
   assert.equal((await s.post('/admin/approve',{subject},true)).status,200);
   r=await s.post('/v1/license/activation',input);assert.equal(r.status,200);
   const paid=await verifyLicense((await r.json()).license,s.keys,subject,platform,s.getTime());

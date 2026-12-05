@@ -1,4 +1,4 @@
-//! Windows entitlement: one verified local certificate, never a playback heartbeat.
+//! Device entitlement: one verified local certificate, never a playback heartbeat.
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use egui::{Context, Ui};
 use serde::{Deserialize, Serialize};
@@ -27,8 +27,15 @@ fn config() -> &'static Config {
             .expect("license configuration")
     })
 }
+#[cfg(target_os = "windows")]
+const PLATFORM: &str = "windows";
+#[cfg(target_os = "android")]
+const PLATFORM: &str = "android";
+
 pub fn enabled() -> bool {
-    config().enabled && !cfg!(test)
+    config().enabled
+        && !cfg!(test)
+        && (!cfg!(target_os = "android") || std::env::var_os("IPTV_DEMO").is_none())
 }
 #[derive(Clone, Deserialize)]
 pub struct Claims {
@@ -117,7 +124,7 @@ fn verify_with_keys(
         let c: Claims = serde_json::from_slice(&URL_SAFE_NO_PAD.decode(p[1]).ok()?).ok()?;
         if c.v != 1
             || c.product != "dado-player"
-            || c.platform != "windows"
+            || c.platform != PLATFORM
             || c.subject != subject
             || c.license_id.is_empty()
             || c.issued_at < 0
@@ -179,14 +186,23 @@ impl State {
 fn state() -> &'static Mutex<State> {
     static S: OnceLock<Mutex<State>> = OnceLock::new();
     S.get_or_init(|| {
-        let id = if cfg!(test) {
-            Some("unit-test-device".into())
+        #[cfg(target_os = "windows")]
+        let (id, macs) = if cfg!(test) {
+            (Some("unit-test-device".into()), Vec::new())
         } else {
-            crate::platform::windows::identity::machine_id()
+            (
+                crate::platform::windows::identity::machine_id(),
+                crate::platform::windows::identity::mac_addresses(),
+            )
         };
+        #[cfg(target_os = "android")]
+        let (id, macs) = (
+            crate::platform::android::jni_bridge::android_id().map(str::to_owned),
+            Vec::new(),
+        );
         let subject = id
             .as_ref()
-            .map(|id| fingerprint("windows", &id.to_lowercase()))
+            .map(|id| fingerprint(PLATFORM, &id.to_lowercase()))
             .unwrap_or_default();
         let code = if subject.len() == 64 {
             format!(
@@ -211,15 +227,11 @@ fn state() -> &'static Mutex<State> {
         Mutex::new(State {
             subject,
             code,
-            macs: if cfg!(test) {
-                Vec::new()
-            } else {
-                crate::platform::windows::identity::mac_addresses()
-            },
+            macs,
             claims,
             saved,
             error: if id.is_none() {
-                "Windows-Gerätekennung konnte nicht gelesen werden.".into()
+                "Gerätekennung konnte nicht gelesen werden.".into()
             } else {
                 String::new()
             },
@@ -307,7 +319,7 @@ fn request(ctx: &Context, mode: RequestMode) {
             let token=rt.block_on(async{
             let mac_hash=mac.map(|m|fingerprint("mac-alias",&m));
             let client=reqwest::Client::builder().timeout(Duration::from_secs(10)).build().map_err(|_|"Verbindung fehlgeschlagen")?;
-            let r=client.post(format!("{}{}",config().api_url,mode.path())).json(&serde_json::json!({"subject":subject,"platform":"windows","mac_hash":mac_hash})).send().await.map_err(|_|"Lizenzdienst nicht erreichbar. Erneut versuchen.")?;
+            let r=client.post(format!("{}{}",config().api_url,mode.path())).json(&serde_json::json!({"subject":subject,"platform":PLATFORM,"mac_hash":mac_hash})).send().await.map_err(|_|"Lizenzdienst nicht erreichbar. Erneut versuchen.")?;
             let success=r.status().is_success();
             if r.content_length().is_some_and(|n|n>16384){return Err("Lizenzantwort zu groß.");}
             let value:serde_json::Value=r.json().await.map_err(|_|"Ungültige Lizenzantwort")?;
@@ -395,14 +407,14 @@ fn license_controls(ui: &mut Ui, in_settings: bool) {
             .strong(),
     );
     ui.add_space(4.0);
-    let rows = [
-        ("Geräte-ID", Some(code.as_str()), "ID kopieren"),
-        (
+    let mut rows = vec![("Geräte-ID", Some(code.as_str()), "ID kopieren")];
+    if cfg!(target_os = "windows") {
+        rows.push((
             "MAC-Adresse",
             macs.first().map(String::as_str),
             "MAC kopieren",
-        ),
-    ];
+        ));
+    }
     let row = |ui: &mut Ui, (label, value, action): (&str, Option<&str>, &str)| {
         ui.label(label);
         if let Some(value) = value {
@@ -481,7 +493,7 @@ fn license_controls(ui: &mut Ui, in_settings: bool) {
     ui.add_space(12.0);
 }
 
-/// Runs before login, navigation or player rendering, including Windows TV mode.
+/// Runs before login, navigation or player rendering.
 pub fn blocked_screen(ctx: &Context) {
     let expired = state()
         .lock()
@@ -509,7 +521,7 @@ pub fn blocked_screen(ctx: &Context) {
                                 ui.add_space(8.0);
                                 ui.vertical(|ui| {
                                     ui.label(egui::RichText::new("Dado Player").size(23.0).strong());
-                                    ui.label(egui::RichText::new("WINDOWS · LIZENZ & GERÄT").size(11.0).color(crate::theme::muted(ui)));
+                                    ui.label(egui::RichText::new("LIZENZ & GERÄT").size(11.0).color(crate::theme::muted(ui)));
                                 });
                             });
                             ui.add_space(22.0);
@@ -520,7 +532,7 @@ pub fn blocked_screen(ctx: &Context) {
                             ui.separator();
                             ui.add_space(12.0);
                             license_controls(ui, false);
-                            ui.label(egui::RichText::new("Für die manuelle Freigabe genügt deine Geräte-ID oder die angezeigte MAC-Adresse. Profile und Favoriten bleiben erhalten.").small().color(crate::theme::muted(ui)));
+                            ui.label(egui::RichText::new("Für die manuelle Freigabe genügt deine Geräte-ID. Profile und Favoriten bleiben erhalten.").small().color(crate::theme::muted(ui)));
                         });
                     });
                 ui.add_space(16.0);
@@ -557,7 +569,7 @@ mod tests {
         );
         let header =
             URL_SAFE_NO_PAD.encode(br#"{"alg":"ES256","typ":"DADO-LICENSE","kid":"test"}"#);
-        let claims = serde_json::json!({"v":1,"product":"dado-player","subject":subject,"platform":"windows","kind":kind,"issued_at":1000,"started_at":1000,"expires_at":end,"license_id":"test-only"});
+        let claims = serde_json::json!({"v":1,"product":"dado-player","subject":subject,"platform":PLATFORM,"kind":kind,"issued_at":1000,"started_at":1000,"expires_at":end,"license_id":"test-only"});
         let input = format!(
             "{header}.{}",
             URL_SAFE_NO_PAD.encode(serde_json::to_vec(&claims).unwrap())
