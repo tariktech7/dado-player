@@ -11,6 +11,9 @@ test "${#apks[@]}" = 1
 mkdir -p "$output"
 adb shell getprop ro.product.cpu.abilist | grep -qw arm64-v8a
 adb install --abi arm64-v8a -r "${apks[0]}"
+# Keep the emulator in landscape between cold starts and display overrides.
+adb shell settings put system accelerometer_rotation 0
+adb shell settings put system user_rotation 1
 
 screen_signature() {
   # Ignore the system bars, which can change while the app stays on the login screen.
@@ -117,6 +120,8 @@ done
 
 adb shell wm size 720x1280
 adb shell wm density 280
+# Allow the emulator compositor to apply both display changes before starting the app.
+sleep 3
 capture lizenz-start-kompakt
 capture anmeldung-kompakt --es screenshotDemo login
 for section in general stream audio profiles updates license; do
