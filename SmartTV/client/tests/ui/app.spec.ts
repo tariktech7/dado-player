@@ -1837,6 +1837,7 @@ test("choosing a live category clears the search and restores its channel list",
   await page.getByRole('button', {name:'Sender als Favorit', exact:true}).click();
   const search = page.getByRole("searchbox", {name: "Suchen"});
   const categories = page.locator(".category-list");
+  await search.click();
   await search.fill("Dado Kanal 0002");
   await expect(page.locator('.channel[data-channel="2"]')).toBeVisible();
   await expect(first).toHaveCount(0);
@@ -1844,6 +1845,7 @@ test("choosing a live category clears the search and restores its channel list",
   await expect(search).toHaveValue("");
   await expect(first).toBeVisible();
   await expect(page.locator('.channel[data-channel="2"]')).toHaveCount(0);
+  await search.click();
   await search.fill("Dado Kanal 0002");
   await categories.getByRole("button", {name: "Favoriten", exact: true}).focus();
   await page.keyboard.press("Enter");
