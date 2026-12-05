@@ -112,8 +112,18 @@ pub(crate) fn edit_option(ui: &Ui, response: &egui::Response) {
 }
 
 fn action(ui: &mut Ui, label: &str) -> bool {
+    let text_width = ui
+        .painter()
+        .layout_no_wrap(
+            label.to_owned(),
+            egui::TextStyle::Button.resolve(ui.style()),
+            ui.visuals().text_color(),
+        )
+        .size()
+        .x;
     let width = (ui.available_width() * 0.62)
         .max(280.0)
+        .max(text_width + 2.0 * ui.spacing().button_padding.x + 2.0)
         .min(ui.available_width());
     let response = ui.add_sized(
         [width, ui.spacing().interact_size.y],
