@@ -1,6 +1,6 @@
 {
   "name": "dado-player-tv",
-  "version": "0.8.6",
+  "version": "0.8.7",
   "private": true,
   "type": "module",
   "scripts": {
@@ -28,5 +28,5 @@
     "tsx": "4.20.6",
     "typescript": "5.9.3"
   },
-  "releaseVersion": "0.8.6"
+  "releaseVersion": "0.8.7"
 }
