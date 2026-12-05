@@ -1295,12 +1295,21 @@ fn navigation(app: &mut App, ui: &mut Ui, rect: Rect, s: f32, visibility: f32, i
                     });
                 }
                 let color = if selected { theme::accent(nav) } else { text };
+                let icon_rect = Rect::from_center_size(
+                    pos2(icon_x, r.center().y),
+                    egui::Vec2::splat(handheld_size(30.0 * s, 22.0)),
+                );
+                let clip = nav.clip_rect();
+                // Keep the row in the scroll layout and focus order, but hide
+                // fragments of its icon and label at the handheld rail edges.
+                let contents_visible = !handheld()
+                    || (icon_rect.top() >= clip.top() && icon_rect.bottom() <= clip.bottom());
                 let hover = nav.ctx().animate_bool_with_time(
                     response.id.with("hover"),
                     selected || response.hovered() || response.has_focus(),
                     if reduced_motion(nav.ctx()) { 0.0 } else { 0.12 },
                 );
-                if hover > 0.0 {
+                if contents_visible && hover > 0.0 {
                     nav.painter().rect_filled(
                         r,
                         16.0 * s,
@@ -1312,16 +1321,14 @@ fn navigation(app: &mut App, ui: &mut Ui, rect: Rect, s: f32, visibility: f32, i
                         .gamma_multiply(hover),
                     );
                 }
-                let icon_rect = Rect::from_center_size(
-                    pos2(icon_x, r.center().y),
-                    egui::Vec2::splat(handheld_size(30.0 * s, 22.0)),
-                );
-                if view.is_none() {
-                    refresh_icon(app, nav, icon_rect, color, response.id);
-                } else {
-                    icon(nav, icon_rect, symbol, color);
+                if contents_visible {
+                    if view.is_none() {
+                        refresh_icon(app, nav, icon_rect, color, response.id);
+                    } else {
+                        icon(nav, icon_rect, symbol, color);
+                    }
                 }
-                if label_alpha > 0.01 {
+                if contents_visible && label_alpha > 0.01 {
                     let label_x = rect.left() + handheld_size(70.0 * s, 47.0);
                     ui::mobile::components::draw_line(
                         nav,
