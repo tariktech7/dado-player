@@ -288,13 +288,27 @@ pub(crate) fn select<T: Copy + PartialEq>(
     value: &mut T,
     options: &[(T, &str)],
 ) -> bool {
+    select_with_placeholder(ui, label, value, options, None)
+}
+
+pub(crate) fn select_with_placeholder<T: Copy + PartialEq>(
+    ui: &mut Ui,
+    label: &str,
+    value: &mut T,
+    options: &[(T, &str)],
+    placeholder: Option<&str>,
+) -> bool {
+    let Some((_, first)) = options.first() else {
+        return false;
+    };
     let current = options
         .iter()
         .position(|(option, _)| option == value)
-        .unwrap_or(0);
+        .or(placeholder.is_none().then_some(0));
+    let caption = current.map_or(placeholder.unwrap_or(first), |index| options[index].1);
     let width = ui.available_width();
     let height = ui.spacing().interact_size.y;
-    let button = egui::Button::new(format!("{}  ▾", options[current].1));
+    let button = egui::Button::new(format!("{caption}  ▾"));
     let (label_clicked, response) = if label.is_empty() {
         (false, ui.add_sized([width, height], button))
     } else if width >= 360.0 {
@@ -323,7 +337,7 @@ pub(crate) fn select<T: Copy + PartialEq>(
                     dropdown_key(),
                     Dropdown {
                         id,
-                        index: current,
+                        index: current.unwrap_or(0),
                         count: options.len(),
                         accept: false,
                         reveal: true,
@@ -378,7 +392,7 @@ pub(crate) fn select<T: Copy + PartialEq>(
                         .enumerate()
                         .fold(0.0_f32, |width, (index, (_, text))| {
                             let label = egui::WidgetText::from(
-                                choice_label(text, index == current).size(row_font),
+                                choice_label(text, Some(index) == current).size(row_font),
                             );
                             width.max(
                                 label
@@ -398,7 +412,7 @@ pub(crate) fn select<T: Copy + PartialEq>(
                         [ui.available_width(), row_height],
                         egui::SelectableLabel::new(
                             index == menu.index,
-                            choice_label(text, index == current).size(option_font),
+                            choice_label(text, Some(index) == current).size(option_font),
                         ),
                     );
                     if row.clicked() {

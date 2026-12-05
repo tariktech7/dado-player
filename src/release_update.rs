@@ -206,7 +206,7 @@ pub(crate) fn version_picker(
     current_build: u32,
     beta_updates: bool,
 ) -> Option<Update> {
-    use crate::ui::settings::{activate, select};
+    use crate::ui::settings::{activate, select_with_placeholder};
     use std::sync::{Mutex, OnceLock};
 
     #[derive(Default)]
@@ -246,15 +246,18 @@ pub(crate) fn version_picker(
                             }
                         })
                         .collect();
-                    let options: Vec<_> = std::iter::once((0, "Version auswählen"))
-                        .chain(
-                            labels
-                                .iter()
-                                .enumerate()
-                                .map(|(index, label)| (index + 1, label.as_str())),
-                        )
+                    let options: Vec<_> = labels
+                        .iter()
+                        .enumerate()
+                        .map(|(index, label)| (index + 1, label.as_str()))
                         .collect();
-                    select(ui, "", &mut selected, &options);
+                    select_with_placeholder(
+                        ui,
+                        "",
+                        &mut selected,
+                        &options,
+                        Some("Version auswählen"),
+                    );
                     selected
                         .checked_sub(1)
                         .and_then(|index| updates.get(index).copied())
