@@ -48,8 +48,11 @@ for (const weight of ["Regular", "Semibold", "Bold"])
     `../../assets/fonts/SourceSans3-${weight}.ttf`,
     `dist/fonts/SourceSans3-${weight}.ttf`,
   );
-await cp("../../assets/d7.svg", "dist/d7.svg");
-await cp("../../assets/d7-dark.svg", "dist/d7-dark.svg");
+// Match the SVG bytes in the published TV packages on every build host.
+for (const name of ["d7.svg", "d7-dark.svg"]) {
+  const logo = await readFile(`../../assets/${name}`, "utf8");
+  await writeFile(`dist/${name}`, logo.replace(/\r?\n/g, "\r\n"));
+}
 await cp("../../ios/Resources/Playback.mp4", "dist/test-video.mp4");
 await cp("../../assets/icon.png", "dist/icon.png");
 await cp("../../assets/fonts/LICENSE.md", "dist/FONT-LICENSE.md");
