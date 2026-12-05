@@ -17,9 +17,9 @@
         {
           "version": "0.8.7",
           "buildVersion": "64",
-          "marketingVersion": "0.8.7.2",
-          "date": "2026-12-05T17:18:02Z",
-          "downloadURL": "https://github.com/tariktech7/dado-player/releases/download/v0.8.7.2/Dado-Player-unsigned.ipa",
+          "marketingVersion": "0.8.7.3",
+          "date": "2026-12-05T17:58:15Z",
+          "downloadURL": "https://github.com/tariktech7/dado-player/releases/download/v0.8.7.3/Dado-Player-unsigned.ipa",
           "size": 22238021,
           "sha256": "a2436b60b47e683d103ca0e3c4cf4a30daeb49cd7b22984977046a638349180a",
           "minOSVersion": "15.0"
