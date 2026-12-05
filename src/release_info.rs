@@ -2,8 +2,8 @@
 pub const VERSION: &str = "0.8.7.3";
 pub const RELEASE_NAME: &str = "0.8.7.3";
 pub const ANDROID_BUILD: u32 = 70;
-pub const IOS_BUILD: u32 = 65;
-pub const WINDOWS_BUILD: u32 = 39;
+pub const IOS_BUILD: u32 = 64;
+pub const WINDOWS_BUILD: u32 = 38;
 pub const RESUME_MINIMUM_SECONDS: u64 = 60;
 pub const RESUME_END_MARGIN_SECONDS: u64 = 60;
 pub const SEEK_STEP_SECONDS: f64 = 10.0;
