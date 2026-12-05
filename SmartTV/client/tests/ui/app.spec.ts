@@ -75,7 +75,7 @@ test('update history lists packages and the automatic switch survives a restart'
   await fixture(page);
   const url = 'https://github.com/tariktech7/dado-player/releases/tag/';
   const packageUrl = url + 'v0.8.3-beta';
-  const packages = ['v0.8.3-beta', 'v0.8.2', ...Array.from({length: 7}, (_, i) => `v0.8.5.${i + 1}`)]
+  const packages = ['v0.8.3-beta', 'v0.8.2', ...Array.from({length: 9}, (_, i) => `v0.8.5.${i + 1}`)]
     .map(tag_name => ({tag_name, draft:false, html_url:url + tag_name,
       assets:[{name:'Dado-Player-Tizen-test.wgt'}, {name:'Dado-Player-Tizen5-test.wgt'}]}));
 
