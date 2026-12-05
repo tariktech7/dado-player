@@ -9,11 +9,15 @@ export interface LicenseSnapshot {
 }
 const STORAGE='dado.license.v1';
 const HOST_ID='dado.license.host-device';
+// Clients before 0.8.7 identified Google TV devices by this stored random id.
+const LEGACY_ID='dado.preview-device';
 type LicenseConfig={enabled:boolean;apiUrl:string;keys:Record<string,JsonWebKey>};
+interface Identity {raw:string;platform:string;fingerprintAs:string;source:string;warning:string;mac:string|null;}
 export class LicenseClient {
  state:LicenseSnapshot={deviceId:'Wird ermittelt …',subject:'',mac:null,identitySource:'',claims:null,busy:false,ready:false,error:'',warning:'',text:'Testzeit noch nicht gestartet',allowed:true};
  private settings:LicenseConfig;
- private readonly platform = googleTv() ? 'android-tv' : webosTv() ? 'lg' : 'samsung';
+ private platform = googleTv() ? 'android-tv' : webosTv() ? 'lg' : 'samsung';
+ private subject='';
  constructor(options:LicenseConfig=config){this.settings=options;this.state.allowed=!options.enabled;}
  private resume:(()=>void)|undefined;
  dispose(){if(this.timer)clearTimeout(this.timer);if(this.resume){document.removeEventListener('visibilitychange',this.resume);window.removeEventListener('focus',this.resume);this.resume=undefined;}this.listeners.clear();}
@@ -47,43 +51,74 @@ export class LicenseClient {
    return created;
   } catch { return crypto.randomUUID().replace(/-/g,'').slice(0,16); }
  }
- private async identify():Promise<{raw:string;source:string;warning:string;mac:string|null}>{
+ // Identities are ordered by preference. A stored license decides which one is
+ // used, so a device that is already approved never loses access because a newer
+ // client learned a better hardware id.
+ private async identities():Promise<Identity[]>{
+  const provisional=this.provisionalId();
   if (this.platform === 'android-tv') {
-   const device = await androidTvIdentity().catch(() => null);
-   if(device?.id) return {raw:device.id,source:'Android-Gerätekennung',warning:'',mac:normalizeMac(device.mac||'')};
-   return {raw:this.provisionalId(),source:'Vorläufige Gerätekennung',mac:null,
-    warning:'Die Geräte-ID des Sticks ist nicht verfügbar. Live-TV ist trotzdem nutzbar; für eine dauerhafte Freischaltung die aktuelle TV-APK installieren.'};
+   // A host that never answers must not leave the license screen spinning; the
+   // provisional identity keeps the device usable in the meantime.
+   let timer:ReturnType<typeof setTimeout>|undefined;
+   const device = await Promise.race([
+    androidTvIdentity().catch(() => null),
+    new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), 3000); }),
+   ]);
+   if(timer) clearTimeout(timer);
+   const mac=normalizeMac(device?.mac||'');
+   const list:Identity[]=[];
+   if(device?.id) list.push({raw:device.id,platform:'android-tv',fingerprintAs:'android-tv',source:'Android-Gerätekennung',warning:'',mac});
+   list.push({raw:provisional,platform:'android-tv',fingerprintAs:'android-tv',source:'Vorläufige Gerätekennung',mac,
+    warning:device?.id
+     ? 'Dieses Gerät ist noch mit einer vorläufigen Kennung freigeschaltet. Live-TV bleibt nutzbar.'
+     : 'Die Geräte-ID des Sticks ist nicht verfügbar. Live-TV ist trotzdem nutzbar; für eine dauerhafte Freischaltung die aktuelle TV-APK installieren.'});
+   // Fire TV and Google TV clients before 0.8.7 registered a stored random id
+   // under the Samsung platform. Keeping that candidate preserves approvals.
+   try {
+    const legacy=localStorage.getItem(LEGACY_ID);
+    if(legacy) list.push({raw:legacy,platform:'samsung',fingerprintAs:'android-tv',source:'Bisherige Gerätekennung',mac,
+     warning:'Dieses Gerät nutzt die Kennung einer früheren TV-Version. Live-TV bleibt nutzbar.'});
+   } catch { /* storage unavailable */ }
+   return list;
   }
   const api=(window as any).webapis;
   let raw='',mac:string|null=null;
   try {raw=String(api?.productinfo?.getDuid()||'');} catch { /* unavailable */ }
   try {mac=normalizeMac(api?.network?.getMac()||'');} catch { /* MAC not exposed */ }
-  if(raw) return {raw,source:'Samsung DUID',warning:'',mac};
+  if(raw) return [{raw,platform:this.platform,fingerprintAs:this.platform,source:'Samsung DUID',warning:'',mac}];
   try {
-   const saved=localStorage.getItem('dado.preview-device')||crypto.randomUUID();
-   localStorage.setItem('dado.preview-device',saved);
-   return {raw:saved,source:this.platform==='lg' ? 'App-Gerätekennung' : 'Browser-Testgerät',mac,
-    warning:api?.avplay?'Die Gerätekennung des TVs ist nicht verfügbar. Live-TV ist trotzdem nutzbar; die Freischaltung gelingt nach einem Neustart.':''};
+   const saved=localStorage.getItem(LEGACY_ID)||crypto.randomUUID();
+   localStorage.setItem(LEGACY_ID,saved);
+   return [{raw:saved,platform:this.platform,fingerprintAs:this.platform,source:this.platform==='lg' ? 'App-Gerätekennung' : 'Browser-Testgerät',mac,
+    warning:api?.avplay?'Die Gerätekennung des TVs ist nicht verfügbar. Live-TV ist trotzdem nutzbar; die Freischaltung gelingt nach einem Neustart.':''}];
   } catch {
-   return {raw:this.provisionalId(),source:'Vorläufige Gerätekennung',mac,
-    warning:'Die Gerätekennung des TVs ist nicht verfügbar. Live-TV ist trotzdem nutzbar.'};
+   return [{raw:provisional,platform:this.platform,fingerprintAs:this.platform,source:'Vorläufige Gerätekennung',mac,
+    warning:'Die Gerätekennung des TVs ist nicht verfügbar. Live-TV ist trotzdem nutzbar.'}];
   }
  }
  private async initialize(){
   try {
-   const identity=await this.identify();
-   const raw=identity.raw;
-   this.state.mac=identity.mac;
-   this.state.identitySource=identity.source;
-   this.state.warning=identity.warning;
-   this.state.subject=await fingerprint(this.platform,raw);this.state.deviceId=deviceCode(this.state.subject);
-   let saved:{token?:string;high?:number}={};
-   try {saved=JSON.parse(localStorage.getItem(STORAGE)||'{}');} catch {this.state.error='Gespeicherte Lizenz ist beschädigt. Bitte wiederherstellen.';}
+   const candidates=await this.identities();
+   let saved:{token?:string;high?:number}={}, damaged=false;
+   try {saved=JSON.parse(localStorage.getItem(STORAGE)||'{}');} catch {damaged=true;}
    this.high=Number.isSafeInteger(saved.high)?saved.high!:0;this.originTime=this.now();
-   if(saved.token){
-    try {this.state.claims=await verifyLicense(saved.token,this.settings.keys,this.state.subject,this.platform,this.now());this.token=saved.token;this.high=Math.max(this.high,this.state.claims.issued_at);}
-    catch {this.state.error='Lizenz konnte nicht geprüft werden. Bitte wiederherstellen.';}
+   let chosen=candidates[0], claims:Claims|null=null;
+   if(saved.token) for(const candidate of candidates){
+    const subject=await fingerprint(candidate.fingerprintAs,candidate.raw);
+    try {
+     claims=await verifyLicense(saved.token,this.settings.keys,subject,candidate.platform,this.now());
+     chosen=candidate;this.subject=subject;this.token=saved.token;
+     this.high=Math.max(this.high,claims.issued_at);
+     break;
+    } catch { /* try the next identity */ }
    }
+   if(!this.subject) this.subject=await fingerprint(chosen.fingerprintAs,chosen.raw);
+   this.platform=chosen.platform;
+   this.state.subject=this.subject;this.state.deviceId=deviceCode(this.subject);
+   this.state.mac=chosen.mac;this.state.identitySource=chosen.source;this.state.warning=chosen.warning;
+   this.state.claims=claims;
+   if(damaged) this.state.error='Gespeicherte Lizenz ist beschädigt. Bitte wiederherstellen.';
+   else if(saved.token && !claims) this.state.error='Lizenz konnte nicht geprüft werden. Bitte wiederherstellen.';
    this.state.ready=true;this.update();this.emit();
    // A permanent cached entitlement never triggers an automatic server request.
    if(this.settings.enabled && this.state.claims?.kind!=='permanent') await this.request('startup');

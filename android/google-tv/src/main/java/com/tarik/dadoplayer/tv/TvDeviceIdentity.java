@@ -17,7 +17,13 @@ final class TvDeviceIdentity {
     private TvDeviceIdentity() {}
 
     static WebResourceResponse response(Context context) {
-        String id = Settings.Secure.getString(context.getContentResolver(), Settings.Secure.ANDROID_ID);
+        String id;
+        try {
+            id = Settings.Secure.getString(context.getContentResolver(), Settings.Secure.ANDROID_ID);
+        } catch (RuntimeException ignored) {
+            // A restricted provider must not turn the identity request into an error page.
+            id = null;
+        }
         JSONObject data = new JSONObject();
         try {
             // Fire OS sticks do not always expose a usable ANDROID_ID. Fall back to a
@@ -50,7 +56,10 @@ final class TvDeviceIdentity {
             StringBuilder hex = new StringBuilder(16);
             for (byte value : raw) hex.append(String.format(Locale.ROOT, "%02x", value & 0xff));
             String created = hex.toString();
-            preferences.edit().putString("host_id", created).apply();
+            // commit() instead of apply(): the id must survive a power cut right
+            // after the first start, otherwise the device code would change and
+            // an approval would no longer match.
+            preferences.edit().putString("host_id", created).commit();
             return created;
         } catch (RuntimeException ignored) {
             return null;
@@ -60,26 +69,68 @@ final class TvDeviceIdentity {
     private static String mac() {
         try {
             Enumeration<NetworkInterface> adapters = NetworkInterface.getNetworkInterfaces();
-            String ethernet = null;
+            String wired = null;
             while (adapters != null && adapters.hasMoreElements()) {
                 NetworkInterface adapter = adapters.nextElement();
                 String name = adapter.getName();
-                if ((!name.startsWith("wlan") && !name.startsWith("eth")) || !adapter.isUp()) continue;
-                byte[] address = adapter.getHardwareAddress();
-                if (address == null || address.length != 6 || (address[0] & 1) != 0) continue;
-                StringBuilder hex = new StringBuilder(17);
-                for (byte value : address) {
-                    if (hex.length() > 0) hex.append(':');
-                    hex.append(String.format(Locale.ROOT, "%02X", value & 0xff));
-                }
-                String formatted = hex.toString();
-                if (formatted.equals("00:00:00:00:00:00") || formatted.equals("02:00:00:00:00:00")) continue;
-                if (name.startsWith("wlan")) return formatted;
-                ethernet = formatted;
+                if (name == null || isVirtual(name)) continue;
+                String formatted = hardware(adapter);
+                if (formatted == null) continue;
+                if (name.startsWith("wlan") || name.startsWith("ap")) return formatted;
+                if (wired == null) wired = formatted;
             }
-            return ethernet;
+            return wired;
         } catch (java.net.SocketException | SecurityException ignored) {
             return null;
         }
+    }
+
+    private static boolean isVirtual(String name) {
+        return name.startsWith("lo") || name.startsWith("p2p") || name.startsWith("tun")
+                || name.startsWith("rmnet") || name.startsWith("dummy") || name.startsWith("sit")
+                || name.startsWith("ip6tnl") || name.startsWith("v4-");
+    }
+
+    private static String hardware(NetworkInterface adapter) {
+        String formatted = format(safeAddress(adapter));
+        if (formatted != null) return formatted;
+        // Android 10+ hides the hardware address from NetworkInterface. Fire OS
+        // builds that still expose the sysfs entry are read directly. Plain
+        // FileInputStream keeps this working below API 26.
+        try (java.io.InputStream stream = new java.io.FileInputStream(
+                "/sys/class/net/" + adapter.getName() + "/address")) {
+            byte[] raw = new byte[32];
+            int size = stream.read(raw);
+            return size <= 0 ? null : format(new String(raw, 0, size, StandardCharsets.US_ASCII).trim());
+        } catch (java.io.IOException | RuntimeException ignored) {
+            return null;
+        }
+    }
+
+    private static byte[] safeAddress(NetworkInterface adapter) {
+        try {
+            return adapter.getHardwareAddress();
+        } catch (java.net.SocketException | SecurityException ignored) {
+            return null;
+        }
+    }
+
+    private static String format(byte[] address) {
+        if (address == null || address.length != 6 || (address[0] & 1) != 0) return null;
+        StringBuilder hex = new StringBuilder(17);
+        for (byte value : address) {
+            if (hex.length() > 0) hex.append(':');
+            hex.append(String.format(Locale.ROOT, "%02X", value & 0xff));
+        }
+        String formatted = hex.toString();
+        return formatted.equals("00:00:00:00:00:00") || formatted.equals("02:00:00:00:00:00") ? null : formatted;
+    }
+
+    private static String format(String address) {
+        if (address == null || !address.matches("(?i)([0-9a-f]{2}:){5}[0-9a-f]{2}")) return null;
+        String[] parts = address.split(":");
+        byte[] raw = new byte[6];
+        for (int index = 0; index < 6; index++) raw[index] = (byte) Integer.parseInt(parts[index], 16);
+        return format(raw);
     }
 }

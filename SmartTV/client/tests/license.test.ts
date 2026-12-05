@@ -1,16 +1,18 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {LicenseClient} from '../src/licensing';
-import {fingerprint,signLicense,TRIAL_SECONDS,type Claims} from '../../../licensing/shared/protocol.mjs';
+import {fingerprint,deviceCode,signLicense,TRIAL_SECONDS,type Claims} from '../../../licensing/shared/protocol.mjs';
 
-async function fixture(t:any,kind:'trial'|'permanent',saved=true,platform:'samsung'|'android-tv'='samsung'){
- const id=platform==='android-tv'?'e3c33a82f87ac165':'TV-test-only';
- const now=Math.floor(Date.now()/1000), subject=await fingerprint(platform,id);
+async function fixture(t:any,kind:'trial'|'permanent',saved=true,platform:'samsung'|'android-tv'='samsung',legacy=false){
+ const hardwareId='e3c33a82f87ac165', legacyId='6f1e2d3c-4b5a-4978-8796-a5b4c3d2e1f0';
+ const id=platform==='android-tv'?hardwareId:'TV-test-only';
+ const now=Math.floor(Date.now()/1000), subject=await fingerprint(legacy?'android-tv':platform,legacy?legacyId:id);
  const pair=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);
  const pub=await crypto.subtle.exportKey('jwk',pair.publicKey),secret=await crypto.subtle.exportKey('jwk',pair.privateKey);
- const claims:Claims={v:1,product:'dado-player',platform,subject,kind,issued_at:now,started_at:now,expires_at:kind==='trial'?now+TRIAL_SECONDS:null,license_id:'test-license'};
+ const claims:Claims={v:1,product:'dado-player',platform:legacy?'samsung':platform,subject,kind,issued_at:now,started_at:now,expires_at:kind==='trial'?now+TRIAL_SECONDS:null,license_id:'test-license'};
  const token=await signLicense(claims,secret,'test');
  const values=new Map<string,string>();if(saved)values.set('dado.license.v1',JSON.stringify({token,high:now,lastCheck:now}));
+ if(legacy)values.set('dado.preview-device',legacyId);
  const prior={window:globalThis.window,document:globalThis.document,localStorage:globalThis.localStorage,fetch:globalThis.fetch};
  const win=new EventTarget() as any;
  if(platform==='android-tv')win.DadoGoogleTv={postMessage(){}};
@@ -105,4 +107,40 @@ test('Android TV without a host device identity stays usable instead of blocking
  globalThis.fetch=original;
  await f.client.startTrial();
  assert.ok(f.paths.includes('/v1/trial/start'),'trial start must reach the license service');
+});
+
+test('an approved Fire TV device keeps its license after the APK starts reporting a hardware id',async t=>{
+ const f=await fixture(t,'permanent',true,'android-tv',true);await f.client.init();
+ assert.equal(f.client.state.allowed,true);assert.equal(f.client.state.text,'Unlimited');
+ assert.match(f.client.state.identitySource,/Bisherige/);
+ assert.equal(f.client.state.deviceId,deviceCode(f.claims.subject));
+ assert.equal(f.client.state.error,'');assert.equal(f.calls(),0);
+});
+
+test('a TV without a MAC address still reaches the license service',async t=>{
+ const f=await fixture(t,'trial',false,'android-tv');
+ const original=globalThis.fetch;
+ globalThis.fetch=async(input,options)=>String(input).endsWith('/device-identity.json')
+  ?Response.json({id:'e3c33a82f87ac165'}):original(input,options);
+ await f.client.init();
+ assert.equal(f.client.state.mac,null);
+ assert.equal(f.client.state.error,'');
+ assert.equal(f.requests.length,1);
+ assert.equal((f.requests[0] as {mac_hash:unknown}).mac_hash,null);
+ globalThis.fetch=original;
+});
+
+test('a host that never answers the identity request still yields a usable device',async t=>{
+ const f=await fixture(t,'trial',false,'android-tv');
+ const original=globalThis.fetch;
+ globalThis.fetch=((input,options)=>String(input).endsWith('/device-identity.json')
+  ?new Promise<Response>(()=>{})
+  :original(input,options)) as typeof fetch;
+ const started=Date.now();
+ await f.client.init();
+ assert.ok(Date.now()-started<6000,'identity wait must be bounded');
+ assert.equal(f.client.state.ready,true);
+ assert.equal(f.client.state.error,'');
+ assert.match(f.client.state.deviceId,/^D7-/);
+ globalThis.fetch=original;
 });
