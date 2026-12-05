@@ -622,11 +622,11 @@ pub extern "system" fn Java_com_tarik_dadoplayer_GameActivity_nativeOnStorage(
         match env.get_string(&android_id) {
             Ok(raw) => {
                 let id: String = raw.into();
-                if id.len() == 16
+                if (1..=16).contains(&id.len())
                     && id.bytes().all(|byte| byte.is_ascii_hexdigit())
-                    && id != "9774d56d682e549c"
+                    && !id.eq_ignore_ascii_case("9774d56d682e549c")
                 {
-                    let _ = ANDROID_ID.set(id.to_ascii_lowercase());
+                    let _ = ANDROID_ID.set(format!("{:0>16}", id.to_ascii_lowercase()));
                 }
             }
             Err(_) => {

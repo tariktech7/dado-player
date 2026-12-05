@@ -19,7 +19,7 @@ final class TvDeviceIdentity {
     static WebResourceResponse response(Context context) {
         String id;
         try {
-            id = Settings.Secure.getString(context.getContentResolver(), Settings.Secure.ANDROID_ID);
+            id = normalizeAndroidId(Settings.Secure.getString(context.getContentResolver(), Settings.Secure.ANDROID_ID));
         } catch (RuntimeException ignored) {
             // A restricted provider must not turn the identity request into an error page.
             id = null;
@@ -31,7 +31,7 @@ final class TvDeviceIdentity {
             // any identity, which used to block the viewer behind the license screen.
             String source = "android-id";
             String fallback = hostIdentity(context, false);
-            if (id == null || !id.matches("(?i)[0-9a-f]{16}") || id.equalsIgnoreCase("9774d56d682e549c")) {
+            if (id == null) {
                 id = fallback != null ? fallback : hostIdentity(context, true);
                 source = id == null ? "unavailable" : "host-fallback";
             }
@@ -46,6 +46,13 @@ final class TvDeviceIdentity {
                 new ByteArrayInputStream(data.toString().getBytes(StandardCharsets.UTF_8)));
         response.setResponseHeaders(Collections.singletonMap("Cache-Control", "no-store"));
         return response;
+    }
+
+    static String normalizeAndroidId(String id) {
+        if (id == null || !id.matches("(?i)[0-9a-f]{1,16}") || id.equalsIgnoreCase("9774d56d682e549c")) {
+            return null;
+        }
+        return ("0000000000000000".substring(id.length()) + id).toLowerCase(Locale.ROOT);
     }
 
     private static synchronized String hostIdentity(Context context, boolean create) {

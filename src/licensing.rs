@@ -247,7 +247,7 @@ pub fn allowed() -> bool {
     state().lock().unwrap().allowed()
 }
 pub fn tick(ctx: &Context) {
-    let should_request = {
+    let mode = {
         let mut s = state().lock().unwrap();
         if !enabled() {
             return;
@@ -269,13 +269,20 @@ pub fn tick(ctx: &Context) {
                 ));
             }
         }
-        (first
-            && s.claims.as_ref().is_some_and(|c| c.kind == "trial")
-            && s.now() - s.saved.last_check >= 21600)
-            || expiry
+        if first && s.claims.is_none() {
+            Some(RequestMode::Restore)
+        } else if expiry
+            || (first
+                && s.claims.as_ref().is_some_and(|c| c.kind == "trial")
+                && s.now() - s.saved.last_check >= 21600)
+        {
+            Some(RequestMode::Status)
+        } else {
+            None
+        }
     };
-    if should_request {
-        request(ctx, RequestMode::Status);
+    if let Some(mode) = mode {
+        request(ctx, mode);
     }
 }
 pub fn refresh(ctx: &Context) {
@@ -286,13 +293,14 @@ enum RequestMode {
     Trial,
     Activation,
     Status,
+    Restore,
 }
 impl RequestMode {
     fn path(self) -> &'static str {
         match self {
             Self::Trial => "/v1/trial/start",
             Self::Activation => "/v1/license/activation",
-            Self::Status => "/v1/license",
+            Self::Status | Self::Restore => "/v1/license",
         }
     }
     fn accepts(self, claims: &Claims) -> bool {
@@ -323,7 +331,7 @@ fn request(ctx: &Context, mode: RequestMode) {
             let success=r.status().is_success();
             if r.content_length().is_some_and(|n|n>16384){return Err("Lizenzantwort zu groß.");}
             let value:serde_json::Value=r.json().await.map_err(|_|"Ungültige Lizenzantwort")?;
-            if !success {return Err(match value["code"].as_str(){Some("NOT_APPROVED")=>"Noch keine Freischaltung vorhanden.",Some("TRIAL_NOT_STARTED")=>"Testversion noch nicht gestartet.",_=>"Lizenzdienst derzeit nicht verfügbar."});}
+            if !success {return Err(match value["code"].as_str(){Some("NOT_APPROVED")=>"Noch keine Freischaltung vorhanden.",Some("TRIAL_NOT_STARTED") if mode == RequestMode::Restore=>"",Some("TRIAL_NOT_STARTED")=>"Testversion noch nicht gestartet.",_=>"Lizenzdienst derzeit nicht verfügbar."});}
             value["license"].as_str().map(str::to_owned).ok_or("Ungültige Lizenzantwort")
         })?;
             let c = verify(&token, &subject)?;
