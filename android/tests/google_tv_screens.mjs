@@ -140,7 +140,13 @@ try {
     })()`);
     await waitFor(() => {
       // The orange film tile distinguishes the rendered home frame from the loading screen.
-      const pixels = adb('exec-out', 'screencap');
+      let pixels;
+      try {
+        pixels = adb('exec-out', 'screencap');
+      } catch (error) {
+        if (/device (?:'[^']+' )?(?:not found|offline)/.test(error.stderr?.toString() ?? '')) return false;
+        throw error;
+      }
       // The emulator can briefly return an incomplete frame while the surface changes.
       if (pixels.length < 12) return false;
       const width = pixels.readUInt32LE(0);

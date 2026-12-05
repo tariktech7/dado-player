@@ -181,7 +181,19 @@ fn windows_catalogue_evidence() {
                 ("continue", View::Continue),
                 ("continue-live", View::Continue),
                 ("continue-series", View::Continue),
+                ("settings", View::Settings),
+                ("settings-general", View::Settings),
+                ("settings-stream", View::Settings),
+                ("settings-clock", View::Settings),
+                ("settings-player", View::Settings),
+                ("settings-playback", View::Settings),
+                ("settings-audio", View::Settings),
                 ("settings-profiles", View::Settings),
+                ("settings-parental", View::Settings),
+                ("settings-cache", View::Settings),
+                ("settings-updates", View::Settings),
+                ("settings-license", View::Settings),
+                ("settings-advanced", View::Settings),
                 ("live-player", View::Player),
                 ("movie-player", View::Player),
                 ("movie-player-aspect", View::Player),
@@ -189,6 +201,11 @@ fn windows_catalogue_evidence() {
             ] {
                 let mut app = fixture(layout);
                 app.view = view;
+                if let Some(section) = name.strip_prefix("settings-") {
+                    app.settings_section = Some(
+                        super::settings::section_index(section).expect("Windows settings section"),
+                    );
+                }
                 match name {
                     "login" => app.active_profile = None,
                     "live-selected" => app.live_selected = Some(1),
@@ -204,7 +221,6 @@ fn windows_catalogue_evidence() {
                     "continue-live" => app.continue_tab = ContinueTab::Live,
                     "continue-series" => app.continue_tab = ContinueTab::Series,
                     "settings-profiles" => {
-                        app.settings_section = super::settings::section_index("profiles");
                         app.profiles = vec![
                             app.active_profile.as_ref().unwrap().clone(),
                             crate::types::Profile::new("Zweites Profil", ProfileKind::M3u),
