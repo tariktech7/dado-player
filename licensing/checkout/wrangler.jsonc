@@ -8,7 +8,8 @@
   "env": {
     "preview": {
       "vars": {
-        "CHECKOUT_MODE": "test"
+        "CHECKOUT_MODE": "test",
+        "STRIPE_DEVICE_PRICE_ID": "price_1UjhPk6NRyUj0y6NMhsTIQK2"
       },
       "d1_databases": [
         {

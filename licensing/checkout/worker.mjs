@@ -292,9 +292,6 @@ export function createCheckoutHandler({ stripe = stripeRequest, clock = () => Ma
         if (order?.state !== "pending" || order.manual_hold) return fail(409, "Für dieses Gerät liegt bereits eine Zahlung vor.");
         const params = {
           mode: "payment",
-          "line_items[0][price_data][currency]": "eur",
-          "line_items[0][price_data][unit_amount]": String(order.amount),
-          "line_items[0][price_data][product_data][name]": "Dado Player – Gerätefreischaltung",
           "line_items[0][quantity]": "1",
           "adaptive_pricing[enabled]": "true",
           "managed_payments[enabled]": "false",
@@ -310,6 +307,18 @@ export function createCheckoutHandler({ stripe = stripeRequest, clock = () => Ma
         // the session is created. Only the configured QA device gets this email.
         if (device.code === env.STRIPE_TEST_US_DEVICE) {
           params.customer_email = "dadopay-test+location_US@example.com";
+        }
+        if (!order.session_id && env.STRIPE_DEVICE_PRICE_ID) {
+          const price = await stripe(env.STRIPE_SECRET_KEY, `/prices/${encodeURIComponent(env.STRIPE_DEVICE_PRICE_ID)}`);
+          if (!price.active || price.livemode !== false || price.type !== "one_time" ||
+              price.currency !== order.currency || price.unit_amount !== order.amount) {
+            return fail(503, "Der Gerätepreis ist im Testmodus nicht korrekt eingerichtet.");
+          }
+          params["line_items[0][price]"] = price.id;
+        } else if (!order.session_id) {
+          params["line_items[0][price_data][currency]"] = order.currency;
+          params["line_items[0][price_data][unit_amount]"] = String(order.amount);
+          params["line_items[0][price_data][product_data][name]"] = "Dado Player – Gerätefreischaltung";
         }
         const session = order.session_id
           ? await stripe(env.STRIPE_SECRET_KEY, `/checkout/sessions/${encodeURIComponent(order.session_id)}`)

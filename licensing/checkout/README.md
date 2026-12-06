@@ -10,6 +10,8 @@ Für den Stripe-Testzweig sind ein Stripe-Testschlüssel, das Geheimnis des Test
 
 DadoPay verwendet für die einmalige Gerätefreischaltung Standard-Stripe-Checkout mit 10,00 EUR als Basispreis. Zugelassen sind Karten, Link und Amazon Pay. Kartenbasierte Wallets wie Apple Pay und Google Pay zeigt Stripe auf unterstützten Geräten und bei passender Konto-Konfiguration an. Stripe Managed Payments ist in der Session explizit deaktiviert. PayPal erfordert eine separat verfügbare und aktivierte Stripe-PayPal-Verbindung.
 
+Die Cloudflare-Vorschau verwendet über `STRIPE_DEVICE_PRICE_ID` den festen Katalogpreis des Stripe-Sandbox-Produkts. Vor einer neuen Session prüft der Worker, dass der Preis aktiv, einmalig und exakt 1.000 EUR-Cent ist. Das Produkt enthält das Dado-Player-Logo. Die Sandbox-Einrichtung nimmt die steuerliche Konfiguration für den späteren Livebetrieb nicht vorweg.
+
 Für den USD-Test kann die D7-ID eines fiktiven Geräts im Preview-Secret `STRIPE_TEST_US_DEVICE` hinterlegt werden. Nur für diese Kennung übergibt der Worker Stripe eine fiktive E-Mail mit dem Sandbox-Länderzusatz `+location_US`. Die Einstellung gehört ausschließlich in die Vorschau.
 
 ## Gerätekennung und Wiederherstellung
