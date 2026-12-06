@@ -2,6 +2,7 @@ const encoder = new TextEncoder();
 
 export async function stripeRequest(secret, path, params, orderId) {
   const headers = { Authorization: `Bearer ${secret}`, "Stripe-Version": "2025-03-31.basil" };
+  if (params) headers["Content-Type"] = "application/x-www-form-urlencoded";
   if (orderId) headers["Idempotency-Key"] = orderId;
   const response = await fetch(`https://api.stripe.com/v1${path}`, {
     method: params ? "POST" : "GET",
@@ -9,7 +10,15 @@ export async function stripeRequest(secret, path, params, orderId) {
     body: params ? new URLSearchParams(params) : undefined,
     signal: AbortSignal.timeout(8000),
   });
-  if (!response.ok) throw new Error("Stripe konnte die Anfrage nicht bestätigen.");
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
+    const safeField = value => typeof value === "string" && /^[a-zA-Z0-9_\[\].-]{1,120}$/.test(value) ? value : null;
+    console.error("Stripe request failed", {
+      status: response.status, requestId: safeField(response.headers.get("request-id")),
+      type: safeField(data?.error?.type), code: safeField(data?.error?.code), param: safeField(data?.error?.param),
+    });
+    throw new Error("Stripe konnte die Anfrage nicht bestätigen.");
+  }
   return response.json();
 }
 

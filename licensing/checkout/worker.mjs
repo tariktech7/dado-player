@@ -297,11 +297,20 @@ export function createCheckoutHandler({ stripe = stripeRequest, clock = () => Ma
           "line_items[0][price_data][product_data][name]": "Dado Player – Gerätefreischaltung",
           "line_items[0][quantity]": "1",
           "adaptive_pricing[enabled]": "true",
+          "managed_payments[enabled]": "false",
+          "payment_method_types[0]": "card",
+          "payment_method_types[1]": "link",
+          "payment_method_types[2]": "amazon_pay",
           "metadata[dado_order]": order.id,
           "payment_intent_data[metadata][dado_order]": order.id,
           success_url: `${origin}/?order=${order.id}`,
           cancel_url: origin + "/",
         };
+        // Stripe's sandbox selects the test customer's presentment currency when
+        // the session is created. Only the configured QA device gets this email.
+        if (device.code === env.STRIPE_TEST_US_DEVICE) {
+          params.customer_email = "dadopay-test+location_US@example.com";
+        }
         const session = order.session_id
           ? await stripe(env.STRIPE_SECRET_KEY, `/checkout/sessions/${encodeURIComponent(order.session_id)}`)
           : await stripe(env.STRIPE_SECRET_KEY, "/checkout/sessions", params, order.id);

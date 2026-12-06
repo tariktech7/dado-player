@@ -59,6 +59,9 @@ async function setup() {
         assert.equal(path, "/checkout/sessions");
         assert.equal(params["line_items[0][price_data][unit_amount]"], "1000");
         assert.equal(params["adaptive_pricing[enabled]"], "true");
+        assert.equal(params["managed_payments[enabled]"], "false");
+        assert.deepEqual(Object.keys(params).filter(name => /^payment_method_types\[/.test(name))
+          .map(name => params[name]), ["card", "link", "amazon_pay"]);
         assert.equal(key, params["metadata[dado_order]"]);
         orderId = key;
         created++;

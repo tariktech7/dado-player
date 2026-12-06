@@ -8,6 +8,10 @@ Vom Repository-Stamm aus `npm ci --prefix licensing`, `npm test --prefix licensi
 
 Für den Stripe-Testzweig sind ein Stripe-Testschlüssel, das Geheimnis des Test-Webhooks und ein eigener Test-Lizenzschlüssel erforderlich. Der Webhook unter `/api/stripe/webhook` verarbeitet Checkout-Abschlüsse, asynchrone Erfolgs- und Fehlerereignisse, Ablauf, Erstattungen und Streitfälle. Die Variablen heißen `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `PAYMENT_SIGNING_JWK`, `PAYMENT_KEY_ID` und `ENROLLMENT_SECRET`. Für den privaten Adminbereich müssen `ACCESS_TEAM`, `ACCESS_AUD` und `ADMIN_EMAIL` gesetzt und die Access-Regeln für `/admin*` und `/api/admin/*` eingerichtet sein. Geheimnisse gehören in die Preview-Konfiguration von Cloudflare.
 
+DadoPay verwendet für die einmalige Gerätefreischaltung Standard-Stripe-Checkout mit 10,00 EUR als Basispreis. Zugelassen sind Karten, Link und Amazon Pay. Kartenbasierte Wallets wie Apple Pay und Google Pay zeigt Stripe auf unterstützten Geräten und bei passender Konto-Konfiguration an. Stripe Managed Payments ist in der Session explizit deaktiviert. PayPal erfordert eine separat verfügbare und aktivierte Stripe-PayPal-Verbindung.
+
+Für den USD-Test kann die D7-ID eines fiktiven Geräts im Preview-Secret `STRIPE_TEST_US_DEVICE` hinterlegt werden. Nur für diese Kennung übergibt der Worker Stripe eine fiktive E-Mail mit dem Sandbox-Länderzusatz `+location_US`. Die Einstellung gehört ausschließlich in die Vorschau.
+
 ## Gerätekennung und Wiederherstellung
 
 - Android, Google TV und Fire TV verwenden die Systemkennung, wenn das Gerät sie liefert. Kurze Hexwerte werden auf 16 Stellen aufgefüllt. Von älteren Clients gespeicherte TV-Kennungen bleiben als Lizenzkandidaten erhalten. Windows verwendet die Systemkennung, Samsung die DUID. iOS bleibt von der Gerätesperre ausgenommen.
