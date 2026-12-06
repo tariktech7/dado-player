@@ -31,6 +31,7 @@ Gemeinsamer Download für Windows, Android, iOS, Samsung Tizen, Google TV und LG
 ## Dokumentation
 
 - [Build, Paketierung und Updates](docs/BUILD.md)
+- [Bibliotheken und Quellen der Downloads](docs/THIRD-PARTY-DOWNLOADS.md)
 - [Plattformen und Funktionsumfang](docs/PLATFORM-PARITY.md)
 - [Elternsperre](docs/PARENTAL-CONTROLS.md)
 - [Dado Connect](connect/README.md)

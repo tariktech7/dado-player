@@ -74,6 +74,22 @@ button:disabled { opacity: .53; cursor: not-allowed; }
 .admin dl { display: grid; grid-template-columns: minmax(110px, 1fr) 2fr; gap: 8px; }
 .admin dd { margin: 0; overflow-wrap: anywhere; }
 .admin details form + form { border-top: 1px solid var(--line); padding-top: 16px; margin-top: 20px; }
+.brand-link { text-decoration: none; color: inherit; }
+.legal-page { max-width: 760px; margin: 40px auto 0; }
+.legal-page h1 { font-size: clamp(2rem, 5vw, 3.2rem); letter-spacing: -.045em; }
+.legal-page h2 { margin: 25px 0 8px; }
+.legal-page p { color: var(--muted); line-height: 1.65; }
+.legal-page a, .legal-footer a { color: var(--accent); text-underline-offset: .2em; }
+.legal-page input { margin-bottom: 15px; }
+.legal-footer {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px 25px;
+  padding: 18px 22px 35px;
+  font-size: .9rem;
+}
+.legal-footer .withdraw-link { font-weight: 720; }
 @media (max-width: 760px) {
   main { padding-top: 18px; }
   .brand { padding-bottom: 16px; }

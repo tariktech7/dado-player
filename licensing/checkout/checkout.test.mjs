@@ -38,7 +38,7 @@ function database() {
     },
   };
 }
-async function setup() {
+async function setup(handlerOptions = {}) {
   const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
   const privateKey = await crypto.subtle.exportKey("jwk", pair.privateKey);
   const publicKey = await crypto.subtle.exportKey("jwk", pair.publicKey);
@@ -53,7 +53,7 @@ async function setup() {
   let dispute;
   let timestamp = now;
   let created = 0;
-  const handler = createCheckoutHandler({ clock: () => timestamp, admin: async r => r.headers.get("x-test-owner"),
+  const handler = createCheckoutHandler({ ...handlerOptions, clock: () => timestamp, admin: async r => r.headers.get("x-test-owner"),
     stripe: async (_, path, params, key) => {
       if (params) {
         assert.equal(path, "/checkout/sessions");
@@ -65,7 +65,7 @@ async function setup() {
         assert.equal(key, params["metadata[dado_order]"]);
         orderId = key;
         created++;
-        session = { id: "cs_test_checkout", livemode: false, status: "open", payment_status: "unpaid",
+        session = { id: "cs_test_checkout" + created, livemode: false, status: "open", payment_status: "unpaid",
           amount_total: 1000, currency: "eur", url: "https://checkout.stripe.com/test", metadata: { dado_order: orderId } };
         payment = { id: "pi_test", metadata: { dado_order: orderId }, status: "requires_payment_method" };
         return session;
@@ -102,9 +102,55 @@ async function setup() {
       disputed: Boolean(dispute), presentment_details: { presentment_amount: paid, presentment_currency: currency },
       balance_transaction: { fee: 40, net: 960, currency: "eur" } };
   }
-  return { env, post, webhook, enroll, pay, order: () => orderId, created: () => created,
+  return { env, post, webhook, enroll, pay, expire: () => { session.status = "expired"; },
+    order: () => orderId, created: () => created,
     advance: seconds => { timestamp += seconds; }, publicKey };
 }
+
+test("a Stripe-confirmed expired checkout can be restarted before its webhook arrives", async () => {
+  const f = await setup();
+  const device = await f.enroll("expired-order-fixture");
+  const { selection } = await (await f.post("/api/device", { identifier: device.code })).json();
+  assert.equal((await f.post("/api/checkout", { selection, confirmed: true })).status, 200);
+  const expired = f.order();
+  f.expire();
+  assert.equal((await f.post("/api/checkout", { selection, confirmed: true })).status, 200);
+  assert.notEqual(f.order(), expired);
+  assert.equal(f.created(), 2);
+  assert.equal((await (await f.post("/api/status", { order: expired })).json()).state, "expired");
+});
+
+test("withdrawal is recorded before email delivery, retries preserve the timestamp, and access stays protected", async () => {
+  let deliveries = 0;
+  const f = await setup({ sendWithdrawal: async (_, receipt) => {
+    assert.equal(receipt.received_at, now);
+    if (++deliveries === 1) throw Error("temporary email outage");
+    return "test-delivery";
+  }});
+  const owner = { "x-test-owner": "owner" };
+  const device = await f.enroll("withdrawal-fixture");
+  const { selection } = await (await f.post("/api/device", { identifier: device.code })).json();
+  await f.post("/api/checkout", { selection, confirmed: true });
+  const form = { name: "Dado Test", order: f.order(), email: "test@example.com", confirmed: true };
+  assert.equal((await f.post("/api/withdrawal", form)).status, 503);
+  Object.assign(f.env, { RESEND_API_KEY: "test", WITHDRAWAL_FROM: "test@example.com", WITHDRAWAL_TEST_EMAIL: form.email });
+  assert.equal((await f.post("/api/withdrawal", form)).status, 404);
+  f.pay();
+  await f.webhook("checkout.session.completed", "paid");
+  assert.equal((await f.post("/api/withdrawal", {...form, email: "other@example.com"})).status, 400);
+  const first = await f.post("/api/withdrawal", form);
+  assert.equal(first.status, 202);
+  assert.deepEqual(await first.json(), { received: true, emailSent: false, receivedAt: now });
+  assert.equal((await f.post("/api/admin/withdrawals", {})).status, 403);
+  const pending = await (await f.post("/api/admin/withdrawals", {}, owner)).json();
+  assert.equal(pending.withdrawals[0].receipt_id, null);
+  f.advance(60);
+  assert.deepEqual(await (await f.post("/api/withdrawal", form)).json(),
+    { received: true, emailSent: true, receivedAt: now });
+  assert.equal((await f.post("/api/withdrawal", form)).status, 200);
+  assert.equal(deliveries, 2);
+  assert.equal((await f.post("/api/license", { subject: device.subject }, device.auth)).status, 200);
+});
 
 test("demo only accepts the example and never creates orders", async () => {
   const f = await setup();

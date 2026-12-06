@@ -31,3 +31,7 @@ CREATE TABLE IF NOT EXISTS checkout_events (
 CREATE TABLE IF NOT EXISTS checkout_limits (
  bucket TEXT PRIMARY KEY, count INTEGER NOT NULL, expires_at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS checkout_withdrawals (
+ order_id TEXT PRIMARY KEY REFERENCES checkout_orders(id),
+ name TEXT NOT NULL, email TEXT NOT NULL, received_at INTEGER NOT NULL, receipt_id TEXT
+);

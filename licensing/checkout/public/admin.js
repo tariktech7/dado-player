@@ -106,3 +106,26 @@ async function load() {
 }
 form.addEventListener("submit", event => { event.preventDefault(); void load(); });
 void load();
+
+document.getElementById("load-withdrawals").addEventListener("click", async event => {
+  const button = event.currentTarget;
+  const feedback = document.getElementById("withdrawal-status");
+  button.disabled = true;
+  try {
+    const data = await post("/api/admin/withdrawals", {});
+    const entries = data.withdrawals.map(withdrawal => {
+      const values = document.createElement("dl");
+      line(values, "Bestellung", withdrawal.order_id);
+      line(values, "Name", withdrawal.name);
+      line(values, "E-Mail", withdrawal.email);
+      line(values, "Eingang", date(withdrawal.received_at));
+      line(values, "Bestellung", stateNames[withdrawal.state] || withdrawal.state);
+      line(values, "Bestätigung", withdrawal.receipt_id ? "Zum Versand übergeben" : "Versand ausstehend");
+      return values;
+    });
+    document.getElementById("withdrawals").replaceChildren(...entries);
+    feedback.textContent = entries.length ? "" : "Keine Testwiderrufe gefunden.";
+  } catch (error) {
+    feedback.textContent = error.message;
+  } finally { button.disabled = false; }
+});

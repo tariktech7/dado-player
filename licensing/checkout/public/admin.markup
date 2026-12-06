@@ -21,6 +21,12 @@
       <p id="status" role="status"></p>
       <div id="orders"></div>
     </section>
+    <section class="admin card">
+      <h2>Widerrufe aus der Sandbox</h2>
+      <button id="load-withdrawals" type="button">Widerrufe laden</button>
+      <p id="withdrawal-status" role="status"></p>
+      <div id="withdrawals"></div>
+    </section>
   </main>
 </body>
 </html>

@@ -1,6 +1,7 @@
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { deviceCode, fingerprint, macAlias, signLicense } from "../shared/protocol.mjs";
 import { paymentSnapshot, stripeRequest, validSignature } from "./stripe.mjs";
+import { requestWithdrawal, sendWithdrawalReceipt, withdrawalReady } from "./withdrawal.mjs";
 
 const PRICE = 1000;
 const DAY = 86400;
@@ -167,11 +168,12 @@ async function handleWebhook(request, db, env, stripe, now) {
   return fail(503, "Zahlungsstatus wird bereits aktualisiert.");
 }
 
-export function createCheckoutHandler({ stripe = stripeRequest, clock = () => Math.floor(Date.now() / 1000), admin = adminIdentity } = {}) {
+export function createCheckoutHandler({ stripe = stripeRequest, clock = () => Math.floor(Date.now() / 1000),
+  admin = adminIdentity, sendWithdrawal = sendWithdrawalReceipt } = {}) {
   return async (request, env) => {
     const { pathname, origin } = new URL(request.url);
     const demo = env.CHECKOUT_MODE === "demo";
-    if (pathname === "/api/config" && request.method === "GET") return json({ demo });
+    if (pathname === "/api/config" && request.method === "GET") return json({ demo, withdrawalReady: withdrawalReady(env) });
     if (["/admin", "/admin.html", "/admin.markup"].includes(pathname)) {
       if (demo || !await admin(request, env)) return fail(403, "Nur für die Verwaltung.");
       const asset = await env.ASSETS.fetch(new Request(new URL("/admin.markup", origin), request));
@@ -213,6 +215,10 @@ export function createCheckoutHandler({ stripe = stripeRequest, clock = () => Ma
              DO UPDATE SET count=count+1 RETURNING count`).bind(bucket, now + 120),
         ]);
         if (count.results[0].count > 30) return fail(429, "Bitte versuche es in einer Minute erneut.");
+      }
+      if (pathname === "/api/withdrawal") {
+        const { status, ...result } = await requestWithdrawal(db, env, input, now, sendWithdrawal);
+        return json(result, status);
       }
       if (["/api/enroll", "/api/device/sync", "/api/device/recover"].includes(pathname)) {
         if (!env.ENROLLMENT_SECRET || bearer(request) !== env.ENROLLMENT_SECRET) return fail(403, "Registrierung nicht erlaubt.");
@@ -285,10 +291,25 @@ export function createCheckoutHandler({ stripe = stripeRequest, clock = () => Ma
         if (input.confirmed !== true) return fail(400, "Bitte bestätige zuerst dein Gerät.");
         const device = await resolvePair(db, input.selection, now, "checkout");
         if (!device) return fail(404, "Die Geräteauswahl ist abgelaufen. Bitte wähle das Gerät erneut.");
-        await db.prepare("INSERT OR IGNORE INTO checkout_orders(id,subject,amount,currency,created_at,updated_at) VALUES(?,?,?,'eur',?,?)")
-          .bind(crypto.randomUUID(), device.subject, PRICE, now, now).run();
-        const order = await db.prepare("SELECT * FROM checkout_orders WHERE subject=? AND state IN ('pending','paid','disputed')")
-          .bind(device.subject).first();
+        const openOrder = async () => {
+          await db.prepare("INSERT OR IGNORE INTO checkout_orders(id,subject,amount,currency,created_at,updated_at) VALUES(?,?,?,'eur',?,?)")
+            .bind(crypto.randomUUID(), device.subject, PRICE, now, now).run();
+          return db.prepare("SELECT * FROM checkout_orders WHERE subject=? AND state IN ('pending','paid','disputed')")
+            .bind(device.subject).first();
+        };
+        const existingSession = order =>
+          stripe(env.STRIPE_SECRET_KEY, `/checkout/sessions/${encodeURIComponent(order.session_id)}`);
+        let order = await openOrder();
+        if (order?.state !== "pending" || order.manual_hold) return fail(409, "Für dieses Gerät liegt bereits eine Zahlung vor.");
+        let previous = order.session_id ? await existingSession(order) : null;
+        if (previous?.id === order.session_id && previous.livemode === false &&
+            previous.metadata?.dado_order === order.id && previous.status === "expired" && previous.payment_status === "unpaid") {
+          await db.prepare(`UPDATE checkout_orders SET state='expired', updated_at=?, revision=revision+1
+            WHERE id=? AND revision=? AND session_id=? AND state='pending' AND manual_hold=0`)
+            .bind(now, order.id, order.revision, order.session_id).run();
+          order = await openOrder();
+          previous = order?.session_id ? await existingSession(order) : null;
+        }
         if (order?.state !== "pending" || order.manual_hold) return fail(409, "Für dieses Gerät liegt bereits eine Zahlung vor.");
         const params = {
           mode: "payment",
@@ -320,9 +341,7 @@ export function createCheckoutHandler({ stripe = stripeRequest, clock = () => Ma
           params["line_items[0][price_data][unit_amount]"] = String(order.amount);
           params["line_items[0][price_data][product_data][name]"] = "Dado Player – Gerätefreischaltung";
         }
-        const session = order.session_id
-          ? await stripe(env.STRIPE_SECRET_KEY, `/checkout/sessions/${encodeURIComponent(order.session_id)}`)
-          : await stripe(env.STRIPE_SECRET_KEY, "/checkout/sessions", params, order.id);
+        const session = previous ?? await stripe(env.STRIPE_SECRET_KEY, "/checkout/sessions", params, order.id);
         if (session.status !== "open" || !session.url) return fail(409, "Dieser Checkout wird bereits verarbeitet oder ist abgelaufen.");
         await db.prepare("UPDATE checkout_orders SET session_id=? WHERE id=? AND session_id IS NULL")
           .bind(session.id, order.id).run();
@@ -333,9 +352,14 @@ export function createCheckoutHandler({ stripe = stripeRequest, clock = () => Ma
           ? await db.prepare("SELECT state,manual_hold FROM checkout_orders WHERE id=?").bind(input.order).first() : null;
         return order ? json({ state: order.manual_hold ? "revoked" : order.state }) : fail(404, "Bestellung nicht gefunden.");
       }
-      if (["/api/admin/orders", "/api/admin/hold", "/api/admin/transfer"].includes(pathname)) {
+      if (["/api/admin/orders", "/api/admin/hold", "/api/admin/transfer", "/api/admin/withdrawals"].includes(pathname)) {
         const actor = await admin(request, env);
         if (!actor) return fail(403, "Nur für die Verwaltung.");
+        if (pathname === "/api/admin/withdrawals") {
+          const { results } = await db.prepare(`SELECT w.*, o.state FROM checkout_withdrawals w
+            JOIN checkout_orders o ON o.id=w.order_id ORDER BY w.received_at DESC LIMIT 100`).all();
+          return json({ withdrawals: results });
+        }
         if (pathname === "/api/admin/transfer") {
           const from = String(input.from || "").trim().toUpperCase();
           const to = String(input.to || "").trim().toUpperCase();
