@@ -302,6 +302,16 @@ test("demo only accepts the example and never creates orders", async () => {
   assert.equal(f.created(), 0);
 });
 
+test("the configured production demo verifies live webhooks while keeping purchases closed", async () => {
+  const f=await setup();
+  Object.assign(f.env,{CHECKOUT_MODE:"demo",STRIPE_SECRET_KEY:"rk_live_fixture"});
+  assert.equal((await f.webhook("checkout.session.completed","unsigned",false,true)).status,400);
+  assert.equal((await f.webhook("checkout.session.completed","sandbox",true,false)).status,400);
+  assert.equal((await f.webhook("checkout.session.completed","live",true,true)).status,200);
+  assert.equal((await f.post("/api/checkout",{selection:"demo",confirmed:true})).status,200);
+  assert.equal(f.created(),0);
+});
+
 test("QR is single-use, a shared MAC requires the full device ID, and a checkout is reused", async () => {
   const f = await setup();
   const one = await f.enroll("first-device", "AA:BB:CC:DD:EE:FF", {

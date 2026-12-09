@@ -163,7 +163,7 @@ async function handleWebhook(request, db, env, stripe, now, live, sendConfirmati
   let orderId = object?.metadata?.dado_order;
   if (!orderId && object?.payment_intent) {
     const payment = await call(`/payment_intents/${encodeURIComponent(object.payment_intent)}`);
-    orderId = payment.metadata?.dado_order;
+    orderId = payment?.metadata?.dado_order;
   }
   if (!TOKEN.test(orderId || "")) return json({ received: true });
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -244,12 +244,14 @@ export function createCheckoutHandler({ stripe = stripeRequest, clock = () => Ma
     try {
       if (request.method !== "POST") return fail(405, "Methode nicht verfügbar.");
       const isTest = env.CHECKOUT_MODE === "test" && /^(sk|rk)_test_/.test(env.STRIPE_SECRET_KEY || "");
-      const liveReady = live && env.CHECKOUT_LIVE_APPROVED === "true" &&
-        /^(sk|rk)_live_/.test(env.STRIPE_SECRET_KEY || "") && env.STRIPE_WEBHOOK_SECRET &&
+      const liveWebhookReady = (live || demo) &&
+        /^(sk|rk)_live_/.test(env.STRIPE_SECRET_KEY || "") && env.STRIPE_WEBHOOK_SECRET;
+      const liveReady = live && env.CHECKOUT_LIVE_APPROVED === "true" && liveWebhookReady &&
         env.STRIPE_DEVICE_PRICE_ID && env.STRIPE_PAYMENT_METHOD_CONFIGURATION_ID &&
         env.RECOVERY_FROM && withdrawalReady(env) && confirmationReady(env);
-      if (pathname === "/api/stripe/webhook" && (isTest || liveReady) && db) {
-        return await handleWebhook(request, db, env, stripe, now, live, sendConfirmation);
+      if (pathname === "/api/stripe/webhook") {
+        if (!db || !(isTest || liveWebhookReady)) return fail(503, "Stripe-Webhook ist noch nicht eingerichtet.");
+        return await handleWebhook(request, db, env, stripe, now, Boolean(liveWebhookReady), sendConfirmation);
       }
       const browser = !["/api/enroll", "/api/device/sync", "/api/device/recover", "/api/pair/create", "/api/license"].includes(pathname);
       if (browser && request.headers.get("origin") !== origin) return fail(403, "Ungültiger Ursprung.");
