@@ -8,6 +8,7 @@ Android, Windows, Samsung, LG, Google TV und Fire TV verwenden eine siebentägig
 2. Kunde nennt die angezeigte Geräte-ID oder eine registrierte MAC-Adresse. Rohkennungen bleiben am Gerät; der Dienst speichert Fingerabdrücke und MAC-Hashes. Windows kann mehrere Netzwerkadressen anzeigen.
 3. Zahlung selbst prüfen. Preis und Zahlungsabwicklung sind außerhalb dieses Systems.
 4. [Private Verwaltung öffnen](https://dado-admin.dado-licensing.workers.dev/admin), mit dem für „Nur Tarik“ zugelassenen Konto anmelden, Gerätekennung suchen, Ziel prüfen und dauerhaft freischalten. Eine kurze Referenz ist optional.
+5. Zeigt die Suche nach der MAC-Adresse eine freigeschaltete und eine neue ID desselben physischen Geräts, bei der neuen ID „Mit … zusammenführen“ auswählen und beide Kennungen bestätigen. Beide IDs verwenden danach dieselbe Freischaltung, Testzeit und Zahlungsreferenz. Weitere Geräte mit derselben MAC-Adresse behalten ihre eigene Lizenz, bis ihre Zuordnung ausdrücklich bestätigt wird.
 5. Kunde wählt „Freischaltung abrufen“. Erst nach erfolgreicher Signaturprüfung und Speicherung zeigt die App „Unlimited“. Danach keine automatischen Lizenz-Serveraufrufe. Auf dem Fernseher wird die gespeicherte Freischaltung bei Bedarf beim Start abgerufen.
 
 ## Verhalten der Apps
@@ -60,7 +61,7 @@ Für technische Nutzung: `node admin-cli.mjs lookup <Geräte-ID>`; zum Genehmige
 
 ## Prüfen und bereitstellen
 
-`npm test` prüft mit SQLite und separaten Testschlüsseln Trial, Gerätebindung, manuelle Genehmigung, Rollen, Zeitgrenzen, Origin-Prüfung und Limits. `npx wrangler deploy --config wrangler.jsonc` und danach `npx wrangler deploy --config wrangler.admin.jsonc` stellen beide Dienste bereit. Vor einer Neuinstallation Datenbank und bestehende Schlüssel erhalten; keine neue Signieridentität über eine vorhandene schreiben.
+`npm test` prüft mit SQLite und separaten Testschlüsseln Trial, Gerätebindung, manuelle Genehmigung, Rollen, Zeitgrenzen, Origin-Prüfung und Limits. Vor dem Deployment beide Dienste auf dasselbe Schema bringen: `npx wrangler d1 migrations apply dado-licenses --remote --config wrangler.jsonc`. Danach beide Dienste mit `npx wrangler deploy --config wrangler.jsonc` und `npx wrangler deploy --config wrangler.admin.jsonc` bereitstellen. Vor einer Neuinstallation Datenbank und bestehende Schlüssel erhalten; keine neue Signieridentität über eine vorhandene schreiben.
 
 Samsung: `npm run check`, `npm run test:ui`, Paket signieren und `verify:package` mit dem tatsächlichen Paketpfad aufrufen. UI-Tests erzeugen eigene Testschlüssel; Testbundles dürfen nicht verteilt werden. Paketprüfung ersetzt keinen Installationstest auf dem TV.
 

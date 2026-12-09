@@ -25,17 +25,24 @@ try{
  const command=interactive?'approve':args[0];
  const value=(interactive?await rl.question('Geräte-ID oder MAC-Adresse: '):args[1]||'').trim().toUpperCase();
  const alias=await macAlias(value);
- const rows=alias?await query('SELECT devices.* FROM devices JOIN aliases ON aliases.subject=devices.subject WHERE aliases.mac_hash=?',[alias]):await query('SELECT * FROM devices WHERE code=? OR subject=?',[value,value.toLowerCase()]);
+ const matched=alias?'SELECT subject FROM aliases WHERE mac_hash=?':'SELECT subject FROM devices WHERE code=? OR subject=?';
+ const rows=await query(`WITH matched AS (${matched}), owners AS (
+  SELECT DISTINCT COALESCE(link.primary_subject,matched.subject) AS subject
+  FROM matched LEFT JOIN device_links link ON link.subject=matched.subject
+ ) SELECT d.* FROM owners JOIN devices d ON d.subject=owners.subject
+ ORDER BY d.approved_at IS NULL,d.started_at,d.code`,alias?[alias]:[value,value.toLowerCase()]);
  if(!rows.length)throw Error('Gerät nicht gefunden. App zuerst online registrieren; Geräte-ID kontrollieren.');
  console.log(JSON.stringify(rows.map(r=>({device:r.code,platform:r.platform,status:r.approved_at?'Unlimited':'Testversion',started:new Date(r.started_at*1000).toISOString()})),null,2));
  if(command==='lookup')process.exitCode=0;
  else if(command==='approve'){
   const index=args.indexOf('--confirm');const confirmation=interactive?await rl.question('Zahlung geprüft? Zum dauerhaften Freischalten die Geräte-ID exakt wiederholen: '):(index>=0?args[index+1]:'');
   const row=rows.find(r=>r.code===confirmation?.trim().toUpperCase());if(!row)throw Error('Keine eindeutige Bestätigung. Nichts freigeschaltet.');
+  if(row.approved_at!=null){console.log('Bereits freigeschaltet: '+row.code);process.exit(0);}
   const ri=args.indexOf('--reference');const reference=interactive?await rl.question('Zahlungsreferenz (optional): '):(ri>=0?args[ri+1]:'');
   if(reference.length>160)throw Error('Referenz zu lang.');
   const now=Math.floor(Date.now()/1000);
-  await query('UPDATE devices SET approved_at=COALESCE(approved_at,?), reference=? WHERE subject=?',[now,reference,row.subject]);
+  const updated=await query('UPDATE devices SET approved_at=?, reference=? WHERE subject=? AND approved_at IS NULL AND NOT EXISTS (SELECT 1 FROM device_links WHERE subject=?) RETURNING subject',[now,reference,row.subject,row.subject]);
+  if(!updated.length)throw Error('Der Gerätestatus hat sich geändert. Suche erneut.');
   try{await query('INSERT INTO audit(at,actor,subject,action,reference) VALUES(?,?,?,?,?)',[now,account.email,row.subject,'owner-cli-approve',reference]);}
   catch{console.error('Freischaltung gespeichert; Audit-Protokoll konnte nicht ergänzt werden.');}
   console.log('Freigeschaltet: '+row.code+'. Kunde kann jetzt in der App die Freischaltung abrufen.');

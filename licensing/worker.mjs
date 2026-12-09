@@ -40,20 +40,47 @@ export function createHandler({clock=()=>Math.floor(Date.now()/1000), authentica
     if (request.method==='POST' && request.headers.get('Origin') !== url.origin) return json({error:'Ungültiger Ursprung'},403);
     if (url.pathname==='/admin/lookup' && request.method==='POST') {
      const input=await body(request), q=String(input.query || '').trim().toUpperCase();
-     let rows;
      const mac=await macAlias(q);
-     if(mac) rows=await env.DB.prepare('SELECT devices.* FROM devices JOIN aliases ON aliases.subject=devices.subject WHERE aliases.mac_hash=?').bind(mac).all();
-     else rows=await env.DB.prepare('SELECT * FROM devices WHERE code=? OR subject=?').bind(q,q.toLowerCase()).all();
+     const matched=mac
+      ? 'SELECT subject FROM aliases WHERE mac_hash=?'
+      : 'SELECT subject FROM devices WHERE code=? OR subject=?';
+     const rows=await env.DB.prepare(`WITH matched AS (${matched}), owners AS (
+       SELECT DISTINCT COALESCE(link.primary_subject,matched.subject) AS subject
+       FROM matched LEFT JOIN device_links link ON link.subject=matched.subject
+      ) SELECT d.*,
+       (SELECT group_concat(alias.code, ',') FROM device_links link
+        JOIN devices alias ON alias.subject=link.subject WHERE link.primary_subject=d.subject) AS linked_codes
+      FROM owners JOIN devices d ON d.subject=owners.subject
+      ORDER BY d.approved_at IS NULL,d.started_at,d.code`).bind(...(mac?[mac]:[q,q.toLowerCase()])).all();
      return json({devices:rows.results});
+    }
+    if(url.pathname==='/admin/link' && request.method==='POST') {
+     const {source,target,query}=await body(request);
+     const mac=await macAlias(query);
+     if(!/^[a-f0-9]{64}$/.test(source || '') || !/^[a-f0-9]{64}$/.test(target || '') || source===target || !mac) {
+      return json({error:'Ungültige Geräteauswahl'},400);
+     }
+     const [linked]=await env.DB.batch([
+      env.DB.prepare(`INSERT INTO device_links(subject,primary_subject)
+       SELECT pending.subject, active.subject FROM devices pending JOIN devices active ON active.platform=pending.platform
+       JOIN aliases pending_mac ON pending_mac.subject=pending.subject AND pending_mac.mac_hash=?
+       JOIN aliases active_mac ON active_mac.subject=active.subject AND active_mac.mac_hash=pending_mac.mac_hash
+       WHERE pending.subject=? AND active.subject=? AND pending.approved_at IS NULL AND active.approved_at IS NOT NULL
+       AND NOT EXISTS (SELECT 1 FROM device_links WHERE subject IN (pending.subject, active.subject) OR primary_subject=pending.subject)
+       ON CONFLICT(subject) DO NOTHING`).bind(mac,target,source),
+      env.DB.prepare(`INSERT INTO audit(at,actor,subject,action,reference)
+       SELECT ?,?,?,'link-device',? WHERE changes()=1`).bind(clock(),actor,target,source)
+     ]);
+     return linked.meta.changes===1 ? json({linked:true}) : json({error:'Die Geräte lassen sich nicht zusammenführen. Bitte die Suche aktualisieren.'},409);
     }
     if(url.pathname==='/admin/approve' && request.method==='POST') {
      const input=await body(request), subject=String(input.subject || ''), reference=String(input.reference || '').trim();
      if(!/^[a-f0-9]{64}$/.test(subject) || reference.length>160) return json({error:'Ungültige Eingabe'},400);
-     const row=await env.DB.prepare('SELECT * FROM devices WHERE subject=?').bind(subject).first();
+     const row=await env.DB.prepare('SELECT * FROM devices WHERE subject=COALESCE((SELECT primary_subject FROM device_links WHERE subject=?),?)').bind(subject,subject).first();
      if(!row) return json({error:'Gerät ist noch nicht registriert'},404);
      await env.DB.batch([
-      env.DB.prepare('UPDATE devices SET approved_at=COALESCE(approved_at,?), reference=? WHERE subject=?').bind(clock(),reference,subject),
-      env.DB.prepare('INSERT INTO audit(at,actor,subject,action,reference) VALUES(?,?,?,?,?)').bind(clock(),actor,subject,'approve',reference)
+      env.DB.prepare('UPDATE devices SET approved_at=?, reference=? WHERE subject=? AND approved_at IS NULL AND NOT EXISTS (SELECT 1 FROM device_links WHERE subject=?)').bind(clock(),reference,row.subject,row.subject),
+      env.DB.prepare('INSERT INTO audit(at,actor,subject,action,reference) SELECT ?,?,?,?,? WHERE changes()=1').bind(clock(),actor,row.subject,'approve',reference)
      ]);
      return json({approved:true,code:row.code});
     }
@@ -80,15 +107,18 @@ export function createHandler({clock=()=>Math.floor(Date.now()/1000), authentica
    // Only the explicit trial-start endpoint may create a trial. Status/activation
    // requests, including requests from older clients, never start or renew it.
    if(startTrial) await env.DB.prepare('INSERT INTO devices(subject,code,platform,started_at,license_id) VALUES(?,?,?,?,?) ON CONFLICT(subject) DO NOTHING').bind(input.subject,code,input.platform,now,crypto.randomUUID()).run();
-   const row=await env.DB.prepare('SELECT * FROM devices WHERE subject=?').bind(input.subject).first();
+   const row=await env.DB.prepare(`SELECT device.platform,owner.started_at,owner.approved_at,owner.license_id
+    FROM devices device LEFT JOIN device_links link ON link.subject=device.subject
+    JOIN devices owner ON owner.subject=COALESCE(link.primary_subject,device.subject)
+    WHERE device.subject=?`).bind(input.subject).first();
    if(!row) return json({code:activation?'NOT_APPROVED':'TRIAL_NOT_STARTED',error:activation?'Noch keine Freischaltung vorhanden.':'Testversion noch nicht gestartet.'},404);
    if(row.platform!==input.platform) return json({error:'Geräteplattform stimmt nicht überein'},400);
-   if(activation && row.approved_at==null) return json({code:'NOT_APPROVED',error:'Noch keine Freischaltung vorhanden.'},409);
    if(input.mac_hash != null) {
     if(!/^[a-f0-9]{64}$/.test(input.mac_hash)) return json({error:'Ungültige MAC-Kennung'},400);
     await env.DB.prepare('INSERT INTO aliases(mac_hash,subject) VALUES(?,?) ON CONFLICT DO NOTHING').bind(input.mac_hash,input.subject).run();
    }
-   const claims={v:1,product:PRODUCT,subject:row.subject,platform:row.platform,license_id:row.license_id,kind:row.approved_at==null?'trial':'permanent',issued_at:now,started_at:row.started_at,expires_at:row.approved_at==null?row.started_at+TRIAL_SECONDS:null};
+   if(activation && row.approved_at==null) return json({code:'NOT_APPROVED',error:'Noch keine Freischaltung vorhanden.'},409);
+   const claims={v:1,product:PRODUCT,subject:input.subject,platform:row.platform,license_id:row.license_id,kind:row.approved_at==null?'trial':'permanent',issued_at:now,started_at:row.started_at,expires_at:row.approved_at==null?row.started_at+TRIAL_SECONDS:null};
    return json({license:await signLicense(claims,JSON.parse(env.SIGNING_JWK),env.KEY_ID),server_time:now});
   } catch(error) {
    // Never return DB/key/account details or echo identifiers to an unauthenticated caller.

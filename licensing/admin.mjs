@@ -6,5 +6,46 @@ export const adminPage = `<!doctype html><html lang="de"><meta charset="utf-8"><
 <script>
 const el=id=>document.getElementById(id);
 async function post(path,data){const r=await fetch('/admin/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const v=await r.json();if(!r.ok)throw Error(v.error||'Fehler');return v;}
-el('search').onsubmit=async e=>{e.preventDefault();el('message').textContent='Wird gesucht …';el('results').replaceChildren();try{const {devices}=await post('lookup',{query:el('query').value});el('message').textContent=devices.length?devices.length+' Gerät(e) gefunden':'Nicht gefunden. App zuerst online starten und Kennung kontrollieren.';for(const d of devices){const a=document.createElement('article'),info=document.createElement('pre'),ref=document.createElement('input'),b=document.createElement('button');info.textContent=d.code+'\\nPlattform: '+d.platform+'\\nTestbeginn: '+new Date(d.started_at*1000).toLocaleString()+'\\nStatus: '+(d.approved_at?'Unlimited':'Testversion');ref.placeholder='Zahlungsreferenz (optional)';ref.maxLength=160;b.textContent=d.approved_at?'Bereits freigeschaltet':'Dauerhaft freischalten';b.disabled=!!d.approved_at;b.onclick=async()=>{if(!confirm('Zahlung geprüft? '+d.code+' dauerhaft freischalten?'))return;b.disabled=true;try{await post('approve',{subject:d.subject,reference:ref.value});b.textContent='Freigeschaltet · Kunde kann Lizenz abrufen';}catch(e){el('message').textContent=e.message;b.disabled=false;}};a.append(info,ref,b);el('results').append(a);}}catch(e){el('message').textContent=e.message;}};
+async function lookup(query){
+  el('message').textContent='Wird gesucht …';
+  el('results').replaceChildren();
+  try{
+    const {devices}=await post('lookup',{query});
+    el('message').textContent=devices.length?devices.length+' Gerät(e) gefunden':'Nicht gefunden. App zuerst online starten und Kennung kontrollieren.';
+    for(const device of devices){
+      const card=document.createElement('article');
+      const info=document.createElement('pre');
+      info.textContent=device.code+'\\nPlattform: '+device.platform+'\\nTestbeginn: '+new Date(device.started_at*1000).toLocaleString()+'\\nStatus: '+(device.approved_at?'Unlimited':'Testversion');
+      if(device.linked_codes) info.textContent+='\\nWeitere IDs: '+device.linked_codes.split(',').join(', ');
+      card.append(info);
+      if(!device.approved_at){
+        const reference=document.createElement('input');
+        reference.placeholder='Zahlungsreferenz (optional)';
+        reference.maxLength=160;
+        const approve=document.createElement('button');
+        approve.textContent='Dauerhaft freischalten';
+        approve.onclick=async()=>{
+          if(!confirm('Zahlung geprüft? '+device.code+' dauerhaft freischalten?'))return;
+          approve.disabled=true;
+          try{await post('approve',{subject:device.subject,reference:reference.value});await lookup(query);}
+          catch(error){el('message').textContent=error.message;approve.disabled=false;}
+        };
+        card.append(reference,approve);
+        for(const active of devices.filter(item=>item.approved_at && item.platform===device.platform)){
+          const link=document.createElement('button');
+          link.textContent='Mit '+active.code+' zusammenführen';
+          link.onclick=async()=>{
+            if(!confirm('Bestätigst du, dass '+device.code+' und '+active.code+' zu demselben physischen Gerät gehören?'))return;
+            link.disabled=true;
+            try{await post('link',{source:active.subject,target:device.subject,query});await lookup(query);}
+            catch(error){el('message').textContent=error.message;link.disabled=false;}
+          };
+          card.append(link);
+        }
+      }
+      el('results').append(card);
+    }
+  }catch(error){el('message').textContent=error.message;}
+}
+el('search').onsubmit=e=>{e.preventDefault();void lookup(el('query').value);};
 </script></html>`;

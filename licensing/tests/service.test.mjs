@@ -1,15 +1,16 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
-import {readFileSync} from 'node:fs';
+import {readFileSync,readdirSync} from 'node:fs';
 import {createHandler} from '../worker.mjs';
 import {fingerprint,macAlias,verifyLicense,TRIAL_SECONDS,statusText,deviceCode} from '../shared/protocol.mjs';
 
 function database() {
  const db=new DatabaseSync(':memory:');
- db.exec(readFileSync(new URL('../migrations/0001_licenses.sql',import.meta.url),'utf8'));
+ const migrations=new URL('../migrations/',import.meta.url);
+ for(const name of readdirSync(migrations).sort()) db.exec(readFileSync(new URL(name,migrations),'utf8'));
  const prepare=(sql,values=[])=>({bind:(...v)=>prepare(sql,v),first:async()=>db.prepare(sql).get(...values)||null,all:async()=>({results:db.prepare(sql).all(...values)}),run:async()=>db.prepare(sql).run(...values),sql,values});
- return {prepare, batch:async statements=>{db.exec('BEGIN');try{const r=statements.map(s=>db.prepare(s.sql).run(...s.values));db.exec('COMMIT');return r;}catch(e){db.exec('ROLLBACK');throw e;}}};
+ return {prepare, batch:async statements=>{db.exec('BEGIN');try{const r=statements.map(s=>({meta:db.prepare(s.sql).run(...s.values)}));db.exec('COMMIT');return r;}catch(e){db.exec('ROLLBACK');throw e;}}};
 }
 async function setup() {
  const pair=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);
@@ -41,6 +42,44 @@ test('server owns trial start; reinstall cannot renew; admin activation creates 
  await assert.rejects(()=>verifyLicense(parts.join('.'),s.keys,subject,'samsung',s.getTime()));
 });
 const awaitableSubject='a'.repeat(64);
+
+test('confirmed MAC duplicates share one license without changing the signed device ID',async()=>{
+ const s=await setup(),query='00:11:22:33:44:55',mac_hash=await macAlias(query);
+ const make=async (platform,key)=>({subject:await fingerprint(platform,key),platform,mac_hash});
+ const original=await make('windows','original'),replacement=await make('windows','replacement');
+ const otherPlatform=await make('android','different-device');
+ for(const input of [original,replacement,otherPlatform]) {
+  assert.equal((await s.post('/v1/trial/start',input)).status,200);
+  s.setTime(s.getTime()+10);
+ }
+ assert.equal((await s.post('/admin/approve',{subject:original.subject,reference:'existing-payment'},true)).status,200);
+ const getClaims=async input=>{
+  const response=await s.post('/v1/license/activation',input);
+  assert.equal(response.status,200);
+  return verifyLicense((await response.json()).license,s.keys,input.subject,input.platform,s.getTime());
+ };
+ const before=await getClaims(original);
+ assert.equal((await s.post('/v1/license/activation',replacement)).status,409);
+ const link={source:original.subject,target:replacement.subject,query};
+ assert.equal((await s.post('/admin/link',link)).status,403);
+ assert.equal((await s.post('/admin/link',{...link,target:otherPlatform.subject},true)).status,409);
+ assert.equal((await s.post('/admin/link',{...link,query:'00:11:22:33:44:56'},true)).status,409);
+ const results=await Promise.all([s.post('/admin/link',link,true),s.post('/admin/link',link,true)]);
+ assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);
+ const claims=await getClaims({subject:replacement.subject,platform:replacement.platform});
+ assert.equal(claims.kind,'permanent');assert.equal(claims.license_id,before.license_id);
+ assert.equal(claims.started_at,before.started_at);
+ assert.equal((await getClaims(original)).license_id,before.license_id);
+ assert.equal((await s.post('/v1/license/activation',otherPlatform)).status,409);
+ const {devices}=await (await s.post('/admin/lookup',{query},true)).json();
+ assert.equal(devices.length,2);
+ assert.equal(devices[0].linked_codes,deviceCode(replacement.subject));
+ const lookup=await (await s.post('/admin/lookup',{query:deviceCode(replacement.subject)},true)).json();
+ assert.equal(lookup.devices[0].subject,original.subject);
+ assert.equal(lookup.devices[0].reference,'existing-payment');
+ const {count}=await s.env.DB.prepare("SELECT COUNT(*) AS count FROM audit WHERE action='link-device'").first();
+ assert.equal(count,1);
+});
 
 test('only explicit trial start creates a trial; activation never returns a trial on Android, Windows, Samsung or LG',async()=>{
  for(const platform of ['android','windows','samsung','lg','android-tv']) {
