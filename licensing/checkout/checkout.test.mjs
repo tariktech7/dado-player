@@ -14,7 +14,7 @@ const iso = new URL("./schema.sql", import.meta.url);
 function database() {
   const sqlite = new DatabaseSync(":memory:");
   sqlite.exec(readFileSync(iso, "utf8"));
-  for (const migration of ["0001_licenses.sql","0002_device_links.sql"]) {
+  for (const migration of ["0001_licenses.sql","0002_device_links.sql","0003_device_link_exclusions.sql"]) {
     sqlite.exec(readFileSync(new URL(`../migrations/${migration}`,import.meta.url),"utf8"));
   }
   const prepare = (sql, args = []) => ({

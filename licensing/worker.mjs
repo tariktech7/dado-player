@@ -39,7 +39,8 @@ async function restoreIdentity(db, input, key, keyId, now, purchasesEnabled) {
  } catch { return; }
  const valid=proof.kind==='purchase'
   ? `EXISTS (SELECT 1 FROM checkout_orders WHERE subject=owner.subject AND id=? AND state='paid' AND manual_hold=0)`
-  : 'owner.license_id=? AND owner.approved_at IS NOT NULL';
+  : '? IN (owner.license_id,CASE WHEN s.approved_at IS NOT NULL THEN s.license_id END) AND owner.approved_at IS NOT NULL';
+ const onlyUnapproved=proof.kind==='purchase' ? 'AND target.approved_at IS NULL' : '';
  const noPurchase=purchasesEnabled
   ? `AND NOT EXISTS (SELECT 1 FROM checkout_orders WHERE subject=target.subject AND state IN ('paid','pending','disputed'))`
   : '';
@@ -57,8 +58,12 @@ async function restoreIdentity(db, input, key, keyId, now, purchasesEnabled) {
    JOIN devices owner ON owner.subject=COALESCE(link.primary_subject,s.subject)
    JOIN aliases a ON a.subject=s.subject AND a.mac_hash=?
    WHERE target.subject=? AND s.subject=? AND ${valid}
-   AND target.approved_at IS NULL AND target.subject<>owner.subject
+   AND target.subject<>owner.subject
+   ${onlyUnapproved}
    AND NOT EXISTS (SELECT 1 FROM device_links WHERE primary_subject=target.subject)
+   AND NOT EXISTS (SELECT 1 FROM device_link_exclusions block
+    WHERE (block.subject=target.subject AND block.primary_subject=owner.subject)
+       OR (block.subject=owner.subject AND block.primary_subject=target.subject))
    ${noPurchase}
    ON CONFLICT(subject) DO NOTHING`).bind(input.mac_hash,input.subject,proof.subject,proof.license_id),
   db.prepare(`INSERT INTO audit(at,actor,subject,action,reference)
@@ -91,7 +96,7 @@ export function createHandler({clock=()=>Math.floor(Date.now()/1000), authentica
         JOIN devices alias ON alias.subject=link.subject WHERE link.primary_subject=d.subject) AS linked_codes
       FROM owners JOIN devices d ON d.subject=owners.subject
       ORDER BY d.approved_at IS NULL,d.started_at,d.code`).bind(...(mac?[mac]:[q,q.toLowerCase()])).all();
-     return json({devices:rows.results});
+     return json({devices:rows.results,matched_mac:Boolean(mac)});
     }
     if(url.pathname==='/admin/link' && request.method==='POST') {
      const {source,target,query}=await body(request);
@@ -107,7 +112,7 @@ export function createHandler({clock=()=>Math.floor(Date.now()/1000), authentica
        SELECT pending.subject, active.subject FROM devices pending JOIN devices active ON active.platform=pending.platform
        JOIN aliases pending_mac ON pending_mac.subject=pending.subject AND pending_mac.mac_hash=?
        JOIN aliases active_mac ON active_mac.subject=active.subject AND active_mac.mac_hash=pending_mac.mac_hash
-       WHERE pending.subject=? AND active.subject=? AND pending.approved_at IS NULL AND active.approved_at IS NOT NULL
+       WHERE pending.subject=? AND active.subject=? AND active.approved_at IS NOT NULL
        AND NOT EXISTS (SELECT 1 FROM device_links WHERE subject IN (pending.subject, active.subject) OR primary_subject=pending.subject)
        ${purchaseGuard}
        ON CONFLICT(subject) DO NOTHING`).bind(mac,target,source),
@@ -115,6 +120,23 @@ export function createHandler({clock=()=>Math.floor(Date.now()/1000), authentica
        SELECT ?,?,?,'link-device',? WHERE changes()=1`).bind(clock(),actor,target,source)
      ]);
      return linked.meta.changes===1 ? json({linked:true}) : json({error:'Die Geräte lassen sich nicht zusammenführen. Bitte die Suche aktualisieren.'},409);
+    }
+    if(url.pathname==='/admin/unlink' && request.method==='POST') {
+     const {source,code}=await body(request);
+     if(!/^[a-f0-9]{64}$/.test(source || '') || !/^D7(?:-[0-9A-F]{4}){6}$/.test(code || '')) {
+      return json({error:'Ungültige Geräteauswahl'},400);
+     }
+     const [blocked]=await env.DB.batch([
+      env.DB.prepare(`INSERT INTO device_link_exclusions(subject,primary_subject,blocked_at)
+       SELECT link.subject,link.primary_subject,? FROM device_links link JOIN devices d ON d.subject=link.subject
+       WHERE link.primary_subject=? AND d.code=?
+       ON CONFLICT(subject,primary_subject) DO UPDATE SET blocked_at=excluded.blocked_at`).bind(clock(),source,code),
+      env.DB.prepare(`INSERT INTO audit(at,actor,subject,action,reference)
+       SELECT ?,?,link.subject,'unlink-device',link.primary_subject FROM device_links link JOIN devices d ON d.subject=link.subject
+       WHERE link.primary_subject=? AND d.code=? AND changes()=1`).bind(clock(),actor,source,code),
+      env.DB.prepare('DELETE FROM device_links WHERE primary_subject=? AND subject=(SELECT subject FROM devices WHERE code=?)').bind(source,code)
+     ]);
+     return blocked.meta.changes===1 ? json({unlinked:true}) : json({error:'Die Verknüpfung wurde bereits geändert.'},409);
     }
     if(url.pathname==='/admin/approve' && request.method==='POST') {
      const input=await body(request), subject=String(input.subject || ''), reference=String(input.reference || '').trim();

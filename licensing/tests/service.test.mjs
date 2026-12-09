@@ -100,6 +100,29 @@ test('a saved signed permanent license automatically links a new same-platform I
  assert.equal((await s.post('/v1/license/activation',third)).status,404);
 });
 
+test('two approved records can be combined and an admin can block automatic relinking',async()=>{
+ const s=await setup(),query='00:11:22:33:44:55',mac_hash=await macAlias(query);
+ const original={subject:await fingerprint('windows','approved-old'),platform:'windows',mac_hash};
+ const update={...original,subject:await fingerprint('windows','approved-new')};
+ for(const [input,reference] of [[original,'old purchase'],[update,'second approval']]){
+  await s.post('/v1/trial/start',input);
+  assert.equal((await s.post('/admin/approve',{subject:input.subject,reference},true)).status,200);
+ }
+ const {license}=await (await s.post('/v1/license/activation',original)).json();
+ assert.equal((await s.post('/admin/link',{source:original.subject,target:update.subject,query},true)).status,200);
+ const linked=await (await s.post('/admin/lookup',{query},true)).json();
+ assert.equal(linked.devices.length,1);
+ assert.equal(linked.devices[0].linked_codes,deviceCode(update.subject));
+ const unlink={source:original.subject,code:deviceCode(update.subject)};
+ assert.equal((await s.post('/admin/unlink',unlink)).status,403);
+ assert.equal((await s.post('/admin/unlink',unlink,true)).status,200);
+ assert.equal((await s.post('/admin/unlink',unlink,true)).status,409);
+ assert.equal((await s.post('/v1/license/activation',{...update,previous_license:license})).status,200);
+ const restored=await (await s.post('/admin/lookup',{query},true)).json();
+ assert.equal(restored.devices.length,2);
+ assert.equal(restored.devices.find(d=>d.subject===update.subject).reference,'second approval');
+});
+
 test('purchase-capable clients receive a signed lease only for confirmed orders and a signed expiry after refund',async()=>{
  const s=await setup(), subject=await fingerprint('windows','purchase-fixture');
  const input={subject,platform:'windows',purchase_version:2};

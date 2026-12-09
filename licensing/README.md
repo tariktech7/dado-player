@@ -8,7 +8,8 @@ Android, Windows, Samsung, LG, Google TV und Fire TV verwenden eine siebentägig
 2. Kunde nennt die angezeigte Geräte-ID oder eine registrierte MAC-Adresse. Rohkennungen bleiben am Gerät; der Dienst speichert Fingerabdrücke und MAC-Hashes. Windows kann mehrere Netzwerkadressen anzeigen.
 3. Zahlung selbst prüfen. Preis und Zahlungsabwicklung sind außerhalb dieses Systems.
 4. [Private Verwaltung öffnen](https://dado-admin.dado-licensing.workers.dev/admin), mit dem für „Nur Tarik“ zugelassenen Konto anmelden, Gerätekennung suchen, Ziel prüfen und dauerhaft freischalten. Eine kurze Referenz ist optional.
-5. Zeigt die Suche nach der MAC-Adresse eine freigeschaltete und eine neue ID desselben physischen Geräts, bei der neuen ID „Mit … zusammenführen“ auswählen und beide Kennungen bestätigen. Beide IDs verwenden danach dieselbe Freischaltung, Testzeit und Zahlungsreferenz. Weitere Geräte mit derselben MAC-Adresse behalten ihre eigene Lizenz, bis ihre Zuordnung ausdrücklich bestätigt wird.
+5. Zeigt die Suche nach der MAC-Adresse zwei IDs desselben physischen Geräts, beim zweiten Eintrag „Mit … zusammenführen“ auswählen und die Kennungen bestätigen. Das funktioniert auch bei zwei freigeschalteten IDs. Beide verwenden danach die Freischaltung und die Testzeit des Haupteintrags. Die ursprünglichen Einträge und Zahlungsreferenzen bleiben gespeichert.
+6. Im Notfall unter „Weitere IDs“ die betreffende Verknüpfung lösen. Damit gilt wieder der ursprüngliche Status dieser ID. Der Lizenzserver verbindet dieses Paar danach nicht mehr automatisch. Eine ausdrückliche Korrektur über die Verwaltung ist weiter möglich.
 5. Kunde wählt „Freischaltung abrufen“. Erst nach erfolgreicher Signaturprüfung und Speicherung zeigt die App „Unlimited“. Danach keine automatischen Lizenz-Serveraufrufe. Auf dem Fernseher wird die gespeicherte Freischaltung bei Bedarf beim Start abgerufen.
 
 ## Verhalten der Apps
