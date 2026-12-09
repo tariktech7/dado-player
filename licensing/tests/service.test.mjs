@@ -9,6 +9,7 @@ function database() {
  const db=new DatabaseSync(':memory:');
  const migrations=new URL('../migrations/',import.meta.url);
  for(const name of readdirSync(migrations).sort()) db.exec(readFileSync(new URL(name,migrations),'utf8'));
+ db.exec(readFileSync(new URL('../checkout/schema.sql',import.meta.url),'utf8'));
  const prepare=(sql,values=[])=>({bind:(...v)=>prepare(sql,v),first:async()=>db.prepare(sql).get(...values)||null,all:async()=>({results:db.prepare(sql).all(...values)}),run:async()=>db.prepare(sql).run(...values),sql,values});
  return {prepare, batch:async statements=>{db.exec('BEGIN');try{const r=statements.map(s=>({meta:db.prepare(s.sql).run(...s.values)}));db.exec('COMMIT');return r;}catch(e){db.exec('ROLLBACK');throw e;}}};
 }
@@ -79,6 +80,59 @@ test('confirmed MAC duplicates share one license without changing the signed dev
  assert.equal(lookup.devices[0].reference,'existing-payment');
  const {count}=await s.env.DB.prepare("SELECT COUNT(*) AS count FROM audit WHERE action='link-device'").first();
  assert.equal(count,1);
+});
+
+test('a saved signed permanent license automatically links a new same-platform ID, a MAC alone does not',async()=>{
+ const s=await setup(), mac_hash=await macAlias('00:11:22:33:44:55');
+ const original={subject:await fingerprint('windows','original'),platform:'windows',mac_hash};
+ const update={...original,subject:await fingerprint('windows','new')};
+ const third={...original,subject:await fingerprint('windows','unrelated')};
+ await s.post('/v1/trial/start',original);
+ await s.post('/admin/approve',{subject:original.subject},true);
+ const {license}=await (await s.post('/v1/license/activation',original)).json();
+ assert.equal((await s.post('/v1/license/activation',update)).status,404);
+ assert.equal((await s.post('/v1/license/activation',{...update,mac_hash:'a'.repeat(64),previous_license:license})).status,404);
+ const linked=await s.post('/v1/license/activation',{...update,previous_license:license});
+ assert.equal(linked.status,200);
+ const claims=await verifyLicense((await linked.json()).license,s.keys,update.subject,'windows',s.getTime());
+ const previous=await verifyLicense(license,s.keys,original.subject,'windows',s.getTime());
+ assert.equal(claims.license_id,previous.license_id);
+ assert.equal((await s.post('/v1/license/activation',third)).status,404);
+});
+
+test('purchase-capable clients receive a signed lease only for confirmed orders and a signed expiry after refund',async()=>{
+ const s=await setup(), subject=await fingerprint('windows','purchase-fixture');
+ const input={subject,platform:'windows',purchase_version:2};
+ s.env.CHECKOUT_PURCHASES='enabled';
+ await s.post('/v1/trial/start',input);
+ const db=s.env.DB;
+ await db.prepare("INSERT INTO checkout_devices VALUES(?,?,?,'fixture')").bind(subject,deviceCode(subject),'windows').run();
+ await db.prepare("INSERT INTO checkout_orders(id,subject,amount,currency,created_at,updated_at) VALUES('purchase',?,1000,'eur',1,1)").bind(subject).run();
+ assert.equal((await s.post('/v1/license/activation',input)).status,409);
+ await db.prepare("UPDATE checkout_orders SET state='paid',paid_amount=1000 WHERE subject=?").bind(subject).run();
+ assert.equal((await s.post('/v1/license/activation',{subject,platform:'windows'})).status,409);
+ const verify=async ()=>{
+  const response=await s.post('/v1/license/activation',input);
+  assert.equal(response.status,200);
+  return verifyLicense((await response.json()).license,s.keys,subject,'windows',s.getTime(),true);
+ };
+ let claim=await verify();
+ assert.equal(claim.kind,'purchase');
+ assert.equal(claim.expires_at,s.getTime()+604800);
+ assert.equal(claim.expired,false);
+ const mac_hash=await macAlias('00:11:22:33:44:55');
+ const paid=await (await s.post('/v1/license/activation',{...input,mac_hash})).json();
+ const replacement={...input,subject:await fingerprint('windows','replacement-purchase'),mac_hash,previous_license:paid.license};
+ const restored=await s.post('/v1/license/activation',replacement);
+ assert.equal(restored.status,200);
+ const restoredClaim=await verifyLicense((await restored.json()).license,s.keys,replacement.subject,'windows',s.getTime(),true);
+ assert.equal(restoredClaim.license_id,claim.license_id);
+ await db.prepare("UPDATE checkout_orders SET state='refunded' WHERE subject=?").bind(subject).run();
+ claim=await verify();
+ assert.equal(claim.expired,true);
+ const refunded=await s.post('/v1/license/activation',replacement);
+ const refundedClaim=await verifyLicense((await refunded.json()).license,s.keys,replacement.subject,'windows',s.getTime(),true);
+ assert.equal(refundedClaim.expired,true);
 });
 
 test('only explicit trial start creates a trial; activation never returns a trial on Android, Windows, Samsung or LG',async()=>{

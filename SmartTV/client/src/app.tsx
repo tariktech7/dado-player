@@ -1792,7 +1792,7 @@ function App() {
           {license.error && <p role="status">{license.error}</p>}
           <p class="muted">{license.identitySource}. Die Geräte-ID bleibt die Kennung für deine Freischaltung.</p>
           {!license.claims && <button disabled={license.busy || !license.subject} onClick={() => void licenseClient.startTrial()}>7 Tage kostenlos testen</button>}
-          {license.claims?.kind !== 'permanent' && <button disabled={license.busy || !license.subject} onClick={() => void licenseClient.refresh()}>
+          {!(license.allowed && (license.claims?.kind === 'permanent' || license.claims?.kind === 'purchase')) && <button disabled={license.busy || !license.subject} onClick={() => void licenseClient.refresh()}>
             {license.busy ? 'Wird abgerufen …' : 'Freischaltung abrufen'}
           </button>}
         </>;
@@ -2062,13 +2062,16 @@ function App() {
             <p>Dado Player · Lizenz & Gerät</p>
           <h1>{!license.ready ? 'Lizenz wird geprüft …' : license.canSkip
               ? 'Gerätekennung nicht verfügbar' : license.claims?.kind === 'trial'
-              ? 'Deine Testzeit ist abgelaufen' : '7 Tage Testzeit'}</h1>
+              ? 'Deine Testzeit ist abgelaufen' : license.claims?.kind === 'purchase'
+              ? 'Kauflizenz derzeit inaktiv' : '7 Tage Testzeit'}</h1>
           </div>
         </header>
         <p class="license-intro">{license.canSkip
           ? 'Der TV meldet weder eine Geräte-ID noch eine MAC-Adresse. Du kannst Dado Player für diese Sitzung nutzen.'
           : license.claims?.kind === 'trial'
           ? 'Lass dein Gerät freischalten und rufe die Freigabe mit deiner Geräte-ID ab.'
+          : license.claims?.kind === 'purchase'
+          ? 'Verbinde den Fernseher mit dem Internet und rufe die Freischaltung erneut ab.'
           : 'Starte die Testphase einmal online. Danach kannst du Dado Player auch offline nutzen.'}</p>
         <dl class="license-identity">
           <dt>Geräte-ID</dt>

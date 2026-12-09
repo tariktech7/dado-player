@@ -5,8 +5,8 @@ const date = new Intl.DateTimeFormat("de-DE", {
 });
 
 export function withdrawalReady(env) {
-  return env.CHECKOUT_MODE === "test" && Boolean(env.RESEND_API_KEY) &&
-    Boolean(env.WITHDRAWAL_FROM) && EMAIL.test(env.WITHDRAWAL_TEST_EMAIL || "");
+  return Boolean(env.RESEND_API_KEY && env.WITHDRAWAL_FROM &&
+    (env.CHECKOUT_MODE === "live" || (env.CHECKOUT_MODE === "test" && EMAIL.test(env.WITHDRAWAL_TEST_EMAIL || ""))));
 }
 
 export async function sendWithdrawalReceipt(env, receipt) {
@@ -16,15 +16,15 @@ export async function sendWithdrawalReceipt(env, receipt) {
     headers: {
       Authorization: `Bearer ${env.RESEND_API_KEY}`,
       "Content-Type": "application/json",
-      "Idempotency-Key": `dadopay-test-withdrawal/${receipt.order_id}`,
+      "Idempotency-Key": `dadopay-withdrawal/${receipt.order_id}`,
     },
     body: JSON.stringify({
       from: env.WITHDRAWAL_FROM,
       to: [receipt.email],
       reply_to: "dado7player@gmail.com",
-      subject: "DadoPay-Test – Eingang deines Widerrufs",
+      subject: "DadoPay – Eingang deines Widerrufs",
       text: [
-        "Wir bestätigen den Eingang deiner Widerrufserklärung für folgende Testbestellung.",
+        "Wir bestätigen den Eingang deiner Widerrufserklärung für folgende Bestellung.",
         `Name: ${receipt.name}`,
         `Bestellnummer: ${receipt.order_id}`,
         `Eingang: ${timestamp}`,
@@ -52,12 +52,12 @@ export async function requestWithdrawal(db, env, input, now, send) {
       !ORDER_ID.test(order) || email.length > 254 || !EMAIL.test(email)) {
     return { status: 400, error: "Bitte Name, Bestellnummer und E-Mail-Adresse vollständig angeben." };
   }
-  if (email !== env.WITHDRAWAL_TEST_EMAIL.toLowerCase()) {
+  if (env.CHECKOUT_MODE === "test" && email !== env.WITHDRAWAL_TEST_EMAIL.toLowerCase()) {
     return { status: 400, error: "Für diese Vorschau ist nur die freigegebene Testadresse zugelassen." };
   }
   const eligible = await db.prepare(`SELECT id FROM checkout_orders
     WHERE id=? AND payment_id IS NOT NULL AND state IN ('paid','refunded','disputed','revoked')`).bind(order).first();
-  if (!eligible) return { status: 404, error: "Keine passende bezahlte Testbestellung gefunden." };
+  if (!eligible) return { status: 404, error: "Keine passende bezahlte Bestellung gefunden." };
   await db.prepare(`INSERT OR IGNORE INTO checkout_withdrawals(order_id,name,email,received_at)
     VALUES(?,?,?,?)`).bind(order, name, email, now).run();
   const receipt = await db.prepare("SELECT * FROM checkout_withdrawals WHERE order_id=?").bind(order).first();

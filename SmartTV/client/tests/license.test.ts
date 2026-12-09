@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {LicenseClient} from '../src/licensing';
-import {fingerprint,deviceCode,signLicense,TRIAL_SECONDS,type Claims} from '../../../licensing/shared/protocol.mjs';
+import {fingerprint,deviceCode,signLicense,TRIAL_SECONDS,type LegacyClaims} from '../../../licensing/shared/protocol.mjs';
 
 async function fixture(t:any,kind:'trial'|'permanent',saved=true,platform:'samsung'|'android-tv'='samsung',legacy=false){
  const hardwareId='e3c33a82f87ac165', legacyId='6f1e2d3c-4b5a-4978-8796-a5b4c3d2e1f0';
@@ -9,7 +9,7 @@ async function fixture(t:any,kind:'trial'|'permanent',saved=true,platform:'samsu
  const now=Math.floor(Date.now()/1000), subject=await fingerprint(legacy?'android-tv':platform,legacy?legacyId:id);
  const pair=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);
  const pub=await crypto.subtle.exportKey('jwk',pair.publicKey),secret=await crypto.subtle.exportKey('jwk',pair.privateKey);
- const claims:Claims={v:1,product:'dado-player',platform:legacy?'samsung':platform,subject,kind,issued_at:now,started_at:now,expires_at:kind==='trial'?now+TRIAL_SECONDS:null,license_id:'test-license'};
+ const claims:LegacyClaims={v:1,product:'dado-player',platform:legacy?'samsung':platform,subject,kind,issued_at:now,started_at:now,expires_at:kind==='trial'?now+TRIAL_SECONDS:null,license_id:'test-license'};
  const token=await signLicense(claims,secret,'test');
  const values=new Map<string,string>();if(saved)values.set('dado.license.v1',JSON.stringify({token,high:now,lastCheck:now}));
  if(legacy)values.set('dado.preview-device',legacyId);
@@ -41,8 +41,27 @@ async function fixture(t:any,kind:'trial'|'permanent',saved=true,platform:'samsu
  };
  const client=create();
  t.after(()=>{for(const instance of clients) instance.dispose();Object.assign(globalThis,prior);});
- return {client,values,claims,now,calls:()=>calls,win,paths,requests,create,approve:()=>{approved=true;},token};
+ return {client,values,claims,now,calls:()=>calls,win,paths,requests,create,approve:()=>{approved=true;},token,
+  purchase:(end:number)=>signLicense({v:2,kind:'purchase',product:claims.product,platform:claims.platform,subject,
+   issued_at:now,expires_at:end,license_id:'test-purchase'},secret,'test')};
 }
+test('a checkout license survives an offline restart and a signed refund removes access',async t=>{
+ const f=await fixture(t,'trial',false);
+ const paid=await f.purchase(f.now+604800), refunded=await f.purchase(f.now);
+ globalThis.fetch=async input=>String(input).endsWith('/device-identity.json')
+  ? Response.json({id:'TV-test-only',mac:'AA:BB:CC:DD:EE:10'}) : Response.json({license:paid});
+ await f.client.init();
+ assert.equal(f.client.state.claims?.kind,'purchase');
+ assert.equal(f.client.state.allowed,true);
+ f.client.dispose();
+ globalThis.fetch=async()=>{throw Error('offline');};
+ const restarted=f.create();await restarted.init();
+ assert.equal(restarted.state.allowed,true);
+ globalThis.fetch=async()=>Response.json({license:refunded});
+ await restarted.refresh();
+ assert.equal(restarted.state.text,'Kauflizenz derzeit inaktiv');
+ assert.equal(restarted.state.allowed,false);
+});
 test('saved permanent license starts Unlimited with zero network requests',async t=>{
  const f=await fixture(t,'permanent');await f.client.init();
  assert.equal(f.calls(),0);assert.equal(f.client.state.text,'Unlimited');assert.equal(f.client.state.allowed,true);
@@ -83,7 +102,7 @@ test('Android TV restores approval once at boot and then works offline',async t=
  assert.equal(f.client.state.allowed,true);
  assert.equal(f.client.state.mac,'AA:BB:CC:DD:EE:10');
  assert.deepEqual(f.requests[0],{subject:f.claims.subject,platform:'android-tv',
-  mac_hash:await fingerprint('mac-alias','AA:BB:CC:DD:EE:10')});
+  mac_hash:await fingerprint('mac-alias','AA:BB:CC:DD:EE:10'),purchase_version:2});
  f.client.dispose();f.approve();
  const second=f.create();await second.init();
  assert.equal(second.state.text,'Unlimited');

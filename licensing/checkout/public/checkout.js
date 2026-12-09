@@ -56,6 +56,10 @@ function select(data) {
   byId("selected").hidden = false;
   byId("lookup").hidden = true;
   if (data.existing === "paid") message("Dieses Gerät wurde bereits bezahlt. Rufe die Freischaltung in der App ab.");
+  else if (data.existing === "recovery") {
+    message("Zu dieser Geräteadresse gibt es bereits eine Bestellung oder Freischaltung.");
+    if (!byId("recovery").hidden) byId("recovery").open = true;
+  }
   else if (data.existing) message("Für dieses Gerät wird eine vorhandene Zahlung geprüft.");
   (data.selection ? byId("confirm-device") : byId("reset")).focus();
 }
@@ -69,6 +73,14 @@ async function action(button, run) {
 }
 
 const form = byId("lookup");
+const recoveryForm = byId("recovery-request");
+recoveryForm.addEventListener("submit", event => {
+  event.preventDefault();
+  void action(recoveryForm.querySelector('button[type="submit"]'), async () => {
+    await api("/api/recovery/request", Object.fromEntries(new FormData(recoveryForm)));
+    message("Wenn die Angaben zu einem Kauf passen, erhältst du einen Link an deine Kauf-E-Mail.");
+  });
+});
 form.addEventListener("submit", event => {
   event.preventDefault();
   void action(form.querySelector('button[type="submit"]'), async () => {
@@ -128,12 +140,27 @@ async function showOrder(order) {
 window.addEventListener("pagehide", () => clearTimeout(pollTimer));
 
 try {
-  ({ demo } = await api("/api/config"));
+  const config = await api("/api/config");
+  ({ demo } = config);
   byId("demo").hidden = byId("sample").hidden = !demo;
+  byId("recovery").hidden = !config.recoveryReady;
   const fragment = new URLSearchParams(location.hash.slice(1));
   if (location.hash) history.replaceState(null, "", location.pathname + location.search);
   const pairing = fragment.get("p");
+  const recovery = fragment.get("restore");
   const order = new URLSearchParams(location.search).get("order");
-  if (order) await showOrder(order);
+  if (recovery && config.recoveryReady) {
+    byId("device-heading").textContent = "Freischaltung wiederherstellen";
+    byId("lookup").hidden = byId("recovery").hidden = true;
+    const confirm = byId("recovery-confirm");
+    confirm.hidden = false;
+    confirm.onclick = () => void action(confirm, async () => {
+      await api("/api/recovery/confirm", { token: recovery });
+      confirm.hidden = true;
+      message("Freischaltung wiederhergestellt. Starte die App neu oder wähle „Freischaltung abrufen“.");
+    });
+    confirm.focus();
+  }
+  else if (order) await showOrder(order);
   else if (pairing) select(await api("/api/pair/resolve", { pairing }));
 } catch (error) { message(error.message || "Der Dienst ist vorübergehend nicht erreichbar."); }

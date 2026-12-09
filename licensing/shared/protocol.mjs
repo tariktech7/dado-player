@@ -1,5 +1,6 @@
 export const PRODUCT = 'dado-player';
 export const TRIAL_SECONDS = 7 * 24 * 60 * 60;
+export const PURCHASE_SECONDS = 7 * 24 * 60 * 60;
 export function encode(bytes) {
   return btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
 }
@@ -32,7 +33,7 @@ export async function signLicense(claims, privateJwk, kid) {
   const signature = await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'}, key, new TextEncoder().encode(input));
   return `${input}.${encode(new Uint8Array(signature))}`;
 }
-export async function verifyLicense(token, keys, subject, platform, now) {
+export async function verifyLicense(token, keys, subject, platform, now, acceptPurchase = false) {
   if (typeof token !== 'string' || token.length > 8192) throw Error('Ungültige Lizenz');
   const parts = token.split('.');
   if (parts.length !== 3) throw Error('Ungültige Lizenz');
@@ -41,7 +42,12 @@ export async function verifyLicense(token, keys, subject, platform, now) {
   const key = await crypto.subtle.importKey('jwk', keys[header.kid], {name:'ECDSA',namedCurve:'P-256'}, false, ['verify']);
   if (!await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'}, key, decode(parts[2]), new TextEncoder().encode(`${parts[0]}.${parts[1]}`))) throw Error('Lizenzsignatur ungültig');
   const c = JSON.parse(new TextDecoder().decode(decode(parts[1])));
-  if (c.v !== 1 || c.product !== PRODUCT || c.subject !== subject || c.platform !== platform || !['trial','permanent'].includes(c.kind) || !Number.isSafeInteger(c.issued_at) || typeof c.license_id !== 'string') throw Error('Lizenz gehört nicht zu diesem Gerät');
+  if (c.product !== PRODUCT || c.subject !== subject || c.platform !== platform || !Number.isSafeInteger(c.issued_at) || c.issued_at < 0 || !c.license_id || typeof c.license_id !== 'string') throw Error('Lizenz gehört nicht zu diesem Gerät');
+  if (c.v === 2 && c.kind === 'purchase' && acceptPurchase &&
+      Number.isSafeInteger(c.expires_at) && [0, PURCHASE_SECONDS].includes(c.expires_at - c.issued_at)) {
+    return {...c, expired:now >= c.expires_at};
+  }
+  if (c.v !== 1 || !['trial','permanent'].includes(c.kind)) throw Error('Unbekannte Lizenzart');
   if (c.kind === 'permanent' && c.expires_at !== null) throw Error('Ungültige Dauerlizenz');
   if (c.kind === 'trial' && (!Number.isSafeInteger(c.started_at) || c.expires_at !== c.started_at + TRIAL_SECONDS)) throw Error('Ungültige Testzeit');
   return {...c, expired:c.kind === 'trial' && now >= c.expires_at};
@@ -49,6 +55,7 @@ export async function verifyLicense(token, keys, subject, platform, now) {
 export function statusText(claims, now) {
   if (!claims) return 'Testzeit noch nicht gestartet';
   if (claims.kind === 'permanent') return 'Unlimited';
+  if (claims.kind === 'purchase') return now < claims.expires_at ? 'Freigeschaltet' : 'Kauflizenz derzeit inaktiv';
   const left = Math.max(0, Math.ceil((claims.expires_at - now) / 86400));
   return left ? `Noch ${left} ${left === 1 ? 'Tag' : 'Tage'} Testzeit` : 'Testzeit abgelaufen';
 }

@@ -118,6 +118,8 @@ export class LicenseClient {
   private originTick = performance.now();
   private token = "";
   private timer: ReturnType<typeof setTimeout> | undefined;
+  private lastCheck = 0;
+  private previousLicense: string | undefined;
   private initialized: Promise<void> | null = null;
   subscribe(listener: () => void) {
     this.listeners.add(listener);
@@ -148,14 +150,18 @@ export class LicenseClient {
       this.state.temporaryAccess ||
       (!!c && (c.kind === "permanent" || now < c.expires_at!));
     if (this.timer) clearTimeout(this.timer);
-    if (c?.kind === "trial" && now < c.expires_at!) {
+    if (this.settings.enabled && c && c.kind !== "permanent") {
       const remaining = c.expires_at! - now;
+      const untilCheck = c.kind === "purchase"
+        ? Math.max(1, this.lastCheck + 3600 - now)
+        : Math.max(1, remaining % 86400 || 86400);
       this.timer = setTimeout(
         () => {
           this.update();
           this.emit();
+          if (this.state.claims?.kind === "purchase" && this.now() >= this.lastCheck + 3600) void this.request("startup");
         },
-        Math.min(remaining, remaining % 86400 || 86400) * 1000 + 50,
+        Math.min(untilCheck, remaining > 0 ? remaining : 3600) * 1000 + 50,
       );
     }
   }
@@ -389,6 +395,7 @@ export class LicenseClient {
               candidate.subject,
               candidate.platform,
               this.now(),
+              true,
             );
             chosen = candidate;
             this.token = saved.token;
@@ -400,6 +407,7 @@ export class LicenseClient {
         }
       this.selectIdentity(chosen);
       this.state.claims = claims;
+      this.previousLicense = !claims ? saved.token : undefined;
       if (damaged)
         this.state.error =
           "Gespeicherte Lizenz ist beschädigt. Bitte wiederherstellen.";
@@ -413,7 +421,7 @@ export class LicenseClient {
       if (this.settings.enabled && this.state.claims?.kind !== "permanent")
         await this.request("startup");
       const resume = () => {
-        if (this.state.claims?.kind === "trial") {
+        if (this.state.claims && this.state.claims.kind !== "permanent") {
           this.update();
           try {
             this.persist();
@@ -421,6 +429,7 @@ export class LicenseClient {
             this.state.error = "Lizenzspeicher nicht verfügbar";
           }
           this.emit();
+          if (this.state.claims?.kind === "purchase" && this.now() >= this.lastCheck + 3600) void this.request("startup");
         }
       };
       this.resume = resume;
@@ -451,6 +460,8 @@ export class LicenseClient {
     const startup = mode === "startup";
     const activation = mode === "activation" || (startup && !this.state.claims);
     this.state.busy = true;
+    this.lastCheck = this.now();
+    this.update();
     if (!startup) this.state.error = "";
     this.emit();
     try {
@@ -495,6 +506,8 @@ export class LicenseClient {
                 subject: candidate.subject,
                 platform: candidate.platform,
                 mac_hash: macHash,
+                purchase_version: 2,
+                previous_license: this.previousLicense,
               }),
               signal,
             });
@@ -518,8 +531,9 @@ export class LicenseClient {
               candidate.subject,
               candidate.platform,
               this.now(),
+              true,
             );
-            if (activation && claims.kind !== "permanent")
+            if (activation && claims.kind === "trial")
               throw Error("Noch keine Freischaltung vorhanden.");
             return { candidate, claims, token: data.license as string };
           }
@@ -531,6 +545,7 @@ export class LicenseClient {
       this.originTick = performance.now();
       this.token = result.token;
       this.persist();
+      this.previousLicense = undefined;
       this.selectIdentity(result.candidate);
       this.state.claims = result.claims;
       if (

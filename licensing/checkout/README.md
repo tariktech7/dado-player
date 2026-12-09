@@ -1,6 +1,6 @@
 # DadoPay
 
-[Öffentliche Vorschau](https://dadopay.pages.dev/) und [separater Stripe-Testzweig](https://stripe-test.dadopay.pages.dev/). Die Vorschau verwendet ein fiktives Fire-TV-Gerät. Eine echte Zahlungsannahme ist im Worker gesperrt. Die App enthält keine Zahlungsverknüpfung.
+[Öffentliche Vorschau](https://dadopay.pages.dev/) und [separater Stripe-Testzweig](https://stripe-test.dadopay.pages.dev/). Die Vorschau verwendet ein fiktives Fire-TV-Gerät. Die Produktionskonfiguration bleibt im Demomodus. Die App enthält keine Zahlungsverknüpfung.
 
 ## Prüfen und bereitstellen
 
@@ -17,10 +17,13 @@ Für den USD-Test kann die D7-ID eines fiktiven Geräts im Preview-Secret `STRIP
 ## Gerätekennung und Wiederherstellung
 
 - Android, Google TV und Fire TV verwenden die Systemkennung, wenn das Gerät sie liefert. Kurze Hexwerte werden auf 16 Stellen aufgefüllt. Von älteren Clients gespeicherte TV-Kennungen bleiben als Lizenzkandidaten erhalten. Windows verwendet die Systemkennung, Samsung die DUID. iOS bleibt von der Gerätesperre ausgenommen.
-- MAC-Adressen sind Suchmerkmale. Bei mehreren Treffern muss der Nutzer die D7-ID eingeben. Die MAC-Adresse allein berechtigt zur Abfrage der Geräteübersicht, jedoch weder zum Abruf einer bestehenden Lizenz noch zum Wechsel der gebundenen Geräte-ID.
+- MAC-Adressen sind Suchmerkmale. Bei mehreren Treffern muss der Nutzer die D7-ID eingeben. Stimmen Plattform und registrierte MAC-Adresse überein und liegt das lokal gespeicherte, signierte Zertifikat noch vor, ordnet der Lizenzdienst die neue ID automatisch zu. Ein fremder Kauf lässt sich durch Eingabe seiner MAC-Adresse nicht übernehmen.
+- Nach Verlust des lokalen Zertifikats kann der Käufer seine Bestellnummer, seine Kauf-E-Mail und die neue D7-ID eingeben. DadoPay prüft die bezahlte Bestellung in Stripe und sendet einen 15 Minuten gültigen Einmal-Link an die dort hinterlegte E-Mail-Adresse. Die Lizenz wird beim Bestätigen umgebunden. Ein späterer Refund betrifft dieselbe Bestellung. Alte Kaufnachweise verlieren spätestens nach sieben Tagen ihre Gültigkeit. Historische manuelle Freischaltungen ohne Kaufbeleg und ohne lokales Zertifikat können weiterhin über die private Lizenzverwaltung verbunden werden.
 - Bei gleichbleibender Kennung kann der spätere vertrauenswürdige Registrierungsdienst verloren gegangene Zugangsdaten über `/api/device/recover` erneuern. Bestellnummer, Lizenzkennung und Testzeit bleiben dabei erhalten. Der Dienst muss den Gerätebesitz vor der Erneuerung prüfen. Die öffentliche D7-ID reicht dafür nicht.
 - Wenn sich die Kennung ändert, prüft der Support zuerst den Zahlungsbeleg in Stripe. Im Adminbereich kann er den bezahlten Kauf mit der Stripe-Zahlungsreferenz, der alten und der neuen D7-ID sowie einem Grund neu zuordnen. Das Ziel muss registriert sein und darf keine offene oder aktive Bestellung haben. Die alte Geräte-ID erhält ab diesem Zeitpunkt keinen neuen Lizenznachweis. Ein bereits ausgegebener Offline-Nachweis läuft spätestens nach sieben Tagen ab. Eine spätere Rückerstattung betrifft weiterhin dieselbe Bestellung.
 - LG verwendet derzeit eine Installationskennung. Der LGUDID-Zugriff erfordert laut Hersteller eine vorherige Einwilligung und ist auf Hardware zu prüfen. Auch Fire-TV-Geräte ohne nutzbare Systemkennung können nach Neuinstallation eine neue D7-ID bekommen. Für diese Fälle ist die Wiederherstellung anhand der Bestellung vorgesehen.
+
+Für den Versand von Wiederherstellungslinks verwendet die Sandbox `RESEND_API_KEY`, `RECOVERY_FROM` und `RECOVERY_TEST_EMAIL`. Die Sandbox sendet ausschließlich an die freigegebene Testadresse.
 
 ## Widerruf in der Sandbox
 
@@ -28,4 +31,10 @@ Die öffentlichen Seiten verlinken Impressum, Datenschutz, Kaufinfo und Widerruf
 
 Der Versand wird erst bei gesetzten Preview-Secrets `RESEND_API_KEY`, `WITHDRAWAL_FROM` und `WITHDRAWAL_TEST_EMAIL` angeboten. Der Absender muss beim E-Mail-Dienst verifiziert sein. Nur die freigegebene Testadresse darf im Testformular verwendet werden. Die Datenbank speichert den ursprünglichen Eingangszeitpunkt vor dem Versand. Bei einem vorübergehenden E-Mail-Fehler kann die Bestätigung mit denselben Angaben wiederholt werden. [Resend E-Mail senden](https://resend.com/docs/api-reference/emails/send-email) · [Idempotenz](https://resend.com/docs/dashboard/emails/idempotency-keys)
 
-Vor echten Verkäufen stehen die Freigabe von Widerrufsbelehrung und Verbraucherinformationen, der automatische Versand einer Vertragsbestätigung, der produktive Widerrufsversand samt zuverlässig überwachten Wiederholungen und die international passende Steuerbehandlung aus. Der derzeitige Testpfad akzeptiert ausschließlich Sandbox-Käufe. Die Geräte-Registrierung mit Besitznachweis sowie der Abruf und die Wiederherstellung der Kauflizenz in der veröffentlichten App müssen vor dem Livebetrieb abgenommen werden.
+## Übergang in den Livebetrieb
+
+Live-Pages und Lizenz-Worker müssen dieselbe Produktionsdatenbank verwenden. Dort zuerst `schema.sql` zusätzlich zu den Lizenzmigrationen anwenden. Der Lizenz-Worker stellt mit `CHECKOUT_PURCHASES=enabled` an v2-fähige Apps zeitlich begrenzte, signierte Kauflizenzen aus. Die Clients prüfen beim Start und ungefähr stündlich, solange sie laufen. Ein bestätigter Refund, eine Rückbuchung oder manuelle Sperre führt beim nächsten erfolgreichen Check zu einer signierten Ablaufantwort. Bestehende manuelle Dauerlizenzen bleiben gültig.
+
+Der Live-Checkout setzt `CHECKOUT_MODE=live`, `CHECKOUT_LIVE_APPROVED=true`, den ausschließlich live gültigen Stripe-Schlüssel und Webhook-Secret, eine aktive Live-Preis-ID für einmalig 10 EUR sowie die Live-Zahlungsmethoden-Konfiguration voraus. Resend benötigt einen verifizierten Absender für Wiederherstellung und Widerruf. Produktions-Secrets bleiben in Cloudflare. Der Sandbox-Preis, Testschlüssel und Sandbox-Ereignisse werden im Livebetrieb abgelehnt.
+
+Vor dem Umschalten müssen ein öffentlicher v2-fähiger App-Stand, ein vollständiger Test auf einem realen Gerät, die Freigabe der Verbraucherinformationen, der automatische Versand der Vertragsbestätigung und der überwachte Widerrufsversand vorliegen.

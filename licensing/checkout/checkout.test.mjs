@@ -14,6 +14,9 @@ const iso = new URL("./schema.sql", import.meta.url);
 function database() {
   const sqlite = new DatabaseSync(":memory:");
   sqlite.exec(readFileSync(iso, "utf8"));
+  for (const migration of ["0001_licenses.sql","0002_device_links.sql"]) {
+    sqlite.exec(readFileSync(new URL(`../migrations/${migration}`,import.meta.url),"utf8"));
+  }
   const prepare = (sql, args = []) => ({
     bind: (...values) => prepare(sql, values),
     sql, args,
@@ -96,6 +99,7 @@ async function setup(handlerOptions = {}) {
   function pay({ currency = "usd", paid = 1174, refunded = false, partial = false, disputeStatus } = {}) {
     session.status = "complete";
     session.payment_status = "paid";
+    session.customer_details = { email: "purchase@example.invalid" };
     dispute = disputeStatus ? { status: disputeStatus } : null;
     payment.status = "succeeded";
     payment.latest_charge = { amount: 1000, currency: "eur", refunded, amount_refunded: refunded ? 1000 : partial ? 100 : 0,
@@ -106,6 +110,70 @@ async function setup(handlerOptions = {}) {
     order: () => orderId, created: () => created,
     advance: seconds => { timestamp += seconds; }, publicKey };
 }
+
+test("the verified buyer can restore to a replacement device once and a refund follows the same order", async () => {
+  let link;
+  const f = await setup({ sendRecovery: async (_, email, url) => {
+    assert.equal(email,"purchase@example.invalid");
+    link = new URL(url);
+  } });
+  Object.assign(f.env,{ RESEND_API_KEY:"fixture", RECOVERY_FROM:"test@example.invalid", RECOVERY_TEST_EMAIL:"purchase@example.invalid" });
+  const original = await f.enroll("recovery-original");
+  const replacement = await f.enroll("recovery-replacement");
+  const { selection } = await (await f.post("/api/device",{identifier:original.code})).json();
+  await f.post("/api/checkout",{selection,confirmed:true});
+  const form = {order:f.order(),code:replacement.code,email:f.env.RECOVERY_TEST_EMAIL};
+  assert.equal((await f.post("/api/recovery/request",form)).status,202);
+  assert.equal(link,undefined);
+  f.pay();
+  assert.equal((await f.webhook("checkout.session.completed","recoveryPaid")).status,200);
+  assert.equal((await f.post("/api/recovery/request",{...form,email:"other@example.invalid"})).status,202);
+  assert.equal(link,undefined);
+  assert.equal((await f.post("/api/recovery/request",form)).status,202);
+  assert.equal(link.origin,origin);
+  const token = new URLSearchParams(link.hash.slice(1)).get("restore");
+  assert.equal((await f.post("/api/license",{subject:replacement.subject},replacement.auth)).status,403);
+  assert.equal((await f.post("/api/recovery/confirm",{token})).status,200);
+  assert.equal((await f.post("/api/recovery/confirm",{token})).status,409);
+  assert.equal((await f.post("/api/license",{subject:original.subject},original.auth)).status,403);
+  const paid = await (await f.post("/api/license",{subject:replacement.subject},replacement.auth)).json();
+  const claims = await verifyLicense(paid.lease,{fixture:f.publicKey},replacement.subject,"android-tv",now,true);
+  assert.equal(claims.license_id,form.order);
+  f.pay({refunded:true});
+  assert.equal((await f.webhook("charge.refunded","recoveryRefund")).status,200);
+  assert.equal((await f.post("/api/license",{subject:replacement.subject},replacement.auth)).status,403);
+});
+
+test("registered devices can use the live path only when configured and linked MACs cannot create a second order",async()=>{
+  const db=database();
+  const env={CHECKOUT_MODE:"live",PAYMENTS_DB:db,STRIPE_SECRET_KEY:"rk_live_fixture",STRIPE_WEBHOOK_SECRET:"fixture",
+    STRIPE_DEVICE_PRICE_ID:"price_fixture",STRIPE_PAYMENT_METHOD_CONFIGURATION_ID:"pmc_fixture",RESEND_API_KEY:"fixture",
+    RECOVERY_FROM:"test@example.invalid",WITHDRAWAL_FROM:"test@example.invalid"};
+  const handler=createCheckoutHandler({clock:()=>now,stripe:async(_,path,params)=>{
+    if(path==="/prices/price_fixture")return {id:"price_fixture",active:true,livemode:true,type:"one_time",currency:"eur",unit_amount:1000};
+    assert.equal(params.payment_method_configuration,"pmc_fixture");
+    return {id:"cs_fixture",status:"open",url:"https://checkout.stripe.com/fixture",livemode:true,
+      metadata:{dado_order:params["metadata[dado_order]"]}};
+  }});
+  const post=(path,input)=>handler(new Request(origin+path,{method:"POST",
+    headers:{Origin:origin,"Content-Type":"application/json"},body:JSON.stringify(input)}),env);
+  const subject=await fingerprint("windows","live-fixture"),another=await fingerprint("windows","new-fixture");
+  const alias=await fingerprint("mac-alias","00:11:22:33:44:55");
+  for(const candidate of [subject,another]){
+    await db.prepare("INSERT INTO devices(subject,code,platform,started_at,license_id) VALUES(?,?,'windows',?,?)")
+      .bind(candidate,deviceCode(candidate),now,candidate).run();
+    await db.prepare("INSERT INTO aliases VALUES(?,?)").bind(alias,candidate).run();
+  }
+  assert.equal((await post("/api/device",{identifier:deviceCode(subject)})).status,503);
+  env.CHECKOUT_LIVE_APPROVED="true";
+  const select=async candidate=>(await post("/api/device",{identifier:deviceCode(candidate)})).json();
+  const first=await select(subject), second=await select(another);
+  const orders=await Promise.all([first,second].map(({selection})=>post("/api/checkout",{selection,confirmed:true})));
+  assert.deepEqual(orders.map(r=>r.status).sort(),[200,409]);
+  const duplicate=await select(orders[0].status===200 ? another : subject);
+  assert.equal(duplicate.existing,"recovery");
+  assert.equal(duplicate.selection,undefined);
+});
 
 test("a Stripe-confirmed expired checkout can be restarted before its webhook arrives", async () => {
   const f = await setup();

@@ -45,6 +45,7 @@ pub struct Claims {
     platform: String,
     pub kind: String,
     issued_at: i64,
+    #[serde(default)]
     started_at: i64,
     pub expires_at: Option<i64>,
     license_id: String,
@@ -122,8 +123,7 @@ fn verify_with_keys(
             .verify(format!("{}.{}", p[0], p[1]).as_bytes(), &signature)
             .ok()?;
         let c: Claims = serde_json::from_slice(&URL_SAFE_NO_PAD.decode(p[1]).ok()?).ok()?;
-        if c.v != 1
-            || c.product != "dado-player"
+        if c.product != "dado-player"
             || c.platform != PLATFORM
             || c.subject != subject
             || c.license_id.is_empty()
@@ -131,9 +131,18 @@ fn verify_with_keys(
         {
             return None;
         }
-        match c.kind.as_str() {
-            "permanent" if c.expires_at.is_none() => Some(c),
-            "trial" if c.started_at >= 0 && c.started_at.checked_add(604800) == c.expires_at => {
+        match (c.v, c.kind.as_str()) {
+            (1, "permanent") if c.expires_at.is_none() => Some(c),
+            (1, "trial")
+                if c.started_at >= 0 && c.started_at.checked_add(604800) == c.expires_at =>
+            {
+                Some(c)
+            }
+            (2, "purchase")
+                if c.expires_at == Some(c.issued_at)
+                    || c.issued_at.checked_add(604800) == c.expires_at
+                        && c.expires_at.is_some() =>
+            {
                 Some(c)
             }
             _ => None,
@@ -153,6 +162,13 @@ impl State {
     fn text(&self) -> String {
         match &self.claims {
             Some(c) if c.kind == "permanent" => "Unlimited".into(),
+            Some(c) if c.kind == "purchase" => {
+                if claims_allow_access(Some(c), self.now()) {
+                    "Freigeschaltet".into()
+                } else {
+                    "Kauflizenz derzeit inaktiv".into()
+                }
+            }
             Some(c) => {
                 let left = (c.expires_at.unwrap_or(0) - self.now()).max(0);
                 if left == 0 {
@@ -269,13 +285,27 @@ pub fn tick(ctx: &Context) {
                 ));
             }
         }
+        let renewable = s.claims.as_ref().is_some_and(|c| c.kind != "permanent");
+        let renew = if renewable {
+            let until = (s.saved.last_check.saturating_add(3600) - s.now()).max(0);
+            let deadline = s
+                .claims
+                .as_ref()
+                .and_then(|c| c.expires_at)
+                .filter(|&t| t > s.now())
+                .map_or(3600, |t| t - s.now());
+            ctx.request_repaint_after(Duration::from_secs(until.max(1).min(deadline) as u64));
+            let check = first || until == 0;
+            if check {
+                s.saved.last_check = s.now();
+            }
+            check
+        } else {
+            false
+        };
         if first && s.claims.is_none() {
             Some(RequestMode::Restore)
-        } else if expiry
-            || (first
-                && s.claims.as_ref().is_some_and(|c| c.kind == "trial")
-                && s.now() - s.saved.last_check >= 21600)
-        {
+        } else if expiry || renew {
             Some(RequestMode::Status)
         } else {
             None
@@ -304,18 +334,23 @@ impl RequestMode {
         }
     }
     fn accepts(self, claims: &Claims) -> bool {
-        self != Self::Activation || claims.kind == "permanent"
+        self != Self::Activation || matches!(claims.kind.as_str(), "permanent" | "purchase")
     }
 }
 fn request(ctx: &Context, mode: RequestMode) {
-    let (subject, mac) = {
+    let (subject, mac, previous_license) = {
         let mut s = state().lock().unwrap();
         if s.busy || s.subject.is_empty() || !enabled() {
             return;
         }
         s.busy = true;
         s.error.clear();
-        (s.subject.clone(), s.macs.first().cloned())
+        let previous_license = s
+            .claims
+            .is_none()
+            .then(|| s.saved.token.clone())
+            .filter(|token| !token.is_empty());
+        (s.subject.clone(), s.macs.first().cloned(), previous_license)
     };
     let ctx = ctx.clone();
     std::thread::spawn(move || {
@@ -327,7 +362,7 @@ fn request(ctx: &Context, mode: RequestMode) {
             let token=rt.block_on(async{
             let mac_hash=mac.map(|m|fingerprint("mac-alias",&m));
             let client=reqwest::Client::builder().timeout(Duration::from_secs(10)).build().map_err(|_|"Verbindung fehlgeschlagen")?;
-            let r=client.post(format!("{}{}",config().api_url,mode.path())).json(&serde_json::json!({"subject":subject,"platform":PLATFORM,"mac_hash":mac_hash})).send().await.map_err(|_|"Lizenzdienst nicht erreichbar. Erneut versuchen.")?;
+            let r=client.post(format!("{}{}",config().api_url,mode.path())).json(&serde_json::json!({"subject":subject,"platform":PLATFORM,"mac_hash":mac_hash,"purchase_version":2,"previous_license":previous_license})).send().await.map_err(|_|"Lizenzdienst nicht erreichbar. Erneut versuchen.")?;
             let success=r.status().is_success();
             if r.content_length().is_some_and(|n|n>16384){return Err("Lizenzantwort zu groß.");}
             let value:serde_json::Value=r.json().await.map_err(|_|"Ungültige Lizenzantwort")?;
@@ -407,7 +442,10 @@ fn license_controls(ui: &mut Ui, in_settings: bool, compact: bool) {
             s.error.clone(),
             s.busy,
             s.claims.is_some(),
-            s.claims.as_ref().is_some_and(|c| c.kind == "permanent"),
+            s.claims.as_ref().is_some_and(|c| {
+                matches!(c.kind.as_str(), "permanent" | "purchase")
+                    && claims_allow_access(Some(c), s.now())
+            }),
         )
     };
     ui.label(
@@ -527,14 +565,19 @@ fn license_controls(ui: &mut Ui, in_settings: bool, compact: bool) {
 
 /// Runs before login, navigation or player rendering.
 pub fn blocked_screen(ctx: &Context) {
-    let expired = state()
+    let kind = state()
         .lock()
         .unwrap()
         .claims
         .as_ref()
-        .is_some_and(|c| c.kind == "trial");
+        .map(|c| c.kind.clone());
     let safe = crate::ui::desktop::safe_rect(ctx, false);
-    let (title, intro) = if expired {
+    let (title, intro) = if kind.as_deref() == Some("purchase") {
+        (
+            "Kauflizenz derzeit inaktiv",
+            "Verbinde das Gerät mit dem Internet und rufe die Freischaltung erneut ab.",
+        )
+    } else if kind.as_deref() == Some("trial") {
         (
             "Deine Testzeit ist abgelaufen",
             "Lass dein Gerät freischalten und rufe die Freigabe mit deiner Geräte-ID ab.",
@@ -629,7 +672,8 @@ mod tests {
         );
         let header =
             URL_SAFE_NO_PAD.encode(br#"{"alg":"ES256","typ":"DADO-LICENSE","kid":"test"}"#);
-        let claims = serde_json::json!({"v":1,"product":"dado-player","subject":subject,"platform":PLATFORM,"kind":kind,"issued_at":1000,"started_at":1000,"expires_at":end,"license_id":"test-only"});
+        let version = if kind == "purchase" { 2 } else { 1 };
+        let claims = serde_json::json!({"v":version,"product":"dado-player","subject":subject,"platform":PLATFORM,"kind":kind,"issued_at":1000,"started_at":1000,"expires_at":end,"license_id":"test-only"});
         let input = format!(
             "{header}.{}",
             URL_SAFE_NO_PAD.encode(serde_json::to_vec(&claims).unwrap())
@@ -695,5 +739,20 @@ mod tests {
         );
         assert_ne!(RequestMode::Trial.path(), RequestMode::Activation.path());
         assert_ne!(RequestMode::Trial.path(), RequestMode::Status.path());
+    }
+
+    #[test]
+    fn signed_purchase_expires_and_a_signed_refund_stops_access() {
+        let subject = "a".repeat(64);
+        let (token, keys) = certificate(&subject, "purchase", Some(605800));
+        let paid = verify_with_keys(&token, &subject, &keys).unwrap();
+        assert!(RequestMode::Activation.accepts(&paid));
+        assert!(claims_allow_access(Some(&paid), 605799));
+        assert!(!claims_allow_access(Some(&paid), 605800));
+        let (token, keys) = certificate(&subject, "purchase", Some(1000));
+        let refunded = verify_with_keys(&token, &subject, &keys).unwrap();
+        assert!(!claims_allow_access(Some(&refunded), 1000));
+        let (token, keys) = certificate(&subject, "purchase", Some(1001));
+        assert!(verify_with_keys(&token, &subject, &keys).is_err());
     }
 }
