@@ -4,6 +4,10 @@
   "compatibility_date": "2026-11-14",
   "vars": {
     "CHECKOUT_MODE": "demo",
+    "DADO_MAIL_PROVIDER": "gmail",
+    "PURCHASE_FROM": "dado7player@gmail.com",
+    "RECOVERY_FROM": "dado7player@gmail.com",
+    "WITHDRAWAL_FROM": "dado7player@gmail.com",
     "STRIPE_DEVICE_PRICE_ID": "price_1Ukiul52xtZ2kCvIv3ESEkaK",
     "STRIPE_PAYMENT_METHOD_CONFIGURATION_ID": "pmc_1Ukqh952xtZ2kCvI1Azy6lMY"
   },
