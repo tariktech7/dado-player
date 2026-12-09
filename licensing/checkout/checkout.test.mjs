@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { createHmac } from "node:crypto";
 import { createCheckoutHandler } from "./worker.mjs";
+import { createHandler as createLicenseHandler } from "../worker.mjs";
 import { deviceCode, fingerprint, verifyLicense } from "../shared/protocol.mjs";
 
 const now = 1800000000;
@@ -31,7 +32,7 @@ function database() {
       try {
         const results = statements.map(({ sql, args }) => /RETURNING count/.test(sql)
           ? { results: sqlite.prepare(sql).all(...args) }
-          : sqlite.prepare(sql).run(...args));
+          : { meta: sqlite.prepare(sql).run(...args) });
         sqlite.exec("COMMIT");
         return results;
       } catch (error) {
@@ -149,11 +150,76 @@ test("the verified buyer can restore to a replacement device once and a refund f
   assert.equal((await f.post("/api/license",{subject:replacement.subject},replacement.auth)).status,403);
 });
 
+test("the verified Stripe event queues one purchase confirmation and retries after a sender outage", async () => {
+  let attempts = 0;
+  const f = await setup({ sendConfirmation: async (_, record) => {
+    assert.equal(record.created_at,now);
+    assert.equal(record.email,"purchase@example.invalid");
+    assert.match(record.message,/D7-[0-9A-F-]+/);
+    assert.match(record.message,/11,74/);
+    assert.match(record.message,/Approved fixture terms/);
+    if (++attempts === 1) throw Error("temporary outage");
+    return "mail-fixture";
+  } });
+  Object.assign(f.env,{RESEND_API_KEY:"fixture",PURCHASE_FROM:"test@example.invalid",
+    PURCHASE_CONTRACT_TEXT:"Approved fixture terms",PURCHASE_TEST_EMAIL:"purchase@example.invalid"});
+  const device=await f.enroll("confirmation-device");
+  const {selection}=await (await f.post("/api/device",{identifier:device.code})).json();
+  await f.post("/api/checkout",{selection,confirmed:true});
+  f.pay();
+  assert.equal((await f.webhook("checkout.session.completed","confirmation",false)).status,400);
+  assert.equal(attempts,0);
+  assert.equal((await f.webhook("checkout.session.completed","confirmation")).status,503);
+  const order=await f.env.PAYMENTS_DB.prepare("SELECT * FROM checkout_confirmations WHERE order_id=?").bind(f.order()).first();
+  assert.equal(order.sent_at,null);
+  f.advance(60);
+  assert.equal((await f.webhook("checkout.session.completed","confirmation")).status,200);
+  assert.equal((await f.webhook("checkout.session.completed","confirmation")).status,200);
+  assert.equal(attempts,2);
+  const saved=await f.env.PAYMENTS_DB.prepare("SELECT * FROM checkout_confirmations WHERE order_id=?").bind(f.order()).first();
+  assert.equal(saved.receipt_id,"mail-fixture");
+  assert.equal(saved.sent_at,now+60);
+});
+
+test("the app can retrieve a signed purchase only after the payment and its email confirmation", async () => {
+  let mailOnline = false;
+  const f = await setup({sendConfirmation:async()=>{
+    if(!mailOnline)throw Error("temporary outage");
+    return "verified-delivery";
+  }});
+  Object.assign(f.env,{RESEND_API_KEY:"fixture",PURCHASE_FROM:"test@example.invalid",
+    PURCHASE_CONTRACT_TEXT:"Approved fixture terms",PURCHASE_TEST_EMAIL:"purchase@example.invalid"});
+  const device=await f.enroll("integrated-app-purchase");
+  const env={DB:f.env.PAYMENTS_DB,SIGNING_JWK:f.env.PAYMENT_SIGNING_JWK,KEY_ID:f.env.PAYMENT_KEY_ID,CHECKOUT_PURCHASES:"enabled"};
+  const api=createLicenseHandler({clock:()=>now});
+  const app=(path)=>api(new Request(origin+path,{method:"POST",
+    body:JSON.stringify({subject:device.subject,platform:"android-tv",purchase_version:2,revocation_version:1})}),env);
+  assert.equal((await app("/v1/trial/start")).status,200);
+  const {selection}=await (await f.post("/api/device",{identifier:device.code})).json();
+  await f.post("/api/checkout",{selection,confirmed:true});
+  assert.equal((await app("/v1/license/activation")).status,409);
+  f.pay();
+  assert.equal((await f.webhook("checkout.session.completed","integratedPurchase")).status,503);
+  const verified=async()=>{
+    const response=await app("/v1/license/activation");
+    assert.equal(response.status,200);
+    return verifyLicense((await response.json()).license,{fixture:f.publicKey},device.subject,"android-tv",now,true);
+  };
+  assert.equal((await verified()).expired,true);
+  mailOnline=true;
+  assert.equal((await f.webhook("checkout.session.completed","integratedPurchase")).status,200);
+  assert.equal((await verified()).expired,false);
+  f.pay({refunded:true});
+  assert.equal((await f.webhook("charge.refunded","integratedRefund")).status,200);
+  assert.equal((await verified()).expired,true);
+});
+
 test("registered devices can use the live path only when configured and linked MACs cannot create a second order",async()=>{
   const db=database();
   const env={CHECKOUT_MODE:"live",PAYMENTS_DB:db,STRIPE_SECRET_KEY:"rk_live_fixture",STRIPE_WEBHOOK_SECRET:"fixture",
     STRIPE_DEVICE_PRICE_ID:"price_fixture",STRIPE_PAYMENT_METHOD_CONFIGURATION_ID:"pmc_fixture",RESEND_API_KEY:"fixture",
-    RECOVERY_FROM:"test@example.invalid",WITHDRAWAL_FROM:"test@example.invalid"};
+    RECOVERY_FROM:"test@example.invalid",WITHDRAWAL_FROM:"test@example.invalid",
+    PURCHASE_FROM:"test@example.invalid",PURCHASE_CONTRACT_TEXT:"Approved fixture terms."};
   const handler=createCheckoutHandler({clock:()=>now,stripe:async(_,path,params)=>{
     if(path==="/prices/price_fixture")return {id:"price_fixture",active:true,livemode:true,type:"one_time",currency:"eur",unit_amount:1000};
     assert.equal(params.payment_method_configuration,"pmc_fixture");

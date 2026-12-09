@@ -28,6 +28,11 @@ CREATE TABLE IF NOT EXISTS checkout_purchase_devices (
  order_id TEXT PRIMARY KEY REFERENCES checkout_orders(id),
  device_code TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS checkout_confirmations (
+ order_id TEXT PRIMARY KEY REFERENCES checkout_orders(id),
+ email TEXT NOT NULL, message TEXT NOT NULL,
+ created_at INTEGER NOT NULL, sent_at INTEGER, receipt_id TEXT
+);
 CREATE TABLE IF NOT EXISTS checkout_events (
  key TEXT PRIMARY KEY, order_id TEXT NOT NULL REFERENCES checkout_orders(id),
  at INTEGER NOT NULL, kind TEXT NOT NULL, state TEXT NOT NULL, actor TEXT

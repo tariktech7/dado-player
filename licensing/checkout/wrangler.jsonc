@@ -6,6 +6,13 @@
     "CHECKOUT_MODE": "demo",
     "STRIPE_DEVICE_PRICE_ID": "price_1Ukiul52xtZ2kCvIv3ESEkaK"
   },
+  "d1_databases": [
+    {
+      "binding": "PAYMENTS_DB",
+      "database_name": "dado-licenses",
+      "database_id": "877fd180-1d83-45c8-9b45-cb243b052205"
+    }
+  ],
   "env": {
     "preview": {
       "vars": {

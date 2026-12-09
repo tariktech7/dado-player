@@ -39,7 +39,8 @@ async function restoreIdentity(db, input, key, keyId, now, purchasesEnabled) {
   if(proof.kind!=='permanent' && !(proof.kind==='purchase' && !proof.expired)) return;
  } catch { return; }
  const valid=proof.kind==='purchase'
-  ? `EXISTS (SELECT 1 FROM checkout_orders WHERE subject=owner.subject AND id=? AND state='paid' AND manual_hold=0)`
+  ? `EXISTS (SELECT 1 FROM checkout_orders o JOIN checkout_confirmations c ON c.order_id=o.id
+       WHERE o.subject=owner.subject AND o.id=? AND o.state='paid' AND o.manual_hold=0 AND c.sent_at IS NOT NULL)`
   : '? IN (owner.license_id,CASE WHEN s.approved_at IS NOT NULL THEN s.license_id END) AND owner.approved_at IS NOT NULL';
  const onlyUnapproved=proof.kind==='purchase' ? 'AND target.approved_at IS NULL' : '';
  const noPurchase=purchasesEnabled
@@ -246,11 +247,12 @@ export function createHandler({clock=()=>Math.floor(Date.now()/1000), authentica
     await env.DB.prepare('INSERT INTO aliases(mac_hash,subject) VALUES(?,?) ON CONFLICT DO NOTHING').bind(input.mac_hash,input.subject).run();
    }
    if(row.approved_at==null && input.purchase_version===2 && purchasesEnabled) {
-    const order=await env.DB.prepare(`SELECT id,state,manual_hold FROM checkout_orders
-     WHERE subject=? AND (state='paid' OR paid_amount IS NOT NULL)
-     ORDER BY (state='paid' AND manual_hold=0) DESC, updated_at DESC LIMIT 1`).bind(row.owner).first();
+    const order=await env.DB.prepare(`SELECT o.id,o.state,o.manual_hold,c.sent_at
+     FROM checkout_orders o LEFT JOIN checkout_confirmations c ON c.order_id=o.id
+     WHERE o.subject=? AND (o.state='paid' OR o.paid_amount IS NOT NULL)
+     ORDER BY (o.state='paid' AND o.manual_hold=0 AND c.sent_at IS NOT NULL) DESC, o.updated_at DESC LIMIT 1`).bind(row.owner).first();
     if(order) {
-     const expires=now+(order.state==='paid' && !order.manual_hold ? PURCHASE_SECONDS : 0);
+     const expires=now+(order.state==='paid' && !order.manual_hold && order.sent_at!=null ? PURCHASE_SECONDS : 0);
      const claims={v:2,product:PRODUCT,subject:input.subject,platform:row.platform,license_id:order.id,kind:'purchase',issued_at:now,expires_at:expires};
      return json({license:await signLicense(claims,key,env.KEY_ID),server_time:now});
     }

@@ -3,6 +3,7 @@ import { deviceCode, fingerprint, macAlias, signLicense } from "../shared/protoc
 import { paymentSnapshot, stripeRequest, validSignature } from "./stripe.mjs";
 import { requestWithdrawal, sendWithdrawalReceipt, withdrawalReady } from "./withdrawal.mjs";
 import { requestRecovery, finishRecovery, recoveryReady, sendRecoveryLink } from "./recovery.mjs";
+import { confirmationReady, confirmationEmail, confirmationMessage, deliverConfirmation, sendPurchaseMessage } from "./confirmation.mjs";
 
 const PRICE = 1000;
 const DAY = 86400;
@@ -144,7 +145,7 @@ async function authenticateDevice(db, request, subject) {
     .bind(subject, await digest(credential)).first();
 }
 
-async function handleWebhook(request, db, env, stripe, now, live) {
+async function handleWebhook(request, db, env, stripe, now, live, sendConfirmation) {
   const raw = await bodyBytes(request, 262144);
   if (!await validSignature(raw, request.headers.get("stripe-signature"), env.STRIPE_WEBHOOK_SECRET, now)) {
     return fail(400, "Ungültige Webhook-Signatur.");
@@ -153,7 +154,10 @@ async function handleWebhook(request, db, env, stripe, now, live) {
   if (event.livemode !== live) return fail(400, "Stripe-Umgebung stimmt nicht überein.");
   if (!events.has(event.type)) return json({ received: true });
   if (!/^evt_[a-zA-Z0-9]+$/.test(event.id || "")) return fail(400, "Ungültiges Ereignis.");
-  if (await db.prepare("SELECT 1 FROM checkout_events WHERE key=?").bind(event.id).first()) return json({ received: true });
+  const accept = async orderId => await deliverConfirmation(db,env,orderId,now,sendConfirmation)
+    ? json({ received: true }) : fail(503, "Kaufbestätigung wird erneut versucht.");
+  const processed=await db.prepare("SELECT order_id FROM checkout_events WHERE key=?").bind(event.id).first();
+  if (processed) return accept(processed.order_id);
   const object = event.data?.object;
   const call = (path, params, key) => stripe(env.STRIPE_SECRET_KEY, path, params, key);
   let orderId = object?.metadata?.dado_order;
@@ -183,6 +187,21 @@ async function handleWebhook(request, db, env, stripe, now, live) {
     if (order.state === "revoked" || order.state === "refunded" ||
         (state === "pending" && order.state !== "pending") ||
         (order.state === "disputed" && state === "paid" && !disputes?.data?.length)) state = order.state;
+    const confirmation = [];
+    if (state === "paid" && snapshot.state === "paid" && confirmationReady(env)) {
+      const email = confirmationEmail(env,session);
+      if (!email && live) return fail(503, "Bestätigung ohne Kauf-E-Mail nicht möglich.");
+      if (email) {
+        const device = await db.prepare(`SELECT COALESCE(original.device_code,d.code) AS code
+          FROM checkout_devices d LEFT JOIN checkout_purchase_devices original ON original.order_id=?
+          WHERE d.subject=?`).bind(order.id,order.subject).first();
+        if (!device) return fail(503, "Das Gerät der Bestellung wird noch ermittelt.");
+        const message = confirmationMessage(env,order,device.code,snapshot);
+        confirmation.push(db.prepare(`INSERT OR IGNORE INTO checkout_confirmations(order_id,email,message,created_at)
+          SELECT ?,?,?,? WHERE EXISTS (SELECT 1 FROM checkout_events WHERE key=? AND state='paid')`)
+          .bind(order.id,email,message,now,event.id));
+      }
+    }
     const [update] = await db.batch([
       db.prepare(`UPDATE checkout_orders SET state=?, updated_at=?, revision=revision+1, session_id=?,
         payment_id=COALESCE(?,payment_id), paid_amount=COALESCE(?,paid_amount),
@@ -194,16 +213,18 @@ async function handleWebhook(request, db, env, stripe, now, live) {
           snapshot.settlementCurrency ?? null, snapshot.refundedAmount ?? null, order.id, order.revision, event.id),
       db.prepare(`INSERT OR IGNORE INTO checkout_events(key,order_id,at,kind,state)
         SELECT ?,?,?,?,? WHERE changes()=1`).bind(event.id, order.id, now, event.type, state),
+      ...confirmation,
     ]);
     if (changed(update) || await db.prepare("SELECT 1 FROM checkout_events WHERE key=?").bind(event.id).first()) {
-      return json({ received: true });
+      return accept(order.id);
     }
   }
   return fail(503, "Zahlungsstatus wird bereits aktualisiert.");
 }
 
 export function createCheckoutHandler({ stripe = stripeRequest, clock = () => Math.floor(Date.now() / 1000),
-  admin = adminIdentity, sendWithdrawal = sendWithdrawalReceipt, sendRecovery = sendRecoveryLink } = {}) {
+  admin = adminIdentity, sendWithdrawal = sendWithdrawalReceipt, sendRecovery = sendRecoveryLink,
+  sendConfirmation = sendPurchaseMessage } = {}) {
   return async (request, env) => {
     const { pathname, origin } = new URL(request.url);
     const demo = env.CHECKOUT_MODE === "demo";
@@ -226,9 +247,9 @@ export function createCheckoutHandler({ stripe = stripeRequest, clock = () => Ma
       const liveReady = live && env.CHECKOUT_LIVE_APPROVED === "true" &&
         /^(sk|rk)_live_/.test(env.STRIPE_SECRET_KEY || "") && env.STRIPE_WEBHOOK_SECRET &&
         env.STRIPE_DEVICE_PRICE_ID && env.STRIPE_PAYMENT_METHOD_CONFIGURATION_ID &&
-        env.RESEND_API_KEY && env.RECOVERY_FROM && withdrawalReady(env);
+        env.RECOVERY_FROM && withdrawalReady(env) && confirmationReady(env);
       if (pathname === "/api/stripe/webhook" && (isTest || liveReady) && db) {
-        return await handleWebhook(request, db, env, stripe, now, live);
+        return await handleWebhook(request, db, env, stripe, now, live, sendConfirmation);
       }
       const browser = !["/api/enroll", "/api/device/sync", "/api/device/recover", "/api/pair/create", "/api/license"].includes(pathname);
       if (browser && request.headers.get("origin") !== origin) return fail(403, "Ungültiger Ursprung.");
@@ -423,8 +444,11 @@ export function createCheckoutHandler({ stripe = stripeRequest, clock = () => Ma
       }
       if (pathname === "/api/status") {
         const order = TOKEN.test(input.order || "")
-          ? await db.prepare("SELECT state,manual_hold FROM checkout_orders WHERE id=?").bind(input.order).first() : null;
-        return order ? json({ state: order.manual_hold ? "revoked" : order.state }) : fail(404, "Bestellung nicht gefunden.");
+          ? await db.prepare(`SELECT state,manual_hold,
+            EXISTS (SELECT 1 FROM checkout_confirmations WHERE order_id=checkout_orders.id AND sent_at IS NOT NULL) AS confirmed
+            FROM checkout_orders WHERE id=?`).bind(input.order).first() : null;
+        if (!order) return fail(404, "Bestellung nicht gefunden.");
+        return json({ state: order.manual_hold ? "revoked" : live && order.state === "paid" && !order.confirmed ? "pending" : order.state });
       }
       if (["/api/admin/orders", "/api/admin/hold", "/api/admin/transfer", "/api/admin/withdrawals"].includes(pathname)) {
         const actor = await admin(request, env);
@@ -474,9 +498,11 @@ export function createCheckoutHandler({ stripe = stripeRequest, clock = () => Ma
         }
         const query = String(input.query || "").trim();
         const sql = `SELECT o.*, d.code, d.platform, original.device_code AS purchase_device_code,
+          mail.created_at AS confirmation_queued_at,mail.sent_at AS confirmation_sent_at,
           (SELECT MIN(e.at) FROM checkout_events e WHERE e.order_id=o.id AND e.state='paid' AND e.actor IS NULL) AS confirmed_at
           FROM checkout_orders o JOIN checkout_devices d ON d.subject=o.subject
-          LEFT JOIN checkout_purchase_devices original ON original.order_id=o.id`;
+          LEFT JOIN checkout_purchase_devices original ON original.order_id=o.id
+          LEFT JOIN checkout_confirmations mail ON mail.order_id=o.id`;
         const orders = query ? await db.prepare(sql + ` WHERE o.id=? OR o.payment_id=? OR o.session_id=?
           OR d.code=? OR original.device_code=? OR o.subject IN (SELECT subject FROM checkout_aliases WHERE mac_hash=?)
           ORDER BY o.created_at DESC LIMIT 100`)

@@ -167,6 +167,10 @@ test('purchase-capable clients receive a signed lease only for confirmed orders 
   return verifyLicense((await response.json()).license,s.keys,subject,'windows',s.getTime(),true);
  };
  let claim=await verify();
+ assert.equal(claim.expired,true);
+ await db.prepare("INSERT INTO checkout_confirmations(order_id,email,message,created_at,sent_at) VALUES('purchase','test@example.invalid','test',?,?)")
+  .bind(s.getTime(),s.getTime()).run();
+ claim=await verify();
  assert.equal(claim.kind,'purchase');
  assert.equal(claim.expires_at,s.getTime()+604800);
  assert.equal(claim.expired,false);

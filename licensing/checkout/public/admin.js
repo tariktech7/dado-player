@@ -28,6 +28,11 @@ function row(order) {
   title.textContent = `${order.code} · ${order.manual_hold ? "Manuell gesperrt" : stateNames[order.state]}`;
   const values = document.createElement("dl");
   line(values, "Bestellung", order.id);
+  if (order.confirmation_queued_at) {
+    line(values, "Kaufbestätigung", order.confirmation_sent_at
+      ? new Date(order.confirmation_sent_at * 1000).toLocaleString("de-DE")
+      : "Versand ausstehend");
+  }
   if (order.purchase_device_code && order.purchase_device_code !== order.code) {
     line(values, "Ursprüngliche Geräte-ID beim Kauf", order.purchase_device_code);
   }
