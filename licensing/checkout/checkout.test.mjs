@@ -386,3 +386,38 @@ test("only verified test webhooks grant a lease, USD is recorded, and old v1 cli
   assert.equal((await f.post("/api/license", { subject: replacement.subject }, replacement.auth)).status, 403);
   assert.equal((await (await f.post("/api/status", { order: f.order() })).json()).state, "refunded");
 });
+
+test("Gmail uses send-only credentials and encodes a DadoPay receipt without exposing secrets in the message", async (t) => {
+  const { mailReady, sendMail } = await import("./mail.mjs");
+  const env = {
+    DADO_MAIL_PROVIDER: "gmail", GMAIL_CLIENT_ID: "fixture-client",
+    GMAIL_CLIENT_SECRET: "fixture-secret", GMAIL_REFRESH_TOKEN: "fixture-refresh",
+  };
+  const from = "dado7player@gmail.com";
+  assert.equal(mailReady(env, "other@example.com"), false);
+  assert.equal(mailReady({ ...env, GMAIL_REFRESH_TOKEN: "" }, from), false);
+  const transport = t.mock.method(globalThis, "fetch", async (url, request) => {
+    if (url === "https://oauth2.googleapis.com/token") {
+      assert.equal(request.body.get("grant_type"), "refresh_token");
+      assert.equal(request.body.get("refresh_token"), "fixture-refresh");
+      return Response.json({ access_token: "fixture-access" });
+    }
+    assert.equal(url, "https://gmail.googleapis.com/gmail/v1/users/me/messages/send");
+    assert.equal(request.headers.Authorization, "Bearer fixture-access");
+    const mime = Buffer.from(JSON.parse(request.body).raw, "base64url").toString("utf8");
+    const [headers, message] = mime.split("\r\n\r\n");
+    assert.match(headers, /From: Dado Player <dado7player@gmail\.com>/);
+    assert.match(headers, /To: <customer@example\.com>/);
+    assert.match(headers, /Message-ID: <dadopay-contract\.order-id@dadopay\.pages\.dev>/);
+    assert.doesNotMatch(mime, /fixture-/);
+    assert.equal(Buffer.from(message, "base64").toString("utf8"), "Gerätefreischaltung · 10 €");
+    return Response.json({ id: "gmail-message" });
+  });
+  assert.equal(await sendMail(env, {
+    from, to: "customer@example.com", subject: "Bestätigung", text: "Gerätefreischaltung · 10 €",
+  }, "dadopay-contract/order-id"), "gmail-message");
+  await assert.rejects(() => sendMail(env, {
+    from, to: "customer@example.com\r\nBcc: other@example.com", subject: "Bestätigung", text: "Test",
+  }), /Invalid email recipient/);
+  assert.equal(transport.mock.callCount(), 2);
+});

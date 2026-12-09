@@ -1,8 +1,10 @@
+import { mailReady, sendMail } from "./mail.mjs";
+
 const EMAIL = /^[^\s@,<>]+@[^\s@,<>]+\.[^\s@,<>]+$/;
 const MAX_SEND_AGE = 23 * 60 * 60;
 
 export function confirmationReady(env) {
-  return Boolean(env.RESEND_API_KEY && env.PURCHASE_FROM && env.PURCHASE_CONTRACT_TEXT?.trim() &&
+  return Boolean(mailReady(env, env.PURCHASE_FROM) && env.PURCHASE_CONTRACT_TEXT?.trim() &&
     (env.CHECKOUT_MODE === "live" ||
       (env.CHECKOUT_MODE === "test" && EMAIL.test(env.PURCHASE_TEST_EMAIL || ""))));
 }
@@ -32,22 +34,10 @@ export function confirmationMessage(env, order, code, snapshot) {
 }
 
 export async function sendPurchaseMessage(env, record) {
-  const result = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json",
-      "Idempotency-Key": `dadopay-contract/${record.order_id}`,
-    },
-    body: JSON.stringify({
-      from: env.PURCHASE_FROM, to: [record.email], reply_to: "dado7player@gmail.com",
-      subject: "Dado Player – Bestätigung deiner Freischaltung", text: record.message,
-    }),
-    signal: AbortSignal.timeout(8000),
-  });
-  if (!result.ok) throw Error("Kaufbestätigung konnte nicht übergeben werden.");
-  const { id } = await result.json();
-  if (typeof id !== "string" || !id) throw Error("Fehlende Zustellreferenz.");
-  return id;
+  return sendMail(env, {
+    from: env.PURCHASE_FROM, to: record.email, replyTo: "dado7player@gmail.com",
+    subject: "Dado Player – Bestätigung deiner Freischaltung", text: record.message,
+  }, `dadopay-contract/${record.order_id}`);
 }
 
 export async function deliverConfirmation(db, env, orderId, now, send) {

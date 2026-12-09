@@ -1,3 +1,4 @@
+import { mailReady, sendMail } from "./mail.mjs";
 import { fingerprint } from "../shared/protocol.mjs";
 
 const ID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
@@ -10,22 +11,16 @@ const hash = token => fingerprint("checkout-recovery", token);
 const WINDOW_SECONDS = 900;
 
 export function recoveryReady(env) {
-  return Boolean(env.RESEND_API_KEY && env.RECOVERY_FROM &&
+  return Boolean(mailReady(env, env.RECOVERY_FROM) &&
     (env.CHECKOUT_MODE === "live" ||
       (env.CHECKOUT_MODE === "test" && EMAIL.test(env.RECOVERY_TEST_EMAIL || ""))));
 }
 
 export async function sendRecoveryLink(env, email, link, code) {
-  const result = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      from: env.RECOVERY_FROM, to: [email], subject: "Dado Player – Freischaltung wiederherstellen",
-      text: `Bestätige die Wiederherstellung für ${code}. Der Link ist 15 Minuten gültig.\n\n${link}\n\nWenn du die Änderung nicht angefordert hast, kannst du diese E-Mail ignorieren.`,
-    }),
-    signal: AbortSignal.timeout(8000),
+  await sendMail(env, {
+    from: env.RECOVERY_FROM, to: email, subject: "Dado Player – Freischaltung wiederherstellen",
+    text: `Bestätige die Wiederherstellung für ${code}. Der Link ist 15 Minuten gültig.\n\n${link}\n\nWenn du die Änderung nicht angefordert hast, kannst du diese E-Mail ignorieren.`,
   });
-  if (!result.ok) throw Error("Wiederherstellungslink konnte nicht gesendet werden.");
 }
 
 export async function requestRecovery(db, env, input, now, origin, stripe, send, lookup) {
