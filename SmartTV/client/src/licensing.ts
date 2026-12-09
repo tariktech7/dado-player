@@ -35,6 +35,7 @@ const PROVISIONAL_SOURCE = "Vorläufige Gerätekennung";
 const LEGACY_ID = "dado.preview-device";
 type LicenseConfig = {
   enabled: boolean;
+  checkManualRevocations?: boolean;
   apiUrl: string;
   keys: Record<string, JsonWebKey>;
 };
@@ -148,22 +149,27 @@ export class LicenseClient {
     this.state.allowed =
       !this.settings.enabled ||
       this.state.temporaryAccess ||
-      (!!c && (c.kind === "permanent" || now < c.expires_at!));
+      (!!c && c.kind !== "revoked" && (c.kind === "permanent" || now < c.expires_at!));
     if (this.timer) clearTimeout(this.timer);
-    if (this.settings.enabled && c && c.kind !== "permanent") {
-      const remaining = c.expires_at! - now;
-      const untilCheck = c.kind === "purchase"
+    if (this.settings.enabled && c && (c.kind !== "permanent" || this.settings.checkManualRevocations)) {
+      const remaining = (c.expires_at ?? now) - now;
+      const untilCheck = c.kind !== "trial"
         ? Math.max(1, this.lastCheck + 3600 - now)
         : Math.max(1, remaining % 86400 || 86400);
       this.timer = setTimeout(
         () => {
           this.update();
           this.emit();
-          if (this.state.claims?.kind === "purchase" && this.now() >= this.lastCheck + 3600) void this.request("startup");
+          if (this.shouldRecheck() && this.now() >= this.lastCheck + 3600) void this.request("startup");
         },
         Math.min(untilCheck, remaining > 0 ? remaining : 3600) * 1000 + 50,
       );
     }
+  }
+  private shouldRecheck() {
+    const kind = this.state.claims?.kind;
+    return kind === "purchase" || kind === "revoked" ||
+      (kind === "permanent" && this.settings.checkManualRevocations);
   }
   private persist() {
     localStorage.setItem(
@@ -417,11 +423,10 @@ export class LicenseClient {
       this.state.ready = true;
       this.update();
       this.emit();
-      // A permanent cached entitlement never triggers an automatic server request.
-      if (this.settings.enabled && this.state.claims?.kind !== "permanent")
+      if (this.settings.enabled && (this.state.claims?.kind !== "permanent" || this.shouldRecheck()))
         await this.request("startup");
       const resume = () => {
-        if (this.state.claims && this.state.claims.kind !== "permanent") {
+        if (this.state.claims && (this.state.claims.kind !== "permanent" || this.shouldRecheck())) {
           this.update();
           try {
             this.persist();
@@ -429,7 +434,7 @@ export class LicenseClient {
             this.state.error = "Lizenzspeicher nicht verfügbar";
           }
           this.emit();
-          if (this.state.claims?.kind === "purchase" && this.now() >= this.lastCheck + 3600) void this.request("startup");
+          if (this.shouldRecheck() && this.now() >= this.lastCheck + 3600) void this.request("startup");
         }
       };
       this.resume = resume;
@@ -507,6 +512,7 @@ export class LicenseClient {
                 platform: candidate.platform,
                 mac_hash: macHash,
                 purchase_version: 2,
+                revocation_version: 1,
                 previous_license: this.previousLicense,
               }),
               signal,

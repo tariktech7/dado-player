@@ -11,6 +11,8 @@ use std::{
 #[derive(Deserialize)]
 struct Config {
     enabled: bool,
+    #[serde(default, rename = "checkManualRevocations")]
+    check_manual_revocations: bool,
     #[serde(rename = "apiUrl")]
     api_url: String,
     keys: HashMap<String, Jwk>,
@@ -57,7 +59,9 @@ struct Saved {
     last_check: i64,
 }
 fn claims_allow_access(claims: Option<&Claims>, now: i64) -> bool {
-    claims.is_some_and(|c| c.kind == "permanent" || c.expires_at.is_some_and(|end| now < end))
+    claims.is_some_and(|c| {
+        c.kind != "revoked" && (c.kind == "permanent" || c.expires_at.is_some_and(|end| now < end))
+    })
 }
 struct State {
     subject: String,
@@ -145,6 +149,7 @@ fn verify_with_keys(
             {
                 Some(c)
             }
+            (2, "revoked") if c.expires_at == Some(c.issued_at) => Some(c),
             _ => None,
         }
     };
@@ -162,6 +167,7 @@ impl State {
     fn text(&self) -> String {
         match &self.claims {
             Some(c) if c.kind == "permanent" => "Unlimited".into(),
+            Some(c) if c.kind == "revoked" => "Freischaltung gesperrt".into(),
             Some(c) if c.kind == "purchase" => {
                 if claims_allow_access(Some(c), self.now()) {
                     "Freigeschaltet".into()
@@ -285,7 +291,10 @@ pub fn tick(ctx: &Context) {
                 ));
             }
         }
-        let renewable = s.claims.as_ref().is_some_and(|c| c.kind != "permanent");
+        let renewable = s
+            .claims
+            .as_ref()
+            .is_some_and(|c| c.kind != "permanent" || config().check_manual_revocations);
         let renew = if renewable {
             let until = (s.saved.last_check.saturating_add(3600) - s.now()).max(0);
             let deadline = s
@@ -334,7 +343,7 @@ impl RequestMode {
         }
     }
     fn accepts(self, claims: &Claims) -> bool {
-        self != Self::Activation || matches!(claims.kind.as_str(), "permanent" | "purchase")
+        self != Self::Activation || claims.kind != "trial"
     }
 }
 fn request(ctx: &Context, mode: RequestMode) {
@@ -362,7 +371,7 @@ fn request(ctx: &Context, mode: RequestMode) {
             let token=rt.block_on(async{
             let mac_hash=mac.map(|m|fingerprint("mac-alias",&m));
             let client=reqwest::Client::builder().timeout(Duration::from_secs(10)).build().map_err(|_|"Verbindung fehlgeschlagen")?;
-            let r=client.post(format!("{}{}",config().api_url,mode.path())).json(&serde_json::json!({"subject":subject,"platform":PLATFORM,"mac_hash":mac_hash,"purchase_version":2,"previous_license":previous_license})).send().await.map_err(|_|"Lizenzdienst nicht erreichbar. Erneut versuchen.")?;
+            let r=client.post(format!("{}{}",config().api_url,mode.path())).json(&serde_json::json!({"subject":subject,"platform":PLATFORM,"mac_hash":mac_hash,"purchase_version":2,"revocation_version":1,"previous_license":previous_license})).send().await.map_err(|_|"Lizenzdienst nicht erreichbar. Erneut versuchen.")?;
             let success=r.status().is_success();
             if r.content_length().is_some_and(|n|n>16384){return Err("Lizenzantwort zu groß.");}
             let value:serde_json::Value=r.json().await.map_err(|_|"Ungültige Lizenzantwort")?;
@@ -572,7 +581,12 @@ pub fn blocked_screen(ctx: &Context) {
         .as_ref()
         .map(|c| c.kind.clone());
     let safe = crate::ui::desktop::safe_rect(ctx, false);
-    let (title, intro) = if kind.as_deref() == Some("purchase") {
+    let (title, intro) = if kind.as_deref() == Some("revoked") {
+        (
+            "Freischaltung gesperrt",
+            "Sobald die Sperre aufgehoben wurde, kannst du die Freischaltung erneut abrufen.",
+        )
+    } else if kind.as_deref() == Some("purchase") {
         (
             "Kauflizenz derzeit inaktiv",
             "Verbinde das Gerät mit dem Internet und rufe die Freischaltung erneut ab.",
@@ -672,7 +686,11 @@ mod tests {
         );
         let header =
             URL_SAFE_NO_PAD.encode(br#"{"alg":"ES256","typ":"DADO-LICENSE","kid":"test"}"#);
-        let version = if kind == "purchase" { 2 } else { 1 };
+        let version = if matches!(kind, "purchase" | "revoked") {
+            2
+        } else {
+            1
+        };
         let claims = serde_json::json!({"v":version,"product":"dado-player","subject":subject,"platform":PLATFORM,"kind":kind,"issued_at":1000,"started_at":1000,"expires_at":end,"license_id":"test-only"});
         let input = format!(
             "{header}.{}",
@@ -754,5 +772,15 @@ mod tests {
         assert!(!claims_allow_access(Some(&refunded), 1000));
         let (token, keys) = certificate(&subject, "purchase", Some(1001));
         assert!(verify_with_keys(&token, &subject, &keys).is_err());
+    }
+
+    #[test]
+    fn signed_admin_revocation_blocks_even_with_a_clock_behind() {
+        let subject = "a".repeat(64);
+        let (token, keys) = certificate(&subject, "revoked", Some(1000));
+        let claim = verify_with_keys(&token, &subject, &keys).unwrap();
+        assert!(RequestMode::Activation.accepts(&claim));
+        assert!(!claims_allow_access(Some(&claim), 999));
+        assert!(!claims_allow_access(Some(&claim), 1000));
     }
 }

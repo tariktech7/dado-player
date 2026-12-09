@@ -67,7 +67,8 @@ async function lookupRegistered(db, identifier, now) {
   const { results } = await db.prepare(`WITH matches AS (${match}), owners AS (
     SELECT DISTINCT COALESCE(link.primary_subject,matches.subject) AS subject
     FROM matches LEFT JOIN device_links link ON link.subject=matches.subject
-  ) SELECT devices.* FROM devices JOIN owners USING(subject) LIMIT 2`).bind(alias || code).all();
+  ) SELECT devices.*, r.revoked_at FROM devices JOIN owners USING(subject)
+    LEFT JOIN device_revocations r USING(subject) LIMIT 2`).bind(alias || code).all();
   if (results.length !== 1) return results;
   const [device] = results;
   await db.batch([
@@ -331,6 +332,7 @@ export function createCheckoutHandler({ stripe = stripeRequest, clock = () => Ma
           WHERE subject=? AND (state IN ('paid','disputed') OR (state='pending' AND manual_hold=1))`)
           .bind(device.subject).first();
         const summary = await deviceSummary(db, device, now);
+        if (device.revoked_at != null) return json({ ...summary, existing: "held" });
         if (device.approved_at != null) return json({ ...summary, existing: "paid" });
         if (existing) return json({ ...summary, existing: existing.manual_hold ? "held" : existing.state });
         if (live && await relatedPurchase(db,device.subject)) return json({ ...summary, existing: "recovery" });
@@ -342,12 +344,14 @@ export function createCheckoutHandler({ stripe = stripeRequest, clock = () => Ma
         if (!device) return fail(404, "Die Geräteauswahl ist abgelaufen. Bitte wähle das Gerät erneut.");
         if (live) {
           const current = await db.prepare(`SELECT approved_at FROM devices WHERE subject=?
-            AND NOT EXISTS (SELECT 1 FROM device_links WHERE subject=?)`).bind(device.subject,device.subject).first();
+            AND NOT EXISTS (SELECT 1 FROM device_links WHERE subject=?)
+            AND NOT EXISTS (SELECT 1 FROM device_revocations WHERE subject=devices.subject)`).bind(device.subject,device.subject).first();
           if (!current || current.approved_at != null) return fail(409, "Gerät erneut prüfen. Die Zuordnung wurde geändert oder es ist bereits freigeschaltet.");
           if (await relatedPurchase(db,device.subject)) return fail(409, "Für diese Geräteadresse besteht bereits eine Freischaltung oder Bestellung.");
         }
         const openOrder = async () => {
-          const registered = `EXISTS (SELECT 1 FROM devices WHERE subject=? AND approved_at IS NULL)
+          const registered = `EXISTS (SELECT 1 FROM devices WHERE subject=? AND approved_at IS NULL
+              AND NOT EXISTS (SELECT 1 FROM device_revocations WHERE subject=devices.subject))
             AND NOT EXISTS (SELECT 1 FROM device_links WHERE subject=?)`;
           const guard = live ? `WHERE ${registered} AND NOT EXISTS (${relatedPurchaseSQL})` : "";
           await db.prepare(`INSERT OR IGNORE INTO checkout_orders(id,subject,amount,currency,created_at,updated_at)
@@ -371,13 +375,19 @@ export function createCheckoutHandler({ stripe = stripeRequest, clock = () => Ma
           previous = order?.session_id ? await existingSession(order) : null;
         }
         if (order?.state !== "pending" || order.manual_hold) return fail(409, "Für dieses Gerät liegt bereits eine Zahlung vor.");
+        await db.prepare("INSERT OR IGNORE INTO checkout_purchase_devices(order_id,device_code) VALUES(?,?)")
+          .bind(order.id,device.code).run();
         const params = {
           mode: "payment",
           "line_items[0][quantity]": "1",
           "adaptive_pricing[enabled]": "true",
           "managed_payments[enabled]": "false",
           "metadata[dado_order]": order.id,
+          "metadata[dado_device]": device.code,
+          client_reference_id: device.code,
           "payment_intent_data[metadata][dado_order]": order.id,
+          "payment_intent_data[metadata][dado_device]": device.code,
+          "payment_intent_data[description]": `Dado Player – Gerätefreischaltung · ${device.code}`,
           success_url: `${origin}/?order=${order.id}`,
           cancel_url: origin + "/",
         };
@@ -463,13 +473,14 @@ export function createCheckoutHandler({ stripe = stripeRequest, clock = () => Ma
           return changed(update) ? json({ updated: true }) : fail(404, "Bestellung nicht gefunden.");
         }
         const query = String(input.query || "").trim();
-        const sql = `SELECT o.*, d.code, d.platform,
+        const sql = `SELECT o.*, d.code, d.platform, original.device_code AS purchase_device_code,
           (SELECT MIN(e.at) FROM checkout_events e WHERE e.order_id=o.id AND e.state='paid' AND e.actor IS NULL) AS confirmed_at
-          FROM checkout_orders o JOIN checkout_devices d ON d.subject=o.subject`;
+          FROM checkout_orders o JOIN checkout_devices d ON d.subject=o.subject
+          LEFT JOIN checkout_purchase_devices original ON original.order_id=o.id`;
         const orders = query ? await db.prepare(sql + ` WHERE o.id=? OR o.payment_id=? OR o.session_id=?
-          OR d.code=? OR o.subject IN (SELECT subject FROM checkout_aliases WHERE mac_hash=?)
+          OR d.code=? OR original.device_code=? OR o.subject IN (SELECT subject FROM checkout_aliases WHERE mac_hash=?)
           ORDER BY o.created_at DESC LIMIT 100`)
-          .bind(query, query, query, query.toUpperCase(), await macAlias(query)).all()
+          .bind(query, query, query, query.toUpperCase(), query.toUpperCase(), await macAlias(query)).all()
           : await db.prepare(sql + " ORDER BY o.created_at DESC LIMIT 100").all();
         return json({ orders: orders.results.map(({ subject, ...order }) => order) });
       }

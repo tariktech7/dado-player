@@ -3,7 +3,8 @@
   "pages_build_output_dir": "./dist",
   "compatibility_date": "2026-11-14",
   "vars": {
-    "CHECKOUT_MODE": "demo"
+    "CHECKOUT_MODE": "demo",
+    "STRIPE_DEVICE_PRICE_ID": "price_1Ukiul52xtZ2kCvIv3ESEkaK"
   },
   "env": {
     "preview": {

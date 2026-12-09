@@ -1,5 +1,6 @@
 import {PRODUCT, TRIAL_SECONDS, PURCHASE_SECONDS, decode, deviceCode, macAlias, signLicense, verifyLicense} from './shared/protocol.mjs';
 import {adminPage} from './admin.mjs';
+import {overviewPage} from './overview.mjs';
 import {handleAdmin as connectAdmin} from '../connect/admin.mjs';
 
 const json = (value, status=200) => new Response(JSON.stringify(value), {status,headers:{'Content-Type':'application/json','Cache-Control':'no-store','Access-Control-Allow-Origin':'*','X-Content-Type-Options':'nosniff'}});
@@ -51,6 +52,7 @@ async function restoreIdentity(db, input, key, keyId, now, purchasesEnabled) {
    JOIN devices owner ON owner.subject=COALESCE(link.primary_subject,s.subject)
    JOIN aliases a ON a.subject=s.subject AND a.mac_hash=?
    WHERE s.subject=? AND ${valid}
+   AND NOT EXISTS (SELECT 1 FROM device_revocations WHERE subject=owner.subject)
    ON CONFLICT(subject) DO NOTHING`).bind(input.subject,deviceCode(input.subject),crypto.randomUUID(),input.mac_hash,proof.subject,proof.license_id),
   db.prepare(`INSERT INTO device_links(subject,primary_subject)
    SELECT target.subject,owner.subject FROM devices target JOIN devices s ON s.platform=target.platform
@@ -61,6 +63,7 @@ async function restoreIdentity(db, input, key, keyId, now, purchasesEnabled) {
    AND target.subject<>owner.subject
    ${onlyUnapproved}
    AND NOT EXISTS (SELECT 1 FROM device_links WHERE primary_subject=target.subject)
+   AND NOT EXISTS (SELECT 1 FROM device_revocations WHERE subject IN (owner.subject,target.subject))
    AND NOT EXISTS (SELECT 1 FROM device_link_exclusions block
     WHERE (block.subject=target.subject AND block.primary_subject=owner.subject)
        OR (block.subject=owner.subject AND block.primary_subject=target.subject))
@@ -80,21 +83,49 @@ export function createHandler({clock=()=>Math.floor(Date.now()/1000), authentica
     const actor = await authenticate(request, env, context);
     if (!actor) return json({error:'Keine Admin-Berechtigung'},403);
     if(url.pathname==='/admin/connect'||url.pathname.startsWith('/admin/connect/'))return connectAdmin(request,{DB:env.CONNECT_DB},actor,clock);
-    if (url.pathname === '/admin' && request.method==='GET') return new Response(adminPage, {headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",'X-Frame-Options':'DENY'}});
+    if (['/admin','/admin/devices'].includes(url.pathname) && request.method==='GET') return new Response(url.pathname==='/admin' ? adminPage : overviewPage, {headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",'X-Frame-Options':'DENY','Referrer-Policy':'no-referrer'}});
     if (request.method==='POST' && request.headers.get('Origin') !== url.origin) return json({error:'Ungültiger Ursprung'},403);
+    if(url.pathname==='/admin/devices/list' && request.method==='POST') {
+     const {offset=0}=await body(request);
+     if(!Number.isSafeInteger(offset) || offset<0) return json({error:'Ungültige Seite'},400);
+     const enabled=env.CHECKOUT_PURCHASES==='enabled';
+     const state=`WITH inventory AS (
+      SELECT d.subject,d.code,d.platform,d.started_at,d.approved_at,r.revoked_at,
+       ${enabled?"EXISTS (SELECT 1 FROM checkout_orders WHERE subject=d.subject AND (paid_amount IS NOT NULL OR state='paid'))":'0'} AS bought,
+       ${enabled?"EXISTS (SELECT 1 FROM checkout_orders WHERE subject=d.subject AND state='paid' AND manual_hold=0)":'0'} AS paid
+      FROM devices d LEFT JOIN device_revocations r ON r.subject=d.subject
+      WHERE NOT EXISTS (SELECT 1 FROM device_links WHERE subject=d.subject)
+     )`;
+     const totals=await env.DB.prepare(state+` SELECT COUNT(*) AS devices,COUNT(CASE WHEN bought THEN 1 END) AS bought,
+       COUNT(CASE WHEN paid AND revoked_at IS NULL THEN 1 END) AS paid,
+       COUNT(CASE WHEN approved_at IS NOT NULL AND revoked_at IS NULL AND NOT paid THEN 1 END) AS manual,
+       COUNT(CASE WHEN NOT bought AND approved_at IS NULL THEN 1 END) AS trial_only,
+       COUNT(CASE WHEN revoked_at IS NOT NULL THEN 1 END) AS revoked FROM inventory`).first();
+     const {results}=await env.DB.prepare(state+` SELECT code,platform,started_at,
+       CASE WHEN revoked_at IS NOT NULL THEN 'revoked' WHEN paid THEN 'paid'
+       WHEN approved_at IS NOT NULL THEN 'manual' WHEN bought THEN 'inactive'
+       WHEN started_at+?>? THEN 'trial' ELSE 'expired' END AS status,
+       (SELECT group_concat(alias.code,',') FROM device_links link JOIN devices alias ON alias.subject=link.subject
+        WHERE link.primary_subject=inventory.subject) AS linked_codes
+       FROM inventory ORDER BY started_at DESC,code LIMIT 51 OFFSET ?`).bind(TRIAL_SECONDS,clock(),offset).all();
+     return json({totals,devices:results.slice(0,50),has_more:results.length>50,purchases_enabled:enabled});
+    }
     if (url.pathname==='/admin/lookup' && request.method==='POST') {
      const input=await body(request), q=String(input.query || '').trim().toUpperCase();
      const mac=await macAlias(q);
      const matched=mac
       ? 'SELECT subject FROM aliases WHERE mac_hash=?'
       : 'SELECT subject FROM devices WHERE code=? OR subject=?';
+     const paid=env.CHECKOUT_PURCHASES==='enabled'
+      ? "EXISTS (SELECT 1 FROM checkout_orders WHERE subject=d.subject AND (state='paid' OR paid_amount IS NOT NULL))"
+      : '0';
      const rows=await env.DB.prepare(`WITH matched AS (${matched}), owners AS (
        SELECT DISTINCT COALESCE(link.primary_subject,matched.subject) AS subject
        FROM matched LEFT JOIN device_links link ON link.subject=matched.subject
-      ) SELECT d.*,
+      ) SELECT d.*, r.revoked_at, r.reason AS revoked_reason, ${paid} AS purchased,
        (SELECT group_concat(alias.code, ',') FROM device_links link
         JOIN devices alias ON alias.subject=link.subject WHERE link.primary_subject=d.subject) AS linked_codes
-      FROM owners JOIN devices d ON d.subject=owners.subject
+      FROM owners JOIN devices d ON d.subject=owners.subject LEFT JOIN device_revocations r ON r.subject=d.subject
       ORDER BY d.approved_at IS NULL,d.started_at,d.code`).bind(...(mac?[mac]:[q,q.toLowerCase()])).all();
      return json({devices:rows.results,matched_mac:Boolean(mac)});
     }
@@ -114,6 +145,7 @@ export function createHandler({clock=()=>Math.floor(Date.now()/1000), authentica
        JOIN aliases active_mac ON active_mac.subject=active.subject AND active_mac.mac_hash=pending_mac.mac_hash
        WHERE pending.subject=? AND active.subject=? AND active.approved_at IS NOT NULL
        AND NOT EXISTS (SELECT 1 FROM device_links WHERE subject IN (pending.subject, active.subject) OR primary_subject=pending.subject)
+       AND NOT EXISTS (SELECT 1 FROM device_revocations WHERE subject IN (pending.subject,active.subject))
        ${purchaseGuard}
        ON CONFLICT(subject) DO NOTHING`).bind(mac,target,source),
       env.DB.prepare(`INSERT INTO audit(at,actor,subject,action,reference)
@@ -137,6 +169,27 @@ export function createHandler({clock=()=>Math.floor(Date.now()/1000), authentica
       env.DB.prepare('DELETE FROM device_links WHERE primary_subject=? AND subject=(SELECT subject FROM devices WHERE code=?)').bind(source,code)
      ]);
      return blocked.meta.changes===1 ? json({unlinked:true}) : json({error:'Die Verknüpfung wurde bereits geändert.'},409);
+    }
+    if(['/admin/revoke','/admin/reinstate'].includes(url.pathname) && request.method==='POST') {
+     const input=await body(request);
+     const subject=String(input.subject || ''), reason=String(input.reason || '').trim();
+     if(!/^[a-f0-9]{64}$/.test(subject) || reason.length>160) return json({error:'Ungültige Eingabe'},400);
+     const revoke=url.pathname==='/admin/revoke', now=clock();
+     const paid=env.CHECKOUT_PURCHASES==='enabled'
+      ? "OR EXISTS (SELECT 1 FROM checkout_orders WHERE subject=devices.subject AND (state='paid' OR paid_amount IS NOT NULL))"
+      : '';
+     const [updated]=await env.DB.batch([
+      revoke ? env.DB.prepare(`INSERT INTO device_revocations(subject,revoked_at,reason)
+        SELECT devices.subject,?,? FROM devices
+        WHERE subject=COALESCE((SELECT primary_subject FROM device_links WHERE subject=?),?)
+        AND (approved_at IS NOT NULL ${paid}) ON CONFLICT(subject) DO NOTHING`).bind(now,reason,subject,subject)
+       : env.DB.prepare(`DELETE FROM device_revocations
+        WHERE subject=COALESCE((SELECT primary_subject FROM device_links WHERE subject=?),?)`).bind(subject,subject),
+      env.DB.prepare(`INSERT INTO audit(at,actor,subject,action,reference)
+       SELECT ?,?,COALESCE((SELECT primary_subject FROM device_links WHERE subject=?),?),?,?
+       WHERE changes()=1`).bind(now,actor,subject,subject,revoke?'revoke':'reinstate',reason)
+     ]);
+     return updated.meta.changes===1 ? json({revoked:revoke}) : json({error:'Der Lizenzstatus hat sich bereits geändert oder es liegt keine Freischaltung vor.'},409);
     }
     if(url.pathname==='/admin/approve' && request.method==='POST') {
      const input=await body(request), subject=String(input.subject || ''), reference=String(input.reference || '').trim();
@@ -175,12 +228,19 @@ export function createHandler({clock=()=>Math.floor(Date.now()/1000), authentica
    // Only the explicit trial-start endpoint may create a trial. Status/activation
    // requests, including requests from older clients, never start or renew it.
    if(startTrial) await env.DB.prepare('INSERT INTO devices(subject,code,platform,started_at,license_id) VALUES(?,?,?,?,?) ON CONFLICT(subject) DO NOTHING').bind(input.subject,code,input.platform,now,crypto.randomUUID()).run();
-   const row=await env.DB.prepare(`SELECT device.platform,owner.subject AS owner,owner.started_at,owner.approved_at,owner.license_id
+   const row=await env.DB.prepare(`SELECT device.platform,owner.subject AS owner,owner.started_at,owner.approved_at,owner.license_id,r.revoked_at
     FROM devices device LEFT JOIN device_links link ON link.subject=device.subject
     JOIN devices owner ON owner.subject=COALESCE(link.primary_subject,device.subject)
+    LEFT JOIN device_revocations r ON r.subject=owner.subject
     WHERE device.subject=?`).bind(input.subject).first();
    if(!row) return json({code:activation?'NOT_APPROVED':'TRIAL_NOT_STARTED',error:activation?'Noch keine Freischaltung vorhanden.':'Testversion noch nicht gestartet.'},404);
    if(row.platform!==input.platform) return json({error:'Geräteplattform stimmt nicht überein'},400);
+   if(row.revoked_at!=null) {
+    if(input.revocation_version!==1) return json({code:'REVOKED',error:'Die Freischaltung wurde gesperrt.'},409);
+    const claims={v:2,product:PRODUCT,subject:input.subject,platform:row.platform,license_id:row.license_id,
+     kind:'revoked',issued_at:now,expires_at:now};
+    return json({license:await signLicense(claims,key,env.KEY_ID),server_time:now});
+   }
    if(input.mac_hash != null) {
     if(!/^[a-f0-9]{64}$/.test(input.mac_hash)) return json({error:'Ungültige MAC-Kennung'},400);
     await env.DB.prepare('INSERT INTO aliases(mac_hash,subject) VALUES(?,?) ON CONFLICT DO NOTHING').bind(input.mac_hash,input.subject).run();

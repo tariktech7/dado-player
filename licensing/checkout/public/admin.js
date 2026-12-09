@@ -28,6 +28,9 @@ function row(order) {
   title.textContent = `${order.code} · ${order.manual_hold ? "Manuell gesperrt" : stateNames[order.state]}`;
   const values = document.createElement("dl");
   line(values, "Bestellung", order.id);
+  if (order.purchase_device_code && order.purchase_device_code !== order.code) {
+    line(values, "Ursprüngliche Geräte-ID beim Kauf", order.purchase_device_code);
+  }
   line(values, "Plattform", order.platform);
   line(values, "Zahlungsreferenz", order.payment_id || order.session_id || "–");
   line(values, "Gezahlt", money(order.paid_amount, order.paid_currency));

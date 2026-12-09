@@ -14,7 +14,7 @@ const iso = new URL("./schema.sql", import.meta.url);
 function database() {
   const sqlite = new DatabaseSync(":memory:");
   sqlite.exec(readFileSync(iso, "utf8"));
-  for (const migration of ["0001_licenses.sql","0002_device_links.sql","0003_device_link_exclusions.sql"]) {
+  for (const migration of ["0001_licenses.sql","0002_device_links.sql","0003_device_link_exclusions.sql","0004_device_revocations.sql"]) {
     sqlite.exec(readFileSync(new URL(`../migrations/${migration}`,import.meta.url),"utf8"));
   }
   const prepare = (sql, args = []) => ({
@@ -66,6 +66,8 @@ async function setup(handlerOptions = {}) {
         assert.deepEqual(Object.keys(params).filter(name => /^payment_method_types\[/.test(name))
           .map(name => params[name]), ["card", "link", "amazon_pay"]);
         assert.equal(key, params["metadata[dado_order]"]);
+        assert.equal(params.client_reference_id,params["payment_intent_data[metadata][dado_device]"]);
+        assert.ok(params["payment_intent_data[description]"].includes(params.client_reference_id));
         orderId = key;
         created++;
         session = { id: "cs_test_checkout" + created, livemode: false, status: "open", payment_status: "unpaid",
@@ -134,6 +136,9 @@ test("the verified buyer can restore to a replacement device once and a refund f
   const token = new URLSearchParams(link.hash.slice(1)).get("restore");
   assert.equal((await f.post("/api/license",{subject:replacement.subject},replacement.auth)).status,403);
   assert.equal((await f.post("/api/recovery/confirm",{token})).status,200);
+  const history=await (await f.post("/api/admin/orders",{query:original.code},{"x-test-owner":"owner"})).json();
+  assert.equal(history.orders[0].purchase_device_code,original.code);
+  assert.equal(history.orders[0].code,replacement.code);
   assert.equal((await f.post("/api/recovery/confirm",{token})).status,409);
   assert.equal((await f.post("/api/license",{subject:original.subject},original.auth)).status,403);
   const paid = await (await f.post("/api/license",{subject:replacement.subject},replacement.auth)).json();

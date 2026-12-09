@@ -1,7 +1,7 @@
 export type Platform = 'samsung' | 'windows' | 'android-tv' | 'lg' | 'android';
 type CommonClaims = {product:string;subject:string;platform:Platform;license_id:string;issued_at:number;expired?:boolean};
 export type LegacyClaims = CommonClaims & {v:1;kind:'trial'|'permanent';started_at:number;expires_at:number|null};
-export type Claims = LegacyClaims | (CommonClaims & {v:2;kind:'purchase';started_at?:never;expires_at:number});
+export type Claims = LegacyClaims | (CommonClaims & {v:2;kind:'purchase'|'revoked';started_at?:never;expires_at:number});
 export const PRODUCT: string;
 export const TRIAL_SECONDS: number;
 export const PURCHASE_SECONDS: number;

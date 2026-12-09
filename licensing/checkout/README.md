@@ -35,6 +35,8 @@ Der Versand wird erst bei gesetzten Preview-Secrets `RESEND_API_KEY`, `WITHDRAWA
 
 Live-Pages und Lizenz-Worker müssen dieselbe Produktionsdatenbank verwenden. Dort zuerst `schema.sql` zusätzlich zu den Lizenzmigrationen anwenden. Der Lizenz-Worker stellt mit `CHECKOUT_PURCHASES=enabled` an v2-fähige Apps zeitlich begrenzte, signierte Kauflizenzen aus. Die Clients prüfen beim Start und ungefähr stündlich, solange sie laufen. Ein bestätigter Refund, eine Rückbuchung oder manuelle Sperre führt beim nächsten erfolgreichen Check zu einer signierten Ablaufantwort. Bestehende manuelle Dauerlizenzen bleiben gültig.
 
+Neue Käufe speichern die D7-ID beim Checkout als Stripe-Referenz und in DadoPay. Nach einer Wiederherstellung kann die Bestellverwaltung über die ursprüngliche D7-ID und über die aktuelle Zuordnung suchen. Eine MAC-Adresse wird dazu nicht an Stripe gesendet.
+
 Der Live-Checkout setzt `CHECKOUT_MODE=live`, `CHECKOUT_LIVE_APPROVED=true`, den ausschließlich live gültigen Stripe-Schlüssel und Webhook-Secret, eine aktive Live-Preis-ID für einmalig 10 EUR sowie die Live-Zahlungsmethoden-Konfiguration voraus. Resend benötigt einen verifizierten Absender für Wiederherstellung und Widerruf. Produktions-Secrets bleiben in Cloudflare. Der Sandbox-Preis, Testschlüssel und Sandbox-Ereignisse werden im Livebetrieb abgelehnt.
 
 Vor dem Umschalten müssen ein öffentlicher v2-fähiger App-Stand, ein vollständiger Test auf einem realen Gerät, die Freigabe der Verbraucherinformationen, der automatische Versand der Vertragsbestätigung und der überwachte Widerrufsversand vorliegen.

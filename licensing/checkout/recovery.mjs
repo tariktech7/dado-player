@@ -49,7 +49,7 @@ export async function requestRecovery(db, env, input, now, origin, stripe, send,
       session.payment_status !== "paid" || session.metadata?.dado_order !== order.id ||
       session.customer_details?.email?.trim().toLowerCase() !== email) return accepted();
   const [device] = await lookup(code);
-  if (!device || device.approved_at != null || device.subject === order.subject || device.platform !== order.platform) return accepted();
+  if (!device || device.approved_at != null || device.revoked_at != null || device.subject === order.subject || device.platform !== order.platform) return accepted();
   const token = crypto.randomUUID();
   const key = await hash(token);
   const [, insert] = await db.batch([
@@ -80,6 +80,7 @@ export async function finishRecovery(db, env, input, now) {
       AND NOT EXISTS (SELECT 1 FROM checkout_orders WHERE subject=(SELECT target FROM recovery)
         AND state IN ('paid','pending','disputed'))
       ${live ? `AND EXISTS (SELECT 1 FROM devices WHERE subject=(SELECT target FROM recovery) AND approved_at IS NULL)
+          AND NOT EXISTS (SELECT 1 FROM device_revocations WHERE subject IN ((SELECT target FROM recovery),(SELECT source FROM recovery)))
           AND NOT EXISTS (SELECT 1 FROM device_links WHERE subject=(SELECT target FROM recovery))` : ""}`)
       .bind(key,now,now),
     db.prepare(`INSERT INTO checkout_events(key,order_id,at,kind,state,actor)

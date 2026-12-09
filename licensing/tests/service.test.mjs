@@ -123,6 +123,33 @@ test('two approved records can be combined and an admin can block automatic reli
  assert.equal(restored.devices.find(d=>d.subject===update.subject).reference,'second approval');
 });
 
+test('one revocation blocks both linked IDs and the overview counts the device once',async()=>{
+ const s=await setup(),query='00:11:22:33:44:55',mac_hash=await macAlias(query);
+ const original={subject:await fingerprint('windows','revoke-old'),platform:'windows',mac_hash,revocation_version:1};
+ const update={...original,subject:await fingerprint('windows','revoke-new')};
+ const trial={subject:await fingerprint('android','trial-only'),platform:'android'};
+ for(const identity of [original,update,trial]) await s.post('/v1/trial/start',identity);
+ await s.post('/admin/approve',{subject:original.subject},true);
+ assert.equal((await s.post('/admin/link',{source:original.subject,target:update.subject,query},true)).status,200);
+ const overview=async()=>await (await s.post('/admin/devices/list',{},true)).json();
+ assert.equal((await s.post('/admin/devices/list',{})).status,403);
+ assert.deepEqual((await overview()).totals,{devices:2,bought:0,paid:0,manual:1,trial_only:1,revoked:0});
+ assert.equal((await s.post('/admin/revoke',{subject:trial.subject},true)).status,409);
+ assert.equal((await s.post('/admin/revoke',{subject:update.subject,reason:'Refund checked'},true)).status,200);
+ for(const identity of [original,update]){
+  const result=await s.post('/v1/license',identity);
+  assert.equal(result.status,200);
+  const claims=await verifyLicense((await result.json()).license,s.keys,identity.subject,'windows',s.getTime(),true);
+  assert.equal(claims.kind,'revoked');
+  assert.equal(claims.expired,true);
+ }
+ assert.equal((await s.post('/v1/license/activation',{...original,revocation_version:undefined})).status,409);
+ assert.deepEqual((await overview()).totals,{devices:2,bought:0,paid:0,manual:0,trial_only:1,revoked:1});
+ assert.equal((await s.post('/admin/reinstate',{subject:update.subject},true)).status,200);
+ assert.equal((await s.post('/v1/license/activation',update)).status,200);
+ assert.deepEqual((await overview()).totals,{devices:2,bought:0,paid:0,manual:1,trial_only:1,revoked:0});
+});
+
 test('purchase-capable clients receive a signed lease only for confirmed orders and a signed expiry after refund',async()=>{
  const s=await setup(), subject=await fingerprint('windows','purchase-fixture');
  const input={subject,platform:'windows',purchase_version:2};

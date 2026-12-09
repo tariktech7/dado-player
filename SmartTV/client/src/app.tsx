@@ -2062,7 +2062,8 @@ function App() {
             <p>Dado Player · Lizenz & Gerät</p>
           <h1>{!license.ready ? 'Lizenz wird geprüft …' : license.canSkip
               ? 'Gerätekennung nicht verfügbar' : license.claims?.kind === 'trial'
-              ? 'Deine Testzeit ist abgelaufen' : license.claims?.kind === 'purchase'
+              ? 'Deine Testzeit ist abgelaufen' : license.claims?.kind === 'revoked'
+              ? 'Freischaltung gesperrt' : license.claims?.kind === 'purchase'
               ? 'Kauflizenz derzeit inaktiv' : '7 Tage Testzeit'}</h1>
           </div>
         </header>
@@ -2070,6 +2071,8 @@ function App() {
           ? 'Der TV meldet weder eine Geräte-ID noch eine MAC-Adresse. Du kannst Dado Player für diese Sitzung nutzen.'
           : license.claims?.kind === 'trial'
           ? 'Lass dein Gerät freischalten und rufe die Freigabe mit deiner Geräte-ID ab.'
+          : license.claims?.kind === 'revoked'
+          ? 'Sobald die Sperre aufgehoben wurde, kannst du die Freischaltung erneut abrufen.'
           : license.claims?.kind === 'purchase'
           ? 'Verbinde den Fernseher mit dem Internet und rufe die Freischaltung erneut ab.'
           : 'Starte die Testphase einmal online. Danach kannst du Dado Player auch offline nutzen.'}</p>

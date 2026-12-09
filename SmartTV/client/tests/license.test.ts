@@ -34,8 +34,8 @@ async function fixture(t:any,kind:'trial'|'permanent',saved=true,platform:'samsu
   return Response.json({license,server_time:now});
  };
  const clients=new Set<LicenseClient>();
- const create=()=>{
-  const instance=new LicenseClient({enabled:true,apiUrl:'https://licenses.example',keys:{test:pub}});
+ const create=(checkManualRevocations=false)=>{
+  const instance=new LicenseClient({enabled:true,checkManualRevocations,apiUrl:'https://licenses.example',keys:{test:pub}});
   clients.add(instance);
   return instance;
  };
@@ -43,8 +43,25 @@ async function fixture(t:any,kind:'trial'|'permanent',saved=true,platform:'samsu
  t.after(()=>{for(const instance of clients) instance.dispose();Object.assign(globalThis,prior);});
  return {client,values,claims,now,calls:()=>calls,win,paths,requests,create,approve:()=>{approved=true;},token,
   purchase:(end:number)=>signLicense({v:2,kind:'purchase',product:claims.product,platform:claims.platform,subject,
-   issued_at:now,expires_at:end,license_id:'test-purchase'},secret,'test')};
+   issued_at:now,expires_at:end,license_id:'test-purchase'},secret,'test'),
+  revoke:()=>signLicense({v:2,kind:'revoked',product:claims.product,platform:claims.platform,subject,
+   issued_at:now,expires_at:now,license_id:claims.license_id},secret,'test')};
 }
+test('a configured client rechecks a cached manual license and keeps the signed revocation offline',async t=>{
+ const f=await fixture(t,'permanent');
+ const revoked=await f.revoke();
+ globalThis.fetch=async()=>Response.json({license:revoked});
+ const client=f.create(true);await client.init();
+ assert.equal(client.state.text,'Freischaltung gesperrt');
+ assert.equal(client.state.allowed,false);
+ client.dispose();
+ globalThis.fetch=async()=>{throw Error('offline');};
+ const restarted=f.create(true);await restarted.init();
+ assert.equal(restarted.state.allowed,false);
+ globalThis.fetch=async()=>Response.json({license:f.token});
+ await restarted.refresh();
+ assert.equal(restarted.state.allowed,true);
+});
 test('a checkout license survives an offline restart and a signed refund removes access',async t=>{
  const f=await fixture(t,'trial',false);
  const paid=await f.purchase(f.now+604800), refunded=await f.purchase(f.now);
@@ -102,7 +119,7 @@ test('Android TV restores approval once at boot and then works offline',async t=
  assert.equal(f.client.state.allowed,true);
  assert.equal(f.client.state.mac,'AA:BB:CC:DD:EE:10');
  assert.deepEqual(f.requests[0],{subject:f.claims.subject,platform:'android-tv',
-  mac_hash:await fingerprint('mac-alias','AA:BB:CC:DD:EE:10'),purchase_version:2});
+  mac_hash:await fingerprint('mac-alias','AA:BB:CC:DD:EE:10'),purchase_version:2,revocation_version:1});
  f.client.dispose();f.approve();
  const second=f.create();await second.init();
  assert.equal(second.state.text,'Unlimited');

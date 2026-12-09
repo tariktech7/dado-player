@@ -24,6 +24,10 @@ CREATE TABLE IF NOT EXISTS checkout_orders (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS checkout_one_pending
  ON checkout_orders(subject) WHERE state IN ('pending', 'paid', 'disputed');
+CREATE TABLE IF NOT EXISTS checkout_purchase_devices (
+ order_id TEXT PRIMARY KEY REFERENCES checkout_orders(id),
+ device_code TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS checkout_events (
  key TEXT PRIMARY KEY, order_id TEXT NOT NULL REFERENCES checkout_orders(id),
  at INTEGER NOT NULL, kind TEXT NOT NULL, state TEXT NOT NULL, actor TEXT

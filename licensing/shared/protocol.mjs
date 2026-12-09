@@ -43,6 +43,7 @@ export async function verifyLicense(token, keys, subject, platform, now, acceptP
   if (!await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'}, key, decode(parts[2]), new TextEncoder().encode(`${parts[0]}.${parts[1]}`))) throw Error('Lizenzsignatur ungültig');
   const c = JSON.parse(new TextDecoder().decode(decode(parts[1])));
   if (c.product !== PRODUCT || c.subject !== subject || c.platform !== platform || !Number.isSafeInteger(c.issued_at) || c.issued_at < 0 || !c.license_id || typeof c.license_id !== 'string') throw Error('Lizenz gehört nicht zu diesem Gerät');
+  if (c.v === 2 && c.kind === 'revoked' && acceptPurchase && c.expires_at === c.issued_at) return {...c, expired:true};
   if (c.v === 2 && c.kind === 'purchase' && acceptPurchase &&
       Number.isSafeInteger(c.expires_at) && [0, PURCHASE_SECONDS].includes(c.expires_at - c.issued_at)) {
     return {...c, expired:now >= c.expires_at};
@@ -55,6 +56,7 @@ export async function verifyLicense(token, keys, subject, platform, now, acceptP
 export function statusText(claims, now) {
   if (!claims) return 'Testzeit noch nicht gestartet';
   if (claims.kind === 'permanent') return 'Unlimited';
+  if (claims.kind === 'revoked') return 'Freischaltung gesperrt';
   if (claims.kind === 'purchase') return now < claims.expires_at ? 'Freigeschaltet' : 'Kauflizenz derzeit inaktiv';
   const left = Math.max(0, Math.ceil((claims.expires_at - now) / 86400));
   return left ? `Noch ${left} ${left === 1 ? 'Tag' : 'Tage'} Testzeit` : 'Testzeit abgelaufen';
