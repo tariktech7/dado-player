@@ -192,7 +192,7 @@ else
     fi
 
     # Rust exports: must be DEFINED in the static library.
-    for sym in dado_app_start dado_app_set_storage_dir dado_app_set_env dado_app_step_live_channel; do
+    for sym in dado_app_start dado_app_set_storage_dir dado_app_set_env dado_app_step_live_channel dado_app_store_state; do
         if ! grep -qE "[[:space:]]T[[:space:]]+_${sym}$" <<<"$SYMBOLS"; then
             echo "!! missing Rust export: $sym" >&2
             exit 1
@@ -201,7 +201,7 @@ else
 
     # Swift exports: must be UNDEFINED here (provided by the Swift host, which
     # links against this archive).
-    for sym in dado_host_attach dado_host_load dado_host_is_loading dado_host_video_frame dado_host_fullscreen_video dado_host_options dado_host_motion_active dado_host_aspect dado_host_brightness dado_host_speed dado_host_episode_frame; do
+    for sym in dado_host_attach dado_host_load dado_host_is_loading dado_host_video_frame dado_host_fullscreen_video dado_host_options dado_host_motion_active dado_host_aspect dado_host_brightness dado_host_speed dado_host_episode_frame dado_host_store_enabled dado_host_store_action; do
         if grep -qE "[[:space:]]T[[:space:]]+_${sym}$" <<<"$SYMBOLS"; then
             echo "!! $sym is defined in the Rust library — it belongs to Swift" >&2
             exit 1
