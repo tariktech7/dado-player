@@ -3199,6 +3199,43 @@ test('failed seek is nonfatal; fatal playback closes even when stop throws and h
   await expect(page.locator('#video-host')).toBeHidden();
   expect(await page.locator('.fullscreen').evaluate(e=>getComputedStyle(e).backgroundColor)).toBe('rgb(0, 0, 0)');
 });
+test("Samsung live playback retries a sustained interruption once", async ({ page }) => {
+  await fixture(page, true, true);
+  await page.addInitScript(() => {
+    const host = window as any;
+    host.__liveListeners = [];
+    host.webapis.avplay.setListener = (listener: { onbufferingstart?: () => void }) => {
+      if (listener.onbufferingstart) host.__liveListeners.push(listener);
+    };
+  });
+  await page.clock.install();
+  await page.goto("/");
+  await page.getByRole("button", { name: "▣ Live TV", exact: true }).click();
+  await page.locator(".channel").first().click();
+  await page.getByRole("button", { name: /Vollbild öffnen/ }).click();
+  const plays = () => page.evaluate(() => (window as any).__avLog.filter(([event]: string[]) => event === "play").length);
+  await expect.poll(plays).toBe(1);
+
+  await page.evaluate(() => (window as any).__liveListeners[0].onbufferingstart());
+  await page.clock.fastForward(5000);
+  await page.evaluate(() => (window as any).__liveListeners[0].onbufferingcomplete());
+  await page.clock.fastForward(21000);
+  expect(await plays()).toBe(1);
+
+  await page.evaluate(() => (window as any).__liveListeners[0].onbufferingstart());
+  await page.clock.fastForward(21000);
+  await expect.poll(plays).toBe(2);
+  await page.evaluate(() => (window as any).__liveListeners[0].onbufferingstart());
+  await page.clock.fastForward(21000);
+  expect(await plays()).toBe(2);
+  await expect(page.locator(".fullscreen")).toHaveClass(/live-player/);
+
+  await page.evaluate(() => (window as any).__liveListeners[1].onbufferingstart());
+  await page.clock.fastForward(21000);
+  await expect(page.locator(".fullscreen [role=alert]")).toContainText("Live-Signal unterbrochen");
+  expect(await plays()).toBe(2);
+});
+
 test('late seek callbacks cannot seek or revive a decoder after leaving playback',async({page})=>{
   await fixture(page,true,true);
   await page.addInitScript(()=>{(window as any).webapis.avplay.seekTo=(_n:number,ok:()=>void)=>{(window as any).__lateSeek=ok;};});
