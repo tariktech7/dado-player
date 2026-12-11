@@ -133,7 +133,7 @@ test('one revocation blocks both linked IDs and the overview counts the device o
  assert.equal((await s.post('/admin/link',{source:original.subject,target:update.subject,query},true)).status,200);
  const overview=async()=>await (await s.post('/admin/devices/list',{},true)).json();
  assert.equal((await s.post('/admin/devices/list',{})).status,403);
- assert.deepEqual((await overview()).totals,{devices:2,bought:0,paid:0,manual:1,trial_only:1,revoked:0});
+ assert.deepEqual((await overview()).totals,{devices:2,bought:0,paid:0,manual:1,trial_only:1,registered_only:0,revoked:0});
  assert.equal((await s.post('/admin/revoke',{subject:trial.subject},true)).status,409);
  assert.equal((await s.post('/admin/revoke',{subject:update.subject,reason:'Refund checked'},true)).status,200);
  for(const identity of [original,update]){
@@ -144,10 +144,10 @@ test('one revocation blocks both linked IDs and the overview counts the device o
   assert.equal(claims.expired,true);
  }
  assert.equal((await s.post('/v1/license/activation',{...original,revocation_version:undefined})).status,409);
- assert.deepEqual((await overview()).totals,{devices:2,bought:0,paid:0,manual:0,trial_only:1,revoked:1});
+ assert.deepEqual((await overview()).totals,{devices:2,bought:0,paid:0,manual:0,trial_only:1,registered_only:0,revoked:1});
  assert.equal((await s.post('/admin/reinstate',{subject:update.subject},true)).status,200);
  assert.equal((await s.post('/v1/license/activation',update)).status,200);
- assert.deepEqual((await overview()).totals,{devices:2,bought:0,paid:0,manual:1,trial_only:1,revoked:0});
+ assert.deepEqual((await overview()).totals,{devices:2,bought:0,paid:0,manual:1,trial_only:1,registered_only:0,revoked:0});
 });
 
 test('purchase-capable clients receive a signed lease only for confirmed orders and a signed expiry after refund',async()=>{

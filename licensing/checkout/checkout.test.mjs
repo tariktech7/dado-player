@@ -284,10 +284,13 @@ test("withdrawal is recorded before email delivery, retries preserve the timesta
   const pending = await (await f.post("/api/admin/withdrawals", {}, owner)).json();
   assert.equal(pending.withdrawals[0].receipt_id, null);
   f.advance(60);
+  f.env.CHECKOUT_MODE = "live";
+  assert.equal((await f.post("/api/checkout", { selection, confirmed: true })).status, 503);
   assert.deepEqual(await (await f.post("/api/withdrawal", form)).json(),
     { received: true, emailSent: true, receivedAt: now });
   assert.equal((await f.post("/api/withdrawal", form)).status, 200);
   assert.equal(deliveries, 2);
+  f.env.CHECKOUT_MODE = "test";
   assert.equal((await f.post("/api/license", { subject: device.subject }, device.auth)).status, 200);
 });
 

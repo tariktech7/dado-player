@@ -239,7 +239,7 @@ export function createCheckoutHandler({ stripe = stripeRequest, clock = () => Ma
       env.PAYMENTS_DB && env.STRIPE_DEVICE_PRICE_ID && env.STRIPE_PAYMENT_METHOD_CONFIGURATION_ID &&
       recoveryReady(env) && withdrawalReady(env) && confirmationReady(env));
     if (pathname === "/api/config" && request.method === "GET") return Response.json({
-      demo, checkoutReady: liveReady, withdrawalReady: withdrawalReady(env), recoveryReady: recoveryReady(env),
+      demo, live, checkoutReady: liveReady, withdrawalReady: Boolean(env.PAYMENTS_DB && withdrawalReady(env)), recoveryReady: recoveryReady(env),
     }, { headers: { "Access-Control-Allow-Origin": "*", "Cache-Control": "no-store",
       "X-Content-Type-Options": "nosniff" } });
     if (["/admin", "/admin.html", "/admin.markup"].includes(pathname)) {
@@ -273,7 +273,8 @@ export function createCheckoutHandler({ stripe = stripeRequest, clock = () => Ma
         if (pathname === "/api/checkout" && input.selection === "demo" && input.confirmed === true) return json({ simulated: true });
         return fail(404, "Für diese Vorschau steht das Beispielgerät bereit.");
       }
-      if (!db || !(isTest || liveReady)) {
+      const liveWithdrawal = live && pathname === "/api/withdrawal";
+      if (!db || !(isTest || liveReady || liveWithdrawal)) {
         return fail(503, "DadoPay ist noch nicht für Zahlungen eingerichtet.");
       }
       if (browser) {

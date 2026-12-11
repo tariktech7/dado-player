@@ -31,7 +31,7 @@ export async function sendWithdrawalReceipt(env, receipt) {
 }
 
 export async function requestWithdrawal(db, env, input, now, send) {
-  if (!withdrawalReady(env)) return { status: 503, error: "Der Widerruf ist in dieser Testumgebung nicht eingerichtet." };
+  if (!withdrawalReady(env)) return { status: 503, error: "Das Formular ist derzeit nicht verfügbar. Du kannst deinen Widerruf per E-Mail erklären." };
   const name = typeof input.name === "string" ? input.name.trim() : "";
   const order = typeof input.order === "string" ? input.order.trim().toLowerCase() : "";
   const email = typeof input.email === "string" ? input.email.trim().toLowerCase() : "";

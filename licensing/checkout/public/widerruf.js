@@ -1,17 +1,21 @@
 const form = document.getElementById("withdraw-form");
 const status = document.getElementById("status");
 const info = document.getElementById("withdraw-info");
+let live = false;
 
 try {
   const response = await fetch("/api/config");
   if (!response.ok) throw Error();
   const config = await response.json();
+  live = config.live === true;
   if (config.withdrawalReady) {
-    info.textContent = "Gib die Angaben deiner Testbestellung ein. Wir bestätigen den Eingang per E-Mail.";
+    info.textContent = live
+      ? "Gib die Angaben deiner Bestellung ein. Wir bestätigen den Eingang per E-Mail."
+      : "Gib die Angaben deiner Testbestellung ein. Wir bestätigen den Eingang per E-Mail.";
     form.hidden = false;
   }
 } catch {
-  status.textContent = "Die Testumgebung ist vorübergehend nicht erreichbar.";
+  status.textContent = "Das Formular konnte nicht geladen werden.";
 }
 
 form.addEventListener("submit", async event => {
@@ -30,10 +34,10 @@ form.addEventListener("submit", async event => {
     if (result.emailSent) {
       form.hidden = true;
       form.reset();
-      status.textContent = "Dein Testwiderruf ist eingegangen. Die Eingangsbestätigung wurde zum E-Mail-Versand übergeben.";
+      status.textContent = `${live ? "Dein Widerruf" : "Dein Testwiderruf"} ist eingegangen. Die Eingangsbestätigung wurde zum E-Mail-Versand übergeben.`;
     } else {
       button.textContent = "Bestätigung erneut anfordern";
-      status.textContent = "Dein Testwiderruf ist erfasst. Der E-Mail-Versand konnte noch nicht bestätigt werden. Du kannst dieselben Angaben erneut absenden.";
+      status.textContent = `${live ? "Dein Widerruf" : "Dein Testwiderruf"} ist erfasst. Der E-Mail-Versand konnte noch nicht bestätigt werden. Du kannst dieselben Angaben erneut absenden.`;
     }
   } catch (error) {
     status.textContent = error.message || "Die Anfrage konnte nicht abgeschlossen werden.";
