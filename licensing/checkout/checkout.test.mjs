@@ -76,7 +76,7 @@ async function setup(handlerOptions = {}) {
         payment = { id: "pi_test", metadata: { dado_order: orderId }, status: "requires_payment_method" };
         return session;
       }
-      if (path.startsWith("/checkout/sessions/")) return { ...session, payment_intent: payment };
+      if (path.startsWith("/checkout/sessions/")) return { ...session, livemode: env.CHECKOUT_MODE === "live", payment_intent: payment };
       if (path.startsWith("/payment_intents/")) return payment;
       if (path.startsWith("/disputes?")) return { data: dispute ? [dispute] : [] };
       throw new Error("unexpected Stripe request");
@@ -310,6 +310,25 @@ test("the configured production demo verifies live webhooks while keeping purcha
   assert.equal((await f.webhook("checkout.session.completed","live",true,true)).status,200);
   assert.equal((await f.post("/api/checkout",{selection:"demo",confirmed:true})).status,200);
   assert.equal(f.created(),0);
+});
+
+test("a live paid event stays retryable while purchase mail is unconfigured", async () => {
+  let delivered = 0;
+  const f = await setup({ sendConfirmation: async () => { delivered++; return "gmail-message"; } });
+  const device = await f.enroll("live-mail-configuration");
+  const { selection } = await (await f.post("/api/device", { identifier: device.code })).json();
+  assert.equal((await f.post("/api/checkout", { selection, confirmed: true })).status, 200);
+  f.pay();
+  Object.assign(f.env, { CHECKOUT_MODE: "live", STRIPE_SECRET_KEY: "rk_live_fixture" });
+  assert.equal((await f.webhook("checkout.session.completed", "liveMail", true, true)).status, 503);
+  assert.equal((await f.env.PAYMENTS_DB.prepare("SELECT state FROM checkout_orders WHERE id=?")
+    .bind(f.order()).first()).state, "pending");
+  assert.ok(!await f.env.PAYMENTS_DB.prepare("SELECT 1 FROM checkout_events WHERE key='evt_liveMail'").first());
+  Object.assign(f.env, { RESEND_API_KEY: "fixture", PURCHASE_FROM: "test@example.invalid",
+    PURCHASE_CONTRACT_TEXT: "Approved fixture terms." });
+  assert.equal((await f.webhook("checkout.session.completed", "liveMail", true, true)).status, 200);
+  assert.equal((await f.webhook("checkout.session.completed", "liveMail", true, true)).status, 200);
+  assert.equal(delivered, 1);
 });
 
 test("QR is single-use, a shared MAC requires the full device ID, and a checkout is reused", async () => {

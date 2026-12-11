@@ -188,6 +188,9 @@ async function handleWebhook(request, db, env, stripe, now, live, sendConfirmati
         (state === "pending" && order.state !== "pending") ||
         (order.state === "disputed" && state === "paid" && !disputes?.data?.length)) state = order.state;
     const confirmation = [];
+    if (state === "paid" && live && !confirmationReady(env)) {
+      return fail(503, "Kaufbestätigung ist vorübergehend nicht eingerichtet.");
+    }
     if (state === "paid" && snapshot.state === "paid" && confirmationReady(env)) {
       const email = confirmationEmail(env,session);
       if (!email && live) return fail(503, "Bestätigung ohne Kauf-E-Mail nicht möglich.");
@@ -248,7 +251,7 @@ export function createCheckoutHandler({ stripe = stripeRequest, clock = () => Ma
         /^(sk|rk)_live_/.test(env.STRIPE_SECRET_KEY || "") && env.STRIPE_WEBHOOK_SECRET;
       const liveReady = live && env.CHECKOUT_LIVE_APPROVED === "true" && liveWebhookReady &&
         env.STRIPE_DEVICE_PRICE_ID && env.STRIPE_PAYMENT_METHOD_CONFIGURATION_ID &&
-        env.RECOVERY_FROM && withdrawalReady(env) && confirmationReady(env);
+        recoveryReady(env) && withdrawalReady(env) && confirmationReady(env);
       if (pathname === "/api/stripe/webhook") {
         if (!db || !(isTest || liveWebhookReady)) return fail(503, "Stripe-Webhook ist noch nicht eingerichtet.");
         return await handleWebhook(request, db, env, stripe, now, Boolean(liveWebhookReady), sendConfirmation);
@@ -429,7 +432,7 @@ export function createCheckoutHandler({ stripe = stripeRequest, clock = () => Ma
           const price = await stripe(env.STRIPE_SECRET_KEY, `/prices/${encodeURIComponent(env.STRIPE_DEVICE_PRICE_ID)}`);
           if (!price.active || price.livemode !== live || price.type !== "one_time" ||
               price.currency !== order.currency || price.unit_amount !== order.amount) {
-            return fail(503, "Der Gerätepreis ist im Testmodus nicht korrekt eingerichtet.");
+            return fail(503, "Der Gerätepreis ist nicht korrekt eingerichtet.");
           }
           params["line_items[0][price]"] = price.id;
         } else if (!order.session_id) {
