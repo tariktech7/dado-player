@@ -147,6 +147,7 @@ try {
   const fragment = new URLSearchParams(location.hash.slice(1));
   if (location.hash) history.replaceState(null, "", location.pathname + location.search);
   const pairing = fragment.get("p");
+  const deviceCode = fragment.get("device");
   const recovery = fragment.get("restore");
   const order = new URLSearchParams(location.search).get("order");
   if (recovery && config.recoveryReady) {
@@ -163,4 +164,8 @@ try {
   }
   else if (order) await showOrder(order);
   else if (pairing) select(await api("/api/pair/resolve", { pairing }));
+  else if (config.checkoutReady && /^D7(?:-[0-9A-F]{4}){6}$/i.test(deviceCode || "")) {
+    byId("identifier").value = deviceCode.toUpperCase();
+    select(await api("/api/device", { identifier: deviceCode }));
+  }
 } catch (error) { message(error.message || "Der Dienst ist vorübergehend nicht erreichbar."); }

@@ -3,9 +3,11 @@ plugins {
     id 'com.android.application' version '8.7.0'
 }
 
+def playStore = providers.gradleProperty("dadoPlayStore").orNull == "true"
+
 android {
     namespace "com.tarik.dadoplayer"
-    compileSdk 34
+    compileSdk playStore ? 36 : 34
 
     buildFeatures {
         buildConfig true
@@ -14,13 +16,13 @@ android {
     defaultConfig {
         applicationId "com.tarik.dadoplayer"
         minSdk 24
-        targetSdk 34
+        targetSdk playStore ? 36 : 34
         // Bump this on every build that is handed to a tester. Android only
         // treats an APK as an *update* when versionCode grows; with a frozen
         // value the installer keeps reporting the same version and some OEM
         // installers refuse the package outright.
-        versionCode 72
-        versionName "0.8.7.5"
+        versionCode 73
+        versionName "1.0.0"
 
         // We only ship an arm64-v8a build (matches `cargo ndk -t arm64-v8a` and the
         // prebuilt libmpv.so fetched from mpv-android). Restricting ABIs here keeps
@@ -79,7 +81,13 @@ android {
     sourceSets {
         main {
             jniLibs.srcDirs = ['src/main/jniLibs']
+            java.srcDir(playStore ? 'src/playStore/java' : 'src/direct/java')
         }
+    }
+
+    if (playStore) {
+        sourceSets.debug.manifest.srcFile 'src/playStore/AndroidManifest.xml'
+        sourceSets.release.manifest.srcFile 'src/playStore/AndroidManifest.xml'
     }
 
     compileOptions {
@@ -108,6 +116,7 @@ android {
 }
 
 dependencies {
+    if (playStore) implementation 'com.android.billingclient:billing:8.1.0'
     implementation 'org.videolan.android:libvlc-all:3.6.5'
     // Align all Kotlin stdlib artifacts to one version. Since Kotlin 1.8 the
     // kotlin-stdlib-jdk7/jdk8 modules are empty shims folded into

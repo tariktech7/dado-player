@@ -2,6 +2,7 @@
   "enabled": true,
   "checkManualRevocations": true,
   "apiUrl": "https://dado-license.dado-licensing.workers.dev",
+  "checkoutUrl": "https://dadopay.pages.dev/",
   "keys": {
     "production-2026-11": {
       "key_ops": [

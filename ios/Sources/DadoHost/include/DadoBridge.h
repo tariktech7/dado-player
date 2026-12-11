@@ -137,6 +137,9 @@ int32_t dado_host_error_code(void);
 void dado_host_mobile_update(int32_t install);
 void dado_host_copy_device_address(const char *address);
 void dado_host_motion_active(int32_t active);
+int32_t dado_host_store_enabled(void);
+void dado_host_store_action(int32_t action);
+void dado_app_store_state(int32_t status, int64_t until, const char *price, int32_t message);
 
 #ifdef __cplusplus
 }

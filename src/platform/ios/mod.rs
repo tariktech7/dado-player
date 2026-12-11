@@ -10,6 +10,8 @@
 //! `src/platform/ios/avplayer.rs`) so the shared app code keeps one player shape.
 
 pub mod bridge;
+#[cfg(target_os = "ios")]
+pub mod purchase;
 pub mod sys;
 
 // The host-side ios-check also checks the eframe startup API.

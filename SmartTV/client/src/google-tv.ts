@@ -97,6 +97,7 @@ let lastSession = 0;
 // Player speaks millisecond-based commands to both TV engines. WebView replies
 // asynchronously, so the getters return the latest native snapshot.
 export class GoogleTvPlayback {
+  constructor(private live = false) {}
   private readonly session = ++lastSession;
   private readonly transport = bridge()!;
   private listeners: PlaybackListener = {};
@@ -165,7 +166,7 @@ export class GoogleTvPlayback {
   }
   prepareAsync(ready: () => void, failed: () => void): void {
     this.prepare = ok => ok ? ready() : failed();
-    this.send("prepare", { url: this.source, bufferSeconds: this.bufferSeconds, userAgent: this.userAgent });
+    this.send("prepare", { url: this.source, bufferSeconds: this.bufferSeconds, userAgent: this.userAgent, live: this.live });
   }
   play(): void { this.playing = true; this.send("play"); }
   pause(): void { this.playing = false; this.send("pause"); }

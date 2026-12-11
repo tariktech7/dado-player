@@ -246,3 +246,40 @@ test('platform Access identity is checked against owner; arbitrary email headers
  assert.equal((await handler(request,s.env,{access:{getIdentity:async()=>({email:'someone@example.invalid'})}})).status,403);
  assert.equal((await handler(new Request(request,{headers:{'Cf-Access-Authenticated-User-Email':'owner@example.invalid'}}),s.env)).status,403);
 });
+
+test('checkout registration preserves the explicit start of a seven-day trial', async () => {
+ const s=await setup();
+ const subject=await fingerprint('windows','checkout-registration');
+ const input={subject,platform:'windows',purchase_version:2};
+ assert.equal((await s.post('/v1/device/register',input)).status,503);
+ s.env.CHECKOUT_PURCHASES='enabled';
+ assert.deepEqual(await (await s.post('/v1/device/register',input)).json(),{registered:true});
+ const registration=(await s.env.DB.prepare('SELECT started_at,registered_at FROM devices WHERE subject=?').bind(subject).first());
+ assert.equal(registration.started_at,0);
+ assert.equal(registration.registered_at,s.getTime());
+ assert.equal((await s.post('/v1/license',input)).status,404);
+ s.setTime(s.getTime()+600);
+ const trial=await verifyLicense((await (await s.post('/v1/trial/start',input)).json()).license,s.keys,subject,'windows',s.getTime());
+ assert.equal(trial.started_at,s.getTime());
+ assert.deepEqual(await (await s.post('/v1/device/register',input)).json(),{registered:true});
+ s.setTime(s.getTime()+600);
+ const same=await verifyLicense((await (await s.post('/v1/trial/start',input)).json()).license,s.keys,subject,'windows',s.getTime());
+ assert.equal(same.started_at,trial.started_at);
+});
+
+test('Google Play issues device-scoped leases only for verified purchases', async () => {
+ const {playStoreLease}=await import('../google-play.mjs');
+ const s=await setup();
+ const subject=await fingerprint('android','store-device');
+ const input={subject,token:'google-fixture-purchase',ip:'127.0.0.1'};
+ assert.equal((await playStoreLease(input,s.env,s.getTime())).status,503);
+ Object.assign(s.env,{PLAY_STORE_PURCHASES:'enabled',GOOGLE_PLAY_SERVICE_ACCOUNT_EMAIL:'fixture@example.invalid',GOOGLE_PLAY_SERVICE_ACCOUNT_KEY:'fixture'});
+ assert.equal((await playStoreLease(input,s.env,s.getTime(),async()=>null)).status,403);
+ const verified=await playStoreLease(input,s.env,s.getTime(),async()=>({orderId:'TEST-ORDER'}));
+ assert.equal(verified.status,200);
+ const claims=await verifyLicense(verified.lease,s.keys,subject,'android',s.getTime(),true);
+ assert.equal(claims.kind,'purchase');
+ assert.equal(claims.expires_at-s.getTime(),TRIAL_SECONDS);
+ const other=await fingerprint('android','other-store-device');
+ await assert.rejects(verifyLicense(verified.lease,s.keys,other,'android',s.getTime(),true));
+});

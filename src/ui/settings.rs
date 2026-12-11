@@ -757,6 +757,19 @@ pub(crate) fn section_index(id: &str) -> Option<usize> {
 }
 
 fn section_available(id: &str) -> bool {
+    #[cfg(target_os = "ios")]
+    {
+        if id == "license" {
+            return crate::platform::ios::purchase::enabled();
+        }
+        if id == "updates" {
+            return !crate::platform::ios::purchase::enabled();
+        }
+    }
+    #[cfg(target_os = "android")]
+    if id == "updates" {
+        return !crate::platform::android::purchase::enabled();
+    }
     id != "license" || cfg!(any(windows, target_os = "android"))
 }
 
@@ -1400,6 +1413,8 @@ fn panel(
                 "license" => {
                     #[cfg(any(target_os = "windows", target_os = "android"))]
                     crate::licensing::settings(ui);
+                    #[cfg(target_os = "ios")]
+                    crate::platform::ios::purchase::controls(ui);
                 }
                 "advanced" => {
                     crate::fonts::license(ui);

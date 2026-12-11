@@ -26,8 +26,8 @@ button:disabled{opacity:.55}nav{display:flex;align-items:center;gap:12px;margin:
 <nav aria-label="Tabellenseiten"><button id="prev" disabled>Zurück</button><button id="next" disabled>Weiter</button><span id="status" role="status"></span></nav>
 </main><script>
 const el=id=>document.getElementById(id);
-const states={manual:'Manuell freigeschaltet',paid:'Bezahlt',inactive:'Kauflizenz inaktiv',trial:'Testphase aktiv',expired:'Testzeit abgelaufen',revoked:'Gesperrt'};
-const metrics={devices:'Geräte insgesamt',bought:'Mit DadoPay-Kauf',paid:'Aktive Kauflizenzen',manual:'Manuelle Freischaltungen',trial_only:'Nur getestet',revoked:'Manuell gesperrt'};
+const states={registered:'Registriert · Testzeit ungestartet',manual:'Manuell freigeschaltet',paid:'Bezahlt',inactive:'Kauflizenz inaktiv',trial:'Testphase aktiv',expired:'Testzeit abgelaufen',revoked:'Gesperrt'};
+const metrics={devices:'Geräte insgesamt',bought:'Mit DadoPay-Kauf',paid:'Aktive Kauflizenzen',manual:'Manuelle Freischaltungen',trial_only:'Nur getestet',registered_only:'Registriert ohne Test',revoked:'Manuell gesperrt'};
 const platforms={windows:'Windows',android:'Android','android-tv':'Google TV / Fire TV',samsung:'Samsung TV',lg:'LG webOS'};
 let offset=0;
 async function load(to){
@@ -49,7 +49,7 @@ async function load(to){
         const aliases=document.createElement('small');aliases.textContent=device.linked_codes.split(',').join(', ');cell.append(aliases);
       }
       row.insertCell().textContent=platforms[device.platform] || device.platform;
-      row.insertCell().textContent=new Date(device.started_at*1000).toLocaleDateString('de-DE');
+      row.insertCell().textContent=device.started_at ? new Date(device.started_at*1000).toLocaleDateString('de-DE') : '–';
       row.insertCell().textContent=states[device.status];
       return row;
     }));

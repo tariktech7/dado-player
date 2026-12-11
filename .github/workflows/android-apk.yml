@@ -22,7 +22,7 @@
 #       including libmpv's runtime dependencies (libav*, libc++_shared, ...).
 #   - GameActivity.java glue: committed at
 #       android/app/src/main/java/com/tarik/dadoplayer/GameActivity.java
-#   - gradlew: real Gradle 8.9 wrapper committed (gradle-wrapper.jar + scripts).
+#   - gradlew: real Gradle 8.11.1 wrapper committed (gradle-wrapper.jar + scripts).
 #   - Rust .so naming: Cargo.toml [lib] name="dadoplayer" -> libdadoplayer.so,
 #       matching android.app.lib_name="dadoplayer".
 #
@@ -37,7 +37,7 @@ name: Android APK Build
 on:
   push:
     # The local repository uses `master`; keep `main` for forks/mirrors.
-    branches: [master, main]
+    branches: [master, main, 'release/v1.0-candidate']
     tags: ['v*']
   pull_request:
     branches: [master, main]
@@ -160,6 +160,18 @@ jobs:
       - name: Build Debug APK
         working-directory: android
         run: ./gradlew :app:assembleDebug --no-daemon
+
+      - name: Build unsigned Play Store AAB
+        working-directory: android
+        run: |
+          sdkmanager "platforms;android-36" "build-tools;35.0.0"
+          ./gradlew :app:bundleRelease -PdadoPlayStore=true --no-daemon
+      - name: Upload unsigned Play Store bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: dado-player-google-play-aab
+          path: android/app/build/outputs/bundle/release/*.aab
+          if-no-files-found: error
 
       - name: Verify APK ABI + native library inventory
         # Catches the classic "APK builds but crashes on device" class of bugs:

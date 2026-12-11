@@ -62,6 +62,16 @@ jobs:
           /tmp/dado-playback-policy
           bash ios/build.sh --ipa
 
+      - name: Build App Store candidate
+        run: bash ios/build.sh --app-store
+
+      - name: Upload App Store candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: dado-player-app-store-ipa
+          path: Releases/Dado-Player-AppStore-unsigned.ipa
+          if-no-files-found: error
+
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:

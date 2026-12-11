@@ -141,6 +141,11 @@ final class TvPlayback {
             return;
         }
         int seconds = Math.max(5, Math.min(45, data.optInt("bufferSeconds", 20)));
+        live = data.optBoolean("live");
+        int maximumBuffer = live ? Math.min(50_000, seconds * 1000 + 5000) : 50_000;
+        DefaultLoadControl.Builder buffer = new DefaultLoadControl.Builder()
+                .setBufferDurationsMs(seconds * 1000, maximumBuffer, 750, 1500);
+        if (live) buffer.setTargetBufferBytes(24 * 1024 * 1024);
         DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
                 .setAllowCrossProtocolRedirects(true);
         String agent = data.optString("userAgent").trim();
@@ -148,9 +153,7 @@ final class TvPlayback {
         player = new ExoPlayer.Builder(root.getContext())
                 .setMediaSourceFactory(new DefaultMediaSourceFactory(
                         new DefaultDataSource.Factory(root.getContext(), http)))
-                .setLoadControl(new DefaultLoadControl.Builder()
-                        .setBufferDurationsMs(seconds * 1000, 50_000, 750, 1500)
-                        .build())
+                .setLoadControl(buffer.build())
                 .build();
         player.setAudioAttributes(AudioAttributes.DEFAULT, true);
         player.setHandleAudioBecomingNoisy(true);
@@ -204,15 +207,17 @@ final class TvPlayback {
         handler.post(tick);
     }
 
+    private boolean live;
+
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             if (player == null) return;
             if (foreground) {
                 if (player.getPlaybackState() == Player.STATE_BUFFERING)
                     send("buffer", "buffer", player.getBufferedPercentage());
-                else send("status", null, null);
+                else if (!live && player.isPlaying()) send("status", null, null);
             }
-            handler.postDelayed(this, 750);
+            handler.postDelayed(this, live ? 1500 : 1000);
         }
     };
 

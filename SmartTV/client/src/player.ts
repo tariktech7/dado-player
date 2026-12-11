@@ -47,7 +47,7 @@ export class Player {
   private pending: (() => void) | null = null;
   private host: HTMLElement;
   private subtitleTimer: ReturnType<typeof setTimeout> | null = null;
-  private timer: ReturnType<typeof setInterval>;
+  private timer: ReturnType<typeof setInterval> | null = null;
   private pendingSeekDelta = 0;
   private lastNativeRect = "";
   private lastNativeAspect = "";
@@ -55,6 +55,7 @@ export class Player {
   private seekTarget: number | null = null;
   private seekBusy = false;
   private seekTimer: ReturnType<typeof setTimeout> | null = null;
+  private stallTimer: ReturnType<typeof setTimeout> | null = null;
   private hiddenPlaying = false;
   private suspended = false;
   settings: Settings;
@@ -68,10 +69,6 @@ export class Player {
     this.host.id = "video-host";
     this.host.hidden = true;
     (document.getElementById("app") || document.body).append(this.host);
-    this.timer = setInterval(() => {
-      if (this.status.state === "playing" || this.status.state === "paused")
-        this.tick();
-    }, 1000);
   }
   private emit(): void {
     this.changed();
@@ -80,7 +77,17 @@ export class Player {
     while (this.host.firstChild) this.host.removeChild(this.host.firstChild);
     if (node) this.host.appendChild(node);
   }
+  private updateClock(): void {
+    if (this.timer !== null) clearInterval(this.timer);
+    this.timer = null;
+    if (this.current && this.current.kind !== "live" && this.status.state === "playing" && !document.hidden) {
+      this.timer = setInterval(() => this.tick(), 1000);
+    }
+  }
   private tick(): void {
+    if (!this.current || this.current.kind === "live" || this.suspended) return;
+    const previousTime = this.status.time;
+    const previousDuration = this.status.duration;
     try {
       this.status.time = this.av
         ? this.av.getCurrentTime() / 1000
@@ -92,7 +99,7 @@ export class Player {
     } catch {
       /* transient AVPlay state */
     }
-    this.emit();
+    if (previousTime !== this.status.time || previousDuration !== this.status.duration) this.emit();
   }
   position(): void {
     const surface = this.surface();
@@ -163,7 +170,30 @@ export class Player {
       // Some states reject changes temporarily. Retry on ready or next layout.
     }
   }
-  async open(item: Item, resume = 0, htmlFallback = false): Promise<void> {
+  private prepare(start: (finish: (error?: Error) => void) => void): Promise<void> {
+    return new Promise((resolve, reject) => {
+      let done = false;
+      const finish = (error?: Error) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timeout);
+        this.pending = null;
+        error ? reject(error) : resolve();
+      };
+      const timeout = setTimeout(
+        () => finish(new Error("Der Stream antwortet nicht rechtzeitig.")),
+        this.settings.timeoutSeconds * 1000,
+      );
+      this.pending = () => finish(new Error("Abgebrochen"));
+      try { start(finish); }
+      catch (error) { finish(error instanceof Error ? error : Error("Der Player antwortet nicht.")); }
+    });
+  }
+  private clearStall(): void {
+    if (this.stallTimer !== null) clearTimeout(this.stallTimer);
+    this.stallTimer = null;
+  }
+  async open(item: Item, resume = 0, htmlFallback = false, retried = false): Promise<void> {
     if (!licenseClient.state.allowed) throw new Error('Testzeit abgelaufen oder noch nicht gestartet. Freischaltung in den Einstellungen abrufen.');
     this.stop();
     const gen = ++this.generation;
@@ -185,11 +215,21 @@ export class Player {
       if (automatic && useNative && this.status.state === "loading" && (googleTv() || (window as any).webapis?.avplay)) {
         // One alternate engine, same original URL and resume point. Never rename
         // a provider's file extension or loop through failing engines forever.
-        void this.open(item, Math.max(resume, this.status.time), true);
+        void this.open(item, Math.max(resume, this.status.time), true, retried);
       } else this.fail(message);
     };
+    const waiting = () => {
+      if (gen !== this.generation || item.kind !== "live" || this.status.state !== "playing" ||
+          this.stallTimer !== null || document.hidden) return;
+      this.stallTimer = setTimeout(() => {
+        this.stallTimer = null;
+        if (gen !== this.generation || this.status.state !== "playing" || document.hidden) return;
+        if (!retried) void this.open(item, 0, htmlFallback, true);
+        else this.fail("Live-Signal unterbrochen. Sender erneut öffnen.");
+      }, this.settings.timeoutSeconds * 1000);
+    };
     try {
-      const native = useNative && googleTv() ? new GoogleTvPlayback() : (window as any).webapis?.avplay;
+      const native = useNative && googleTv() ? new GoogleTvPlayback(item.kind === "live") : (window as any).webapis?.avplay;
       const engine = googleTv() ? "Android Media3" : "Samsung AVPlay";
       if (useNative && native) {
         this.av = native;
@@ -204,29 +244,31 @@ export class Player {
         this.position();
         native.setListener({
           onbufferingstart: () => {
-            if (gen === this.generation) {
+            waiting();
+            if (gen === this.generation && this.status.buffer !== 0) {
               this.status.buffer = 0;
               this.emit();
             }
           },
           onbufferingprogress: (n: number) => {
-            if (gen === this.generation) {
+            if (gen === this.generation && Math.abs(this.status.buffer - n) >= 5) {
               this.status.buffer = n;
               this.emit();
             }
           },
           onbufferingcomplete: () => {
             if (gen === this.generation) {
-              this.status.buffer = 100;
-              this.emit();
+              this.clearStall();
+              if (this.status.buffer !== 100) {
+                this.status.buffer = 100;
+                this.emit();
+              }
             }
-          },
-          oncurrentplaytime: () => {
-            if (gen === this.generation) this.tick();
           },
           onstreamcompleted: () => {
             if (gen === this.generation) {
               this.status.state = "ended";
+              this.updateClock();
               screensaver(true);
               this.emit();
             }
@@ -274,26 +316,10 @@ export class Player {
           } catch {
             /* optional provider requirement */
           }
-        await new Promise<void>((resolve, reject) => {
-          let done = false;
-          const finish = (error?: Error) => {
-            if (done) return;
-            done = true;
-            clearTimeout(timeout);
-            this.pending = null;
-            error ? reject(error) : resolve();
-          };
-          const timeout = setTimeout(
-            () => finish(new Error("Der Stream antwortet nicht rechtzeitig.")),
-            this.settings.timeoutSeconds * 1000,
-          );
-          this.pending = () => finish(new Error("Abgebrochen"));
-          native.prepareAsync(
-            () => finish(),
-            () =>
-              finish(new Error(`${engine} konnte den Stream nicht vorbereiten.`)),
-          );
-        });
+        await this.prepare((finish) => native.prepareAsync(
+          () => finish(),
+          () => finish(new Error(`${engine} konnte den Stream nicht vorbereiten.`)),
+        ));
         if (gen !== this.generation) return;
         this.lastNativeRect = "";
         this.lastNativeAspect = "";
@@ -326,6 +352,7 @@ export class Player {
         video.addEventListener("ended", () => {
           if (gen === this.generation) {
             this.status.state = "ended";
+            this.updateClock();
             screensaver(true);
             this.emit();
           }
@@ -334,14 +361,19 @@ export class Player {
           if (gen === this.generation && resume > 0 && item.kind !== "live")
             video.currentTime = resume;
         });
+        video.addEventListener("waiting", waiting);
+        video.addEventListener("playing", () => { if (gen === this.generation) this.clearStall(); });
         video.src = tvMediaUrl(item.url);
-        await video.play();
+        await this.prepare((finish) => {
+          void video.play().then(() => finish(), error => finish(error instanceof Error ? error : Error("Wiedergabe fehlgeschlagen.")));
+        });
         if (gen !== this.generation) return;
         this.status.state = "playing";
         this.status.buffer = 100;
         this.refreshTracks();
       }
       screensaver(false);
+      this.updateClock();
       this.tick();
       if (this.pendingSeekDelta) { const delta=this.pendingSeekDelta; this.pendingSeekDelta=0; this.seek(delta); }
       this.emit();
@@ -355,6 +387,7 @@ export class Player {
     }
   }
   private releaseDecoder(): void {
+    this.clearStall();
     // Each cleanup is independent: stop can throw in a broken AVPlay state,
     // but close must still run so there is never an orphan audio decoder.
     const av = this.av, video = this.video;
@@ -376,6 +409,7 @@ export class Player {
     this.clearSeek();
     this.releaseDecoder();
     this.status.state = "error";
+    this.updateClock();
     this.status.error = message;
     this.status.notice = "";
     this.status.tracks = [];
@@ -477,6 +511,7 @@ export class Player {
       if (this.status.state === "playing") {
         this.av ? this.av.pause() : this.video?.pause();
         this.status.state = "paused";
+        this.clearStall();
         screensaver(true);
       } else {
         if (this.av) this.av.play();
@@ -490,6 +525,7 @@ export class Player {
         screensaver(false);
       }
       this.emit();
+      this.updateClock();
     } catch {
       this.fail("Player reagiert nicht. Sender erneut öffnen.");
     }
@@ -544,7 +580,9 @@ export class Player {
     this.position();
   }
   visibility(hidden: boolean): void {
+    this.updateClock();
     if (hidden) {
+      this.clearStall();
       this.hiddenPlaying = this.status.state === "playing";
       if (this.av && ["playing", "paused"].includes(this.status.state)) {
         try {
@@ -556,6 +594,7 @@ export class Player {
       } else this.video?.pause();
       screensaver(true);
     } else if (this.current) {
+      const generation = this.generation;
       if (this.av && this.suspended) {
         try {
           this.av.restoreAsync(
@@ -563,6 +602,7 @@ export class Player {
             0,
             false,
             () => {
+              if (generation !== this.generation) return;
               this.suspended = false;
               this.lastNativeRect = "";
               this.lastNativeAspect = "";
@@ -572,8 +612,10 @@ export class Player {
               screensaver(!this.hiddenPlaying);
               this.emit();
             },
-            () =>
-              this.fail("Wiederaufnahme fehlgeschlagen. Sender erneut öffnen."),
+            () => {
+              if (generation === this.generation)
+                this.fail("Wiederaufnahme fehlgeschlagen. Sender erneut öffnen.");
+            },
           );
         } catch {
           this.fail("Wiederaufnahme fehlgeschlagen.");
@@ -581,8 +623,8 @@ export class Player {
       } else if (this.hiddenPlaying && this.video) {
         void this.video
           .play()
-          .then(() => screensaver(false))
-          .catch(() => this.fail("Wiedergabe erneut starten."));
+          .then(() => { if (generation === this.generation) screensaver(false); })
+          .catch(() => { if (generation === this.generation) this.fail("Wiedergabe erneut starten."); });
       }
     }
   }
@@ -597,6 +639,9 @@ export class Player {
     this.pending?.(); this.pending=null;
     this.releaseDecoder();
     this.current = null;
+    this.suspended = false;
+    this.hiddenPlaying = false;
+    this.updateClock();
     this.subtitle = "";
     this.replaceSurface();
     this.host.hidden = true;
@@ -612,7 +657,6 @@ export class Player {
   }
   dispose(): void {
     this.stop();
-    clearInterval(this.timer);
     this.host.remove();
   }
 }

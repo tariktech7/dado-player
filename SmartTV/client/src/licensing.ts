@@ -37,6 +37,7 @@ type LicenseConfig = {
   enabled: boolean;
   checkManualRevocations?: boolean;
   apiUrl: string;
+  checkoutUrl?: string;
   keys: Record<string, JsonWebKey>;
 };
 interface Identity {
@@ -448,6 +449,26 @@ export class LicenseClient {
       this.emit();
     }
   }
+  async checkoutLink(): Promise<string | null> {
+    const identity = this.binding;
+    const url = this.settings.checkoutUrl;
+    if (!identity || !url || this.state.claims?.kind === "revoked" ||
+        (this.state.allowed && ["permanent", "purchase"].includes(this.state.claims?.kind || ""))) return null;
+    try {
+      return await withDeadline(8000, async (signal) => {
+        const response = await fetch(new URL("api/config", url), { signal, cache: "no-store" });
+        if (!response.ok || (await response.json()).checkoutReady !== true) return null;
+        const registration = await fetch(this.settings.apiUrl + "/v1/device/register", {
+          method: "POST", signal, headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ subject: identity.subject, platform: identity.platform,
+            mac_hash: identity.mac ? await macAlias(identity.mac) : null }),
+        });
+        if (!registration.ok || (await registration.json()).registered !== true) return null;
+        return url + "#device=" + encodeURIComponent(deviceCode(identity.subject));
+      });
+    } catch { return null; }
+  }
+
   startTrial() {
     return this.request("trial");
   }

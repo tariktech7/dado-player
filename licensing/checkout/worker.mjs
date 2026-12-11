@@ -75,8 +75,9 @@ async function lookupRegistered(db, identifier, now) {
   await db.batch([
     db.prepare("INSERT OR IGNORE INTO checkout_devices VALUES(?,?,?,?)")
       .bind(device.subject,device.code,device.platform,await digest(crypto.randomUUID())),
-    db.prepare("INSERT OR IGNORE INTO checkout_device_details(subject,registered_at,trial_started_at) VALUES(?,?,?)")
-      .bind(device.subject,device.started_at || now,device.started_at),
+    db.prepare(`INSERT INTO checkout_device_details(subject,registered_at,trial_started_at) VALUES(?,?,?)
+      ON CONFLICT(subject) DO UPDATE SET trial_started_at=COALESCE(checkout_device_details.trial_started_at,excluded.trial_started_at)`)
+      .bind(device.subject,device.registered_at || device.started_at || now,device.started_at || null),
   ]);
   return results;
 }
@@ -232,7 +233,15 @@ export function createCheckoutHandler({ stripe = stripeRequest, clock = () => Ma
     const { pathname, origin } = new URL(request.url);
     const demo = env.CHECKOUT_MODE === "demo";
     const live = env.CHECKOUT_MODE === "live";
-    if (pathname === "/api/config" && request.method === "GET") return json({ demo, withdrawalReady: withdrawalReady(env), recoveryReady: recoveryReady(env) });
+    const liveWebhookReady = (live || demo) &&
+      /^(sk|rk)_live_/.test(env.STRIPE_SECRET_KEY || "") && env.STRIPE_WEBHOOK_SECRET;
+    const liveReady = Boolean(live && env.CHECKOUT_LIVE_APPROVED === "true" && liveWebhookReady &&
+      env.PAYMENTS_DB && env.STRIPE_DEVICE_PRICE_ID && env.STRIPE_PAYMENT_METHOD_CONFIGURATION_ID &&
+      recoveryReady(env) && withdrawalReady(env) && confirmationReady(env));
+    if (pathname === "/api/config" && request.method === "GET") return Response.json({
+      demo, checkoutReady: liveReady, withdrawalReady: withdrawalReady(env), recoveryReady: recoveryReady(env),
+    }, { headers: { "Access-Control-Allow-Origin": "*", "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff" } });
     if (["/admin", "/admin.html", "/admin.markup"].includes(pathname)) {
       if (demo || !await admin(request, env)) return fail(403, "Nur für die Verwaltung.");
       const asset = await env.ASSETS.fetch(new Request(new URL("/admin.markup", origin), request));
@@ -247,11 +256,6 @@ export function createCheckoutHandler({ stripe = stripeRequest, clock = () => Ma
     try {
       if (request.method !== "POST") return fail(405, "Methode nicht verfügbar.");
       const isTest = env.CHECKOUT_MODE === "test" && /^(sk|rk)_test_/.test(env.STRIPE_SECRET_KEY || "");
-      const liveWebhookReady = (live || demo) &&
-        /^(sk|rk)_live_/.test(env.STRIPE_SECRET_KEY || "") && env.STRIPE_WEBHOOK_SECRET;
-      const liveReady = live && env.CHECKOUT_LIVE_APPROVED === "true" && liveWebhookReady &&
-        env.STRIPE_DEVICE_PRICE_ID && env.STRIPE_PAYMENT_METHOD_CONFIGURATION_ID &&
-        recoveryReady(env) && withdrawalReady(env) && confirmationReady(env);
       if (pathname === "/api/stripe/webhook") {
         if (!db || !(isTest || liveWebhookReady)) return fail(503, "Stripe-Webhook ist noch nicht eingerichtet.");
         return await handleWebhook(request, db, env, stripe, now, Boolean(liveWebhookReady), sendConfirmation);

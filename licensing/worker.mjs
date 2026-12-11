@@ -1,4 +1,5 @@
 import {PRODUCT, TRIAL_SECONDS, PURCHASE_SECONDS, decode, deviceCode, macAlias, signLicense, verifyLicense} from './shared/protocol.mjs';
+import {playStoreLease, playStoreReady} from './google-play.mjs';
 import {adminPage} from './admin.mjs';
 import {overviewPage} from './overview.mjs';
 import {handleAdmin as connectAdmin} from '../connect/admin.mjs';
@@ -100,12 +101,13 @@ export function createHandler({clock=()=>Math.floor(Date.now()/1000), authentica
      const totals=await env.DB.prepare(state+` SELECT COUNT(*) AS devices,COUNT(CASE WHEN bought THEN 1 END) AS bought,
        COUNT(CASE WHEN paid AND revoked_at IS NULL THEN 1 END) AS paid,
        COUNT(CASE WHEN approved_at IS NOT NULL AND revoked_at IS NULL AND NOT paid THEN 1 END) AS manual,
-       COUNT(CASE WHEN NOT bought AND approved_at IS NULL THEN 1 END) AS trial_only,
+       COUNT(CASE WHEN NOT bought AND approved_at IS NULL AND started_at>0 THEN 1 END) AS trial_only,
+       COUNT(CASE WHEN NOT bought AND approved_at IS NULL AND started_at=0 AND revoked_at IS NULL THEN 1 END) AS registered_only,
        COUNT(CASE WHEN revoked_at IS NOT NULL THEN 1 END) AS revoked FROM inventory`).first();
      const {results}=await env.DB.prepare(state+` SELECT code,platform,started_at,
        CASE WHEN revoked_at IS NOT NULL THEN 'revoked' WHEN paid THEN 'paid'
        WHEN approved_at IS NOT NULL THEN 'manual' WHEN bought THEN 'inactive'
-       WHEN started_at+?>? THEN 'trial' ELSE 'expired' END AS status,
+       WHEN started_at=0 THEN 'registered' WHEN started_at+?>? THEN 'trial' ELSE 'expired' END AS status,
        (SELECT group_concat(alias.code,',') FROM device_links link JOIN devices alias ON alias.subject=link.subject
         WHERE link.primary_subject=inventory.subject) AS linked_codes
        FROM inventory ORDER BY started_at DESC,code LIMIT 51 OFFSET ?`).bind(TRIAL_SECONDS,clock(),offset).all();
@@ -210,8 +212,19 @@ export function createHandler({clock=()=>Math.floor(Date.now()/1000), authentica
     return json({error:'Nicht gefunden'},404);
    }
    if(url.pathname==='/health' && request.method==='GET') return json({ok:true,product:PRODUCT});
+   if (url.pathname === '/v1/store/google/ready' && request.method === 'GET' && env.ROLE === 'api') {
+    const ready = playStoreReady(env);
+    return json({ready}, ready ? 200 : 503);
+   }
+   if (url.pathname === '/v1/store/google/verify' && request.method === 'POST' && env.ROLE === 'api') {
+    const input = await body(request);
+    const {status, lease} = await playStoreLease({subject:input?.subject, token:input?.token,
+     ip:request.headers.get('CF-Connecting-IP') || 'local'}, env, clock());
+    return json(lease ? {license:lease} : {error:'Play-Store-Lizenz nicht bestätigt'}, status);
+   }
    const startTrial=url.pathname==='/v1/trial/start', activation=url.pathname==='/v1/license/activation';
-   if(!['/v1/license','/v1/trial/start','/v1/license/activation'].includes(url.pathname) || request.method!=='POST') return json({error:'Nicht gefunden'},404);
+   const registration=url.pathname==='/v1/device/register';
+   if(!['/v1/license','/v1/trial/start','/v1/license/activation','/v1/device/register'].includes(url.pathname) || request.method!=='POST') return json({error:'Nicht gefunden'},404);
    if(!env.SIGNING_JWK || !env.KEY_ID) return json({error:'Lizenzdienst wird eingerichtet'},503);
    const input=await body(request);
    if(!/^[a-f0-9]{64}$/.test(input.subject || '') || !['windows','samsung','lg','android-tv','android'].includes(input.platform) || (input.mac_hash != null && !/^[a-f0-9]{64}$/.test(input.mac_hash))) return json({error:'Ungültige Gerätekennung'},400);
@@ -228,7 +241,12 @@ export function createHandler({clock=()=>Math.floor(Date.now()/1000), authentica
    const code=deviceCode(input.subject);
    // Only the explicit trial-start endpoint may create a trial. Status/activation
    // requests, including requests from older clients, never start or renew it.
-   if(startTrial) await env.DB.prepare('INSERT INTO devices(subject,code,platform,started_at,license_id) VALUES(?,?,?,?,?) ON CONFLICT(subject) DO NOTHING').bind(input.subject,code,input.platform,now,crypto.randomUUID()).run();
+   if(registration && !purchasesEnabled) return json({error:'Geräteregistrierung für DadoPay derzeit nicht verfügbar'},503);
+   if(startTrial || registration) await env.DB.prepare(`INSERT INTO devices(subject,code,platform,started_at,license_id,registered_at)
+     VALUES(?,?,?,?,?,?) ON CONFLICT(subject) DO UPDATE SET started_at=excluded.started_at
+     WHERE ? AND devices.started_at=0 AND devices.platform=excluded.platform
+     AND NOT EXISTS (SELECT 1 FROM device_links WHERE subject=devices.subject)`)
+     .bind(input.subject,code,input.platform,startTrial?now:0,crypto.randomUUID(),now,startTrial?1:0).run();
    const row=await env.DB.prepare(`SELECT device.platform,owner.subject AS owner,owner.started_at,owner.approved_at,owner.license_id,r.revoked_at
     FROM devices device LEFT JOIN device_links link ON link.subject=device.subject
     JOIN devices owner ON owner.subject=COALESCE(link.primary_subject,device.subject)
@@ -246,6 +264,7 @@ export function createHandler({clock=()=>Math.floor(Date.now()/1000), authentica
     if(!/^[a-f0-9]{64}$/.test(input.mac_hash)) return json({error:'Ungültige MAC-Kennung'},400);
     await env.DB.prepare('INSERT INTO aliases(mac_hash,subject) VALUES(?,?) ON CONFLICT DO NOTHING').bind(input.mac_hash,input.subject).run();
    }
+   if(registration) return json({registered:true});
    if(row.approved_at==null && input.purchase_version===2 && purchasesEnabled) {
     const order=await env.DB.prepare(`SELECT o.id,o.state,o.manual_hold,c.sent_at
      FROM checkout_orders o LEFT JOIN checkout_confirmations c ON c.order_id=o.id
@@ -258,6 +277,7 @@ export function createHandler({clock=()=>Math.floor(Date.now()/1000), authentica
     }
    }
    if(activation && row.approved_at==null) return json({code:'NOT_APPROVED',error:'Noch keine Freischaltung vorhanden.'},409);
+   if(row.approved_at==null && row.started_at===0) return json({code:'TRIAL_NOT_STARTED',error:'Testversion noch nicht gestartet.'},404);
    const claims={v:1,product:PRODUCT,subject:input.subject,platform:row.platform,license_id:row.license_id,kind:row.approved_at==null?'trial':'permanent',issued_at:now,started_at:row.started_at,expires_at:row.approved_at==null?row.started_at+TRIAL_SECONDS:null};
    return json({license:await signLicense(claims,key,env.KEY_ID),server_time:now});
   } catch(error) {

@@ -34,9 +34,11 @@ python3 scripts/release_version.py --check
 
 MODE="lib"
 SIM=0
+APP_STORE=0
 for arg in "$@"; do
     case "$arg" in
         --ipa) MODE="ipa" ;;
+        --app-store) APP_STORE=1; MODE="ipa" ;;
         --deploy) MODE="deploy" ;;
         --sim) SIM=1 ;;
         --sim-app) SIM=1; MODE=simapp ;;
@@ -69,6 +71,7 @@ fi
 LIB="${CARGO_TARGET_DIR:-target}/$TARGET/release/libdadoplayer.a"
 VENDOR="ios/Vendor/libdadoplayer.a"
 IPA="Dado-Player-unsigned.ipa"
+[ "$APP_STORE" -eq 0 ] || IPA="Dado-Player-AppStore-unsigned.ipa"
 
 # ---------------------------------------------------------------------------
 # 1. Preflight
@@ -279,6 +282,15 @@ if [ "$MODE" = "ipa" ] || [ "$MODE" = "simapp" ]; then
     mkdir -p "$APP"
     cp "$BIN" "$APP/DadoPlayer"
     cp ios/Info.plist "$APP/Info.plist"
+    if [ "$APP_STORE" -eq 1 ]; then
+        python3 - "$APP/Info.plist" <<'PY'
+import pathlib, plistlib, sys
+p = pathlib.Path(sys.argv[1])
+info = plistlib.loads(p.read_bytes())
+info["DadoAppStorePurchases"] = True
+p.write_bytes(plistlib.dumps(info))
+PY
+    fi
     cp ios/Resources/*.png ios/Resources/Playback.mp4 "$APP/"
     cp ios/Resources/VLCKit-COPYING.txt "$APP/"
     cp ios/Resources/ThirdPartyNotices.txt "$APP/"

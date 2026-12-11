@@ -79,6 +79,7 @@ let package = Package(
                 .linkedFramework("UIKit"),
                 .linkedFramework("AVFoundation"),
                 .linkedFramework("AVKit"),
+                .linkedFramework("StoreKit"),
                 .linkedFramework("QuartzCore"),
                 .linkedFramework("CoreMedia"),
                 .linkedFramework("Metal"),

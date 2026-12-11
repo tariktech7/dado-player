@@ -36,6 +36,7 @@ import releaseInfo from '../../../release.json' with { type: 'json' };
 import { Home } from "./home";
 import { FavoriteMark } from "./favorite-mark";
 import {licenseClient} from './licensing';
+import {CheckoutQr} from './checkout';
 import {ConnectPanel,mergeCloudProfiles,prepareCloudDevice} from './connect';
 import { accessStorage } from './update-format';
 import { publishedVersions, restorePrevious, signedVersions, stageUpdate, type PublishedVersion, type SignedVersion } from './update-client';
@@ -233,6 +234,22 @@ function startupProfile(saved: Saved): Profile | undefined {
 function App() {
   useEffect(() => window.dadoTvBoot?.ready(), []);
   const [license,setLicense]=useState(licenseClient.state);
+  const [checkoutLink, setCheckoutLink] = useState<string | null>(null);
+  const checkoutEligible = Boolean(license.subject && license.ready && license.claims?.kind !== "revoked" &&
+    !(license.allowed && ["permanent", "purchase"].includes(license.claims?.kind || "")));
+  useEffect(() => {
+    setCheckoutLink(null);
+    if (!checkoutEligible) return;
+    let cancelled = false;
+    const refresh = async () => {
+      const url = await licenseClient.checkoutLink();
+      if (!cancelled) setCheckoutLink(url);
+    };
+    void refresh();
+    const timer = setInterval(() => { if (!document.hidden) void refresh(); }, 600000);
+    return () => { cancelled = true; clearInterval(timer); };
+  }, [checkoutEligible, license.subject]);
+  const checkoutUrl = checkoutEligible ? checkoutLink : null;
   useEffect(()=>{void prepareCloudDevice().catch(()=>{});},[]);
   useEffect(()=>{const unsubscribe=licenseClient.subscribe(()=>setLicense(licenseClient.state));void licenseClient.init();return unsubscribe;},[]);
   useEffect(() => { if (license.ready && !license.allowed) stop(); }, [license.ready, license.allowed]);
@@ -1791,6 +1808,7 @@ function App() {
           {license.warning && <p class="muted" data-license-warning>{license.warning}</p>}
           {license.error && <p role="status">{license.error}</p>}
           <p class="muted">{license.identitySource}. Die Geräte-ID bleibt die Kennung für deine Freischaltung.</p>
+          {checkoutUrl && <CheckoutQr url={checkoutUrl} />}
           {!license.claims && <button disabled={license.busy || !license.subject} onClick={() => void licenseClient.startTrial()}>7 Tage kostenlos testen</button>}
           {!(license.allowed && (license.claims?.kind === 'permanent' || license.claims?.kind === 'purchase')) && <button disabled={license.busy || !license.subject} onClick={() => void licenseClient.refresh()}>
             {license.busy ? 'Wird abgerufen …' : 'Freischaltung abrufen'}
@@ -2084,6 +2102,7 @@ function App() {
         </dl>
         {!license.canSkip && license.warning && <p class="muted" data-license-warning>{license.warning}</p>}
         {license.error && <p role="status">{license.error}</p>}
+        {checkoutUrl && <CheckoutQr url={checkoutUrl} />}
         <div class="license-actions" data-skip-available={license.canSkip ? "" : undefined}>
           {license.canSkip && <button class="primary" onClick={() => licenseClient.continueWithoutIdentity()}>
             Ohne Gerätekennung fortfahren
@@ -2652,6 +2671,10 @@ function App() {
               episodeLoad={episodeLoad} reloadEpisodes={() => void openDetail(externalTitle, true, true)}
               marked={isFavorite(externalTitle)} toggle={toggleFavorite} play={playTitle} playDirect={playDirect}
               previews={allowEpisodePreviews(externalTitle)} />}
+            {checkoutUrl && !full && !busy && <button class="checkout-footer" data-focus-key="checkout" onClick={() => {
+              goShortcut("settings");
+              setSettingsSection("license");
+            }}>{t("Freischalten", "Unlock")} · dadopay.pages.dev</button>}
           </div>
           {editing && modal(t("Profil hinzufügen", "Add profile"), profileForm(true))}
           {full && preview && (

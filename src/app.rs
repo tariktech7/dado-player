@@ -761,13 +761,19 @@ impl App {
                 self.settings.automatic_updates,
                 self.settings.beta_updates,
             );
+            #[cfg(target_os = "android")]
+            let store_build = crate::platform::android::purchase::enabled();
+            #[cfg(target_os = "ios")]
+            let store_build = crate::platform::ios::purchase::enabled();
             #[cfg(any(target_os = "android", target_os = "ios"))]
-            crate::ui::mobile::update::at_startup(
-                ctx,
-                idle,
-                self.settings.automatic_updates,
-                self.settings.beta_updates,
-            );
+            if !store_build {
+                crate::ui::mobile::update::at_startup(
+                    ctx,
+                    idle,
+                    self.settings.automatic_updates,
+                    self.settings.beta_updates,
+                );
+            }
         }
         if std::env::var_os("IPTV_DEMO").is_none() {
             self.connect
@@ -779,6 +785,7 @@ impl App {
         {
             use crate::platform::ios::bridge;
             bridge::register_playback_context(ctx);
+            crate::platform::ios::purchase::tick(ctx);
             if bridge::take_player_closed() {
                 self.stop_play();
             }
@@ -1467,6 +1474,17 @@ impl App {
     }
 
     fn draw(&mut self, ctx: &Context) {
+        #[cfg(target_os = "ios")]
+        if !crate::platform::ios::purchase::allowed() {
+            if self.current_play.is_some() {
+                self.stop_play();
+            }
+            if self.preview.is_some() {
+                self.close_preview();
+            }
+            crate::platform::ios::purchase::blocked(ctx);
+            return;
+        }
         #[cfg(any(target_os = "windows", target_os = "android"))]
         if crate::licensing::enabled() && !crate::licensing::allowed() {
             if self.current_play.is_some() {

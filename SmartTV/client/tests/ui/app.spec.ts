@@ -837,6 +837,8 @@ test('parental controls persist, block live previews and require PIN for every n
 async function fixture(page: Page, seed = true, native = false, licenseKind: 'permanent'|'expired'|'missing' = 'permanent', withoutLayout = false, target: 'samsung' | 'lg' = 'samsung', deviceIdentity = true) {
   await page.route('https://license-fixture.invalid/**', route =>
     route.fulfill({status:404,json:{code:'NOT_APPROVED'}}));
+  await page.route('https://checkout-fixture.invalid/api/config', route =>
+    route.fulfill({ json: { checkoutReady: false } }));
   for (const resource of ['releases', 'commits']) {
     await page.route(`https://api.github.com/repos/tariktech7/dado-player/${resource}?*`, route =>
       route.fulfill({headers:{'Access-Control-Allow-Origin':'*'}, json:[]}));
@@ -3467,4 +3469,45 @@ for(const width of [390,1280])test('Connect saved provider profiles, password vi
  await page.reload();await expect(page.locator('#deviceCaption strong')).toHaveText('Fernseher Bruder');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await page.screenshot({path:test.info().outputPath('connect-lavender-'+width+'.png'),fullPage:true});
+});
+
+test("DadoPay shows the registered-device QR only until the TV is paid", async ({page}) => {
+  await fixture(page, true, true, "missing");
+  const now = Math.floor(Date.now()/1000);
+  const subject = await fingerprint("samsung", "tv-ui-fixture");
+  const key = JSON.parse(readFileSync(process.env.DADO_LICENSE_TEST_KEYS!, "utf8"));
+  const shared = { v: 1 as const, product: "dado-player", platform: "samsung" as const,
+    subject, license_id: "ui-checkout", started_at: now, issued_at: now };
+  const trial = await signLicense({ ...shared, kind: "trial", expires_at: now + 604800 }, key, "ui-test");
+  const paid = await signLicense({ ...shared, kind: "permanent", expires_at: null }, key, "ui-test");
+  let registered = 0;
+  let trialRequests = 0;
+  let approved = false;
+  await page.route("https://checkout-fixture.invalid/api/config", route => route.fulfill({json:{checkoutReady:true}}));
+  await page.route("https://license-fixture.invalid/v1/device/register", async route => {
+    expect(route.request().postDataJSON().subject).toBe(subject);
+    registered++;
+    await route.fulfill({ json: { registered: true } });
+  });
+  await page.route("https://license-fixture.invalid/v1/trial/start", route => {
+    trialRequests++;
+    return route.fulfill({json:{license:trial}});
+  });
+  await page.route("https://license-fixture.invalid/v1/license/activation", route => approved
+    ? route.fulfill({json:{license:paid}})
+    : route.fulfill({status:404,json:{code:"NOT_APPROVED"}}));
+  await page.goto("/");
+  const gate = page.locator("[data-license-gate]");
+  await expect(gate.getByRole("img", {name:/QR-Code zur Freischaltung/})).toBeVisible();
+  expect(registered).toBe(1);
+  expect(trialRequests).toBe(0);
+  await gate.getByRole("button", {name:"7 Tage kostenlos testen"}).click();
+  const footer = page.getByRole("button", {name:/Freischalten · dadopay/});
+  await expect(footer).toBeVisible();
+  await footer.click();
+  await expect(page.getByRole("img", {name:/QR-Code zur Freischaltung/})).toBeVisible();
+  approved = true;
+  await page.getByRole("button", {name:"Freischaltung abrufen",exact:true}).click();
+  await expect(footer).toHaveCount(0);
+  await expect(page.getByRole("img", {name:/QR-Code zur Freischaltung/})).toHaveCount(0);
 });

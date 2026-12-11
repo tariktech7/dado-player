@@ -15,6 +15,8 @@ struct Config {
     check_manual_revocations: bool,
     #[serde(rename = "apiUrl")]
     api_url: String,
+    #[serde(rename = "checkoutUrl")]
+    checkout_url: String,
     keys: HashMap<String, Jwk>,
 }
 #[derive(Deserialize)]
@@ -73,6 +75,8 @@ struct State {
     busy: bool,
     auto_started: bool,
     expiry_checked: bool,
+    checkout_ready: bool,
+    checkout_checked: Option<Instant>,
     origin: i64,
     tick: Instant,
 }
@@ -260,15 +264,48 @@ fn state() -> &'static Mutex<State> {
             busy: false,
             auto_started: false,
             expiry_checked: false,
+            checkout_ready: false,
+            checkout_checked: None,
             origin,
             tick: Instant::now(),
         })
     })
 }
 pub fn allowed() -> bool {
-    state().lock().unwrap().allowed()
+    let state = state().lock().unwrap();
+    #[cfg(target_os = "android")]
+    if !state
+        .claims
+        .as_ref()
+        .is_some_and(|claims| claims.kind == "revoked")
+        && crate::platform::android::purchase::entitled(state.now())
+    {
+        return true;
+    }
+    state.allowed()
+}
+
+#[cfg(target_os = "android")]
+pub(crate) fn play_store_identity(id: &str) -> String {
+    fingerprint(PLATFORM, &id.to_lowercase())
+}
+
+#[cfg(target_os = "android")]
+pub(crate) fn play_store_url(path: &str) -> String {
+    format!("{}/v1/store/google/{}", config().api_url, path)
+}
+
+#[cfg(target_os = "android")]
+pub(crate) fn verify_play_store_lease(token: &str, subject: &str) -> Option<i64> {
+    let claims = verify(token, subject).ok()?;
+    (claims.kind == "purchase")
+        .then_some(claims.expires_at)
+        .flatten()
 }
 pub fn tick(ctx: &Context) {
+    #[cfg(target_os = "android")]
+    crate::platform::android::purchase::tick(ctx);
+    check_checkout(ctx);
     let mode = {
         let mut s = state().lock().unwrap();
         if !enabled() {
@@ -403,6 +440,112 @@ fn request(ctx: &Context, mode: RequestMode) {
         ctx.request_repaint();
     });
 }
+fn checkout_eligible(state: &State) -> bool {
+    #[cfg(target_os = "android")]
+    if crate::platform::android::purchase::enabled() {
+        return false;
+    }
+    enabled()
+        && !state.subject.is_empty()
+        && !state.claims.as_ref().is_some_and(|claims| {
+            claims.kind == "revoked"
+                || (matches!(claims.kind.as_str(), "permanent" | "purchase")
+                    && claims_allow_access(Some(claims), state.now()))
+        })
+}
+
+fn check_checkout(ctx: &Context) {
+    let (subject, mac_hash) = {
+        let mut state = state().lock().unwrap();
+        if !checkout_eligible(&state) {
+            return;
+        }
+        ctx.request_repaint_after(Duration::from_secs(600));
+        if state
+            .checkout_checked
+            .is_some_and(|at| at.elapsed() < Duration::from_secs(600))
+        {
+            return;
+        }
+        state.checkout_checked = Some(Instant::now());
+        (
+            state.subject.clone(),
+            state.macs.first().map(|mac| fingerprint("mac-alias", mac)),
+        )
+    };
+    let ctx = ctx.clone();
+    std::thread::spawn(move || {
+        let ready = || -> anyhow::Result<bool> {
+            let rt = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()?;
+            rt.block_on(async {
+                let client = reqwest::Client::builder().timeout(Duration::from_secs(8)).build()?;
+                let data: serde_json::Value = client.get(format!("{}api/config", config().checkout_url))
+                    .send().await?.error_for_status()?.json().await?;
+                if data["checkoutReady"] != true { return Ok(false); }
+                let data: serde_json::Value = client.post(format!("{}/v1/device/register", config().api_url))
+                    .json(&serde_json::json!({"subject":subject,"platform":PLATFORM,"mac_hash":mac_hash}))
+                    .send().await?.error_for_status()?.json().await?;
+                Ok(data["registered"] == true)
+            })
+        };
+        state().lock().unwrap().checkout_ready = ready().unwrap_or(false);
+        ctx.request_repaint();
+    });
+}
+
+fn checkout_url() -> Option<String> {
+    let state = state().lock().unwrap();
+    (checkout_eligible(&state) && state.checkout_ready)
+        .then(|| format!("{}#device={}", config().checkout_url, state.code))
+}
+
+pub fn checkout_footer(ui: &mut Ui, region: egui::Rect) {
+    let Some(url) = checkout_url() else { return };
+    let size = egui::vec2(222.0, 29.0);
+    let rect = egui::Rect::from_min_size(region.right_bottom() - size, size);
+    let response = ui.put(rect, egui::Link::new("Freischalten · dadopay.pages.dev"));
+    if response.clicked() {
+        ui.ctx().open_url(egui::OpenUrl::new_tab(url));
+    }
+}
+
+fn checkout_qr(ui: &mut Ui) {
+    static QR: OnceLock<Option<qrcodegen::QrCode>> = OnceLock::new();
+    let Some(url) = checkout_url() else { return };
+    let Some(qr) =
+        QR.get_or_init(|| qrcodegen::QrCode::encode_text(&url, qrcodegen::QrCodeEcc::Medium).ok())
+    else {
+        return;
+    };
+    ui.horizontal_wrapped(|ui| {
+        let (rect, _) = ui.allocate_exact_size(egui::vec2(132.0, 132.0), egui::Sense::hover());
+        let dot = (rect.width() / (qr.size() as f32 + 8.0)).floor();
+        let size = dot * (qr.size() as f32 + 8.0);
+        let origin = rect.center() - egui::vec2(size, size) * 0.5;
+        let painter = ui.painter();
+        painter.rect_filled(
+            egui::Rect::from_min_size(origin, egui::vec2(size, size)),
+            0.0,
+            egui::Color32::WHITE,
+        );
+        for y in 0..qr.size() {
+            for x in 0..qr.size() {
+                if qr.get_module(x, y) {
+                    let position = origin + egui::vec2((x + 4) as f32 * dot, (y + 4) as f32 * dot);
+                    painter.rect_filled(
+                        egui::Rect::from_min_size(position, egui::vec2(dot, dot)),
+                        0.0,
+                        egui::Color32::BLACK,
+                    );
+                }
+            }
+        }
+        ui.hyperlink_to("Gerät freischalten", &url);
+    });
+}
+
 pub fn settings(ui: &mut Ui) {
     let compact = ui.clip_rect().height() < 430.0;
     license_controls(ui, true, compact);
@@ -410,6 +553,10 @@ pub fn settings(ui: &mut Ui) {
 
 pub fn trial_badge(ui: &mut Ui, compact: bool) {
     if !enabled() {
+        return;
+    }
+    #[cfg(target_os = "android")]
+    if crate::platform::android::purchase::entitled(utc()) {
         return;
     }
     let s = state().lock().unwrap();
@@ -457,6 +604,15 @@ fn license_controls(ui: &mut Ui, in_settings: bool, compact: bool) {
             }),
         )
     };
+    #[cfg(target_os = "android")]
+    if crate::platform::android::purchase::entitled(utc()) {
+        ui.label(
+            egui::RichText::new("In Google Play freigeschaltet")
+                .color(crate::theme::accent(ui))
+                .strong(),
+        );
+        return;
+    }
     ui.label(
         egui::RichText::new(text)
             .color(crate::theme::accent(ui))
@@ -560,6 +716,11 @@ fn license_controls(ui: &mut Ui, in_settings: bool, compact: bool) {
     } else {
         actions(ui, ui.available_width().min(360.0));
     }
+    #[cfg(target_os = "android")]
+    if !permanent && !crate::platform::android::purchase::entitled(utc()) {
+        crate::platform::android::purchase::controls(ui);
+    }
+    checkout_qr(ui);
     if in_settings && !compact {
         ui.add_space(8.0);
         ui.label(

@@ -88,6 +88,22 @@ public class GameActivity extends com.google.androidgamesdk.GameActivity {
                     | EditorInfo.IME_FLAG_NO_FULLSCREEN;
 
     private static volatile GameActivity sSelf;
+    private StoreBilling storeBilling;
+    private static native void nativeStoreState(int state, String price, String token);
+
+    void storeState(int state, String price, String token) {
+        nativeStoreState(state, price, token);
+    }
+
+    public static void storeAction(int action) {
+        GameActivity activity = sSelf;
+        if (activity != null) activity.runOnUiThread(() -> {
+            StoreBilling billing = activity.storeBilling;
+            if (billing == null) return;
+            if (action == 1) billing.buy();
+            else billing.refresh();
+        });
+    }
     private volatile float playerBrightness = -1;
 
     public static float playerBrightness(float requested) {
@@ -361,6 +377,7 @@ public class GameActivity extends com.google.androidgamesdk.GameActivity {
         refreshManager = (android.hardware.display.DisplayManager)getSystemService(Context.DISPLAY_SERVICE);
         if (refreshManager != null) refreshManager.registerDisplayListener(refreshListener, new android.os.Handler(android.os.Looper.getMainLooper()));
         requestNativeRefreshRate();
+        if (storeBilling != null) storeBilling.refresh();
     }
     @Override protected void onPause() {
         nativeOnPlayerBackground(false);
@@ -385,6 +402,7 @@ public class GameActivity extends com.google.androidgamesdk.GameActivity {
         UiModeManager ui = (UiModeManager) getSystemService(Context.UI_MODE_SERVICE);
         boolean isTv = ui != null && ui.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION;
         nativeOnTvDevice(isTv);
+        if (!isTv) storeBilling = new StoreBilling(this);
         pipSupported = !isTv && Build.VERSION.SDK_INT >= 26
                 && getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE);
         installBackCallback();
@@ -441,6 +459,7 @@ public class GameActivity extends com.google.androidgamesdk.GameActivity {
 
     @Override
     protected void onDestroy() {
+        if (storeBilling != null) storeBilling.close();
         if (pipSession != null) {
             pipSession.release();
             pipSession = null;

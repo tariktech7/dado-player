@@ -6,6 +6,7 @@
 pub mod entry;
 pub mod jni_bridge;
 pub(crate) mod pip;
+pub mod purchase;
 /// libmpv's OpenGL render API: video as one egui shape.
 pub mod render;
 pub mod video_surface;

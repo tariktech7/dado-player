@@ -923,6 +923,8 @@ pub fn show(app: &mut App, ctx: &Context) {
                 let edge = handheld_size(22.0 * s, 8.0);
                 let canvas = screen.shrink(edge);
                 let preview = super::classic::show(app, ui, canvas, s);
+                #[cfg(any(windows, target_os = "android"))]
+                crate::licensing::checkout_footer(ui, screen.shrink(8.0));
                 ui.painter().set(
                     backdrop,
                     theme::ambient_shape(
@@ -997,6 +999,8 @@ pub fn show(app: &mut App, ctx: &Context) {
                 );
                 None
             };
+            #[cfg(any(windows, target_os = "android"))]
+            crate::licensing::checkout_footer(ui, screen.shrink(8.0));
             ui.painter().set(
                 backdrop,
                 theme::ambient_shape(ui, background, preview.filter(|_| cfg!(target_os = "ios"))),
