@@ -3877,7 +3877,7 @@ impl App {
             self.favorites.insert(key.to_string());
         }
         self.save_user_data();
-        self.device_sync.handoff();
+        self.device_sync.favorites_changed(self.tx.context.get());
     }
 
     pub fn get_progress(&self, key: &str) -> u64 {

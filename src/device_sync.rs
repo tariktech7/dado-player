@@ -81,6 +81,7 @@ pub(crate) struct DeviceSync {
     active_scope: String,
     fingerprint: Option<(String, String)>,
     next_checkpoint: i64,
+    pending_favorites: bool,
     last_open: i64,
     started: bool,
     status: Status,
@@ -109,6 +110,7 @@ impl Default for DeviceSync {
             active_scope: String::new(),
             fingerprint: None,
             next_checkpoint: 0,
+            pending_favorites: false,
             last_open: 0,
             started: false,
             status: Status::default(),
@@ -291,9 +293,13 @@ impl DeviceSync {
             self.next_checkpoint = now + 900;
         } else if !focused && self.focused {
             self.handoff();
-        } else if playing && now >= self.next_checkpoint && self.requested.is_none() {
-            self.requested = Some("checkpoint");
-            self.next_checkpoint = now + 900;
+        } else if (playing || self.pending_favorites) && self.requested.is_none() {
+            if now >= self.next_checkpoint {
+                self.requested = Some("checkpoint");
+                self.next_checkpoint = now + 900;
+            } else if self.pending_favorites {
+                ctx.request_repaint_after(Duration::from_secs((self.next_checkpoint - now) as u64));
+            }
         }
         self.focused = focused;
         self.initialized = true;
@@ -302,6 +308,21 @@ impl DeviceSync {
     pub fn handoff(&mut self) {
         if self.enabled() && self.requested != Some("open") {
             self.requested = Some("handoff");
+        }
+    }
+
+    pub fn favorites_changed(&mut self, ctx: Option<&egui::Context>) {
+        if self.enabled() && !self.pending_favorites {
+            self.pending_favorites = true;
+            // Favor a short delay for deliberate UI changes. Keep an existing
+            // server-imposed wait in place until the UTC day rolls over.
+            let now = chrono::Utc::now().timestamp();
+            if self.next_checkpoint <= now + 900 {
+                self.next_checkpoint = self.next_checkpoint.min(now + 15);
+            }
+            if let Some(ctx) = ctx {
+                ctx.request_repaint_after(Duration::from_secs(15));
+            }
         }
     }
 
@@ -359,6 +380,7 @@ impl DeviceSync {
         let Some(intent) = self.requested.take() else {
             return;
         };
+        self.pending_favorites = false;
         self.capture(scope, local, allow_history);
         if store::save_sync_state(&self.saved).is_err() {
             return;

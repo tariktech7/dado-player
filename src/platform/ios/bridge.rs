@@ -68,6 +68,7 @@ pub fn layout_seen() -> bool {
 // ---------------------------------------------------------------- host API ---
 
 extern "C" {
+    #[cfg(target_os = "ios")]
     fn dado_host_scan_sync_qr();
     fn dado_host_motion_active(active: i32);
     fn dado_host_copy_device_address(address: *const c_char);
@@ -100,10 +101,12 @@ extern "C" {
     fn dado_host_fps() -> f64;
 }
 
+#[cfg(target_os = "ios")]
 pub(crate) fn scan_sync_qr() {
     unsafe { dado_host_scan_sync_qr() };
 }
 
+#[cfg(target_os = "ios")]
 #[no_mangle]
 pub unsafe extern "C" fn dado_app_sync_scan(value: *const c_char) {
     if value.is_null() {
