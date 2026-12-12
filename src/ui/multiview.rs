@@ -3,7 +3,9 @@ use crate::{
     platform::{multiview::TilePlayer, RemoteKey},
     types::{PlayItem, PlayKind},
 };
-use egui::{Align2, Color32, Context, FontId, Rect, Sense, Stroke, Vec2};
+use egui::{pos2, vec2, Align2, Color32, Context, FontId, Rect, Sense, Stroke, Vec2};
+
+const BUILTIN_CATEGORIES: usize = 2;
 use std::time::{Duration, Instant};
 
 struct Tile {
@@ -17,6 +19,7 @@ pub(crate) struct Multiview {
     tiles: Vec<Option<Tile>>,
     layout_choice: usize,
     focused: usize,
+    columns: usize,
     audible: Option<usize>,
     fullscreen: Option<usize>,
     picker: Option<Picker>,
@@ -52,6 +55,7 @@ impl Multiview {
     fn select_layout(&mut self, choice: usize) {
         self.tiles.resize_with(2 + choice * 2, || None);
         self.focused = 0;
+        self.columns = 2;
     }
 
     fn change_channel(&mut self, slot: usize) {
@@ -74,26 +78,17 @@ impl Multiview {
         {
             self.change_channel(slot);
         } else if self.audible == Some(slot) {
-            let item = self.tiles[slot].as_ref().unwrap().item.clone();
-            for tile in self.tiles.iter().flatten() {
-                if let Some(player) = &tile.player {
-                    player.suspend();
+            for (index, tile) in self.tiles.iter().enumerate() {
+                if index != slot {
+                    if let Some(player) = tile.as_ref().and_then(|tile| tile.player.as_ref()) {
+                        player.suspend();
+                    }
                 }
             }
             self.fullscreen = Some(slot);
-            app.play_authorized(item, true);
         } else {
             self.audio(slot, app.volume);
         }
-    }
-
-    pub(crate) fn return_from_player(&mut self, volume: i64) -> bool {
-        let Some(slot) = self.fullscreen.take() else {
-            return false;
-        };
-        self.focused = slot;
-        self.audio(slot, volume);
-        true
     }
 
     fn audio(&mut self, slot: usize, volume: i64) {
@@ -137,15 +132,16 @@ impl Multiview {
         };
         if picker.category.is_none() {
             let category = row
-                .checked_sub(1)
+                .checked_sub(BUILTIN_CATEGORIES)
                 .and_then(|index| app.library.live_categories.get(index));
             picker.channels = app
                 .library
                 .channels
                 .iter()
                 .enumerate()
-                .filter(|(_, channel)| {
-                    category.is_none_or(|category| channel.category_id == category.id)
+                .filter(|(_, channel)| match row {
+                    1 => app.is_favorite(&format!("live:{}", channel.id)),
+                    _ => category.is_none_or(|category| channel.category_id == category.id),
                 })
                 .map(|(index, _)| index)
                 .collect();
@@ -193,7 +189,7 @@ impl Multiview {
         }
         if let Some(picker) = &mut self.picker {
             let count = if picker.category.is_none() {
-                1 + app.library.live_categories.len()
+                BUILTIN_CATEGORIES + app.library.live_categories.len()
             } else {
                 picker.channels.len()
             };
@@ -216,11 +212,14 @@ impl Multiview {
                 _ => {}
             }
         } else if self.fullscreen.is_none() {
+            let columns = self.columns;
             match key {
-                RemoteKey::Left if self.focused % 2 == 1 => self.focused -= 1,
-                RemoteKey::Right if self.focused.is_multiple_of(2) => self.focused += 1,
-                RemoteKey::Up if self.focused >= 2 => self.focused -= 2,
-                RemoteKey::Down if self.focused + 2 < self.tiles.len() => self.focused += 2,
+                RemoteKey::Left if self.focused % columns > 0 => self.focused -= 1,
+                RemoteKey::Right if self.focused % columns + 1 < columns => self.focused += 1,
+                RemoteKey::Up if self.focused >= columns => self.focused -= columns,
+                RemoteKey::Down if self.focused + columns < self.tiles.len() => {
+                    self.focused += columns
+                }
                 RemoteKey::Blue => self.change_channel(self.focused),
                 RemoteKey::Ok => self.select_tile(self.focused, app),
                 _ => {}
@@ -247,27 +246,78 @@ impl Multiview {
             }
         }
         egui::CentralPanel::default().show(ctx, |ui| {
-            ui.horizontal(|ui| {
-                if ui.button(t("‹ Zurück", "‹ Back")).clicked() {
-                    close = self.back();
-                }
-                ui.heading("Multiview");
-                if !self.tiles.is_empty()
-                    && self.fullscreen.is_none()
-                    && ui.button(t("Sender ändern", "Change channel")).clicked()
-                {
-                    self.change_channel(self.focused);
-                }
-            });
-            if self.tiles.is_empty() {
+            let screen = super::desktop::safe_rect(ctx, false);
+            let scale = super::desktop::scale(ctx);
+            let edge = super::desktop::handheld_size(22.0 * scale, 8.0);
+            let header_height = super::desktop::handheld_size(
+                super::desktop::appearance().classic_header_height * scale,
+                40.0,
+            );
+            let header = Rect::from_min_size(
+                screen.min + Vec2::splat(edge),
+                vec2((screen.width() - 2.0 * edge).max(1.0), header_height),
+            );
+            let (back, change) =
+                super::desktop::column(ui, header, "multiview-header", 0.0, |ui| {
+                    ui.horizontal_centered(|ui| {
+                        let back = super::desktop::compact_back_button(
+                            ui,
+                            t("‹ Zurück", "‹ Back"),
+                            header_height - 8.0,
+                        )
+                        .clicked();
+                        if self.fullscreen.is_some() {
+                            return (back, false);
+                        }
+                        ui.heading("Multiview");
+                        let change = !self.tiles.is_empty()
+                            && ui
+                                .add_enabled(
+                                    self.tiles[self.focused].is_some(),
+                                    egui::Button::new(t("Sender ändern", "Change channel")),
+                                )
+                                .clicked();
+                        (back, change)
+                    })
+                    .inner
+                });
+            if back {
+                close = self.back();
+            } else if change {
+                self.change_channel(self.focused);
+            }
+            if self.tiles.is_empty() || close {
                 return;
             }
-            ui.add_space(10.0);
-            let area = ui.available_rect_before_wrap().shrink(8.0);
+            let gutter = (8.0 * scale).clamp(5.0, 10.0);
+            let area = Rect::from_min_max(
+                pos2(screen.left() + gutter, header.bottom() + gutter),
+                pos2(
+                    screen.right() - gutter,
+                    (screen.bottom() - gutter).max(header.bottom() + gutter + 1.0),
+                ),
+            );
+            let caption_height = (20.0 * scale).clamp(16.0, 24.0);
+            let (columns, tiles) = rectangles(area, self.tiles.len(), caption_height, gutter * 1.6);
+            self.columns = columns;
+            let single_tile;
+            let pictures = if let Some(index) = self.fullscreen {
+                single_tile = [(index, area)];
+                &single_tile[..]
+            } else {
+                &tiles[..]
+            };
             let mut selected = None;
-            for (index, rect) in rectangles(area, self.tiles.len()) {
-                let response =
-                    ui.interact(rect, ui.id().with(("multiview", index)), Sense::click());
+            for &(index, rect) in pictures {
+                let response = ui.interact(
+                    rect,
+                    ui.id().with(("multiview", index)),
+                    if self.fullscreen.is_none() {
+                        Sense::click()
+                    } else {
+                        Sense::hover()
+                    },
+                );
                 if response.clicked()
                     && self.picker.is_none()
                     && !app.parental.open
@@ -276,7 +326,7 @@ impl Multiview {
                     selected = Some(index);
                 }
                 let painter = ui.painter();
-                if index == self.focused {
+                if self.fullscreen.is_none() && index == self.focused {
                     painter.rect_stroke(
                         rect.expand(3.0),
                         11.0,
@@ -317,17 +367,19 @@ impl Multiview {
                             .then_some(rect),
                         );
                     }
-                    let caption = Rect::from_min_size(
-                        rect.left_bottom(),
-                        Vec2::new(rect.width(), CAPTION_HEIGHT),
-                    );
-                    ui.painter().with_clip_rect(caption).text(
-                        caption.center(),
-                        Align2::CENTER_CENTER,
-                        label,
-                        FontId::proportional(16.0),
-                        Color32::WHITE,
-                    );
+                    if self.fullscreen.is_none() {
+                        let caption = Rect::from_min_size(
+                            rect.left_bottom(),
+                            vec2(rect.width(), caption_height),
+                        );
+                        ui.painter().with_clip_rect(caption).text(
+                            caption.center(),
+                            Align2::CENTER_CENTER,
+                            label,
+                            FontId::proportional(caption_height * 0.72),
+                            Color32::WHITE,
+                        );
+                    }
                     if tile.player.is_none() || tile.startup_deadline.is_some() {
                         painter.text(
                             rect.center(),
@@ -342,15 +394,19 @@ impl Multiview {
                         );
                     }
                 } else {
+                    let radius = (rect.height() * 0.11).clamp(10.0, 24.0);
                     painter.circle_stroke(
                         rect.center(),
-                        22.0,
+                        radius,
                         Stroke::new(2.0_f32, Color32::WHITE),
                     );
                     let center = rect.center();
                     for direction in [Vec2::X, Vec2::Y] {
                         painter.line_segment(
-                            [center - direction * 9.0, center + direction * 9.0],
+                            [
+                                center - direction * radius * 0.42,
+                                center + direction * radius * 0.42,
+                            ],
                             Stroke::new(2.0_f32, Color32::WHITE),
                         );
                     }
@@ -467,15 +523,16 @@ impl Multiview {
                 let title = match picker.category {
                     None => t("Kategorien", "Categories"),
                     Some(0) => t("Alle Sender", "All channels"),
+                    Some(1) => t("Favoriten", "Favorites"),
                     Some(category) => app
                         .library
                         .live_categories
-                        .get(category - 1)
+                        .get(category - BUILTIN_CATEGORIES)
                         .map_or("", |item| item.name.as_str()),
                 };
                 ui.heading(title);
                 let count = if categories {
-                    app.library.live_categories.len() + 1
+                    app.library.live_categories.len() + BUILTIN_CATEGORIES
                 } else {
                     picker.channels.len()
                 };
@@ -501,10 +558,12 @@ impl Multiview {
                 ui.spacing_mut().item_spacing.y = 6.0;
                 scroll.show_rows(ui, row_height, count, |ui, rows| {
                     for row in rows {
-                        let label = if categories && row == 0 {
-                            t("Alle Sender", "All channels")
-                        } else if categories {
-                            &app.library.live_categories[row - 1].name
+                        let label = if categories {
+                            match row {
+                                0 => t("Alle Sender", "All channels"),
+                                1 => t("Favoriten", "Favorites"),
+                                _ => &app.library.live_categories[row - BUILTIN_CATEGORIES].name,
+                            }
                         } else {
                             picker
                                 .channels
@@ -525,30 +584,29 @@ impl Multiview {
     }
 }
 
-const CAPTION_HEIGHT: f32 = 26.0;
-
-fn rectangles(area: Rect, count: usize) -> Vec<(usize, Rect)> {
-    let rows = if count == 2 { 1 } else { 2 };
-    let columns = 2;
-    let gap = 14.0_f32.min(area.height() * 0.1);
-    let width = ((area.width() - gap * (columns - 1) as f32) / columns as f32)
-        .min(
-            ((area.height() - gap * (rows - 1) as f32) / rows as f32 - CAPTION_HEIGHT) * 16.0 / 9.0,
-        )
-        .max(1.0);
-    let size = Vec2::new(width, width * 9.0 / 16.0);
-    let total = Vec2::new(
+fn rectangles(area: Rect, count: usize, caption: f32, gap: f32) -> (usize, Vec<(usize, Rect)>) {
+    let fit = |columns: usize| {
+        let rows = count / columns;
+        ((area.width() - gap * (columns - 1) as f32) / columns as f32)
+            .min(((area.height() - gap * (rows - 1) as f32) / rows as f32 - caption) * 16.0 / 9.0)
+    };
+    let columns = if fit(1) > fit(2) { 1 } else { 2 };
+    let rows = count / columns;
+    let width = fit(columns).max(1.0);
+    let size = vec2(width, width * 9.0 / 16.0);
+    let total = vec2(
         size.x * columns as f32 + gap * (columns - 1) as f32,
-        (size.y + CAPTION_HEIGHT) * rows as f32 + gap * (rows - 1) as f32,
+        (size.y + caption) * rows as f32 + gap * (rows - 1) as f32,
     );
     let origin = area.center() - total * 0.5;
-    (0..count)
+    let tiles = (0..count)
         .map(|index| {
-            let offset = Vec2::new(
-                (index % 2) as f32 * (size.x + gap),
-                (index / 2) as f32 * (size.y + CAPTION_HEIGHT + gap),
+            let offset = vec2(
+                (index % columns) as f32 * (size.x + gap),
+                (index / columns) as f32 * (size.y + caption + gap),
             );
             (index, Rect::from_min_size(origin + offset, size))
         })
-        .collect()
+        .collect();
+    (columns, tiles)
 }

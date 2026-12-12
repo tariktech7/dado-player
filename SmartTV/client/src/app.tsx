@@ -235,8 +235,13 @@ function startupProfile(saved: Saved): Profile | undefined {
 function App() {
   useEffect(() => window.dadoTvBoot?.ready(), []);
   const [multiview, setMultiview] = useState(false);
-  const multiviewPlayer = useRef(false);
   const multiviewKeys = useRef<((event: KeyboardEvent) => void) | null>(null);
+  useLayoutEffect(() => {
+    const canvas = document.getElementById("app");
+    if (!multiview || !canvas) return;
+    canvas.classList.add("multiview-active");
+    return () => { canvas.classList.remove("multiview-active"); };
+  }, [multiview]);
   const [license,setLicense]=useState(licenseClient.state);
   const [checkoutLink, setCheckoutLink] = useState<string | null>(null);
   const checkoutEligible = Boolean(license.subject && license.ready && license.claims?.kind !== "revoked" &&
@@ -502,7 +507,6 @@ function App() {
     setFull(true);
   };
   const stop = () => {
-    multiviewPlayer.current = false;
     loadToken.current++;
     record();
     playerRef.current?.stop();
@@ -513,11 +517,6 @@ function App() {
     setTracks(false);
   };
   const leavePlayer = (keepLivePreview = true, openLiveList = false) => {
-    if (multiviewPlayer.current && !openLiveList) {
-      stop();
-      setView("home");
-      return;
-    }
     playerReturn.current = previewRef.current;
     returnFromRandom.current = untrackedPlayback.current;
     if (keepLivePreview && (view === "live" || openLiveList) && previewRef.current?.kind === "live") {
@@ -686,7 +685,7 @@ function App() {
       if (gen === generation.current && cacheEpoch === epgCacheEpoch.current) epgPending.current.delete(key);
     }
   };
-  async function start(item: Item, fullscreen = false, position = 0, untracked = false, fromMultiview = false) {
+  async function start(item: Item, fullscreen = false, position = 0, untracked = false) {
     const profileId=savedRef.current.activeProfile || '', generationAtRequest=generation.current;
     if(parental.locked(profileId,item)) stop();
     if(!await parental.request(profileId,item) || generationAtRequest!==generation.current) return;
@@ -699,7 +698,6 @@ function App() {
     }
     const p = playerRef.current;
     if (!p) return;
-    if (fromMultiview) multiviewPlayer.current = true;
     playerMenuNavigation.current = false;
     if (
       previewRef.current &&
@@ -853,7 +851,6 @@ function App() {
       episodeLoad,
       scroll,
     };
-    if (multiviewPlayer.current && next !== "home") setMultiview(false);
     stop();
     detailRequest.current++;
     const memory = memories.current[next];
@@ -952,11 +949,6 @@ function App() {
       leavePlayer();
       return;
     }
-    if (multiviewPlayer.current && view === "live") {
-      stop();
-      setView("home");
-      return;
-    }
     if (previewRef.current && view !== "live") {
       stop();
       return;
@@ -1023,7 +1015,7 @@ function App() {
       if (isBackKey(e)) e.preventDefault();
       return;
     }
-    if (multiview && !multiviewPlayer.current && !parental.open) {
+    if (multiview && !parental.open) {
       multiviewKeys.current?.(e);
       return;
     }
@@ -2719,7 +2711,7 @@ function App() {
                 {aspectNotice.value === "fill" ? t("Automatisch", "Automatic")
                   : aspectNotice.value === "fit" ? t("Einpassen", "Fit") : t("Strecken", "Stretch")}
               </div>}
-              {preview.kind === "live" && <button class="live-back" onClick={() => leavePlayer(true, !multiviewPlayer.current)}>
+              {preview.kind === "live" && <button class="live-back" onClick={() => leavePlayer(true, true)}>
                 {t("← Zurück", "← Back")}
               </button>}
               {preview.kind !== "live" && <div class="player-top glass">
@@ -2885,10 +2877,8 @@ function App() {
         </>
       )}
       {multiview && <Multiview
-        channels={catalog.live} categories={catalog.categories.live}
+        channels={catalog.live} categories={catalog.categories.live} isFavorite={isFavorite}
         timeout={saved.settings.timeoutSeconds} t={t} keys={multiviewKeys}
-        suspended={multiviewPlayer.current}
-        onFullscreen={(item) => void start(item, true, 0, true, true)}
         authorize={(item) => parental.request(savedRef.current.activeProfile || "", item)}
         streamUrl={(item) => session?.kind === "Xtream" && providerRef.current
           ? providerRef.current.stream("live", item.id, "m3u8") : item.url}

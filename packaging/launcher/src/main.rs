@@ -907,17 +907,46 @@ fn spawn_app(payload: &Path) -> Result<(), String> {
         .prefix("dado-update-")
         .tempdir()
         .map_err(|e| format!("Temporärer Ordner: {e}"))?;
-    let status = std::process::Command::new(payload)
+    let mut child = std::process::Command::new(payload)
         .env("DADO_UPDATE_DIR", stage.path())
         .current_dir(payload.parent().unwrap())
-        .status()
+        .spawn()
         .map_err(|e| format!("Player starten: {e}"))?;
+    if let Ok(exe) = std::env::current_exe() {
+        // The previous launcher can still hold a Windows image lock when the
+        // new launcher starts. Retry off the UI thread after the player opens.
+        thread::spawn(move || clean_previous_executable(&exe));
+    }
+    let status = child.wait().map_err(|e| format!("Player beenden: {e}"))?;
     let update = stage.path().join("verified.exe");
     if status.success() && update.is_file() {
         install_update(&update).map_err(|e| format!("Portables Update: {e}"))?;
     }
     drop(stage);
     std::process::exit(status.code().unwrap_or(1))
+}
+
+fn clean_previous_executable(exe: &Path) {
+    let path = exe.with_extension("exe.previous");
+    let Ok(data) = std::fs::read(&path) else {
+        return;
+    };
+    let Ok(offset) = package_footer::footer_offset(&data) else {
+        return;
+    };
+    let footer = &data[offset..offset + 64];
+    if crc32(&footer[..60]) != u32::from_le_bytes(footer[60..].try_into().unwrap()) {
+        return;
+    }
+    for _ in 0..50 {
+        match std::fs::remove_file(&path) {
+            Ok(()) => return,
+            Err(error) if matches!(error.raw_os_error(), Some(5 | 32 | 33)) => {
+                thread::sleep(std::time::Duration::from_millis(100));
+            }
+            Err(_) => return,
+        }
+    }
 }
 
 fn install_update(update: &Path) -> std::io::Result<()> {
@@ -1122,7 +1151,12 @@ mod update_tests {
         let exe = dir.path().join("Dado Player.exe");
         let candidate = dir.path().join("candidate.exe");
         let marker = dir.path().join("started.txt");
-        let original = std::fs::read(std::env::current_exe().unwrap()).unwrap();
+        let mut original = std::fs::read(std::env::current_exe().unwrap()).unwrap();
+        let mut footer = [0; 64];
+        footer[..8].copy_from_slice(b"DADOPK01");
+        let crc = super::crc32(&footer[..60]);
+        footer[60..].copy_from_slice(&crc.to_le_bytes());
+        original.extend_from_slice(&footer);
         std::fs::write(&exe, &original).unwrap();
         std::fs::write(&candidate, b"invalid executable for rollback test").unwrap();
         let child = |success: bool| {
@@ -1160,8 +1194,14 @@ mod update_tests {
             original
         );
         assert_eq!(
-            std::fs::read(exe).unwrap(),
+            std::fs::read(&exe).unwrap(),
             std::fs::read(candidate).unwrap()
         );
+        clean_previous_executable(&exe);
+        let previous = exe.with_extension("exe.previous");
+        assert!(!previous.exists());
+        std::fs::write(&previous, b"unrelated file").unwrap();
+        clean_previous_executable(&exe);
+        assert!(previous.is_file());
     }
 }

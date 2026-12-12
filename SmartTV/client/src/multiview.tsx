@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { tvMediaUrl } from "./google-tv";
+import { canUseSamsungTile, SamsungTile } from "./multiview-samsung";
 import { focusables, isBackKey, moveFocus, screensaver, webosTv } from "./platform";
 import type { Category, Item } from "./types";
 import "./multiview.css";
@@ -88,19 +89,31 @@ function TileVideo({ item, audible, timeout, t }: {
   </>;
 }
 
-export function Multiview({ channels, categories, timeout, authorize, streamUrl, close, keys, t, suspended, onFullscreen }: {
+function StreamTile({ item, index, audible, visible, timeout, t }: {
+  item: Item; index: number; audible: boolean; visible: boolean; timeout: number; t: Translate;
+}) {
+  const [htmlFallback, setHtmlFallback] = useState(false);
+  return !htmlFallback && canUseSamsungTile(index)
+    ? <SamsungTile item={item} index={index} audible={audible} visible={visible}
+        timeout={timeout} fallback={() => setHtmlFallback(true)} loading={t("Lädt …", "Loading…")} />
+    : <TileVideo item={item} audible={audible} timeout={timeout} t={t} />;
+}
+
+export function Multiview({ channels, categories, timeout, authorize, streamUrl, close, keys, t, isFavorite }: {
   channels: Item[]; categories: Category[]; timeout: number;
   authorize: (item: Item) => Promise<boolean>; streamUrl: (item: Item) => string;
   close: () => void; keys: KeyHandler; t: Translate;
-  suspended: boolean; onFullscreen: (item: Item) => void;
+  isFavorite: (item: Item) => boolean;
 }) {
   const root = useRef<HTMLElement>(null);
+  const grid = useRef<HTMLDivElement>(null);
   const mounted = useRef(true);
   const selecting = useRef(false);
   const [layout, setLayout] = useState<Layout | null>(null);
   const [tiles, setTiles] = useState<(Item | null)[]>([]);
   const [audible, setAudible] = useState<number | null>(null);
   const [focusTile, setFocusTile] = useState(0);
+  const [full, setFull] = useState<number | null>(null);
   const [picker, setPicker] = useState<number | null>(null);
   const [opened, setOpened] = useState<string | null>(null);
   const [returnCategory, setReturnCategory] = useState<string | null>(null);
@@ -113,11 +126,37 @@ export function Multiview({ channels, categories, timeout, authorize, streamUrl,
     return () => screensaver(true);
   }, [hasStream]);
 
-  const categoryRows = [{ id: "", name: t("Alle Sender", "All channels") }, ...categories];
-  const visibleChannels = opened ? channels.filter(channel => channel.category === opened) : channels;
+  const favoriteCategory = "@favorites";
+  const categoryRows = [
+    { id: "", name: t("Alle Sender", "All channels") },
+    { id: favoriteCategory, name: t("Favoriten", "Favorites") },
+    ...categories,
+  ];
+  const visibleChannels = opened === favoriteCategory ? channels.filter(isFavorite)
+    : opened ? channels.filter(channel => channel.category === opened) : channels;
+
+  useLayoutEffect(() => {
+    const element = grid.current;
+    if (!element || layout === null || full !== null) return;
+    const size = () => {
+      const gap = 12;
+      const caption = 24;
+      const fit = (columns: number) => {
+        const rows = layout / columns;
+        return Math.min((element.clientWidth - gap * (columns - 1)) / columns,
+          ((element.clientHeight - gap * (rows - 1)) / rows - caption) * 16 / 9);
+      };
+      const columns = fit(1) > fit(2) ? 1 : 2;
+      element.style.gridTemplateColumns = `repeat(${columns}, ${Math.max(1, Math.floor(fit(columns)))}px)`;
+    };
+    size();
+    const observer = typeof ResizeObserver === "function" ? new ResizeObserver(size) : null;
+    observer?.observe(element);
+    window.addEventListener("resize", size);
+    return () => { observer?.disconnect(); window.removeEventListener("resize", size); };
+  }, [layout, full]);
   const placeFocus = () => {
-    if (suspended) return;
-    const selector = picker !== null
+    const selector = full !== null ? ".multiview-fullscreen-back" : picker !== null
       ? opened !== null ? "[data-mv-channel]" : "[data-mv-category]"
       : layout === null ? "[data-mv-layout]" : '[data-mv-tile="' + focusTile + '"]';
     const elements = root.current?.querySelectorAll<HTMLButtonElement>(selector);
@@ -129,7 +168,7 @@ export function Multiview({ channels, categories, timeout, authorize, streamUrl,
       ? Array.from(elements).find(button => button.dataset.mvCategory === returnCategory) : undefined;
     (previous || elements[0]).focus();
   };
-  useLayoutEffect(placeFocus, [layout, picker, opened, suspended]);
+  useLayoutEffect(placeFocus, [layout, picker, opened, full]);
 
   const back = () => {
     if (selecting.current) return;
@@ -137,6 +176,7 @@ export function Multiview({ channels, categories, timeout, authorize, streamUrl,
       setReturnCategory(opened);
       setOpened(null);
     } else if (picker !== null) setPicker(null);
+    else if (full !== null) setFull(null);
     else close();
   };
   useLayoutEffect(() => {
@@ -145,6 +185,9 @@ export function Multiview({ channels, categories, timeout, authorize, streamUrl,
       if (isBackKey(event) || event.key === "Backspace") {
         event.preventDefault();
         if (!event.repeat) back();
+      } else if (full !== null) {
+        if (event.key === "Tab" || event.key.startsWith("Arrow") ||
+            (event.repeat && (event.key === "Enter" || event.keyCode === 13))) event.preventDefault();
       } else if (event.key === "Tab" && area) {
         event.preventDefault();
         const controls = focusables(area);
@@ -188,7 +231,7 @@ export function Multiview({ channels, categories, timeout, authorize, streamUrl,
   };
 
   return <section ref={root} class={layout === null ? "multiview multiview-setup" : "multiview multiview-screen"}
-    hidden={suspended} role="dialog" aria-modal="true" aria-label="Multiview">
+    role="dialog" aria-modal="true" aria-label="Multiview">
     {layout === null ? <div class="multiview-dialog">
       <header><h2>Multiview</h2><button onClick={back} aria-label={t("Schließen", "Close")}>×</button></header>
       <div class="multiview-options">
@@ -202,34 +245,44 @@ export function Multiview({ channels, categories, timeout, authorize, streamUrl,
           "LG webOS plays the selected channel. Other channels stay assigned to the grid.")}
       </p>}
     </div> : <>
-      <header class="multiview-header">
-        <button onClick={back}>‹ {t("Zurück", "Back")}</button>
-        <h1>Multiview</h1>
-        <button disabled={!tiles[focusTile]} onClick={() => openPicker(focusTile)}>
-          {t("Sender ändern", "Change channel")}
+      <header class={`classic-header multiview-header${full !== null ? " multiview-header-full" : ""}`}>
+        <button class={`menu-back classic-back${full !== null ? " multiview-fullscreen-back" : ""}`} onClick={back}>
+          {t("‹ Zurück", "‹ Back")}
         </button>
+        {full === null && <>
+          <h1>Multiview</h1>
+          <button disabled={!tiles[focusTile]} onClick={() => openPicker(focusTile)}>
+            {t("Sender ändern", "Change channel")}
+          </button>
+        </>}
       </header>
-      <div class={`multiview-grid multiview-grid-${layout}`}>
-        {tiles.map((item, index) => <button key={index} data-mv-tile={index}
-          class="multiview-tile"
-          aria-label={item?.name || `${t("Sender hinzufügen", "Add channel")} ${index + 1}`}
-          aria-pressed={item ? audible === index : undefined}
-          onFocus={() => setFocusTile(index)}
-          onClick={() => {
-            if (!item) openPicker(index);
-            else if (audible === index) onFullscreen(item);
-            else setAudible(index);
-          }}>
-          <span class="multiview-picture">
-            {item ? (!singleStream || (!suspended && audible === index))
-              ? <TileVideo key={item.id + item.url} item={item} audible={!suspended && audible === index} timeout={timeout} t={t} />
-              : <span class="multiview-video-status">{t("Zum Abspielen auswählen", "Select to play")}</span>
-              : <span class="multiview-add" aria-hidden="true">+</span>}
-          </span>
-          <span class="multiview-name">
-            {item?.name}{item && audible === index && <span aria-label={t("Ton aktiv", "Audio active")}> ◖))</span>}
-          </span>
-        </button>)}
+      <div ref={grid} class={`multiview-grid${full !== null ? " multiview-grid-full" : ""}`}>
+        {tiles.map((item, index) => {
+          const visible = full === null || full === index;
+          return <button key={index} data-mv-tile={index} class="multiview-tile"
+            data-visible={visible} tabIndex={full === null ? 0 : -1}
+            aria-hidden={full !== null}
+            aria-label={item?.name || `${t("Sender hinzufügen", "Add channel")} ${index + 1}`}
+            aria-pressed={item ? audible === index : undefined}
+            onFocus={() => setFocusTile(index)}
+            onClick={() => {
+              if (full !== null) return;
+              if (!item) openPicker(index);
+              else if (audible === index) setFull(index);
+              else setAudible(index);
+            }}>
+            <span class="multiview-picture">
+              {item ? (!singleStream || audible === index)
+                ? <StreamTile key={item.id + item.url} item={item} index={index} audible={audible === index}
+                    visible={visible && picker === null} timeout={timeout} t={t} />
+                : <span class="multiview-video-status">{t("Zum Abspielen auswählen", "Select to play")}</span>
+                : <span class="multiview-add" aria-hidden="true">+</span>}
+            </span>
+            <span class="multiview-name">
+              {item?.name}{item && audible === index && <span aria-label={t("Ton aktiv", "Audio active")}> ◖))</span>}
+            </span>
+          </button>;
+        })}
       </div>
       {picker !== null && <div class="multiview-picker">
         <div class="multiview-dialog" role="dialog" aria-modal="true" aria-label={t("Sender auswählen", "Choose a channel")}>
