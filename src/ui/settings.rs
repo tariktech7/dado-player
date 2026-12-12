@@ -1419,7 +1419,6 @@ fn panel(
                     crate::platform::ios::purchase::controls(ui);
                 }
                 "advanced" => {
-                    crate::fonts::license(ui);
                     let mut enabled = app.settings.settings_mode == SettingsMode::Expert;
                     if switch(ui, t("Expertenmodus", "Expert mode"), &mut enabled) {
                         app.settings.settings_mode = if enabled {
@@ -1447,17 +1446,18 @@ fn panel(
                             if before != app.settings.live_format {
                                 app.apply_live_format();
                             }
-                            let filter = ui.add(super::text_field(
+                            expert_field(
+                                ui,
+                                t("Optionen filtern", "Filter options"),
                                 &mut app.settings_q,
-                                t("Option suchen …", "Find an option …"),
-                                None,
-                                |edit| edit,
-                            ));
-                            edit_option(ui, &filter);
+                                t("Suchbegriff eingeben …", "Enter a search term …"),
+                            );
                             let query = app.settings_q.trim().to_lowercase();
                             expert(app, ui, &query, playback_changed);
                         }
                     }
+                    ui.add_space(ui.spacing().item_spacing.y);
+                    crate::fonts::license(ui);
                 }
                 _ => {}
             }
@@ -1530,27 +1530,124 @@ fn language_field(ui: &mut Ui, label: &str, value: &mut String, language: AppLan
     changed
 }
 
+fn expert_control(
+    ui: &mut Ui,
+    label: &str,
+    draw: impl FnOnce(&mut Ui, f32, f32) -> egui::Response,
+) -> egui::Response {
+    if ui.available_width() >= 360.0 {
+        return setting_row(ui, label, draw).1;
+    }
+    ui.label(label);
+    draw(ui, ui.available_width(), ui.spacing().interact_size.y)
+}
+
+fn expert_field(ui: &mut Ui, label: &str, value: &mut String, hint: &str) -> bool {
+    let response = expert_control(ui, label, |ui, width, height| {
+        ui.add(super::text_field(value, hint, None, move |edit| {
+            edit.desired_width(width)
+                .min_size(egui::vec2(width, height))
+        }))
+    });
+    edit_option(ui, &response);
+    response.changed()
+}
+
+fn expert_stepper(
+    ui: &mut Ui,
+    label: &str,
+    value: &mut u64,
+    bounds: std::ops::RangeInclusive<u64>,
+    unit: &str,
+) -> bool {
+    let before = *value;
+    expert_control(ui, label, |ui, width, height| {
+        ui.horizontal(|ui| {
+            let gap = ui.spacing().item_spacing.x.min(8.0);
+            ui.spacing_mut().item_spacing.x = gap;
+            let button_width = ((width - 2.0 * gap) / 3.0).min(height);
+            let value_width = width - 2.0 * (button_width + gap);
+            let minus = ui
+                .add_enabled_ui(before > *bounds.start(), |ui| {
+                    ui.add_sized([button_width, height], egui::Button::new("−"))
+                })
+                .inner;
+            minus.widget_info(|| {
+                egui::WidgetInfo::labeled(egui::WidgetType::Button, format!("{label} −"))
+            });
+            if activate(ui, &minus) {
+                *value = before.saturating_sub(1).max(*bounds.start());
+            }
+            let caption = format!("{value}{unit}");
+            ui.allocate_ui_with_layout(
+                egui::vec2(value_width, height),
+                egui::Layout::centered_and_justified(egui::Direction::LeftToRight),
+                |ui| ui.label(caption),
+            );
+            let plus = ui
+                .add_enabled_ui(before < *bounds.end(), |ui| {
+                    ui.add_sized([button_width, height], egui::Button::new("+"))
+                })
+                .inner;
+            plus.widget_info(|| {
+                egui::WidgetInfo::labeled(egui::WidgetType::Button, format!("{label} +"))
+            });
+            if activate(ui, &plus) {
+                *value = before.saturating_add(1).min(*bounds.end());
+            }
+        })
+        .response
+    });
+    *value != before
+}
+
 fn expert(app: &mut App, ui: &mut Ui, q: &str, changed: &mut bool) {
     // ---------- presets ----------
     if sec(ui, q, "Schnellauswahl") {
-        ui.horizontal_wrapped(|ui| {
-            if action(ui, "Standard") {
-                app.settings.preset_standard();
-                *changed = true;
-            }
-            let light = ui
-                .button("Schonmodus (schwacher PC)")
-                .on_hover_text("Wenig GPU-Last, kleiner Puffer");
-            if activate(ui, &light) {
-                app.settings.preset_light();
-                *changed = true;
-            }
-            let quality = ui
-                .button("Maximale Qualität")
-                .on_hover_text("Interpolation + Debanding, größerer Puffer");
-            if activate(ui, &quality) {
-                app.settings.preset_quality();
-                *changed = true;
+        let presets: [(&str, &str, fn(&mut crate::types::Settings)); 3] = [
+            (
+                "Standard",
+                "Ausgewogene Einstellungen",
+                crate::types::Settings::preset_standard,
+            ),
+            (
+                "Schonmodus",
+                "Wenig GPU-Last, kleiner Puffer",
+                crate::types::Settings::preset_light,
+            ),
+            (
+                "Maximale Qualität",
+                "Interpolation und Debanding, größerer Puffer",
+                crate::types::Settings::preset_quality,
+            ),
+        ];
+        let width = ui.available_width();
+        let height = ui.spacing().interact_size.y;
+        let column_width = (width - 2.0 * ui.spacing().item_spacing.x) / 3.0;
+        let font = egui::TextStyle::Button.resolve(ui.style());
+        let fits = presets.iter().all(|(label, _, _)| {
+            ui.painter()
+                .layout_no_wrap((*label).to_owned(), font.clone(), ui.visuals().text_color())
+                .size()
+                .x
+                + 2.0 * ui.spacing().button_padding.x
+                <= column_width
+        });
+        let layout = if fits {
+            egui::Layout::left_to_right(egui::Align::Center)
+        } else {
+            egui::Layout::top_down(egui::Align::Min)
+        };
+        ui.with_layout(layout, |ui| {
+            let width = if fits { column_width } else { width };
+            for (label, hint, apply) in presets {
+                let button = ui
+                    .add_sized([width, height], egui::Button::new(label))
+                    .on_hover_text(hint);
+                if activate(ui, &button) {
+                    apply(&mut app.settings);
+                    *changed = true;
+                }
             }
         });
     }
@@ -1571,7 +1668,7 @@ fn expert(app: &mut App, ui: &mut Ui, q: &str, changed: &mut bool) {
             &mut app.settings.hwdec,
             &decoders.map(|mode| (mode, mode.label())),
         );
-        ui.small("Bei Problemen ist „Aus (nur CPU)“ am kompatibelsten.");
+        expert_hint(ui, "Bei Problemen ist „Aus (nur CPU)“ am kompatibelsten.");
         let outputs = [VideoOut::Gpu, VideoOut::GpuNext, VideoOut::Direct3d];
         *changed |= select(
             ui,
@@ -1617,49 +1714,36 @@ fn expert(app: &mut App, ui: &mut Ui, q: &str, changed: &mut bool) {
         );
     }
 
-    use super::mobile::components::stepper_row;
     if sec(ui, q, "Untertitel") {
         let mut size = app.settings.sub_size.round() as u64;
-        if stepper_row(ui, "Schriftgröße", &mut size, 1, 20, 120, "") {
+        if expert_stepper(ui, "Schriftgröße", &mut size, 20..=120, "") {
             app.settings.sub_size = size as f32;
             *changed = true;
         }
     }
 
     if sec(ui, q, "Netzwerk & Puffer") {
-        *changed |= stepper_row(
+        *changed |= expert_stepper(
             ui,
             "Puffer (Sekunden)",
             &mut app.settings.cache_secs,
-            1,
-            5,
-            180,
-            "s",
+            5..=180,
+            " s",
         );
-        *changed |= stepper_row(
+        *changed |= expert_stepper(
             ui,
             "Netzwerk-Timeout",
             &mut app.settings.network_timeout_s,
-            1,
-            5,
-            60,
-            "s",
+            5..=60,
+            " s",
         );
-        ui.label("User-Agent (leer = Standard)");
-        let response = ui.add(super::text_field(
-            &mut app.settings.user_agent,
-            "z.B. VLC/3.0.20 LibVLC/3.0.20",
-            None,
-            |edit| edit.desired_width(360.0),
-        ));
-        edit_option(ui, &response);
-        *changed |= response.changed();
+        *changed |= expert_field(ui, "User-Agent", &mut app.settings.user_agent, "Standard");
         *changed |= switch(
             ui,
             "TLS-Zertifikat des Anbieters streng prüfen",
             &mut app.settings.tls_verify,
         );
-        ui.small("Bei selbstsignierten Anbieter-Zertifikaten kann die Prüfung die Wiedergabe verhindern.");
+        expert_hint(ui, "Bei selbstsignierten Anbieter-Zertifikaten kann die Prüfung die Wiedergabe verhindern.");
     }
 
     if sec(ui, q, "Allgemein")
@@ -1674,15 +1758,24 @@ fn expert(app: &mut App, ui: &mut Ui, q: &str, changed: &mut bool) {
 }
 
 fn section(ui: &mut Ui, title: &str) {
-    ui.add_space(16.0);
+    let font = egui::TextStyle::Body.resolve(ui.style());
+    ui.add_space(ui.spacing().item_spacing.y * 0.5);
     let color = crate::theme::muted(ui);
     ui.add(egui::Label::new(
-        RichText::new(title.to_uppercase())
-            .size(10.5)
-            .strong()
-            .color(color),
+        RichText::new(title).size(font.size).strong().color(color),
     ));
-    ui.add_space(6.0);
+}
+
+fn expert_hint(ui: &mut Ui, message: &str) {
+    let size = egui::TextStyle::Body.resolve(ui.style()).size * 0.82;
+    ui.add(
+        egui::Label::new(
+            RichText::new(message)
+                .size(size)
+                .color(crate::theme::muted(ui)),
+        )
+        .wrap(true),
+    );
 }
 
 #[cfg(test)]
