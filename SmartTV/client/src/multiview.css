@@ -106,6 +106,7 @@
   display: block;
   background: #000;
 }
+#app .multiview-grid-full:focus { position: absolute; outline: none; box-shadow: none; }
 #app .multiview-grid-full .multiview-tile {
   position: absolute;
   top: 0;
