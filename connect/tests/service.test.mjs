@@ -104,7 +104,7 @@ test('device sync requires approval and merges records without provider credenti
  assert.equal((await route(phone,'join',{proof:invite.code.toLowerCase()})).status,200);
  const profileKey=await hash('profile'), key='ep:17:64';
  let group=null;
- const exchange=(device,changes=[],cursor=0,profile=profileKey) => route(device,'exchange',{group,profileKey:profile,cursor,changes});
+ const exchange=(device,changes=[],cursor=0,profile=profileKey) => route(device,'exchange',{group,profileKey:profile,cursor,changes,intent:'open'});
  assert.equal((await exchange(phone)).status,409);
  assert.equal((await route(outsider,'approve',{pending:phone.deviceId})).status,409);
  const pending=await(await route(tv,'status')).json();
@@ -146,4 +146,44 @@ test('device sync QR proof is one-use and invitations expire', async () => {
  assert.equal((await route(mobile,'join',{proof:invite.code})).status,404);
  await cleanup(s.env,s.now());
  assert.equal(s.env.DB.raw.prepare('SELECT COUNT(*) AS n FROM sync_invites').get().n,0);
+});
+
+test('named groups support three devices and the active device gets five daily checkpoints', async () => {
+ const s=await setup(), tv=await s.device(), phone=await s.device(), tablet=await s.device();
+ const route=(device,action,value={})=>s.call('/v1/device/sync/'+action,value,device.headers);
+ assert.equal((await route(phone,'name',{name:' Handy '})).status,200);
+ assert.equal((await route(tablet,'name',{name:'Tablet'})).status,200);
+ assert.equal((await route(tablet,'name',{name:'\n\t'})).status,400);
+ let group;
+ for (const peer of [phone,tablet]) {
+  const {code}=await(await route(tv,'invite')).json();
+  assert.equal((await route(peer,'join',{proof:code})).status,200);
+  const result=await(await route(tv,'approve',{pending:peer.deviceId})).json();
+  if(group) assert.equal(result.group,group);
+  group=result.group;
+ }
+ const state=await(await route(tv,'status')).json();
+ assert.deepEqual(state.peers.map(peer=>peer.name).sort(),['Handy','Tablet']);
+ const profileKey=await hash('profile');
+ const exchange=(device,intent,changes=[])=>route(device,'exchange',{group,profileKey,intent,changes,cursor:0});
+ const note=(position)=>({key:'ep:12:34',kind:'history',at:s.now()*1000+position,value:{position,duration:2700}});
+ assert.equal((await exchange(tv,'open')).status,200);
+ for(let position=1;position<=5;position++) {
+  const response=await exchange(tv,'checkpoint',[note(position)]);
+  assert.equal(response.status,200);
+  assert.equal((await response.json()).budget.used,position);
+ }
+ assert.equal((await exchange(tv,'checkpoint',[note(6)])).status,429);
+ assert.equal((await exchange(tv,'handoff',[note(6)])).status,200);
+ const opened=await(await exchange(phone,'open')).json();
+ assert.deepEqual(opened.entries,[note(6)]);
+ assert.equal((await exchange(tv,'checkpoint',[note(7)])).status,409);
+ // A late exit flush never takes ownership back from the new device.
+ assert.equal((await exchange(tv,'handoff',[note(7)])).status,200);
+ assert.equal((await exchange(phone,'checkpoint',[note(8)])).status,200);
+ assert.equal((await exchange(tablet,'open')).status,200);
+ assert.equal((await exchange(phone,'checkpoint',[note(9)])).status,409);
+ s.advance(86400);
+ assert.equal((await exchange(tv,'open')).status,200);
+ assert.equal((await exchange(tv,'checkpoint',[note(10)])).status,200);
 });

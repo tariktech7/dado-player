@@ -118,6 +118,7 @@ android {
 dependencies {
     if (playStore) implementation 'com.android.billingclient:billing:8.1.0'
     implementation 'org.videolan.android:libvlc-all:3.6.5'
+    implementation 'com.journeyapps:zxing-android-embedded:4.3.0'
     // Align all Kotlin stdlib artifacts to one version. Since Kotlin 1.8 the
     // kotlin-stdlib-jdk7/jdk8 modules are empty shims folded into
     // kotlin-stdlib; leaving them at 1.6.21 (pulled transitively) duplicates

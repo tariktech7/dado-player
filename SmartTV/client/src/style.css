@@ -1901,10 +1901,10 @@ hr {
 .settings-page { min-height: 100%; padding: 32.4px 48px; display: flex; flex-direction: column; }
 .settings-overview { width: 100%; margin: auto 0; }
 .settings-overview > h1 { margin: 0 0 29.16px; text-align: center; font-size: 49.68px; }
-.settings-sections { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-gap: 21.6px; padding: 5px; }
+.settings-sections { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-gap: 19px; padding: 5px; }
 .settings-sections button {
   display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
-  min-height: 163.75px;
+  min-height: 163.75px; height: 163.75px; line-height: 1.05;
   padding: 18.36px 34.56px; white-space: normal;
   background: linear-gradient(150deg, var(--card), var(--panel)); font-size: 33.48px; font-weight: 650;
 }
@@ -1923,6 +1923,17 @@ hr {
   --setting-gap: 16px;
 }
 .settings-options[data-settings-section="advanced"] .settings-content > button { text-align: center; }
+.settings-options[data-settings-section="device-sync"] { max-width: 930px; --setting-gap: 18px; }
+.sync-settings { display: grid; grid-gap: 18px; }
+.sync-settings label { display: grid; grid-gap: 8px; }
+.sync-settings p, .sync-settings ul { margin: 0; }
+.sync-settings button { min-height: 54px; }
+.sync-actions { display: flex; }
+.sync-actions > button { flex: 1 1 0; }
+.sync-actions > button + button { margin-left: 16px; }
+.sync-invite { margin: 0; display: grid; justify-items: center; gap: 8px; }
+.sync-invite img { width: 184px; height: 184px; }
+.sync-invite figcaption { font-size: 32px; font-weight: 700; letter-spacing: .14em; }
 .settings-choices { display: grid; grid-gap: var(--setting-gap); }
 .settings-choices button {
   display: block; position: relative; width: 100%; min-height: 86.4px;

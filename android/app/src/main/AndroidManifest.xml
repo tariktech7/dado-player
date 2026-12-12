@@ -16,6 +16,8 @@
          same APK still installs on phones (MOBILE-BAUPLAN §23.4 P0). -->
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
 
     <!-- Profiles include provider credentials; do not expose app-private data to Android backup/transfer. -->
     <application

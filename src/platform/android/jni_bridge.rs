@@ -763,6 +763,40 @@ pub fn mobile_update(action: i32) -> anyhow::Result<()> {
     Ok(())
 }
 
+pub(crate) fn scan_sync_qr() -> bool {
+    let Some(app) = super::entry::app_handle() else {
+        return false;
+    };
+    let Ok(vm) = (unsafe { jni::JavaVM::from_raw(app.vm_as_ptr().cast()) }) else {
+        return false;
+    };
+    let Ok(mut env) = vm.attach_current_thread() else {
+        return false;
+    };
+    let Some(class) = activity_class() else {
+        return false;
+    };
+    let result = env
+        .call_static_method(class, "scanSyncQr", "()Z", &[])
+        .and_then(|v| v.z());
+    if result.is_err() {
+        let _ = env.exception_clear();
+    }
+    result.unwrap_or(false)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_tarik_dadoplayer_GameActivity_nativeSyncQr(
+    mut env: JNIEnv,
+    _class: JClass,
+    value: JString,
+) {
+    if let Ok(value) = env.get_string(&value) {
+        crate::device_sync::receive_scan(value.into());
+        wake_ui();
+    }
+}
+
 pub fn mobile_update_status() -> anyhow::Result<String> {
     use anyhow::Context;
     let app = super::entry::app_handle().context("Android-Activity fehlt")?;

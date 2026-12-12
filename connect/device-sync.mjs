@@ -3,7 +3,7 @@ import { decrypt, encrypt, fail, json, keyed, random } from './protocol.mjs';
 const inviteLifetime = 600;
 const memberLimit = 12;
 const itemLimit = 8_000;
-const pullLimit = 100;
+const pullLimit = 400;
 const changeLimit = 48;
 const hex = /^[a-f0-9]{64}$/;
 const itemKey = /^(?:(?:live|vod|series):\d{1,15}|ep:\d{1,15}:\d{1,15}|m3u:[a-f0-9]{64})$/;
@@ -32,22 +32,33 @@ const membership = (env, id) => env.DB.prepare(
 ).bind(id).first();
 
 async function status(env, id, now) {
-  const [member, invite, waiting] = await Promise.all([
+  const [member, invite, waiting, label] = await Promise.all([
     membership(env, id),
     env.DB.prepare(
-      'SELECT sync_invites.pending_id, devices.platform FROM sync_invites LEFT JOIN devices ON sync_invites.pending_id=devices.id WHERE sync_invites.owner_id=? AND sync_invites.expires>?',
+      'SELECT sync_invites.pending_id, devices.platform, sync_device_names.name FROM sync_invites LEFT JOIN devices ON sync_invites.pending_id=devices.id LEFT JOIN sync_device_names ON devices.id=sync_device_names.device_id WHERE sync_invites.owner_id=? AND sync_invites.expires>?',
     ).bind(id, now).first(),
     env.DB.prepare('SELECT 1 AS pending FROM sync_invites WHERE pending_id=? AND expires>?').bind(id, now).first(),
+    env.DB.prepare('SELECT name FROM sync_device_names WHERE device_id=?').bind(id).first(),
   ]);
   const peers = member ? await env.DB.prepare(
-    'SELECT devices.id, devices.platform FROM sync_members JOIN devices ON device_id=devices.id WHERE group_id=? AND device_id<>? ORDER BY linked_at, device_id',
+    'SELECT devices.id, devices.platform, sync_device_names.name FROM sync_members JOIN devices ON sync_members.device_id=devices.id LEFT JOIN sync_device_names ON devices.id=sync_device_names.device_id WHERE group_id=? AND sync_members.device_id<>? ORDER BY linked_at, devices.id',
   ).bind(member.group_id, id).all() : {results: []};
   return {
     group: member?.group_id || null,
-    pending: invite?.pending_id ? {id: invite.pending_id, platform: invite.platform} : null,
+    pending: invite?.pending_id ? {id: invite.pending_id, platform: invite.platform, name: invite.name} : null,
+    name: label?.name || '',
     waiting: !!waiting,
     peers: peers.results,
   };
+}
+
+async function rename(env, id, value) {
+  if (typeof value !== 'string') fail('Ungültiger Gerätename.');
+  const name = value.trim();
+  if (!name || name.length > 40 || /[\u0000-\u001f\u007f]/.test(name)) fail('Der Gerätename muss 1 bis 40 Zeichen lang sein.');
+  await env.DB.prepare(
+    'INSERT INTO sync_device_names(device_id,name) VALUES(?,?) ON CONFLICT(device_id) DO UPDATE SET name=excluded.name WHERE name<>excluded.name',
+  ).bind(id,name).run();
 }
 
 async function makeInvite(env, id, now) {
@@ -102,6 +113,7 @@ async function approve(env, id, pending, now) {
 async function detach(env, id) {
   await env.DB.batch([
     env.DB.prepare('DELETE FROM sync_invites WHERE owner_id=? OR pending_id=?').bind(id,id),
+    env.DB.prepare('DELETE FROM sync_active_devices WHERE device_id=?').bind(id),
     env.DB.prepare(
       'DELETE FROM sync_items WHERE group_id=(SELECT group_id FROM sync_members WHERE device_id=?) AND NOT EXISTS(SELECT 1 FROM sync_members WHERE group_id=sync_items.group_id AND device_id<>?)',
     ).bind(id,id),
@@ -126,6 +138,15 @@ function validateChange(change, now) {
 
 const context = (group, profile, kind, key) => ['sync-v1', group, profile, kind, key].join(':');
 
+async function consumeBudget(env, id, group, now) {
+  const day = Math.floor(now / 86_400);
+  const reset = (day + 1) * 86_400;
+  const row = await env.DB.prepare(
+    'INSERT INTO sync_daily_budget(device_id,day,used) SELECT ?,?,1 WHERE EXISTS(SELECT 1 FROM sync_active_devices WHERE device_id=? AND group_id=?) ON CONFLICT(device_id) DO UPDATE SET day=excluded.day,used=CASE WHEN sync_daily_budget.day<>excluded.day THEN 1 ELSE sync_daily_budget.used+1 END WHERE sync_daily_budget.day<>excluded.day OR sync_daily_budget.used<5 RETURNING used',
+  ).bind(id, day, id, group).first();
+  return {used: row?.used, reset};
+}
+
 async function transfer(env, id, input, now) {
   const member = await membership(env, id);
   if (!member) fail('Gerät ist noch nicht gekoppelt.', 409);
@@ -136,6 +157,23 @@ async function transfer(env, id, input, now) {
     fail('Ungültige Synchronisierungsanfrage.');
   const profile = input.profileKey;
   const changes = input.changes.map(change => validateChange(change, now));
+  const intent = input.intent;
+  if (!['open','page','checkpoint','handoff'].includes(intent) ||
+      (intent === 'page' && changes.length) ||
+      (['checkpoint','handoff'].includes(intent) && !changes.length))
+    fail('Ungültiger Synchronisierungszeitpunkt.');
+  if (intent === 'open') await env.DB.prepare(
+    'INSERT INTO sync_active_devices(group_id,device_id) SELECT ?,? WHERE EXISTS(SELECT 1 FROM sync_members WHERE device_id=? AND group_id=?) ON CONFLICT(group_id) DO UPDATE SET device_id=excluded.device_id WHERE device_id<>excluded.device_id',
+  ).bind(group,id,id,group).run();
+  let budget;
+  if (intent === 'checkpoint') {
+    budget = await consumeBudget(env, id, group, now);
+    if (!budget.used) {
+      const active = await env.DB.prepare('SELECT device_id FROM sync_active_devices WHERE group_id=?').bind(group).first();
+      if (active?.device_id !== id) return json({error: 'Ein anderes Gerät ist aktiv.', inactive:true},409);
+      return json({error: 'Tageslimit für Zwischenstände erreicht.', reset:budget.reset},429,{'Retry-After':String(budget.reset-now)});
+    }
+  }
   if (changes.length) await env.DB.batch(await Promise.all(changes.map(async change => {
     const key = await keyed(context(group,profile,change.kind,change.key),env.AUTH_PEPPER);
     const cipher = await encrypt({key:change.key,value:change.value}, env.CRYPTO_KEY, context(group,profile,change.kind,key));
@@ -153,7 +191,7 @@ async function transfer(env, id, input, now) {
     ...await decrypt(row.cipher,env.CRYPTO_KEY,context(group,profile,row.kind,row.item_key)),
     kind:row.kind, at:row.changed_ms,
   })));
-  return {group, cursor:page.at(-1)?.seq || input.cursor, more:result.results.length>pullLimit, entries};
+  return json({group, cursor:page.at(-1)?.seq || input.cursor, more:result.results.length>pullLimit, entries, budget});
 }
 
 export async function deviceSync(env, action, id, input, now) {
@@ -169,7 +207,8 @@ export async function deviceSync(env, action, id, input, now) {
       await env.DB.prepare('DELETE FROM sync_invites WHERE owner_id=? OR pending_id=?').bind(id,id).run();
       return json(await status(env,id,now));
     case 'leave': await detach(env,id); return json(await status(env,id,now));
-    case 'exchange': return json(await transfer(env,id,input,now));
+    case 'name': await rename(env,id,input.name); return json(await status(env,id,now));
+    case 'exchange': return transfer(env,id,input,now);
     default: fail('Nicht gefunden.',404);
   }
 }

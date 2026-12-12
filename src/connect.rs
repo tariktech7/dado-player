@@ -138,7 +138,7 @@ fn convert(m: &Message) -> Result<Profile, String> {
     out.m3u_url = p.m3u_url.clone();
     Ok(out)
 }
-async fn post<T: serde::de::DeserializeOwned>(
+pub(crate) async fn post<T: serde::de::DeserializeOwned>(
     client: &reqwest::Client,
     token: &str,
     path: &str,
@@ -195,6 +195,11 @@ fn hardware_mac() -> Option<String> {
     None
 }
 impl DeviceClient {
+    pub(crate) fn sync_token(&self) -> Option<&str> {
+        (!self.saved.device_id.is_empty() && !self.saved.token.is_empty())
+            .then_some(self.saved.token.as_str())
+    }
+
     pub fn expanded(&self) -> bool {
         false
     }

@@ -68,6 +68,7 @@ pub fn layout_seen() -> bool {
 // ---------------------------------------------------------------- host API ---
 
 extern "C" {
+    fn dado_host_scan_sync_qr();
     fn dado_host_motion_active(active: i32);
     fn dado_host_copy_device_address(address: *const c_char);
     fn dado_host_options(json: *const c_char);
@@ -97,6 +98,24 @@ extern "C" {
     fn dado_host_width() -> i64;
     fn dado_host_height() -> i64;
     fn dado_host_fps() -> f64;
+}
+
+pub(crate) fn scan_sync_qr() {
+    unsafe { dado_host_scan_sync_qr() };
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn dado_app_sync_scan(value: *const c_char) {
+    if value.is_null() {
+        return;
+    }
+    let value = unsafe { std::ffi::CStr::from_ptr(value) };
+    if let Ok(text) = value.to_str() {
+        crate::device_sync::receive_scan(text.to_owned());
+        if let Some(ctx) = PLAYBACK_CONTEXT.get() {
+            ctx.request_repaint();
+        }
+    }
 }
 
 /// Create the host video view. Safe to call repeatedly, including every frame —

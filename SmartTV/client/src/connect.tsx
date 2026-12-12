@@ -10,11 +10,14 @@ function saved():Saved{try{return JSON.parse(localStorage.getItem(KEY)||'{"token
 function persist(value:Saved){localStorage.setItem(KEY,JSON.stringify(value));}
 function token(){return btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
 async function post<T>(secret:string,path:string,data:unknown):Promise<T>{
- const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),25000);
+ const abort=typeof AbortController==='function'?new AbortController():undefined;
+ const timer=setTimeout(()=>abort?.abort(),25000);
  try{
-  const response=await fetch(config.apiUrl+'/v1/device/'+path,{method:'POST',headers:{Authorization:'Bearer '+secret,'Content-Type':'application/json'},body:JSON.stringify(data),signal:abort.signal,credentials:'omit'});
+  const response=await fetch(config.apiUrl+'/v1/device/'+path,{method:'POST',headers:{Authorization:'Bearer '+secret,'Content-Type':'application/json'},body:JSON.stringify(data),signal:abort?.signal,credentials:'omit'});
   const raw=await response.text();if(raw.length>512*1024)throw Error('Cloud-Antwort zu groß.');
-  const value=JSON.parse(raw);if(!response.ok)throw Error(typeof value.error==='string'?value.error:'Cloud-Anfrage fehlgeschlagen.');return value;
+  const value=JSON.parse(raw);
+  if(!response.ok)throw Object.assign(Error(typeof value.error==='string'?value.error:'Cloud-Anfrage fehlgeschlagen.'),{status:response.status,reset:value.reset,inactive:value.inactive});
+  return value;
  }finally{clearTimeout(timer);}
 }
 export function cloudProfile(value:unknown,id:string):Profile{
@@ -41,8 +44,12 @@ export function prepareCloudDevice(force=false):Promise<Saved>{
   let mac:string|null=null;try{mac=(window as any).webapis?.network?.getMac?.()||null;}catch{}
   const device=await post<Device>(previous.token,'register',{platform:googleTv()?'android-tv':webosTv()?'lg':'samsung',mac});
   const next={...previous,...device};delete next.pairingCode;delete next.pairingExpires;persist(next);return next;
- })();
+ })().catch(error=>{registration=null;throw error;});
  return registration;
+}
+export async function syncRequest<T>(action:string,data:unknown={}):Promise<T>{
+ const device=await prepareCloudDevice();
+ return post<T>(device.token,'sync/'+action,data);
 }
 export function ConnectPanel({importProfiles,compact=false,profileList=false}:{importProfiles:(profiles:Profile[])=>number;compact?:boolean;profileList?:boolean}){
  const [busy,setBusy]=useState(false),[message,setMessage]=useState('');

@@ -58,5 +58,10 @@
     "id": "advanced",
     "de": "Erweitert",
     "en": "Advanced"
+  },
+  {
+    "id": "device-sync",
+    "de": "Synchronisierung zwischen Geräten",
+    "en": "Device sync"
   }
 ]
