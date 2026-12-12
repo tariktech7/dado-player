@@ -27,6 +27,20 @@ Ab 0.7.2 verwenden gespeicherte Vorlagen stabile Geräteprofil-IDs (cloud-profil
 
 Die Gerätezuordnung wird im Portal getrennt; keine Kontoverwaltung im Endnutzer-UI. Bereits lokal gespeicherte Profile werden dadurch nicht gelöscht. iOS/Android geben keine verlässliche Hardware-MAC heraus; dort gilt die dauerhaft private Geräteadresse im MAC-Format. LG ist vorbereitet, noch kein gebauter Client.
 
+## Gerätesynchronisierung in Entwicklung
+
+Die Synchronisierung nutzt denselben Cloudflare Worker und dieselbe D1-Datenbank wie Dado Connect. Jedes Gerät authentifiziert sich mit seinem eigenen vorhandenen Gerätetoken. Die Funktion ist unabhängig von der Lizenz und vom Versand von Anbieterprofilen.
+
+- Das einladende Gerät zeigt einen zehn Minuten gültigen Code aus vier Ziffern und drei Buchstaben sowie einen QR-Code. Ein anderes Gerät kann den Code eingeben oder den QR-Code scannen. Das einladende Gerät bestätigt die Anfrage. Gekoppelte Geräte können die Gruppe in den Einstellungen verlassen.
+- Synchronisiert werden Favoriten und Wiedergabefortschritt für dasselbe Anbieterprofil. Zugangsdaten, PINs, Lizenz und gerätespezifische Einstellungen bleiben lokal. Bei ausgeschaltetem Wiedergabeverlauf sendet und übernimmt der Client keine Verlaufsdaten.
+- Eine lokale Warteschlange hält Änderungen beim Offlinebetrieb fest. Die App überträgt sie bei aktiver Verbindung, insbesondere nach dem Beenden der Wiedergabe. Beim Start und bei Rückkehr in die App lädt sie Änderungen der anderen Geräte. Änderungen an Favoriten und Verlauf werden inklusive Löschungen übertragen.
+
+Der Worker stellt JSON-POST-Routen unter `/v1/device/sync/` bereit. `status` liefert die Gruppe, andere Geräte und ausstehende Bestätigungen. `invite` liefert zusätzlich `code`, `qr` und `expires` (Unix-Sekunden). Der QR-Code enthält `dado-sync://pair/<qr>`. `join` nimmt `proof` an, `approve` die ausstehende Geräte-ID in `pending`. `cancel` verwirft offene Anfragen und `leave` trennt das Gerät.
+
+`exchange` erwartet `group`, eine als SHA-256-Hash übertragene `profileKey`, einen Cursor und bis zu 48 Änderungen. Antworten enthalten bis zu 100 Änderungen und den neuen Cursor. Bei `more: true` fragt der Client die nächste Seite ab. Ändert sich die Gruppe, muss der Client den Cursor zurücksetzen. Eine Änderung enthält `kind`, `key`, `at` (Unix-Millisekunden) und `value`. Favoriten nutzen einen booleschen Wert. Verlauf nutzt `{position,duration}` in Sekunden oder `null` für eine Löschung. Die Schlüssel für Xtream sind `live:<ID>`, `vod:<ID>`, `series:<ID>` und `ep:<Serien-ID>:<Episoden-ID>`. M3U verwendet `m3u:<SHA-256>`. Die Detailregeln für plattformübergreifend identische Profil- und M3U-Hashes werden mit den Clients festgelegt.
+
+Der Worker speichert Nutzdaten verschlüsselt, löst Konflikte nach dem Zeitstempel und löscht Gruppendaten, sobald das letzte Gerät austritt. Die Einstellungen, der mobile Scanner und die lokale Warteschlange müssen vor der öffentlichen Aktivierung in den Apps ergänzt werden.
+
 ## Betrieb
 
 `node --test connect/tests/service.test.mjs`
