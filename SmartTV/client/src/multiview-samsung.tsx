@@ -28,111 +28,162 @@ export function SamsungTile({ item, index, audible, visible, expanded, timeout, 
   expanded: boolean; timeout: number; fallback: () => void; loading: string;
 }) {
   const surface = useRef<HTMLObjectElement>(null);
-  const position = useRef<(() => void) | null>(null);
+  const position = useRef<((immediate?: boolean) => void) | null>(null);
+  const previousExpansion = useRef(expanded);
   const setAudio = useRef<(() => void) | null>(null);
   const options = useRef({ audible, visible, fallback });
   options.current = { audible, visible, fallback };
   const [ready, setReady] = useState(false);
 
+  useLayoutEffect(() => { setAudio.current?.(); }, [audible]);
   useLayoutEffect(() => {
-    setAudio.current?.();
-    position.current?.();
-    const frame = requestAnimationFrame(() => position.current?.());
-    return () => cancelAnimationFrame(frame);
-  }, [audible, visible, expanded]);
+    const changed = previousExpansion.current !== expanded;
+    previousExpansion.current = expanded;
+    position.current?.(changed);
+  }, [visible, expanded]);
 
   useEffect(() => {
     let player: Playback | undefined;
     let active = true;
+    let generation = 0;
+    let openedAt = 0;
+    let failures = 0;
+    let played = false;
     let display = "";
-    let timer: ReturnType<typeof setTimeout>;
+    let selectedAudio: boolean | undefined;
+    let watchdog: ReturnType<typeof setTimeout>;
+    let reconnect: ReturnType<typeof setTimeout>;
+    let geometry: ReturnType<typeof setTimeout>;
     let observer: ResizeObserver | null = null;
     const element = surface.current;
-    const release = () => {
-      active = false;
-      clearTimeout(timer);
-      observer?.disconnect();
-      window.removeEventListener("resize", viewportChanged);
-      cancelAnimationFrame(resizeFrame);
-      document.removeEventListener("visibilitychange", resize);
-      position.current = null;
-      setAudio.current = null;
-      try { player?.stop(); } catch { /* The decoder may still be preparing. */ }
-      try { player?.close(); } catch { /* The decoder may already be closed. */ }
+
+    const close = () => {
+      generation++;
+      clearTimeout(watchdog);
+      clearTimeout(geometry);
+      const old = player;
+      player = undefined;
+      try { old?.stop(); } catch { /* The decoder may still be preparing. */ }
+      try { old?.close(); } catch { /* The decoder may already be closed. */ }
     };
-    const failed = () => {
-      if (!active) return;
-      release();
-      options.current.fallback();
-    };
-    const waiting = () => {
-      clearTimeout(timer);
-      if (active) timer = setTimeout(failed, timeout * 1000);
-    };
-    const resize = () => {
-      if (!active || !player || !element) return;
+    const positionVideo = () => {
+      if (!active || !player || !element) return false;
       const rect = element.getBoundingClientRect();
       const scale = 1920 / document.documentElement.clientWidth;
       const shown = options.current.visible && !document.hidden && rect.width > 0 && rect.height > 0;
-      const x = shown ? Math.max(0, Math.min(1919, Math.round(rect.left * scale))) : 1919;
-      const y = shown ? Math.max(0, Math.min(1079, Math.round(rect.top * scale))) : 1079;
-      const w = shown ? Math.max(1, Math.min(1920 - x, Math.round(rect.width * scale))) : 1;
-      const h = shown ? Math.max(1, Math.min(1080 - y, Math.round(rect.height * scale))) : 1;
+      const x = shown ? Math.max(0, Math.min(1918, Math.round(rect.left * scale))) : 1918;
+      const y = shown ? Math.max(0, Math.min(1078, Math.round(rect.top * scale))) : 1078;
+      const w = shown ? Math.max(2, Math.min(1920 - x, Math.round(rect.width * scale))) : 2;
+      const h = shown ? Math.max(2, Math.min(1080 - y, Math.round(rect.height * scale))) : 2;
       const next = [x, y, w, h].join(",");
-      if (next === display) return;
+      if (next === display) return true;
       try {
         player.setDisplayRect(x, y, w, h);
         display = next;
-      } catch { /* Retry once prepare finishes or when the layout changes. */ }
+        return true;
+      } catch {
+        return false;
+      }
     };
-    let resizeFrame = 0;
-    const viewportChanged = () => {
-      cancelAnimationFrame(resizeFrame);
-      resizeFrame = requestAnimationFrame(resize);
+    const queuePosition = (immediate = false) => {
+      clearTimeout(geometry);
+      const retryPosition = (attempt: number) => {
+        if (positionVideo() || !player || attempt >= 5) return;
+        geometry = setTimeout(() => retryPosition(attempt + 1), 32 * (attempt + 1));
+      };
+      // Shrink the active plane before restoring the other plane over it.
+      if (options.current.visible && !immediate)
+        geometry = setTimeout(() => retryPosition(0), 0);
+      else retryPosition(0);
     };
     const audio = () => {
-      if (!active || !player) return;
-      try {
-        if (options.current.audible) player.enableAudioStream();
-        else player.disableAudioStream();
-      } catch { /* The initial capability check handles unsupported firmware. */ }
+      if (!player || selectedAudio === options.current.audible) return;
+      if (options.current.audible) player.enableAudioStream();
+      else player.disableAudioStream();
+      selectedAudio = options.current.audible;
     };
-    waiting();
-    void resolvePackagedMedia(item.url).then(url => {
+    const failed = () => {
       if (!active) return;
-      player = store()?.getPlayer();
-      if (!player) { failed(); return; }
-      player.open(url);
-      if (index === 1)
-        player.setStreamingProperty("IN_APP_MULTIVIEW", "VIDEO_VIEW_RESOURCE_SUB");
-      // Validate audio control even when the tile starts muted.
-      player.disableAudioStream();
-      audio();
-      player.setDisplayMethod("PLAYER_DISPLAY_MODE_LETTER_BOX");
-      player.setListener({
-        onerror: failed, onstreamcompleted: failed, onbufferingstart: waiting,
-        onbufferingcomplete: () => clearTimeout(timer),
-      });
-      setAudio.current = audio;
-      position.current = resize;
-      resize();
-      observer = element && typeof ResizeObserver === "function" ? new ResizeObserver(resize) : null;
-      if (element) observer?.observe(element);
-      window.addEventListener("resize", viewportChanged);
-      document.addEventListener("visibilitychange", resize);
-      player.prepareAsync(() => {
-        if (!active || !player) return;
-        try {
-          display = "";
-          resize();
-          audio();
-          player.play();
-          clearTimeout(timer);
-          setReady(true);
-        } catch { failed(); }
-      }, failed);
-    }).catch(failed);
-    return () => { if (active) release(); };
+      close();
+      if (played && failures < 2) {
+        setReady(false);
+        reconnect = setTimeout(open, 400 * ++failures);
+      } else {
+        options.current.fallback();
+      }
+    };
+    const waiting = () => {
+      clearTimeout(watchdog);
+      watchdog = setTimeout(failed, timeout * 1000);
+    };
+    const open = () => {
+      const current = ++generation;
+      const currentPlayer = () => active && generation === current;
+      const fail = () => { if (currentPlayer()) failed(); };
+      selectedAudio = undefined;
+      display = "";
+      waiting();
+      void resolvePackagedMedia(item.url).then(url => {
+        if (!currentPlayer()) return;
+        player = store()?.getPlayer();
+        if (!player) { fail(); return; }
+        player.open(url);
+        if (index === 1) {
+          player.setStreamingProperty("IN_APP_MULTIVIEW", "VIDEO_VIEW_RESOURCE_SUB");
+          // Leave decoder capacity for the main picture on adaptive streams.
+          try {
+            player.setStreamingProperty("ADAPTIVE_INFO", "FIXED_MAX_RESOLUTION=1280X720");
+          } catch { /* Non-adaptive streams can reject this optional setting. */ }
+        }
+        player.disableAudioStream();
+        selectedAudio = false;
+        audio();
+        player.setDisplayMethod("PLAYER_DISPLAY_MODE_LETTER_BOX");
+        player.setListener({
+          onerror: fail,
+          onstreamcompleted: fail,
+          onbufferingstart: () => { if (currentPlayer()) waiting(); },
+          onbufferingcomplete: () => { if (currentPlayer() && openedAt) clearTimeout(watchdog); },
+          oncurrentplaytime: () => {
+            if (currentPlayer() && openedAt && Date.now() - openedAt >= 30_000) failures = 0;
+          },
+        });
+        openedAt = 0;
+        positionVideo();
+        player.prepareAsync(() => {
+          if (!currentPlayer() || !player) return;
+          try {
+            display = "";
+            positionVideo();
+            audio();
+            player.play();
+            openedAt = Date.now();
+            played = true;
+            clearTimeout(watchdog);
+            setReady(true);
+          } catch { fail(); }
+        }, fail);
+      }).catch(fail);
+    };
+
+    setAudio.current = () => { try { audio(); } catch { /* Retry during prepare. */ } };
+    position.current = queuePosition;
+    const resize = () => queuePosition();
+    observer = element && typeof ResizeObserver === "function" ? new ResizeObserver(resize) : null;
+    if (element) observer?.observe(element);
+    window.addEventListener("resize", resize);
+    document.addEventListener("visibilitychange", resize);
+    open();
+    return () => {
+      active = false;
+      close();
+      clearTimeout(reconnect);
+      observer?.disconnect();
+      window.removeEventListener("resize", resize);
+      document.removeEventListener("visibilitychange", resize);
+      position.current = null;
+      setAudio.current = null;
+    };
   }, [item.url, index, timeout]);
 
   return <>

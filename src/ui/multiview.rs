@@ -6,12 +6,35 @@ use crate::{
 use egui::{pos2, vec2, Align2, Color32, Context, FontId, Rect, Sense, Stroke, Vec2};
 
 const BUILTIN_CATEGORIES: usize = 2;
+const CONTROLS_TIMEOUT: Duration = Duration::from_millis(2500);
+
+fn channel_label(name: &str) -> String {
+    let name: String = name
+        .chars()
+        .filter(|ch| {
+            !ch.is_control()
+                && !matches!(ch,
+                    '\u{200b}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}' |
+                    '\u{e000}'..='\u{f8ff}' | '\u{feff}' | '\u{fffd}'
+                )
+        })
+        .collect();
+    let name = name.trim();
+    if name.is_empty() {
+        "—".into()
+    } else {
+        name.into()
+    }
+}
 use std::time::{Duration, Instant};
 
 struct Tile {
     item: PlayItem,
     player: Option<TilePlayer>,
     startup_deadline: Option<Instant>,
+    playing_since: Option<Instant>,
+    retry_at: Option<Instant>,
+    retries: u8,
 }
 
 #[derive(Default)]
@@ -22,6 +45,7 @@ pub(crate) struct Multiview {
     columns: usize,
     audible: Option<usize>,
     fullscreen: Option<usize>,
+    controls_until: Option<Instant>,
     picker: Option<Picker>,
 }
 
@@ -46,6 +70,7 @@ impl Multiview {
             }
         } else if let Some(fullscreen) = self.fullscreen.take() {
             self.focused = fullscreen;
+            self.controls_until = None;
         } else {
             return true;
         }
@@ -86,9 +111,14 @@ impl Multiview {
                 }
             }
             self.fullscreen = Some(slot);
+            self.show_controls();
         } else {
             self.audio(slot, app.volume);
         }
+    }
+
+    fn show_controls(&mut self) {
+        self.controls_until = Some(Instant::now() + CONTROLS_TIMEOUT);
     }
 
     fn audio(&mut self, slot: usize, volume: i64) {
@@ -121,6 +151,9 @@ impl Multiview {
             item,
             player,
             startup_deadline,
+            playing_since: None,
+            retry_at: None,
+            retries: 0,
         });
         self.picker = None;
         self.audio(slot, app.volume);
@@ -224,19 +257,67 @@ impl Multiview {
                 RemoteKey::Ok => self.select_tile(self.focused, app),
                 _ => {}
             }
+        } else if key == RemoteKey::Ok {
+            self.show_controls();
         }
         false
+    }
+
+    fn maintain_streams(&mut self, app: &App, now: Instant) {
+        let timeout = Duration::from_secs(app.settings.network_timeout_s.clamp(5, 120));
+        for (index, tile) in self.tiles.iter_mut().enumerate() {
+            let Some(tile) = tile else { continue };
+            if tile.retry_at.is_some_and(|retry| now >= retry) {
+                tile.retry_at = None;
+                tile.player =
+                    TilePlayer::open(index, app.main_hwnd, &tile.item, &app.settings).ok();
+                tile.startup_deadline = tile.player.as_ref().map(|player| {
+                    player.volume(if self.audible == Some(index) {
+                        app.volume
+                    } else {
+                        0
+                    });
+                    now + timeout
+                });
+            }
+            if let Some(player) = &tile.player {
+                if tile.startup_deadline.is_some() && player.ready() {
+                    tile.startup_deadline = None;
+                    tile.playing_since = Some(now);
+                }
+                if player.failed() || tile.startup_deadline.is_some_and(|end| now >= end) {
+                    if tile
+                        .playing_since
+                        .take()
+                        .is_some_and(|since| now - since >= Duration::from_secs(30))
+                    {
+                        tile.retries = 0;
+                    }
+                    tile.player = None;
+                    tile.startup_deadline = None;
+                    if tile.retries < 2 {
+                        tile.retries += 1;
+                        tile.retry_at =
+                            Some(now + Duration::from_millis(400 * u64::from(tile.retries)));
+                    }
+                }
+            }
+        }
     }
 
     pub(crate) fn draw(&mut self, app: &mut App, ctx: &Context) -> bool {
         let language = app.settings.language;
         let t = |de, en| language.text(de, en);
         let mut close = false;
+        let now = Instant::now();
+        self.maintain_streams(app, now);
         #[cfg(windows)]
         if self.picker.is_none() && !app.parental.open {
             let clicked = crate::platform::windows::video_surface::take_clicked_surface();
-            if clicked != 0 && self.fullscreen.is_none() {
-                if let Some(index) = self.tiles.iter().position(|tile| {
+            if clicked != 0 {
+                if self.fullscreen.is_some() {
+                    self.show_controls();
+                } else if let Some(index) = self.tiles.iter().position(|tile| {
                     tile.as_ref()
                         .and_then(|tile| tile.player.as_ref())
                         .is_some_and(|player| player.surface_handle() == clicked)
@@ -257,7 +338,15 @@ impl Multiview {
                 screen.min + Vec2::splat(edge),
                 vec2((screen.width() - 2.0 * edge).max(1.0), header_height),
             );
-            let (back, change) =
+            let show_back =
+                self.fullscreen.is_none() || self.controls_until.is_some_and(|until| until > now);
+            if let Some(until) = self
+                .controls_until
+                .filter(|until| self.fullscreen.is_some() && *until > now)
+            {
+                ctx.request_repaint_after(until - now);
+            }
+            let (back, change) = if show_back {
                 super::desktop::column(ui, header, "multiview-header", 0.0, |ui| {
                     ui.horizontal_centered(|ui| {
                         let back = super::desktop::compact_back_button(
@@ -280,7 +369,10 @@ impl Multiview {
                         (back, change)
                     })
                     .inner
-                });
+                })
+            } else {
+                (false, false)
+            };
             if back {
                 close = self.back();
             } else if change {
@@ -297,9 +389,13 @@ impl Multiview {
                     (screen.bottom() - gutter).max(header.bottom() + gutter + 1.0),
                 ),
             );
-            let caption_height = (20.0 * scale).clamp(16.0, 24.0);
-            let (columns, tiles) = rectangles(area, self.tiles.len(), caption_height, gutter * 1.6);
+            let caption_height = (24.0 * scale).clamp(23.0, 30.0);
+            let (columns, mut tiles) =
+                rectangles(area, self.tiles.len(), caption_height, gutter * 1.6);
             self.columns = columns;
+            // Put the previously fullscreen surface back in its tile before
+            // showing its siblings. This also applies to the native child HWNDs.
+            tiles.swap(0, self.focused);
             let single_tile;
             let pictures = if let Some(index) = self.fullscreen {
                 single_tile = [(index, area)];
@@ -309,21 +405,17 @@ impl Multiview {
             };
             let mut selected = None;
             for &(index, rect) in pictures {
-                let response = ui.interact(
-                    rect,
-                    ui.id().with(("multiview", index)),
-                    if self.fullscreen.is_none() {
-                        Sense::click()
-                    } else {
-                        Sense::hover()
-                    },
-                );
+                let response =
+                    ui.interact(rect, ui.id().with(("multiview", index)), Sense::click());
                 if response.clicked()
                     && self.picker.is_none()
                     && !app.parental.open
                     && self.fullscreen.is_none()
                 {
                     selected = Some(index);
+                }
+                if self.fullscreen.is_some() && response.clicked() {
+                    self.show_controls();
                 }
                 let painter = ui.painter();
                 if self.fullscreen.is_none() && index == self.focused {
@@ -341,24 +433,6 @@ impl Multiview {
                 painter.rect_filled(rect, 8.0, Color32::BLACK);
                 if let Some(tile) = &mut self.tiles[index] {
                     if let Some(player) = &tile.player {
-                        if tile.startup_deadline.is_some() && player.ready() {
-                            tile.startup_deadline = None;
-                        }
-                        if player.failed()
-                            || tile
-                                .startup_deadline
-                                .is_some_and(|end| Instant::now() >= end)
-                        {
-                            tile.player = None;
-                            tile.startup_deadline = None;
-                        }
-                    }
-                    let label = if self.audible == Some(index) {
-                        format!("♫  {}", tile.item.title)
-                    } else {
-                        tile.item.title.clone()
-                    };
-                    if let Some(player) = &tile.player {
                         player.draw(
                             ui,
                             (self.picker.is_none()
@@ -369,22 +443,31 @@ impl Multiview {
                     }
                     if self.fullscreen.is_none() {
                         let caption = Rect::from_min_size(
-                            rect.left_bottom(),
-                            vec2(rect.width(), caption_height),
+                            rect.left_bottom() + vec2(0.0, 4.0),
+                            vec2(rect.width(), caption_height - 4.0),
                         );
-                        ui.painter().with_clip_rect(caption).text(
+                        let painter = painter.with_clip_rect(caption);
+                        let label = channel_label(&tile.item.title);
+                        let label_rect = painter.text(
                             caption.center(),
                             Align2::CENTER_CENTER,
                             label,
-                            FontId::proportional(caption_height * 0.72),
+                            FontId::proportional(caption_height * 0.68),
                             Color32::WHITE,
                         );
+                        if self.audible == Some(index) {
+                            painter.circle_filled(
+                                label_rect.right_center() + vec2(8.0, 0.0),
+                                2.4,
+                                Color32::WHITE,
+                            );
+                        }
                     }
                     if tile.player.is_none() || tile.startup_deadline.is_some() {
                         painter.text(
                             rect.center(),
                             Align2::CENTER_CENTER,
-                            if tile.player.is_none() {
+                            if tile.player.is_none() && tile.retry_at.is_none() {
                                 t("Stream nicht verfügbar", "Stream unavailable")
                             } else {
                                 t("Lädt …", "Loading…")
@@ -497,11 +580,10 @@ impl Multiview {
                 self.back();
             }
         }
-        if self
-            .tiles
-            .iter()
-            .any(|tile| tile.as_ref().is_some_and(|tile| tile.player.is_some()))
-        {
+        if self.tiles.iter().any(|tile| {
+            tile.as_ref()
+                .is_some_and(|tile| tile.player.is_some() || tile.retry_at.is_some())
+        }) {
             ctx.request_repaint_after(std::time::Duration::from_millis(
                 if cfg!(target_os = "android") { 33 } else { 200 },
             ));
@@ -571,7 +653,8 @@ impl Multiview {
                                 .and_then(|&index| app.library.channels.get(index))
                                 .map_or("", |channel| channel.name.as_str())
                         };
-                        let button = egui::Button::new(label).selected(picker.row == row);
+                        let button =
+                            egui::Button::new(channel_label(label)).selected(picker.row == row);
                         if ui.add_sized([width - 10.0, row_height], button).clicked() {
                             selected = Some(row);
                         }

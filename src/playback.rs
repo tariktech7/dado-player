@@ -49,6 +49,14 @@ mod embedded {
         }
 
         #[cfg(windows)]
+        pub(crate) fn ended(&self) -> bool {
+            match self {
+                Self::Mpv(player) => player.eof(),
+                Self::Vlc(player) => player.ended(),
+            }
+        }
+
+        #[cfg(windows)]
         pub(crate) fn set_video_size(&self, width: u32, height: u32) {
             if let Self::Vlc(player) = self {
                 player.set_video_size(width, height);

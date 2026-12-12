@@ -980,7 +980,7 @@ async function fixture(page: Page, seed = true, native = false, licenseKind: 'pe
     s.profiles = [profile];
     s.activeProfile = profile.id;
     if (favoriteLive) s.favorites[profile.id] = [{
-      id: "1", kind: "live", name: "Dado Kanal 0001", url: "https://provider.invalid/favorite.m3u8", category: "1",
+      id: "1", kind: "live", name: "Dado Kanal 0001", url: "https://provider.invalid/favorite.m3u8", category: "1", logo: "",
     }];
   }
   const serialized = JSON.stringify(s, (key, value) => withoutLayout && key === 'interfaceLayout' ? undefined : value);
@@ -3275,18 +3275,26 @@ test("Samsung multiview keeps native players open when toggling fullscreen", asy
     const host = window as any;
     host.__tiles = [];
     host.webapis.avplaystore = { getPlayer() {
-      const tile = { opens: 0, closed: false, audible: false, bounds: [] as number[], sub: false };
+      const tile = { opens: 0, closed: false, audible: false, bounds: [] as number[], sub: false, audioChanges: 0 };
+      let listener: any;
+      host.__endSecond = () => listener.onstreamcompleted();
       host.__tiles.push(tile);
       return {
         open() { tile.opens++; },
         close() { tile.closed = true; },
         stop() {},
         setDisplayMethod() {},
-        setListener() {},
+        setListener(callbacks: any) { listener = callbacks; },
         setStreamingProperty(_name: string, value: string) { tile.sub = value === "VIDEO_VIEW_RESOURCE_SUB"; },
-        setDisplayRect(...bounds: number[]) { tile.bounds = bounds; },
-        enableAudioStream() { tile.audible = true; },
-        disableAudioStream() { tile.audible = false; },
+        setDisplayRect(...bounds: number[]) {
+          if (host.__holdRectOnce && tile.sub) {
+            host.__holdRectOnce = false;
+            throw new DOMException("Display plane is busy", "InvalidStateError");
+          }
+          tile.bounds = bounds;
+        },
+        enableAudioStream() { tile.audible = true; tile.audioChanges++; },
+        disableAudioStream() { tile.audible = false; tile.audioChanges++; },
         prepareAsync(ready: () => void) { queueMicrotask(ready); },
         play() {},
       };
@@ -3308,15 +3316,27 @@ test("Samsung multiview keeps native players open when toggling fullscreen", asy
   await expect(tiles.locator(".multiview-video-status")).toHaveCount(0);
   const state = () => page.evaluate(() => (window as any).__tiles);
   expect((await state())[1].sub).toBe(true);
+  const audioBefore = (await state()).map((slot: any) => slot.audioChanges);
   await tiles.nth(1).click();
   await expect(page.locator(".multiview-grid-full")).toBeVisible();
-  await expect.poll(async () => (await state())[0].bounds.slice(2)).toEqual([1, 1]);
+  await expect.poll(async () => (await state())[0].bounds.slice(2)).toEqual([2, 2]);
   await expect.poll(async () => (await state())[1].bounds.slice(2)).toEqual([1920, 1080]);
+  const back = page.locator(".multiview-fullscreen-back");
+  await expect(back).toBeHidden();
+  await page.keyboard.press("Enter");
+  await expect(back).toBeVisible();
+  expect((await state()).map((slot: any) => slot.audioChanges)).toEqual(audioBefore);
+  await page.evaluate(() => { (window as any).__holdRectOnce = true; });
   await page.keyboard.press("Escape");
   await expect(tiles.nth(1)).toBeFocused();
-  await expect.poll(async () => (await state())[0].bounds[2]).toBeGreaterThan(1);
+  await expect.poll(async () => (await state())[0].bounds[2]).toBeGreaterThan(2);
+  await expect.poll(async () => (await state())[1].bounds[2]).toBeLessThan(1920);
   expect((await state()).map((slot: any) => [slot.opens, slot.closed, slot.audible]))
     .toEqual([[1, false, false], [1, false, true]]);
+  await page.evaluate(() => (window as any).__endSecond());
+  await expect.poll(async () => (await state()).map((slot: any) => slot.closed)).toEqual([false, true, false]);
+  await expect(tiles.locator(".multiview-video-status")).toHaveCount(0);
+  expect((await state())[2].audible).toBe(true);
 });
 
 test("LG multiview keeps channel assignments with one active video", async ({ page }) => {

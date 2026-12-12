@@ -394,6 +394,10 @@ impl Vlc {
     pub(crate) fn container(&self) -> String {
         String::new()
     }
+    pub(crate) fn ended(&self) -> bool {
+        // libvlc_Ended from the stable LibVLC 3 public state enum.
+        unsafe { (self.api.get_state)(self.ptr()) == 6 }
+    }
     pub(crate) fn error(&self) -> bool {
         // libvlc_Error from the stable LibVLC 3 public state enum.
         unsafe { (self.api.get_state)(self.ptr()) == 7 }

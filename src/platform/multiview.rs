@@ -71,7 +71,7 @@ impl TilePlayer {
 
     pub(crate) fn failed(&self) -> bool {
         #[cfg(any(windows, target_os = "android"))]
-        return self.playback.error();
+        return self.playback.error() || self.playback.ended();
         #[cfg(target_os = "ios")]
         return unsafe { dado_host_multiview_failed(self.slot) != 0 };
     }
