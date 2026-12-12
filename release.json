@@ -3,7 +3,7 @@
   "androidBuild": 78,
   "iosBuild": 71,
   "windowsBuild": 45,
-  "tizenBuild": 49,
+  "tizenBuild": 50,
   "channel": "beta",
   "betaNumber": 5
 }

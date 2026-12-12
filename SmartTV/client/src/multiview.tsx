@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { tvMediaUrl } from "./google-tv";
-import { canUseSamsungTile, SamsungTile } from "./multiview-samsung";
-import { focusables, isBackKey, moveFocus, screensaver, webosTv } from "./platform";
+import { canUseSamsungTiles, samsungMultiview, SamsungTile } from "./multiview-samsung";
+import { focusables, isBackKey, keepScreenAwake, moveFocus, webosTv } from "./platform";
 import type { Category, Item } from "./types";
 import "./multiview.css";
 
 type Layout = 2 | 4;
+type Assignment = Item & { revision: number };
 const channelLabel = (name: string) =>
   name.replace(/[\u0000-\u001f\u007f-\u009f\u200b\u202a-\u202e\u2066-\u2069\ue000-\uf8ff\ufeff\ufffd]/g, "").trim() || "—";
 type Translate = (de: string, en: string) => string;
@@ -34,6 +35,8 @@ function TileVideo({ item, audible, timeout, t }: {
     let retry: ReturnType<typeof setTimeout>;
     let attempts = 0;
     let playedAt = 0;
+    let lastProgressAt = 0;
+    let lastTime = 0;
     let restoring = false;
     const url = tvMediaUrl(item.url);
     const failed = () => {
@@ -64,6 +67,8 @@ function TileVideo({ item, audible, timeout, t }: {
       if (active) {
         if (restoring) return;
         playedAt = Date.now();
+        lastProgressAt = playedAt;
+        lastTime = video.currentTime;
         video.muted = !audibleRef.current;
         setStatus("ready");
       }
@@ -85,10 +90,18 @@ function TileVideo({ item, audible, timeout, t }: {
     document.addEventListener("visibilitychange", visibility);
     video.src = url;
     visibility();
+    const progressWatch = setInterval(() => {
+      if (document.hidden || restoring || !playedAt || video.paused) return;
+      if (video.currentTime !== lastTime) {
+        lastTime = video.currentTime;
+        lastProgressAt = Date.now();
+      } else if (Date.now() - lastProgressAt >= Math.max(12, timeout) * 1000) failed();
+    }, 2000);
     return () => {
       active = false;
       clearTimeout(timer);
       clearTimeout(retry);
+      clearInterval(progressWatch);
       document.removeEventListener("visibilitychange", visibility);
       video.removeEventListener("playing", playing);
       video.removeEventListener("waiting", waiting);
@@ -104,19 +117,19 @@ function TileVideo({ item, audible, timeout, t }: {
   }, [audible]);
   return <>
     <video ref={ref} playsInline preload="none" aria-hidden="true" />
-    {status !== "ready" && <span class="multiview-video-status">
+    {status !== "ready" && <span class="multiview-video-status" data-mv-unavailable={status === "failed" ? "" : undefined}>
       {status === "loading" ? t("Lädt …", "Loading…") : t("Stream nicht verfügbar", "Stream unavailable")}
     </span>}
   </>;
 }
 
-function StreamTile({ item, index, audible, visible, expanded, timeout, t }: {
-  item: Item; index: number; audible: boolean; visible: boolean; expanded: boolean; timeout: number; t: Translate;
+function StreamTile({ item, index, audible, visible, expanded, fullscreen, nativeSamsung, timeout, t }: {
+  item: Item; index: number; audible: boolean; visible: boolean; expanded: boolean;
+  fullscreen: boolean; nativeSamsung: boolean; timeout: number; t: Translate;
 }) {
-  const [htmlFallback, setHtmlFallback] = useState(false);
-  return !htmlFallback && canUseSamsungTile(index)
-    ? <SamsungTile item={item} index={index} audible={audible} visible={visible} expanded={expanded}
-        timeout={timeout} fallback={() => setHtmlFallback(true)} loading={t("Lädt …", "Loading…")} />
+  return nativeSamsung
+    ? <SamsungTile item={item} index={index} audible={audible} visible={visible} expanded={expanded} fullscreen={fullscreen}
+        timeout={timeout} loading={t("Lädt …", "Loading…")} unavailable={t("Stream nicht verfügbar", "Stream unavailable")} />
     : <TileVideo item={item} audible={audible} timeout={timeout} t={t} />;
 }
 
@@ -131,7 +144,7 @@ export function Multiview({ channels, categories, timeout, authorize, streamUrl,
   const mounted = useRef(true);
   const selecting = useRef(false);
   const [layout, setLayout] = useState<Layout | null>(null);
-  const [tiles, setTiles] = useState<(Item | null)[]>([]);
+  const [tiles, setTiles] = useState<(Assignment | null)[]>([]);
   const [audible, setAudible] = useState<number | null>(null);
   const [focusTile, setFocusTile] = useState(0);
   const [full, setFull] = useState<number | null>(null);
@@ -148,11 +161,12 @@ export function Multiview({ channels, categories, timeout, authorize, streamUrl,
   const [returnCategory, setReturnCategory] = useState<string | null>(null);
   useEffect(() => () => { mounted.current = false; }, []);
   const singleStream = webosTv();
+  const samsungLimit = samsungMultiview();
+  const nativeSamsung = canUseSamsungTiles();
   const hasStream = audible !== null;
   useEffect(() => {
     if (!hasStream) return;
-    screensaver(false);
-    return () => screensaver(true);
+    return keepScreenAwake();
   }, [hasStream]);
 
   const favoriteCategory = "@favorites";
@@ -222,7 +236,8 @@ export function Multiview({ channels, categories, timeout, authorize, streamUrl,
         if (event.key === "Tab" || event.key.startsWith("Arrow") ||
             event.key === "Enter" || event.keyCode === 13) {
           event.preventDefault();
-          if (!event.repeat) showControls();
+          if (!event.repeat && !((event.key === "Enter" || event.keyCode === 13) && replaceFailed(full)))
+            showControls();
         }
       } else if (event.key === "Tab" && area) {
         event.preventDefault();
@@ -249,13 +264,24 @@ export function Multiview({ channels, categories, timeout, authorize, streamUrl,
     setReturnCategory(null);
     setPicker(index);
   };
+  const replaceFailed = (index: number) => {
+    if (!grid.current?.querySelector(`[data-mv-tile="${index}"] [data-mv-unavailable]`)) return false;
+    if (full !== null) {
+      clearTimeout(controlsTimer.current);
+      setControls(false);
+      setFull(null);
+    }
+    openPicker(index);
+    return true;
+  };
   const chooseChannel = async (item: Item, index: number) => {
     if (selecting.current) return;
     selecting.current = true;
     try {
       if (!await authorize(item) || !mounted.current) return;
       const stream = { ...item, url: streamUrl(item) };
-      setTiles(previous => previous.map((entry, slot) => slot === index ? stream : entry));
+      setTiles(previous => previous.map((entry, slot) =>
+        slot === index ? { ...stream, revision: (entry?.revision ?? 0) + 1 } : entry));
       setAudible(index);
       setOpened(null);
       setPicker(null);
@@ -267,15 +293,20 @@ export function Multiview({ channels, categories, timeout, authorize, streamUrl,
   };
 
   return <section ref={root} class={layout === null ? "multiview multiview-setup" : "multiview multiview-screen"}
+    data-fullscreen={full !== null}
     role="dialog" aria-modal="true" aria-label="Multiview">
     {layout === null ? <div class="multiview-dialog">
       <header><h2>Multiview</h2><button onClick={back} aria-label={t("Schließen", "Close")}>×</button></header>
       <div class="multiview-options">
-        {([2, 4] as const).map(count => <button key={count} data-mv-layout
+        {([2, 4] as const).filter(count => !samsungLimit || count === 2).map(count => <button key={count} data-mv-layout
           aria-label={count + " " + t("Fenster", "windows")} onClick={() => chooseLayout(count)}>
           <MultiviewIcon count={count} /><strong>{count}</strong>
         </button>)}
       </div>
+      {samsungLimit && <p class="multiview-platform-note">
+        {t("Auf Samsung-TVs stehen zwei gleichzeitige Streams zur Verfügung.",
+          "Two simultaneous streams are available on Samsung TVs.")}
+      </p>}
       {singleStream && <p class="multiview-platform-note">
         {t("LG webOS spielt jeweils den ausgewählten Sender ab. Die übrigen Sender bleiben im Raster gespeichert.",
           "LG webOS plays the selected channel. Other channels stay assigned to the grid.")}
@@ -303,15 +334,17 @@ export function Multiview({ channels, categories, timeout, authorize, streamUrl,
             aria-pressed={item ? audible === index : undefined}
             onFocus={() => setFocusTile(index)}
             onClick={() => {
+              if (replaceFailed(index)) return;
               if (full !== null) { showControls(); return; }
               if (!item) openPicker(index);
-              else if (audible === index) { setFull(index); showControls(); }
+              else if (audible === index) { setControls(false); setFull(index); }
               else setAudible(index);
             }}>
             <span class="multiview-picture">
               {item ? (!singleStream || audible === index)
-                ? <StreamTile key={item.id + item.url} item={item} index={index} audible={audible === index}
-                    visible={visible && picker === null} expanded={full === index} timeout={timeout} t={t} />
+                ? <StreamTile key={item.revision} item={item} index={index} audible={audible === index}
+                    visible={visible && picker === null} expanded={full === index} fullscreen={full !== null}
+                    nativeSamsung={nativeSamsung} timeout={timeout} t={t} />
                 : <span class="multiview-video-status">{t("Zum Abspielen auswählen", "Select to play")}</span>
                 : <span class="multiview-add" aria-hidden="true">+</span>}
             </span>

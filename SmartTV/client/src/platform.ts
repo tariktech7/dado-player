@@ -39,20 +39,46 @@ export function registerKeys(): void {
     }
   }
 }
-export function screensaver(enabled: boolean): void {
+let playerScreensaver = true;
+let awakeOwners = 0;
+const screensaverEnabled = () => document.hidden || (playerScreensaver && awakeOwners === 0);
+
+function applyScreensaver(): void {
+  const enabled = screensaverEnabled();
   if (googleTv()) {
     tvCommand("screensaver", { enabled });
     return;
   }
   try {
-    (window as any).webapis?.appcommon?.setScreenSaver(
-      enabled ? "SCREEN_SAVER_ON" : "SCREEN_SAVER_OFF",
-      () => {},
+    const appcommon = (window as any).webapis?.appcommon;
+    const states = appcommon?.AppCommonScreenSaverState;
+    appcommon?.setScreenSaver(
+      enabled ? states?.SCREEN_SAVER_ON ?? 1 : states?.SCREEN_SAVER_OFF ?? 0,
+      () => { if (screensaverEnabled() !== enabled) applyScreensaver(); },
       () => {},
     );
   } catch {
     /* Browser preview has no Samsung APIs. */
   }
+}
+
+export function screensaver(enabled: boolean): void {
+  playerScreensaver = enabled;
+  applyScreensaver();
+}
+
+export function keepScreenAwake(): () => void {
+  awakeOwners++;
+  applyScreensaver();
+  const refresh = () => applyScreensaver();
+  document.addEventListener("visibilitychange", refresh);
+  window.addEventListener("focus", refresh);
+  return () => {
+    awakeOwners--;
+    document.removeEventListener("visibilitychange", refresh);
+    window.removeEventListener("focus", refresh);
+    applyScreensaver();
+  };
 }
 export function exitApp(): void {
   if (webosTv()) {

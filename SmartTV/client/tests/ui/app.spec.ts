@@ -1029,6 +1029,7 @@ async function fixture(page: Page, seed = true, native = false, licenseKind: 'pe
         productinfo:{getDuid:()=> deviceIdentity ? 'tv-ui-fixture' : ''},
         network:{getMac:()=> deviceIdentity ? 'AA:BB:CC:DD:EE:10' : ''},
         appcommon: {
+          AppCommonScreenSaverState: { SCREEN_SAVER_OFF: 0, SCREEN_SAVER_ON: 1 },
           setScreenSaver: (...a: any[]) => log.push(["screensaver", a[0]]),
         },
         avplay: {
@@ -3226,7 +3227,7 @@ test('failed seek is nonfatal; fatal playback closes even when stop throws and h
   expect(await page.locator('.fullscreen').evaluate(e=>getComputedStyle(e).backgroundColor)).toBe('rgb(0, 0, 0)');
 });
 test("multiview preserves both streams and routes audio after leaving fullscreen", async ({ page }) => {
-  await fixture(page, true, true);
+  await fixture(page, true, false);
   await page.addInitScript(() => {
     HTMLMediaElement.prototype.play = function () {
       this.dispatchEvent(new Event("playing"));
@@ -3307,13 +3308,13 @@ test("multiview preserves both streams and routes audio after leaving fullscreen
 
 test("Samsung multiview keeps native players open when toggling fullscreen", async ({ page }) => {
   await fixture(page, true, true, "permanent", false, "samsung", true, true);
+  await page.clock.install();
   await page.addInitScript(() => {
     const host = window as any;
     host.__tiles = [];
     host.webapis.avplaystore = { getPlayer() {
       const tile = { opens: 0, closed: false, audible: false, bounds: [] as number[], sub: false, audioChanges: 0 };
       let listener: any;
-      host.__endSecond = () => listener.onstreamcompleted();
       host.__tiles.push(tile);
       return {
         open() { tile.opens++; },
@@ -3334,12 +3335,14 @@ test("Samsung multiview keeps native players open when toggling fullscreen", asy
         enableAudioStream() { tile.audible = true; tile.audioChanges++; },
         disableAudioStream() { tile.audible = false; tile.audioChanges++; },
         prepareAsync(ready: () => void) { queueMicrotask(ready); },
+        getCurrentTime() { return tile.sub && host.__tiles.length === 2 ? 1000 : Date.now(); },
         play() {},
       };
     } };
   });
   await page.goto("/");
   await page.getByRole("button", { name: "Multiview" }).click();
+  await expect(page.getByRole("button", { name: "4 Fenster" })).toHaveCount(0);
   await page.getByRole("button", { name: "2 Fenster" }).click();
   const tiles = page.locator("[data-mv-tile]");
   await tiles.first().click();
@@ -3354,8 +3357,32 @@ test("Samsung multiview keeps native players open when toggling fullscreen", asy
   await expect(tiles.locator(".multiview-video-status")).toHaveCount(0);
   const state = () => page.evaluate(() => (window as any).__tiles);
   expect((await state())[1].sub).toBe(true);
+  const lastScreensaver = () => page.evaluate(() => (window as any).__avLog
+    .filter((entry: unknown[]) => entry[0] === "screensaver").slice(-1)[0]?.[1]);
+  await expect.poll(lastScreensaver).toBe(0);
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { configurable: true, value: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect.poll(lastScreensaver).toBe(1);
+  await page.evaluate(() => {
+    Reflect.deleteProperty(document, "hidden");
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect.poll(lastScreensaver).toBe(0);
   const audioBefore = (await state()).map((slot: any) => slot.audioChanges);
-  await tiles.nth(1).click();
+  const firstFrame = await tiles.nth(1).evaluate(async tile => {
+    const host = window as any;
+    const before = host.__tiles.map((slot: any) => slot.bounds);
+    (tile as HTMLElement).click();
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    return {
+      fullscreen: !!tile.closest(".multiview-grid-full"),
+      backVisible: !tile.closest(".multiview")!.querySelector("header")!.hidden,
+      sameBounds: host.__tiles.every((slot: any, i: number) => slot.bounds === before[i]),
+    };
+  });
+  expect(firstFrame).toEqual({ fullscreen: true, backVisible: false, sameBounds: true });
   await expect(page.locator(".multiview-grid-full")).toBeVisible();
   await expect.poll(async () => (await state())[0].bounds.slice(2)).toEqual([2, 2]);
   await expect.poll(async () => (await state())[1].bounds.slice(2)).toEqual([1920, 1080]);
@@ -3371,10 +3398,50 @@ test("Samsung multiview keeps native players open when toggling fullscreen", asy
   await expect.poll(async () => (await state())[1].bounds[2]).toBeLessThan(1920);
   expect((await state()).map((slot: any) => [slot.opens, slot.closed, slot.audible]))
     .toEqual([[1, false, false], [1, false, true]]);
-  await page.evaluate(() => (window as any).__endSecond());
+  await page.clock.runFor(2100);
+  await page.clock.fastForward(24_000);
+  await page.clock.runFor(500);
   await expect.poll(async () => (await state()).map((slot: any) => slot.closed)).toEqual([false, true, false]);
   await expect(tiles.locator(".multiview-video-status")).toHaveCount(0);
   expect((await state())[2].audible).toBe(true);
+  await expect.poll(lastScreensaver).toBe(0);
+  await page.keyboard.press("Escape");
+  await expect.poll(lastScreensaver).toBe(1);
+});
+
+test("multiview opens channel selection from an unavailable tile and can retry the same channel", async ({ page }) => {
+  await fixture(page, true, true);
+  await page.addInitScript(() => {
+    const host = window as any;
+    host.tizen.systeminfo = { getCapability: () => "5.0" };
+    host.webapis.avplaystore = { getPlayer: () => { throw Error("Tizen 5 should use one playback API for both tiles"); } };
+    HTMLMediaElement.prototype.play = function () {
+      if (!host.__acceptStream) return Promise.reject(Error("Stream unavailable"));
+      this.dispatchEvent(new Event("playing"));
+      return Promise.resolve();
+    };
+    HTMLMediaElement.prototype.pause = function () {};
+    HTMLMediaElement.prototype.load = function () {};
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Multiview" }).click();
+  await expect(page.getByRole("button", { name: "4 Fenster" })).toHaveCount(0);
+  await page.getByRole("button", { name: "2 Fenster" }).click();
+  const tile = page.locator("[data-mv-tile]").first();
+  await tile.click();
+  await page.getByRole("button", { name: "Alle Sender" }).click();
+  const channel = page.locator("[data-mv-channel]").first();
+  await channel.click();
+  await expect(tile.getByText("Stream nicht verfügbar")).toBeVisible();
+  await expect(tile.locator("video")).toHaveCount(1);
+  await tile.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Alle Sender" })).toBeFocused();
+  await page.getByRole("button", { name: "Alle Sender" }).click();
+  await page.evaluate(() => { (window as any).__acceptStream = true; });
+  await channel.click();
+  await expect(tile.locator(".multiview-video-status")).toHaveCount(0);
+  await expect(tile).toBeVisible();
 });
 
 test("LG multiview keeps channel assignments with one active video", async ({ page }) => {

@@ -68,6 +68,7 @@
   padding: 24px 12px 12px;
   background: var(--bg, #080f1c);
 }
+.multiview-screen[data-fullscreen="true"] { padding: 0; background: #000; }
 
 #app .classic-header.multiview-header {
   --multiview-control-width: 204px;

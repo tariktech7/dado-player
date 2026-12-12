@@ -9,8 +9,9 @@ interface Playback {
   setStreamingProperty(name: string, value: string): void;
   enableAudioStream(): void;
   disableAudioStream(): void;
-  setListener(callbacks: Record<string, () => void>): void;
+  setListener(callbacks: Record<string, (time?: number) => void>): void;
   prepareAsync(ready: () => void, failed: () => void): void;
+  getCurrentTime?(): number;
   play(): void;
   stop(): void;
   close(): void;
@@ -21,26 +22,41 @@ const store = () => (window as Window & {
 }).webapis?.avplaystore;
 
 // Samsung documents a main and a sub resource. Other tiles use HTML video.
-export const canUseSamsungTile = (index: number) => index < 2 && !!store()?.getPlayer;
+export const samsungMultiview = () => !!store()?.getPlayer ||
+  !!(window as any).tizen?.application;
 
-export function SamsungTile({ item, index, audible, visible, expanded, timeout, fallback, loading }: {
+export function canUseSamsungTiles() {
+  if (!store()?.getPlayer) return false;
+  try {
+    const version = (window as any).tizen?.systeminfo?.getCapability("http://tizen.org/feature/platform.version");
+    // IN_APP_MULTIVIEW needs Tizen 7. A whole grid uses a single playback API.
+    return typeof version !== "string" || !(parseInt(version, 10) < 7);
+  } catch {
+    return true;
+  }
+}
+
+type PositionUpdate = "normal" | "immediate" | "after-paint";
+
+export function SamsungTile({ item, index, audible, visible, expanded, fullscreen, timeout, loading, unavailable }: {
   item: Item; index: number; audible: boolean; visible: boolean;
-  expanded: boolean; timeout: number; fallback: () => void; loading: string;
+  expanded: boolean; fullscreen: boolean; timeout: number; loading: string; unavailable: string;
 }) {
   const surface = useRef<HTMLObjectElement>(null);
-  const position = useRef<((immediate?: boolean) => void) | null>(null);
-  const previousExpansion = useRef(expanded);
+  const position = useRef<((mode?: PositionUpdate) => void) | null>(null);
+  const previous = useRef({ fullscreen, expanded });
   const setAudio = useRef<(() => void) | null>(null);
-  const options = useRef({ audible, visible, fallback });
-  options.current = { audible, visible, fallback };
-  const [ready, setReady] = useState(false);
+  const options = useRef({ audible, visible, expanded });
+  options.current = { audible, visible, expanded };
+  const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
 
   useLayoutEffect(() => { setAudio.current?.(); }, [audible]);
   useLayoutEffect(() => {
-    const changed = previousExpansion.current !== expanded;
-    previousExpansion.current = expanded;
-    position.current?.(changed);
-  }, [visible, expanded]);
+    const entering = fullscreen && !previous.current.fullscreen;
+    const leavingExpanded = previous.current.expanded && !expanded;
+    previous.current = { fullscreen, expanded };
+    position.current?.(entering ? "after-paint" : leavingExpanded ? "immediate" : "normal");
+  }, [visible, expanded, fullscreen]);
 
   useEffect(() => {
     let player: Playback | undefined;
@@ -48,12 +64,14 @@ export function SamsungTile({ item, index, audible, visible, expanded, timeout, 
     let generation = 0;
     let openedAt = 0;
     let failures = 0;
-    let played = false;
+    let lastProgressAt = 0;
+    let lastTime: number | undefined;
     let display = "";
     let selectedAudio: boolean | undefined;
     let watchdog: ReturnType<typeof setTimeout>;
     let reconnect: ReturnType<typeof setTimeout>;
     let geometry: ReturnType<typeof setTimeout>;
+    let paintFrame: number | undefined;
     let observer: ResizeObserver | null = null;
     const element = surface.current;
 
@@ -61,6 +79,9 @@ export function SamsungTile({ item, index, audible, visible, expanded, timeout, 
       generation++;
       clearTimeout(watchdog);
       clearTimeout(geometry);
+      if (paintFrame !== undefined) cancelAnimationFrame(paintFrame);
+      paintFrame = undefined;
+      openedAt = 0;
       const old = player;
       player = undefined;
       try { old?.stop(); } catch { /* The decoder may still be preparing. */ }
@@ -68,13 +89,15 @@ export function SamsungTile({ item, index, audible, visible, expanded, timeout, 
     };
     const positionVideo = () => {
       if (!active || !player || !element) return false;
+      if (paintFrame !== undefined) return true;
       const rect = element.getBoundingClientRect();
       const scale = 1920 / document.documentElement.clientWidth;
       const shown = options.current.visible && !document.hidden && rect.width > 0 && rect.height > 0;
-      const x = shown ? Math.max(0, Math.min(1918, Math.round(rect.left * scale))) : 1918;
-      const y = shown ? Math.max(0, Math.min(1078, Math.round(rect.top * scale))) : 1078;
-      const w = shown ? Math.max(2, Math.min(1920 - x, Math.round(rect.width * scale))) : 2;
-      const h = shown ? Math.max(2, Math.min(1080 - y, Math.round(rect.height * scale))) : 2;
+      const full = shown && options.current.expanded;
+      const x = full ? 0 : shown ? Math.max(0, Math.min(1918, Math.round(rect.left * scale))) : 1918;
+      const y = full ? 0 : shown ? Math.max(0, Math.min(1078, Math.round(rect.top * scale))) : 1078;
+      const w = full ? 1920 : shown ? Math.max(2, Math.min(1920 - x, Math.round(rect.width * scale))) : 2;
+      const h = full ? 1080 : shown ? Math.max(2, Math.min(1080 - y, Math.round(rect.height * scale))) : 2;
       const next = [x, y, w, h].join(",");
       if (next === display) return true;
       try {
@@ -85,14 +108,28 @@ export function SamsungTile({ item, index, audible, visible, expanded, timeout, 
         return false;
       }
     };
-    const queuePosition = (immediate = false) => {
+    const queuePosition = (mode: PositionUpdate = "normal") => {
+      if (paintFrame !== undefined) {
+        if (mode === "normal") return;
+        cancelAnimationFrame(paintFrame);
+        paintFrame = undefined;
+      }
       clearTimeout(geometry);
       const retryPosition = (attempt: number) => {
         if (positionVideo() || !player || attempt >= 5) return;
         geometry = setTimeout(() => retryPosition(attempt + 1), 32 * (attempt + 1));
       };
       // Shrink the active plane before restoring the other plane over it.
-      if (options.current.visible && !immediate)
+      if (mode === "after-paint") {
+        // The native video plane can move independently of the HTML UI.
+        // Let the fullscreen DOM paint once before removing or moving a plane.
+        paintFrame = requestAnimationFrame(() => {
+          paintFrame = requestAnimationFrame(() => {
+            paintFrame = undefined;
+            retryPosition(0);
+          });
+        });
+      } else if (options.current.visible && mode === "normal")
         geometry = setTimeout(() => retryPosition(0), 0);
       else retryPosition(0);
     };
@@ -105,16 +142,22 @@ export function SamsungTile({ item, index, audible, visible, expanded, timeout, 
     const failed = () => {
       if (!active) return;
       close();
-      if (played && failures < 2) {
-        setReady(false);
+      if (failures < 2) {
+        setState("loading");
         reconnect = setTimeout(open, 400 * ++failures);
       } else {
-        options.current.fallback();
+        setState("failed");
       }
     };
     const waiting = () => {
       clearTimeout(watchdog);
-      watchdog = setTimeout(failed, timeout * 1000);
+      if (!document.hidden) watchdog = setTimeout(failed, timeout * 1000);
+    };
+    const progress = (time?: number) => {
+      if (!openedAt || time === undefined || !Number.isFinite(time) || time === lastTime) return;
+      lastTime = time;
+      lastProgressAt = Date.now();
+      if (lastProgressAt - openedAt >= 30_000) failures = 0;
     };
     const open = () => {
       const current = ++generation;
@@ -130,11 +173,12 @@ export function SamsungTile({ item, index, audible, visible, expanded, timeout, 
         player.open(url);
         if (index === 1) {
           player.setStreamingProperty("IN_APP_MULTIVIEW", "VIDEO_VIEW_RESOURCE_SUB");
-          // Leave decoder capacity for the main picture on adaptive streams.
-          try {
-            player.setStreamingProperty("ADAPTIVE_INFO", "FIXED_MAX_RESOLUTION=1280X720");
-          } catch { /* Non-adaptive streams can reject this optional setting. */ }
         }
+        try {
+          // Keep the main 4K representation from monopolizing decoder capacity.
+          const maximum = index === 1 ? "1280X720" : "1920X1080";
+          player.setStreamingProperty("ADAPTIVE_INFO", "FIXED_MAX_RESOLUTION=" + maximum);
+        } catch { /* Non-adaptive streams can reject this optional setting. */ }
         player.disableAudioStream();
         selectedAudio = false;
         audio();
@@ -144,8 +188,8 @@ export function SamsungTile({ item, index, audible, visible, expanded, timeout, 
           onstreamcompleted: fail,
           onbufferingstart: () => { if (currentPlayer()) waiting(); },
           onbufferingcomplete: () => { if (currentPlayer() && openedAt) clearTimeout(watchdog); },
-          oncurrentplaytime: () => {
-            if (currentPlayer() && openedAt && Date.now() - openedAt >= 30_000) failures = 0;
+          oncurrentplaytime: (time) => {
+            if (currentPlayer()) progress(time);
           },
         });
         openedAt = 0;
@@ -157,10 +201,10 @@ export function SamsungTile({ item, index, audible, visible, expanded, timeout, 
             positionVideo();
             audio();
             player.play();
-            openedAt = Date.now();
-            played = true;
+            openedAt = lastProgressAt = Date.now();
+            lastTime = undefined;
             clearTimeout(watchdog);
-            setReady(true);
+            setState("ready");
           } catch { fail(); }
         }, fail);
       }).catch(fail);
@@ -168,19 +212,29 @@ export function SamsungTile({ item, index, audible, visible, expanded, timeout, 
 
     setAudio.current = () => { try { audio(); } catch { /* Retry during prepare. */ } };
     position.current = queuePosition;
+    const progressWatch = setInterval(() => {
+      if (!openedAt || document.hidden) return;
+      try { progress(player?.getCurrentTime?.()); } catch { /* The callback still tracks the clock. */ }
+      if (Date.now() - lastProgressAt >= Math.max(12, timeout) * 1000) failed();
+    }, 2000);
     const resize = () => queuePosition();
+    const visibility = () => {
+      if (!document.hidden) lastProgressAt = Date.now();
+      queuePosition();
+    };
     observer = element && typeof ResizeObserver === "function" ? new ResizeObserver(resize) : null;
     if (element) observer?.observe(element);
     window.addEventListener("resize", resize);
-    document.addEventListener("visibilitychange", resize);
+    document.addEventListener("visibilitychange", visibility);
     open();
     return () => {
       active = false;
       close();
       clearTimeout(reconnect);
+      clearInterval(progressWatch);
       observer?.disconnect();
       window.removeEventListener("resize", resize);
-      document.removeEventListener("visibilitychange", resize);
+      document.removeEventListener("visibilitychange", visibility);
       position.current = null;
       setAudio.current = null;
     };
@@ -188,6 +242,8 @@ export function SamsungTile({ item, index, audible, visible, expanded, timeout, 
 
   return <>
     <object ref={surface} type="application/avplayer" aria-hidden="true" />
-    {!ready && <span class="multiview-video-status">{loading}</span>}
+    {state !== "ready" && <span class="multiview-video-status" data-mv-unavailable={state === "failed" ? "" : undefined}>
+      {state === "loading" ? loading : unavailable}
+    </span>}
   </>;
 }
