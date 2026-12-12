@@ -429,7 +429,7 @@ test('Classic persists, keeps its navigation usable and shares the playback layo
   await page.goto('/');
   await expect(page.locator('.classic-dashboard')).toBeVisible();
   await expect(page.locator('.classic-primary button')).toHaveText(['Live-TV', 'Filme', 'Serien']);
-  await expect(page.locator('.classic-actions button svg')).toHaveCount(4);
+  await expect(page.locator('.classic-actions button svg')).toHaveCount(5);
   await expect(page.getByRole('list', {name: 'Farbtasten'})).toHaveCount(0);
   await page.screenshot({path: test.info().outputPath('classic-dashboard.png')});
   await page.locator('.classic-primary [data-focus-key="vod"]').click();
