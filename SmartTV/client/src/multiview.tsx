@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { tvMediaUrl } from "./google-tv";
-import { focusables, isBackKey, moveFocus } from "./platform";
+import { focusables, isBackKey, moveFocus, screensaver, webosTv } from "./platform";
 import type { Category, Item } from "./types";
 import "./multiview.css";
 
@@ -105,6 +105,13 @@ export function Multiview({ channels, categories, timeout, authorize, streamUrl,
   const [opened, setOpened] = useState<string | null>(null);
   const [returnCategory, setReturnCategory] = useState<string | null>(null);
   useEffect(() => () => { mounted.current = false; }, []);
+  const singleStream = webosTv();
+  const hasStream = audible !== null;
+  useEffect(() => {
+    if (!hasStream) return;
+    screensaver(false);
+    return () => screensaver(true);
+  }, [hasStream]);
 
   const categoryRows = [{ id: "", name: t("Alle Sender", "All channels") }, ...categories];
   const visibleChannels = opened ? channels.filter(channel => channel.category === opened) : channels;
@@ -190,6 +197,10 @@ export function Multiview({ channels, categories, timeout, authorize, streamUrl,
           <MultiviewIcon count={count} /><strong>{count}</strong>
         </button>)}
       </div>
+      {singleStream && <p class="multiview-platform-note">
+        {t("LG webOS spielt jeweils den ausgewählten Sender ab. Die übrigen Sender bleiben im Raster gespeichert.",
+          "LG webOS plays the selected channel. Other channels stay assigned to the grid.")}
+      </p>}
     </div> : <>
       <header class="multiview-header">
         <button onClick={back}>‹ {t("Zurück", "Back")}</button>
@@ -212,7 +223,9 @@ export function Multiview({ channels, categories, timeout, authorize, streamUrl,
             else setAudible(index);
           }}>
           {item ? <>
-            <TileVideo key={item.id + item.url} item={item} audible={audible === index} timeout={timeout} t={t} />
+            {(!singleStream || audible === index)
+              ? <TileVideo key={item.id + item.url} item={item} audible={audible === index} timeout={timeout} t={t} />
+              : <span class="multiview-video-status">{t("Zum Abspielen auswählen", "Select to play")}</span>}
             <span class="multiview-name">{item.name}{audible === index && <span aria-label={t("Ton aktiv", "Audio active")}> ◖))</span>}</span>
           </> : <span class="multiview-add" aria-hidden="true">+</span>}
         </button>)}

@@ -3,7 +3,7 @@ use crate::{
     platform::{multiview::TilePlayer, RemoteKey},
     types::{PlayItem, PlayKind},
 };
-use egui::{Align2, Color32, Context, FontId, Rect, Sense, Stroke, Ui, Vec2};
+use egui::{Align2, Color32, Context, FontId, Rect, Sense, Stroke, Vec2};
 use std::time::{Duration, Instant};
 
 struct Tile {
@@ -202,7 +202,7 @@ impl Multiview {
         } else if self.fullscreen.is_none() {
             match key {
                 RemoteKey::Left if self.focused % 2 == 1 => self.focused -= 1,
-                RemoteKey::Right if self.focused % 2 == 0 => self.focused += 1,
+                RemoteKey::Right if self.focused.is_multiple_of(2) => self.focused += 1,
                 RemoteKey::Up if self.focused >= 2 => self.focused -= 2,
                 RemoteKey::Down if self.focused + 2 < self.tiles.len() => self.focused += 2,
                 RemoteKey::Blue => self.change_channel(self.focused),
@@ -269,10 +269,10 @@ impl Multiview {
                     painter.rect_stroke(
                         rect.expand(3.0),
                         11.0,
-                        Stroke::new(5.0, Color32::from_white_alpha(44)),
+                        Stroke::new(5.0_f32, Color32::from_white_alpha(44)),
                     );
                 }
-                painter.rect(rect, 9.0, Color32::BLACK, Stroke::new(2.0, color));
+                painter.rect(rect, 9.0, Color32::BLACK, Stroke::new(2.0_f32, color));
                 if let Some(tile) = &mut self.tiles[index] {
                     if let Some(player) = &tile.player {
                         if tile.startup_deadline.is_some() && player.ready() {
@@ -327,12 +327,16 @@ impl Multiview {
                         );
                     }
                 } else {
-                    painter.circle_stroke(rect.center(), 22.0, Stroke::new(2.0, Color32::WHITE));
+                    painter.circle_stroke(
+                        rect.center(),
+                        22.0,
+                        Stroke::new(2.0_f32, Color32::WHITE),
+                    );
                     let center = rect.center();
                     for direction in [Vec2::X, Vec2::Y] {
                         painter.line_segment(
                             [center - direction * 9.0, center + direction * 9.0],
-                            Stroke::new(2.0, Color32::WHITE),
+                            Stroke::new(2.0_f32, Color32::WHITE),
                         );
                     }
                 }
@@ -375,7 +379,7 @@ impl Multiview {
                                     if self.layout_choice == choice {
                                         3.0
                                     } else {
-                                        1.0
+                                        1.0_f32
                                     },
                                     Color32::WHITE,
                                 ),
@@ -384,7 +388,7 @@ impl Multiview {
                                 rect.center() - Vec2::new(0.0, 10.0),
                                 Vec2::new(62.0, 36.0),
                             );
-                            let stroke = Stroke::new(2.0, Color32::WHITE);
+                            let stroke = Stroke::new(2.0_f32, Color32::WHITE);
                             ui.painter().rect_stroke(symbol, 5.0, stroke);
                             ui.painter().line_segment(
                                 [symbol.center_top(), symbol.center_bottom()],

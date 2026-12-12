@@ -3253,6 +3253,34 @@ test("multiview preserves both streams and routes audio after leaving fullscreen
   await expect(page.getByRole("button", { name: "Multiview / PiP" })).toBeFocused();
 });
 
+test("LG multiview keeps channel assignments with one active video", async ({ page }) => {
+  await fixture(page, true, false, "permanent", false, "lg");
+  await page.addInitScript(() => {
+    HTMLMediaElement.prototype.play = function () {
+      this.dispatchEvent(new Event("playing"));
+      return Promise.resolve();
+    };
+    HTMLMediaElement.prototype.pause = function () {};
+    HTMLMediaElement.prototype.load = function () {};
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Multiview / PiP" }).click();
+  await expect(page.getByText("LG webOS spielt jeweils den ausgewählten Sender ab.")).toBeVisible();
+  await page.getByRole("button", { name: "2 Fenster" }).click();
+  const tiles = page.locator("[data-mv-tile]");
+  for (const index of [0, 1]) {
+    await tiles.nth(index).click();
+    await page.getByRole("button", { name: "Alle Sender" }).click();
+    await page.locator("[data-mv-channel]").nth(index).click();
+  }
+  await expect(tiles.nth(1).locator("video")).toHaveCount(1);
+  await expect(tiles.first().getByText("Zum Abspielen auswählen")).toBeVisible();
+  await tiles.first().click();
+  await expect(tiles.first().locator("video")).toHaveCount(1);
+  await expect(tiles.nth(1).locator("video")).toHaveCount(0);
+  await expect(tiles.nth(1)).toHaveAttribute("aria-label", /Dado Kanal/);
+});
+
 test("Samsung live playback retries a sustained interruption once", async ({ page }) => {
   await fixture(page, true, true);
   await page.addInitScript(() => {

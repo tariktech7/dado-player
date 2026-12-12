@@ -55,6 +55,7 @@
 .multiview-options button + button { margin-left: 18px; }
 .multiview-options svg { width: 76px; margin-bottom: 10px; }
 .multiview-options strong { font-size: 30px; }
+.multiview-platform-note { margin: 18px 0 0; color: #b6cadd; }
 
 .multiview-screen {
   display: flex;

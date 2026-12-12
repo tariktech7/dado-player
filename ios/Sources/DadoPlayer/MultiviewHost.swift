@@ -16,7 +16,7 @@ private final class MultiviewSurface: UIView {
         player.isMuted = true
     }
 
-    required init?(coder: NSCoder) { nil }
+    required init?(coder: NSCoder) { return nil }
 }
 
 private final class MultiviewHost {
