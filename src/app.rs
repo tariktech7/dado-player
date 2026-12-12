@@ -809,7 +809,9 @@ impl App {
         #[cfg(target_os = "windows")]
         {
             crate::platform::windows::video_surface::register_repaint(ctx);
-            if self.multiview.is_none() && crate::platform::windows::video_surface::take_click() {
+            if (self.multiview.is_none() || self.view != View::Home)
+                && crate::platform::windows::video_surface::take_click()
+            {
                 if self.preview.is_some() {
                     self.promote_preview(false);
                 } else if self.view == View::Player {
@@ -1131,7 +1133,7 @@ impl App {
                 false
             });
         }
-        if self.multiview.is_some() && !self.parental.open {
+        if self.multiview.is_some() && self.view == View::Home && !self.parental.open {
             use crate::platform::RemoteKey;
             if keys.is_empty() {
                 keys.extend(ctx.input(|input| {
@@ -1543,14 +1545,16 @@ impl App {
             crate::licensing::blocked_screen(ctx);
             return;
         }
-        if let Some(mut view) = self.multiview.take() {
-            if !view.draw(self, ctx) {
-                self.multiview = Some(view);
+        if self.view == View::Home {
+            if let Some(mut view) = self.multiview.take() {
+                if !view.draw(self, ctx) {
+                    self.multiview = Some(view);
+                }
+                if self.parental.open {
+                    ui::parental::show(self, ctx);
+                }
+                return;
             }
-            if self.parental.open {
-                ui::parental::show(self, ctx);
-            }
-            return;
         }
         if self.startup_login {
             egui::CentralPanel::default().show(ctx, |ui| {
@@ -1995,8 +1999,16 @@ impl App {
     /// leave goes on the stack, so BACK retraces the path instead of dumping
     /// the user on "Live TV" no matter where they were.
     pub fn navigate(&mut self, view: View) {
+        if self.view == View::Live && self.multiview.is_some() && view == View::Home {
+            self.close_preview();
+            self.stop_play();
+            return;
+        }
         if view == View::Continue && !self.settings.watch_history {
             return;
+        }
+        if self.view == View::Live && view != View::Live {
+            self.multiview = None;
         }
         if view != View::Settings || self.view != View::Settings {
             self.adding_profile = false;
@@ -2127,11 +2139,13 @@ impl App {
             self.parental.close();
             return true;
         }
-        if let Some(mut view) = self.multiview.take() {
-            if !view.back() {
-                self.multiview = Some(view);
+        if self.view == View::Home {
+            if let Some(mut view) = self.multiview.take() {
+                if !view.back() {
+                    self.multiview = Some(view);
+                }
+                return true;
             }
-            return true;
         }
         if self.description_open.take().is_some() {
             return true;
@@ -2158,6 +2172,11 @@ impl App {
             return true;
         }
         if self.view == View::Player {
+            self.stop_play();
+            return true;
+        }
+        if self.view == View::Live && self.multiview.is_some() {
+            self.close_preview();
             self.stop_play();
             return true;
         }
@@ -2394,7 +2413,7 @@ impl App {
         self.play_authorized(item, true);
     }
 
-    fn play_authorized(&mut self, item: PlayItem, untracked: bool) {
+    pub(crate) fn play_authorized(&mut self, item: PlayItem, untracked: bool) {
         self.cancel_player_gesture();
         self.cancel_episode_frame();
         self.pending_history_key = None;
@@ -2960,7 +2979,7 @@ impl App {
             }
             return;
         }
-        if self.multiview.is_some() {
+        if self.multiview.is_some() && self.view == View::Home {
             return;
         }
         #[cfg(windows)]
@@ -3004,6 +3023,11 @@ impl App {
         let has_preview = self.preview.is_some();
         let in_live_list = self.view == View::Live;
         if !in_player && !has_preview && !in_live_list {
+            return;
+        }
+        if esc && in_live_list && self.multiview.is_some() {
+            self.close_preview();
+            self.stop_play();
             return;
         }
         let is_live = has_preview
@@ -3433,6 +3457,14 @@ impl App {
     }
 
     pub(crate) fn back_from_player(&mut self) {
+        if self.multiview.is_some() {
+            self.stop_play();
+            return;
+        }
+        self.return_to_live_preview();
+    }
+
+    fn return_to_live_preview(&mut self) {
         if self.previous_view == View::Live
             && !(cfg!(target_os = "ios") && self.settings.ios_native_player)
             && self
@@ -3498,7 +3530,7 @@ impl App {
             }
         }
         self.previous_view = View::Live;
-        self.back_from_player();
+        self.return_to_live_preview();
     }
 
     fn cancel_player_gesture(&self) {
@@ -3539,7 +3571,15 @@ impl App {
         self.untracked_playback = false;
         self.reset_track_state();
         self.current_play = None;
-        self.view = self.previous_view;
+        self.view = if self
+            .multiview
+            .as_mut()
+            .is_some_and(|view| view.return_from_player(self.volume))
+        {
+            View::Home
+        } else {
+            self.previous_view
+        };
         if self.fullscreen {
             self.pending_fullscreen = Some(false);
         }

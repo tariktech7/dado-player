@@ -66,7 +66,7 @@ impl Multiview {
         });
     }
 
-    fn select_tile(&mut self, slot: usize, volume: i64) {
+    fn select_tile(&mut self, slot: usize, app: &mut App) {
         self.focused = slot;
         if self.tiles[slot]
             .as_ref()
@@ -74,10 +74,26 @@ impl Multiview {
         {
             self.change_channel(slot);
         } else if self.audible == Some(slot) {
+            let item = self.tiles[slot].as_ref().unwrap().item.clone();
+            for tile in self.tiles.iter().flatten() {
+                if let Some(player) = &tile.player {
+                    player.suspend();
+                }
+            }
             self.fullscreen = Some(slot);
+            app.play_authorized(item, true);
         } else {
-            self.audio(slot, volume);
+            self.audio(slot, app.volume);
         }
+    }
+
+    pub(crate) fn return_from_player(&mut self, volume: i64) -> bool {
+        let Some(slot) = self.fullscreen.take() else {
+            return false;
+        };
+        self.focused = slot;
+        self.audio(slot, volume);
+        true
     }
 
     fn audio(&mut self, slot: usize, volume: i64) {
@@ -206,7 +222,7 @@ impl Multiview {
                 RemoteKey::Up if self.focused >= 2 => self.focused -= 2,
                 RemoteKey::Down if self.focused + 2 < self.tiles.len() => self.focused += 2,
                 RemoteKey::Blue => self.change_channel(self.focused),
-                RemoteKey::Ok => self.select_tile(self.focused, app.volume),
+                RemoteKey::Ok => self.select_tile(self.focused, app),
                 _ => {}
             }
         }
@@ -226,7 +242,7 @@ impl Multiview {
                         .and_then(|tile| tile.player.as_ref())
                         .is_some_and(|player| player.surface_handle() == clicked)
                 }) {
-                    self.select_tile(index, app.volume);
+                    self.select_tile(index, app);
                 }
             }
         }
@@ -235,7 +251,7 @@ impl Multiview {
                 if ui.button(t("‹ Zurück", "‹ Back")).clicked() {
                     close = self.back();
                 }
-                ui.heading("Multiview / PiP");
+                ui.heading("Multiview");
                 if !self.tiles.is_empty()
                     && self.fullscreen.is_none()
                     && ui.button(t("Sender ändern", "Change channel")).clicked()
@@ -249,7 +265,7 @@ impl Multiview {
             ui.add_space(10.0);
             let area = ui.available_rect_before_wrap().shrink(8.0);
             let mut selected = None;
-            for (index, rect) in rectangles(area, self.tiles.len(), self.fullscreen) {
+            for (index, rect) in rectangles(area, self.tiles.len()) {
                 let response =
                     ui.interact(rect, ui.id().with(("multiview", index)), Sense::click());
                 if response.clicked()
@@ -259,11 +275,6 @@ impl Multiview {
                 {
                     selected = Some(index);
                 }
-                let color = if index == self.focused {
-                    Color32::WHITE
-                } else {
-                    Color32::from_gray(95)
-                };
                 let painter = ui.painter();
                 if index == self.focused {
                     painter.rect_stroke(
@@ -271,8 +282,13 @@ impl Multiview {
                         11.0,
                         Stroke::new(5.0_f32, Color32::from_white_alpha(44)),
                     );
+                    painter.rect_stroke(
+                        rect.expand(1.0),
+                        9.0,
+                        Stroke::new(2.0_f32, Color32::WHITE),
+                    );
                 }
-                painter.rect(rect, 9.0, Color32::BLACK, Stroke::new(2.0_f32, color));
+                painter.rect_filled(rect, 8.0, Color32::BLACK);
                 if let Some(tile) = &mut self.tiles[index] {
                     if let Some(player) = &tile.player {
                         if tile.startup_deadline.is_some() && player.ready() {
@@ -292,22 +308,21 @@ impl Multiview {
                     } else {
                         tile.item.title.clone()
                     };
-                    let footer = 26.0;
                     if let Some(player) = &tile.player {
-                        let video = Rect::from_min_max(
-                            rect.min + Vec2::splat(3.0),
-                            rect.max - Vec2::new(3.0, footer),
-                        );
                         player.draw(
                             ui,
                             (self.picker.is_none()
                                 && !app.parental.open
                                 && tile.startup_deadline.is_none())
-                            .then_some(video),
+                            .then_some(rect),
                         );
                     }
-                    ui.painter().with_clip_rect(rect.shrink(5.0)).text(
-                        rect.center_bottom() - Vec2::new(0.0, footer / 2.0),
+                    let caption = Rect::from_min_size(
+                        rect.left_bottom(),
+                        Vec2::new(rect.width(), CAPTION_HEIGHT),
+                    );
+                    ui.painter().with_clip_rect(caption).text(
+                        caption.center(),
                         Align2::CENTER_CENTER,
                         label,
                         FontId::proportional(16.0),
@@ -342,16 +357,7 @@ impl Multiview {
                 }
             }
             if let Some(index) = selected {
-                self.select_tile(index, app.volume);
-            }
-            if self.fullscreen.is_some() {
-                for (index, tile) in self.tiles.iter().enumerate() {
-                    if self.fullscreen != Some(index) {
-                        if let Some(player) = tile.as_ref().and_then(|tile| tile.player.as_ref()) {
-                            player.draw(ui, None);
-                        }
-                    }
-                }
+                self.select_tile(index, app);
             }
         });
         if close {
@@ -519,31 +525,28 @@ impl Multiview {
     }
 }
 
-fn rectangles(area: Rect, count: usize, fullscreen: Option<usize>) -> Vec<(usize, Rect)> {
+const CAPTION_HEIGHT: f32 = 26.0;
+
+fn rectangles(area: Rect, count: usize) -> Vec<(usize, Rect)> {
     let rows = if count == 2 { 1 } else { 2 };
-    let (columns, rows) = if fullscreen.is_some() {
-        (1, 1)
-    } else {
-        (2, rows)
-    };
+    let columns = 2;
     let gap = 14.0_f32.min(area.height() * 0.1);
     let width = ((area.width() - gap * (columns - 1) as f32) / columns as f32)
-        .min((area.height() - gap * (rows - 1) as f32) / rows as f32 * 16.0 / 9.0)
+        .min(
+            ((area.height() - gap * (rows - 1) as f32) / rows as f32 - CAPTION_HEIGHT) * 16.0 / 9.0,
+        )
         .max(1.0);
     let size = Vec2::new(width, width * 9.0 / 16.0);
     let total = Vec2::new(
         size.x * columns as f32 + gap * (columns - 1) as f32,
-        size.y * rows as f32 + gap * (rows - 1) as f32,
+        (size.y + CAPTION_HEIGHT) * rows as f32 + gap * (rows - 1) as f32,
     );
     let origin = area.center() - total * 0.5;
-    if let Some(index) = fullscreen {
-        return vec![(index, Rect::from_min_size(origin, size))];
-    }
     (0..count)
         .map(|index| {
             let offset = Vec2::new(
                 (index % 2) as f32 * (size.x + gap),
-                (index / 2) as f32 * (size.y + gap),
+                (index / 2) as f32 * (size.y + CAPTION_HEIGHT + gap),
             );
             (index, Rect::from_min_size(origin + offset, size))
         })

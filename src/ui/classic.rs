@@ -502,7 +502,7 @@ fn dashboard(app: &mut App, ui: &mut Ui, gap: f32, scale: f32) {
             false,
         ),
         (View::Settings, t("Profile", "Profiles"), Icon::User, true),
-        (View::Home, "Multiview / PiP", Icon::Series, false),
+        (View::Home, "Multiview", Icon::Series, false),
         (
             View::Settings,
             t("Einstellungen", "Settings"),

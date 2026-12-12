@@ -2,7 +2,7 @@
 
 Ein IPTV-Player für eigene M3U-Playlists und Xtream-Codes. Live-TV, Filme und Serien bleiben in einer Bibliothek organisiert.
 
-Gemeinsamer Download für Windows, Android, iOS, Samsung Tizen, Google TV und LG webOS: [**1.0.0 Beta 1**](https://github.com/tariktech7/dado-player/releases/tag/v1.0.0-beta).
+Gemeinsamer Download für Windows, Android, iOS, Samsung Tizen, Google TV und LG webOS: [**1.0.0 Beta 2**](https://github.com/tariktech7/dado-player/releases/tag/v1.0.0-beta.2).
 
 ![Dado Player im Demo-Modus mit den Bereichen Live-TV, Filme und Serien](docs/screenshots/dashboard.png)
 

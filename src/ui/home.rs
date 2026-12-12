@@ -193,7 +193,7 @@ fn show_content(app: &mut App, ui: &mut Ui, inline_favorites: bool) {
             if desktop && !super::desktop::handheld() {ui.label(RichText::new("DEIN PROGRAMM").size(18.0*scale).color(theme::muted(ui)));}
             ui.label(RichText::new(format!("Guten Tag, {name}.")).size(if desktop{super::desktop::handheld_type(44.0*scale, 26.0)}else if app.tv{22.0}else{26.0}).strong());
             if !super::desktop::handheld() { ui.label(RichText::new("Dein Programm. Dein Überblick.").small().color(theme::muted(ui))); }
-            let multiview = ui.button("▦  Multiview / PiP");
+            let multiview = ui.button("▦  Multiview");
             if crate::ui::mobile::focus::clicked(ui, &multiview) {
                 app.close_preview();
                 app.multiview = Some(super::multiview::Multiview::default());

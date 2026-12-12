@@ -92,6 +92,18 @@ impl TilePlayer {
         }
     }
 
+    pub(crate) fn suspend(&self) {
+        self.volume(0);
+        #[cfg(windows)]
+        if self.output.take().is_some() {
+            self.surface.hide();
+        }
+        #[cfg(target_os = "ios")]
+        unsafe {
+            dado_host_multiview_position(self.slot, 0.0, 0.0, 0.0, 0.0);
+        }
+    }
+
     pub(crate) fn draw(&self, _ui: &Ui, rect: Option<Rect>) {
         #[cfg(windows)]
         {

@@ -37,7 +37,7 @@ export function Home({
           <h1>Guten Tag, {name}.</h1>
           <p>Alles an einem Ort. Einfach weiterschauen.</p>
           <button class="home-multiview" data-focus-key="multiview" onClick={multiview}>
-            <MultiviewIcon />Multiview / PiP
+            <MultiviewIcon />Multiview
           </button>
         </header>
         {featured ? (

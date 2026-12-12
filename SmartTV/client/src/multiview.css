@@ -9,6 +9,8 @@
   color: #fff;
 }
 
+.multiview[hidden] { display: none; }
+
 .multiview-setup,
 .multiview-picker {
   display: flex;
@@ -78,22 +80,30 @@
   min-height: 0;
 }
 
-.multiview-grid-4 { max-width: calc((100vh - 126px) * 1.7778); }
+.multiview-grid-4 { max-width: calc((100vh - 180px) * 1.7778); }
 
 #app .multiview-tile {
   position: relative;
   display: block;
-  background: #000;
   width: 100%;
   padding: 0;
-  overflow: hidden;
-  border: 2px solid #354057;
-  border-radius: 15px;
+  border: 0;
+  background: transparent;
   color: #fff;
 }
 
-.multiview-tile::before { content: ""; display: block; padding-top: 56.25%; pointer-events: none; }
-#app .multiview-tile:focus { border-color: #fff; box-shadow: 0 0 19px rgba(227, 241, 255, .63); }
+#app .multiview-tile:focus { outline: none; box-shadow: none; }
+.multiview-picture {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #000;
+}
+.multiview-picture::before { content: ""; display: block; padding-top: 56.25%; }
+#app .multiview-tile:focus .multiview-picture {
+  box-shadow: 0 0 0 2px #fff, 0 0 19px rgba(227, 241, 255, .63);
+}
 .multiview-tile video { position: absolute; width: 100%; height: 100%; top: 0; left: 0; object-fit: contain; }
 
 .multiview-add, .multiview-video-status {
@@ -115,21 +125,14 @@
 }
 
 .multiview-video-status { background: rgba(0, 0, 0, .74); border-radius: 8px; padding: 9px 14px; }
-.multiview-name { position: absolute; bottom: 0; left: 0; right: 0; padding: 12px; background: rgba(0, 0, 0, .72); text-align: left; }
-.multiview-name > span { float: right; }
-.multiview-fullscreen .multiview-tile { visibility: hidden; }
-#app .multiview-fullscreen .multiview-enlarged,
-#app .multiview-fullscreen .multiview-enlarged:focus {
-  position: absolute;
-  z-index: 1;
-  visibility: visible;
-  top: 72px;
-  left: 0;
-  width: 100%;
-  height: calc(100% - 72px);
-  border-radius: 0;
-  border: 0;
-  box-shadow: none;
+.multiview-name {
+  display: block;
+  height: 32px;
+  padding: 4px 8px 0;
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .multiview-picker {
