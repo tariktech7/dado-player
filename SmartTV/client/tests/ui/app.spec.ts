@@ -74,6 +74,27 @@ test('startup retries and applies a signed update without opening settings', asy
   await expect.poll(() => page.evaluate(() => window.dadoTvBoot?.fromUpdate)).toBe(true);
 });
 
+test('Samsung installs a raw signed update when the public API quota is exhausted', async ({page}) => {
+  await fixture(page);
+  const app = readFileSync('dist/app.js', 'utf8');
+  const signed = await signedUpdate(page, app + '\n;document.title = "Dado raw OTA";', 1, true);
+  let apiCalls = 0;
+  let rawCalls = 0;
+  await page.route('https://api.github.com/repos/tariktech7/dado-player/contents/*', route => {
+    apiCalls++;
+    return route.fulfill({ status: 403, headers: { 'Access-Control-Allow-Origin': '*', 'X-RateLimit-Remaining': '0' } });
+  });
+  await page.route('https://raw.githubusercontent.com/tariktech7/dado-player/tizen-updates/dado-tizen-*.json?*', route => {
+    rawCalls++;
+    expect(route.request().headers()).not.toHaveProperty('authorization');
+    return route.fulfill({ json: signed, headers: { 'Access-Control-Allow-Origin': '*' } });
+  });
+  await page.goto('/');
+  await expect(page).toHaveTitle('Dado raw OTA', {timeout: 15_000});
+  expect(rawCalls).toBeGreaterThan(0);
+  expect(apiCalls).toBe(0);
+});
+
 test('update history lists packages and the automatic switch survives a restart', async ({page}, testInfo) => {
   await fixture(page);
   const url = 'https://github.com/tariktech7/dado-player/releases/tag/';
@@ -870,6 +891,8 @@ async function fixture(page: Page, seed = true, native = false, licenseKind: 'pe
     }
     if(licenseKind!=='missing' && !localStorage.getItem('dado.license.v1'))localStorage.setItem('dado.license.v1',JSON.stringify({token,high:now,lastCheck:now}));
   },{token,now,licenseKind,target,deviceIdentity});
+  await page.route('https://raw.githubusercontent.com/tariktech7/dado-player/**', route =>
+    route.fulfill({status:404, headers:{'Access-Control-Allow-Origin':'*'}}));
   await page.route("https://provider.invalid/**", async (route) => {
     const url = new URL(route.request().url()),
       action = url.searchParams.get("action"),

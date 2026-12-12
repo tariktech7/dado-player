@@ -18,60 +18,80 @@ export type CheckResult = 'current' | 'ready' | 'reinstall' | 'unavailable' | 'b
 export type PublishedVersion = { tag: string; url: string; beta: boolean };
 export type SignedVersion = { name: string; ref: string; beta: boolean };
 
+const rawRepo = 'https://raw.githubusercontent.com/tariktech7/dado-player';
+
+async function downloadText(url: string, milliseconds: number): Promise<string | undefined> {
+  const controller = typeof AbortController === 'function' ? new AbortController() : undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      fetch(url, { cache: 'no-store', redirect: 'error', signal: controller?.signal })
+        .then(response => response.ok ? response.text() : undefined)
+        .catch(() => undefined),
+      new Promise<undefined>(resolve => {
+        timer = setTimeout(() => {
+          controller?.abort();
+          resolve(undefined);
+        }, milliseconds);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function downloadBundle(fileName: string, target: string, historical: boolean): Promise<SignedBundle | undefined> {
+  const ref = encodeURIComponent(target);
+  // Raw files do not consume the public REST API quota. Vary the channel's
+  // cache key once a minute so TVs see new builds even through a CDN cache.
+  const refresh = historical ? '' : '?minute=' + Math.floor(Date.now() / 60_000);
+  const raw = await downloadText(rawRepo + '/' + ref + '/' + fileName + refresh, 8000);
+  if (raw !== undefined) {
+    if (raw.length < 1 || raw.length > maxEnvelope || new TextEncoder().encode(raw).length > maxEnvelope)
+      throw new Error('Invalid update size');
+    return JSON.parse(raw) as SignedBundle;
+  }
+
+  const metadata = await downloadText(repo + '/contents/' + fileName + '?ref=' + ref, 12_000);
+  if (metadata === undefined) return undefined;
+  if (metadata.length > maxEnvelope * 1.5) throw new Error('Invalid update size');
+  const file = JSON.parse(metadata) as { encoding: string; content: string; size: number };
+  if (file.encoding !== 'base64' || file.size < 1 || file.size > maxEnvelope ||
+      typeof file.content !== 'string' || file.content.length > maxEnvelope * 1.5) throw new Error('Invalid update size');
+  const bytes = Uint8Array.from(atob(file.content), c => c.charCodeAt(0));
+  if (bytes.length !== file.size) throw new Error('Incomplete update');
+  return JSON.parse(new TextDecoder().decode(bytes)) as SignedBundle;
+}
+
 export async function stageUpdate(automatic = false, ref?: string, enabled?: () => boolean, acceptBeta: () => boolean = () => true): Promise<CheckResult> {
   const boot = window.dadoTvBoot;
   if (!boot) return 'unavailable';
   const branch = acceptBeta() ? betaBranch : stableBranch;
   const target = ref ?? branch;
-  const controller = typeof AbortController === 'function' ? new AbortController() : undefined;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    const response = await Promise.race([
-      fetch(`${repo}/contents/dado-tizen-${boot.installed.variant}.json?ref=${encodeURIComponent(target)}`, {
-        headers: { Accept: 'application/vnd.github+json' },
-        cache: 'no-store',
-        redirect: 'error',
-        signal: controller?.signal,
-      }),
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(() => {
-          controller?.abort();
-          reject(new Error('Update request timed out'));
-        }, 20_000);
-      }),
-    ]);
-    if (response.status === 404 || response.status === 401 || response.status === 403 || response.status === 429) return 'unavailable';
-    if (!response.ok) throw new Error('Update request failed');
-    const file = await response.json() as { encoding: string; content: string; size: number };
-    if (file.encoding !== 'base64' || file.size < 1 || file.size > maxEnvelope ||
-        typeof file.content !== 'string' || file.content.length > maxEnvelope * 1.5) throw new Error('Invalid update size');
-    const bytes = Uint8Array.from(atob(file.content), c => c.charCodeAt(0));
-    if (bytes.length !== file.size) throw new Error('Incomplete update');
-    const signed = JSON.parse(new TextDecoder().decode(bytes)) as SignedBundle;
-    const bundle = await verifyBundle(signed);
-    if (bundle.variant !== boot.installed.variant) throw new Error('Incorrect TV profile');
-    const historical = ref !== undefined;
-    if (!supportedVersion(bundle.version) ||
-        (!acceptBeta() && (bundle as {channel?: string}).channel !== 'stable')) return 'unavailable';
-    if (bundle.build === boot.running.build || (!historical && bundle.build < boot.running.build)) return 'current';
-    if (bundle.build <= boot.installed.build) return 'reinstall';
-    if (automatic && bundle.build <= Number(localStorage.getItem(automaticHoldStorage) || 0)) return 'current';
-    if (bundle.compatibility !== boot.installed.compatibility) return 'reinstall';
-    const slot = readSlot();
-    const blocked = slot.blocked;
-    if (blocked && bundle.build <= blocked) return 'blocked';
-    if (automatic && enabled && !enabled()) return 'current';
-    if (boot.fromUpdate && slot.bundle) {
-      localStorage.setItem(previousStorage, JSON.stringify({ forBuild: bundle.build, bundle: slot.bundle }));
-    } else {
-      localStorage.removeItem(previousStorage);
-    }
-    if (bundle.build < boot.running.build) localStorage.setItem(automaticHoldStorage, String(boot.running.build));
-    saveSlot({ bundle: signed, blocked });
-    return 'ready';
-  } finally {
-    clearTimeout(timer);
+  const historical = ref !== undefined;
+  if (historical && !/^[a-f0-9]{40}$/.test(target)) return 'unavailable';
+  const signed = await downloadBundle('dado-tizen-' + boot.installed.variant + '.json', target, historical);
+  if (!signed) return 'unavailable';
+  const bundle = await verifyBundle(signed);
+  if (bundle.variant !== boot.installed.variant) throw new Error('Incorrect TV profile');
+  if (!supportedVersion(bundle.version) ||
+      (!acceptBeta() && (bundle as {channel?: string}).channel !== 'stable')) return 'unavailable';
+  if (bundle.build === boot.running.build || (!historical && bundle.build < boot.running.build)) return 'current';
+  if (bundle.build <= boot.installed.build) return 'reinstall';
+  if (automatic && bundle.build <= Number(localStorage.getItem(automaticHoldStorage) || 0)) return 'current';
+  if (bundle.compatibility !== boot.installed.compatibility) return 'reinstall';
+  const slot = readSlot();
+  const blocked = slot.blocked;
+  if (blocked && bundle.build <= blocked) return 'blocked';
+  if (automatic && enabled && !enabled()) return 'current';
+  if (boot.fromUpdate && slot.bundle) {
+    localStorage.setItem(previousStorage, JSON.stringify({ forBuild: bundle.build, bundle: slot.bundle }));
+  } else {
+    localStorage.removeItem(previousStorage);
   }
+  if (bundle.build < boot.running.build) localStorage.setItem(automaticHoldStorage, String(boot.running.build));
+  saveSlot({ bundle: signed, blocked });
+  return 'ready';
 }
 
 async function pages<T>(resource: string, query = ''): Promise<T[]> {
