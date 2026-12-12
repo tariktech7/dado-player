@@ -247,7 +247,7 @@ impl Multiview {
         } else if self.fullscreen.is_none() {
             let columns = self.columns;
             match key {
-                RemoteKey::Left if self.focused % columns > 0 => self.focused -= 1,
+                RemoteKey::Left if !self.focused.is_multiple_of(columns) => self.focused -= 1,
                 RemoteKey::Right if self.focused % columns + 1 < columns => self.focused += 1,
                 RemoteKey::Up if self.focused >= columns => self.focused -= columns,
                 RemoteKey::Down if self.focused + columns < self.tiles.len() => {
@@ -416,6 +416,7 @@ impl Multiview {
                 }
                 if self.fullscreen.is_some() && response.clicked() {
                     self.show_controls();
+                    ctx.request_repaint();
                 }
                 let painter = ui.painter();
                 if self.fullscreen.is_none() && index == self.focused {
