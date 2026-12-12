@@ -2467,7 +2467,7 @@ test("settings tiles support spatial navigation and return to the originating ti
   await page.getByRole("button", {name: "⚙ Einstellungen", exact: true}).click();
   const general = page.locator('.settings-sections [data-focus-key="general"]');
   const stream = page.locator('.settings-sections [data-focus-key="stream"]');
-  const player = page.locator('.settings-sections [data-focus-key="player"]');
+  const playback = page.locator('.settings-sections [data-focus-key="playback"]');
   await general.focus();
   await page.screenshot({path:test.info().outputPath("dado-settings-tiles.png"), animations:"disabled"});
   await page.keyboard.press("ArrowRight");
@@ -2475,11 +2475,11 @@ test("settings tiles support spatial navigation and return to the originating ti
   await page.keyboard.press("ArrowLeft");
   await expect(general).toBeFocused();
   await page.keyboard.press("ArrowDown");
-  await expect(player).toBeFocused();
+  await expect(playback).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(page.locator('[data-settings-section="player"]')).toBeVisible();
+  await expect(page.locator('[data-settings-section="playback"]')).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(player).toBeFocused();
+  await expect(playback).toBeFocused();
 });
 
 test("classic dashboard moves a single focus ring without transitioning the tiles", async ({page}) => {

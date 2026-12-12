@@ -256,7 +256,7 @@ try {
     await viewReady('settings');
     await visible('.settings-overview');
     const sections = await page.evaluate('[...document.querySelectorAll(".settings-sections button")].map(b => b.dataset.focusKey)');
-    assert.equal(sections.length, 12);
+    assert.equal(sections.length, 13);
     await capture(layout + '-einstellungen');
     for (const section of sections) {
       await click('.settings-sections button[data-focus-key="' + section + '"]');

@@ -105,7 +105,7 @@ PY
 capture lizenz-start
 capture anmeldung --es screenshotDemo login
 mapfile -t sections < <(python3 -c 'import json; print(*(item["id"] for item in json.load(open("shared/settings-sections.json"))), sep="\n")')
-test "${#sections[@]}" = 12
+test "${#sections[@]}" = 13
 for prefix in '' modern-; do
   for screen in home live movies movie-detail series-grid series favorites continue search settings; do
     capture "$prefix$screen" --es screenshotDemo "$prefix$screen"
