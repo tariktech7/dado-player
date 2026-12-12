@@ -23,9 +23,9 @@ const store = () => (window as Window & {
 // Samsung documents a main and a sub resource. Other tiles use HTML video.
 export const canUseSamsungTile = (index: number) => index < 2 && !!store()?.getPlayer;
 
-export function SamsungTile({ item, index, audible, visible, timeout, fallback, loading }: {
+export function SamsungTile({ item, index, audible, visible, expanded, timeout, fallback, loading }: {
   item: Item; index: number; audible: boolean; visible: boolean;
-  timeout: number; fallback: () => void; loading: string;
+  expanded: boolean; timeout: number; fallback: () => void; loading: string;
 }) {
   const surface = useRef<HTMLObjectElement>(null);
   const position = useRef<(() => void) | null>(null);
@@ -39,7 +39,7 @@ export function SamsungTile({ item, index, audible, visible, timeout, fallback, 
     position.current?.();
     const frame = requestAnimationFrame(() => position.current?.());
     return () => cancelAnimationFrame(frame);
-  }, [audible, visible]);
+  }, [audible, visible, expanded]);
 
   useEffect(() => {
     let player: Playback | undefined;
@@ -52,7 +52,8 @@ export function SamsungTile({ item, index, audible, visible, timeout, fallback, 
       active = false;
       clearTimeout(timer);
       observer?.disconnect();
-      window.removeEventListener("resize", resize);
+      window.removeEventListener("resize", viewportChanged);
+      cancelAnimationFrame(resizeFrame);
       document.removeEventListener("visibilitychange", resize);
       position.current = null;
       setAudio.current = null;
@@ -84,6 +85,11 @@ export function SamsungTile({ item, index, audible, visible, timeout, fallback, 
         display = next;
       } catch { /* Retry once prepare finishes or when the layout changes. */ }
     };
+    let resizeFrame = 0;
+    const viewportChanged = () => {
+      cancelAnimationFrame(resizeFrame);
+      resizeFrame = requestAnimationFrame(resize);
+    };
     const audio = () => {
       if (!active || !player) return;
       try {
@@ -112,7 +118,7 @@ export function SamsungTile({ item, index, audible, visible, timeout, fallback, 
       resize();
       observer = element && typeof ResizeObserver === "function" ? new ResizeObserver(resize) : null;
       if (element) observer?.observe(element);
-      window.addEventListener("resize", resize);
+      window.addEventListener("resize", viewportChanged);
       document.addEventListener("visibilitychange", resize);
       player.prepareAsync(() => {
         if (!active || !player) return;

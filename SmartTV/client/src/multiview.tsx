@@ -89,12 +89,12 @@ function TileVideo({ item, audible, timeout, t }: {
   </>;
 }
 
-function StreamTile({ item, index, audible, visible, timeout, t }: {
-  item: Item; index: number; audible: boolean; visible: boolean; timeout: number; t: Translate;
+function StreamTile({ item, index, audible, visible, expanded, timeout, t }: {
+  item: Item; index: number; audible: boolean; visible: boolean; expanded: boolean; timeout: number; t: Translate;
 }) {
   const [htmlFallback, setHtmlFallback] = useState(false);
   return !htmlFallback && canUseSamsungTile(index)
-    ? <SamsungTile item={item} index={index} audible={audible} visible={visible}
+    ? <SamsungTile item={item} index={index} audible={audible} visible={visible} expanded={expanded}
         timeout={timeout} fallback={() => setHtmlFallback(true)} loading={t("Lädt …", "Loading…")} />
     : <TileVideo item={item} audible={audible} timeout={timeout} t={t} />;
 }
@@ -274,7 +274,7 @@ export function Multiview({ channels, categories, timeout, authorize, streamUrl,
             <span class="multiview-picture">
               {item ? (!singleStream || audible === index)
                 ? <StreamTile key={item.id + item.url} item={item} index={index} audible={audible === index}
-                    visible={visible && picker === null} timeout={timeout} t={t} />
+                    visible={visible && picker === null} expanded={full === index} timeout={timeout} t={t} />
                 : <span class="multiview-video-status">{t("Zum Abspielen auswählen", "Select to play")}</span>
                 : <span class="multiview-add" aria-hidden="true">+</span>}
             </span>
