@@ -92,3 +92,58 @@ test('MAC linking requires a registered, unambiguous device',async()=>{
 test('suspension blocks pending delivery; no credentials after expiry; sessions honor CSRF/logout',async()=>{const s=await setup(),a=await s.account(),d=await s.device();await s.call('/api/pair',{address:d.address,code:d.pairingCode,label:'TV'},a.headers);await s.call('/api/messages',{id:crypto.randomUUID(),deviceId:d.deviceId,profile:demo},a.headers);await s.admin('status',{id:a.id,status:'suspended'});assert.deepEqual((await (await s.call('/v1/device/pull',{},d.headers)).json()).messages,[]);await s.admin('status',{id:a.id,status:'approved'});s.advance(7*86400+1);await cleanup(s.env,s.now());assert.equal(s.env.DB.raw.prepare('SELECT cipher FROM messages').get().cipher,null);assert.equal((await s.call('/api/auth/logout',{}, {...a.headers,Origin:'https://evil.invalid'})).status,403);await s.call('/api/auth/logout',{},a.headers);assert.equal((await s.call('/api/session',undefined,a.headers)).status,401);});
 test('password reset is one-time and does not approve pending accounts',async()=>{const s=await setup(),a=await s.account(undefined,false),r=await (await s.admin('reset',{id:a.id})).json(),token=new URLSearchParams(new URL(r.url).hash.slice(1)).get('reset');assert.equal((await s.call('/api/auth/reset',{token,password:'a different new password 123!'})).status,200);assert.equal((await s.call('/api/auth/reset',{token,password:'a different new password 123!'})).status,400);assert.equal(s.env.DB.raw.prepare('SELECT status FROM accounts').get().status,'pending');assert.equal((await s.call('/api/session',undefined,a.headers)).status,401);});
 test('input rejection, origin isolation, admin responses and health never expose secrets',async()=>{const s=await setup();assert.throws(()=>profile({...demo,host:'file:///private'}));assert.throws(()=>profile({kind:'M3u',name:'Unsafe',m3uUrl:'javascript:alert(1)'}));const bad=await s.call('/v1/device/register',{platform:'ios'},{Authorization:'Bearer invalid'});assert.equal(bad.status,401);assert.ok(!(await bad.text()).includes(s.env.CRYPTO_KEY));assert.equal((await s.call('/admin/connect')).status,404);const list=await (await s.admin('users')).json();assert.deepEqual(list,{users:[]});const page=await s.call('/');assert.ok(!page.headers.get('Content-Security-Policy').includes('unsafe-inline'));});
+
+test('device sync requires approval and merges records without provider credentials', async () => {
+ const s=await setup(), tv=await s.device(), phone=await s.device(), outsider=await s.device();
+ const route=(device,action,value={})=>s.call('/v1/device/sync/'+action,value,device.headers);
+ const invite=await(await route(tv,'invite')).json();
+ assert.equal(invite.code.length,7);
+ assert.equal(invite.code.match(/\d/g).length,4);
+ assert.equal(invite.code.match(/[A-Z]/g).length,3);
+ assert.equal((await route(outsider,'join',{proof:'1234567'})).status,400);
+ assert.equal((await route(phone,'join',{proof:invite.code.toLowerCase()})).status,200);
+ const profileKey=await hash('profile'), key='ep:17:64';
+ let group=null;
+ const exchange=(device,changes=[],cursor=0,profile=profileKey) => route(device,'exchange',{group,profileKey:profile,cursor,changes});
+ assert.equal((await exchange(phone)).status,409);
+ assert.equal((await route(outsider,'approve',{pending:phone.deviceId})).status,409);
+ const pending=await(await route(tv,'status')).json();
+ assert.equal(pending.pending.id,phone.deviceId);
+ const approval=await route(tv,'approve',{pending:phone.deviceId});
+ assert.equal(approval.status,200);
+ assert.equal((await exchange(phone)).status,409);
+ group=(await approval.json()).group;
+ assert.equal((await route(outsider,'join',{proof:invite.code})).status,404);
+ assert.equal((await exchange(outsider)).status,409);
+
+ const at=s.now()*1000;
+ const history={key,kind:'history',at,value:{position:1337,duration:2700,password:'discarded'}};
+ const a=await(await exchange(tv,[history])).json();
+ assert.deepEqual(a.entries,[{key,kind:'history',at,value:{position:1337,duration:2700}}]);
+ assert.ok(!JSON.stringify(s.env.DB.raw.prepare('SELECT * FROM sync_items').get()).includes('1337'));
+ assert.deepEqual((await(await exchange(phone)).json()).entries,a.entries);
+ assert.deepEqual((await(await exchange(phone,[],0,await hash('another profile'))).json()).entries,[]);
+
+ const favorite={key,kind:'favorite',at:at+1,value:true};
+ const b=await(await exchange(phone,[favorite],a.cursor)).json();
+ assert.deepEqual(b.entries,[favorite]);
+ assert.deepEqual((await(await exchange(tv,[{...favorite,at,value:false}],b.cursor)).json()).entries,[]);
+ const removal={...favorite,at:at+2,value:false};
+ assert.deepEqual((await(await exchange(phone,[removal],b.cursor)).json()).entries,[removal]);
+ assert.equal((await route(phone,'leave')).status,200);
+ assert.equal((await exchange(phone)).status,409);
+ assert.equal((await route(tv,'leave')).status,200);
+ assert.equal(s.env.DB.raw.prepare('SELECT COUNT(*) AS n FROM sync_items').get().n,0);
+});
+
+test('device sync QR proof is one-use and invitations expire', async () => {
+ const s=await setup(), tv=await s.device(), mobile=await s.device();
+ const route=(device,action,value={})=>s.call('/v1/device/sync/'+action,value,device.headers);
+ const invite=await(await route(tv,'invite')).json();
+ assert.equal((await route(mobile,'join',{proof:'dado-sync://pair/'+invite.qr})).status,200);
+ s.advance(601);
+ assert.equal((await route(tv,'approve',{pending:mobile.deviceId})).status,409);
+ assert.equal((await route(mobile,'join',{proof:invite.code})).status,404);
+ await cleanup(s.env,s.now());
+ assert.equal(s.env.DB.raw.prepare('SELECT COUNT(*) AS n FROM sync_invites').get().n,0);
+});
