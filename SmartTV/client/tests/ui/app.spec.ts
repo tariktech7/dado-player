@@ -3285,7 +3285,9 @@ test("Samsung multiview keeps native players open when toggling fullscreen", asy
         stop() {},
         setDisplayMethod() {},
         setListener(callbacks: any) { listener = callbacks; },
-        setStreamingProperty(_name: string, value: string) { tile.sub = value === "VIDEO_VIEW_RESOURCE_SUB"; },
+        setStreamingProperty(name: string, value: string) {
+          if (name === "IN_APP_MULTIVIEW") tile.sub = value === "VIDEO_VIEW_RESOURCE_SUB";
+        },
         setDisplayRect(...bounds: number[]) {
           if (host.__holdRectOnce && tile.sub) {
             host.__holdRectOnce = false;
