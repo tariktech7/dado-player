@@ -152,7 +152,7 @@ export function useDeviceSync(group: string | null, profile: Profile | null, con
     const isCurrent = () => !disposed && current.current.saved.activeProfile === profile.id;
     async function run(intent: Intent) {
       if (!isCurrent() || (intent === "checkpoint" && (!active || Date.now()<nextCheckpoint))) return;
-      if (intent === "open" && Date.now()-lastOpen<30_000) return;
+      if (intent === "open" && Date.now()-lastOpen<2_000) return;
       if (busy) {
         if (intent === "open" || intent === "handoff") rerun = intent;
         return;
@@ -206,9 +206,17 @@ export function useDeviceSync(group: string | null, profile: Profile | null, con
     const timer = setInterval(()=>{
       if(!document.hidden) void run("checkpoint");
     },15*60*1000);
+    const online = () => { if (!document.hidden) { active = true; void run("open"); } };
     document.addEventListener("visibilitychange",visibility);
+    window.addEventListener("online",online);
     if(!document.hidden) void run("open");
-    return ()=>{disposed=true; request.current=()=>{}; clearInterval(timer); document.removeEventListener("visibilitychange",visibility);};
+    return ()=>{
+      disposed=true;
+      request.current=()=>{};
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange",visibility);
+      window.removeEventListener("online",online);
+    };
   },[group,profile?.id]);
   return request;
 }

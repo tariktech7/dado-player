@@ -285,7 +285,7 @@ impl DeviceSync {
         let now = chrono::Utc::now().timestamp();
         if scope != self.active_scope
             || !self.initialized
-            || (focused && !self.focused && now - self.last_open >= 30)
+            || (focused && !self.focused && now - self.last_open >= 2)
         {
             self.active_scope = scope.to_owned();
             self.requested = Some("open");
