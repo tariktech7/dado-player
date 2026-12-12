@@ -26,7 +26,10 @@ fn channel_label(name: &str) -> String {
         name.into()
     }
 }
-use std::time::{Duration, Instant};
+use std::{
+    cmp::Ordering,
+    time::{Duration, Instant},
+};
 
 struct Tile {
     item: PlayItem,
@@ -330,13 +333,13 @@ impl Multiview {
             let screen = super::desktop::safe_rect(ctx, false);
             let scale = super::desktop::scale(ctx);
             let edge = super::desktop::handheld_size(22.0 * scale, 8.0);
-            let header_height = super::desktop::handheld_size(
-                super::desktop::appearance().classic_header_height * scale,
-                40.0,
+            let controls_height = super::desktop::handheld_size(
+                (super::desktop::appearance().classic_header_height * scale - 8.0).max(34.0),
+                44.0,
             );
             let header = Rect::from_min_size(
                 screen.min + Vec2::splat(edge),
-                vec2((screen.width() - 2.0 * edge).max(1.0), header_height),
+                vec2((screen.width() - 2.0 * edge).max(1.0), controls_height),
             );
             let show_back =
                 self.fullscreen.is_none() || self.controls_until.is_some_and(|until| until > now);
@@ -347,29 +350,46 @@ impl Multiview {
                 ctx.request_repaint_after(until - now);
             }
             let (back, change) = if show_back {
-                super::desktop::column(ui, header, "multiview-header", 0.0, |ui| {
-                    ui.horizontal_centered(|ui| {
-                        let back = super::desktop::compact_back_button(
-                            ui,
-                            t("‹ Zurück", "‹ Back"),
-                            header_height - 8.0,
-                        )
-                        .clicked();
-                        if self.fullscreen.is_some() {
-                            return (back, false);
-                        }
-                        ui.heading("Multiview");
-                        let change = !self.tiles.is_empty()
-                            && ui
-                                .add_enabled(
-                                    self.tiles[self.focused].is_some(),
-                                    egui::Button::new(t("Sender ändern", "Change channel")),
-                                )
-                                .clicked();
-                        (back, change)
+                let font_size = super::desktop::handheld_type(20.0 * scale, 16.0);
+                let width = (190.0 * scale)
+                    .max(if super::desktop::handheld() {
+                        134.0
+                    } else {
+                        112.0
                     })
-                    .inner
-                })
+                    .min(header.width() * 0.30);
+                let back_rect = Rect::from_min_size(header.min, vec2(width, controls_height));
+                let action_rect = back_rect.translate(vec2(header.width() - width, 0.0));
+                let bar_gap = (16.0 * scale).clamp(8.0, 20.0);
+                let title_rect = Rect::from_min_max(
+                    pos2(back_rect.right() + bar_gap, header.top()),
+                    pos2(action_rect.left() - bar_gap, header.bottom()),
+                );
+                let back = header_button(ui, back_rect, t("‹ Zurück", "‹ Back"), font_size, true);
+                let change = if self.fullscreen.is_none() {
+                    let title =
+                        FontId::proportional((font_size * 1.15).min(title_rect.width() / 4.8));
+                    if title_rect.width() > 0.0 {
+                        ui.painter().with_clip_rect(title_rect).text(
+                            title_rect.center(),
+                            Align2::CENTER_CENTER,
+                            "Multiview",
+                            title,
+                            ui.visuals().text_color(),
+                        );
+                    }
+                    !self.tiles.is_empty()
+                        && header_button(
+                            ui,
+                            action_rect,
+                            t("Sender ändern", "Change channel"),
+                            font_size,
+                            self.tiles[self.focused].is_some(),
+                        )
+                } else {
+                    false
+                };
+                (back, change)
             } else {
                 (false, false)
             };
@@ -381,17 +401,30 @@ impl Multiview {
             if self.tiles.is_empty() || close {
                 return;
             }
-            let gutter = (8.0 * scale).clamp(5.0, 10.0);
+            let gutter = (10.0 * scale).clamp(7.0, 12.0);
+            let video_screen = if self.fullscreen.is_none() {
+                video_safe_rect(
+                    ctx.screen_rect(),
+                    screen,
+                    crate::platform::multiview::camera_side(),
+                )
+            } else {
+                screen
+            };
             let area = Rect::from_min_max(
-                pos2(screen.left() + gutter, header.bottom() + gutter),
+                pos2(video_screen.left() + gutter, header.bottom() + gutter),
                 pos2(
-                    screen.right() - gutter,
-                    (screen.bottom() - gutter).max(header.bottom() + gutter + 1.0),
+                    video_screen.right() - gutter,
+                    (video_screen.bottom() - gutter).max(header.bottom() + gutter + 1.0),
                 ),
             );
             let caption_height = (24.0 * scale).clamp(23.0, 30.0);
-            let (columns, mut tiles) =
-                rectangles(area, self.tiles.len(), caption_height, gutter * 1.6);
+            let (columns, mut tiles) = rectangles(
+                area,
+                self.tiles.len(),
+                caption_height,
+                (gutter * 2.0).max(14.0),
+            );
             self.columns = columns;
             // Put the previously fullscreen surface back in its tile before
             // showing its siblings. This also applies to the native child HWNDs.
@@ -668,6 +701,36 @@ impl Multiview {
     }
 }
 
+fn video_safe_rect(window: Rect, safe: Rect, camera_side: Ordering) -> Rect {
+    let mut video = safe;
+    match camera_side {
+        Ordering::Less => video.max.x = window.right(),
+        Ordering::Greater => video.min.x = window.left(),
+        Ordering::Equal => {}
+    }
+    video
+}
+
+fn header_button(ui: &mut egui::Ui, rect: Rect, text: &str, size: f32, enabled: bool) -> bool {
+    let fill = crate::theme::accent_fill(ui);
+    let response = ui
+        .add_enabled_ui(enabled, |ui| {
+            ui.put(
+                rect,
+                egui::Button::new(
+                    egui::RichText::new(text)
+                        .size(size)
+                        .strong()
+                        .color(Color32::WHITE),
+                )
+                .fill(fill)
+                .stroke(Stroke::new(1.0, Color32::from_white_alpha(140))),
+            )
+        })
+        .inner;
+    response.clicked()
+}
+
 fn rectangles(area: Rect, count: usize, caption: f32, gap: f32) -> (usize, Vec<(usize, Rect)>) {
     let fit = |columns: usize| {
         let rows = count / columns;
@@ -693,4 +756,27 @@ fn rectangles(area: Rect, count: usize, caption: f32, gap: f32) -> (usize, Vec<(
         })
         .collect();
     (columns, tiles)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn video_reclaims_only_the_edge_opposite_the_camera() {
+        let window = Rect::from_min_size(egui::Pos2::ZERO, vec2(844.0, 390.0));
+        let safe = Rect::from_min_max(pos2(47.0, 0.0), pos2(797.0, 369.0));
+        let left = video_safe_rect(window, safe, Ordering::Less);
+        let right = video_safe_rect(window, safe, Ordering::Greater);
+        assert_eq!((left.left(), left.right()), (47.0, 844.0));
+        assert_eq!((right.left(), right.right()), (0.0, 797.0));
+        assert_eq!(video_safe_rect(window, safe, Ordering::Equal), safe);
+        assert_eq!((left.top(), left.bottom()), (safe.top(), safe.bottom()));
+
+        let (_, before) = rectangles(safe, 2, 24.0, 14.0);
+        let (_, after) = rectangles(left, 2, 24.0, 14.0);
+        assert!(after[0].1.width() > before[0].1.width());
+        assert!(((after[0].1.width() / after[0].1.height()) - 16.0 / 9.0).abs() < 0.001);
+        assert!(after[0].1.left() >= safe.left());
+    }
 }

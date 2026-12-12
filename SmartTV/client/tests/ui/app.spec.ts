@@ -3221,6 +3221,19 @@ test("multiview preserves both streams and routes audio after leaving fullscreen
   const tiles = page.locator("[data-mv-tile]");
   await expect(tiles).toHaveCount(4);
   await expect(tiles.first()).toBeFocused();
+  const controls = page.locator(".multiview-header .multiview-control");
+  await expect(controls).toHaveCount(2);
+  const dimensions = await controls.evaluateAll(nodes => nodes.map(node => {
+    const rect = node.getBoundingClientRect();
+    const font = getComputedStyle(node).fontSize;
+    return { width: rect.width, height: rect.height, font };
+  }));
+  expect(dimensions[0]).toEqual(dimensions[1]);
+  const title = await page.locator(".multiview-header h1").boundingBox();
+  const back = await controls.first().boundingBox();
+  const change = await controls.last().boundingBox();
+  expect(title!.x - back!.x - back!.width).toBeGreaterThan(10);
+  expect(change!.x - title!.x - title!.width).toBeGreaterThan(10);
   const ratios = await tiles.locator(".multiview-picture").evaluateAll(nodes => nodes.map(node => {
     const box = node.getBoundingClientRect();
     return box.width / box.height;

@@ -87,3 +87,20 @@ func dadoHostMultiviewReady(_ slot: Int32) -> Int32 {
 func dadoHostMultiviewClose(_ slot: Int32) {
     if Thread.isMainThread { MultiviewHost.shared.close(slot) }
 }
+
+/// UIKit can reserve the camera inset on both sides in iPhone landscape.
+/// Keep the real inset on the camera side and the default safe area elsewhere.
+@_cdecl("dado_host_multiview_camera_side")
+func dadoHostMultiviewCameraSide() -> Int32 {
+    guard Thread.isMainThread, UIDevice.current.userInterfaceIdiom == .phone,
+          let window = VideoHost.keyWindow(), let scene = window.windowScene,
+          let view = window.rootViewController?.viewIfLoaded else { return 0 }
+    let insets = view.safeAreaInsets
+    guard min(insets.left, insets.right) >= 24,
+          abs(insets.left - insets.right) < 1 else { return 0 }
+    switch scene.interfaceOrientation {
+    case .landscapeLeft: return 1
+    case .landscapeRight: return -1
+    default: return 0
+    }
+}

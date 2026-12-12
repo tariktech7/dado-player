@@ -168,7 +168,7 @@ export function Multiview({ channels, categories, timeout, authorize, streamUrl,
     const element = grid.current;
     if (!element || layout === null || full !== null) return;
     const size = () => {
-      const gap = 12;
+      const gap = parseFloat(getComputedStyle(element).getPropertyValue('--multiview-grid-gap'));
       const caption = 30;
       const fit = (columns: number) => {
         const rows = layout / columns;
@@ -282,12 +282,12 @@ export function Multiview({ channels, categories, timeout, authorize, streamUrl,
       </p>}
     </div> : <>
       <header hidden={full !== null && !controls} class={`classic-header multiview-header${full !== null ? " multiview-header-full" : ""}`}>
-        <button class={`menu-back classic-back${full !== null ? " multiview-fullscreen-back" : ""}`} onClick={back}>
+        <button class={`menu-back classic-back multiview-control${full !== null ? " multiview-fullscreen-back" : ""}`} onClick={back}>
           {t("‹ Zurück", "‹ Back")}
         </button>
         {full === null && <>
           <h1>Multiview</h1>
-          <button disabled={!tiles[focusTile]} onClick={() => openPicker(focusTile)}>
+          <button class="menu-back multiview-control" disabled={!tiles[focusTile]} onClick={() => openPicker(focusTile)}>
             {t("Sender ändern", "Change channel")}
           </button>
         </>}

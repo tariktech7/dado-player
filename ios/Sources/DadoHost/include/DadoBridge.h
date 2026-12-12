@@ -146,6 +146,7 @@ void dado_host_multiview_volume(int32_t slot, int32_t volume);
 int32_t dado_host_multiview_failed(int32_t slot);
 int32_t dado_host_multiview_ready(int32_t slot);
 void dado_host_multiview_close(int32_t slot);
+int32_t dado_host_multiview_camera_side(void);
 
 #ifdef __cplusplus
 }

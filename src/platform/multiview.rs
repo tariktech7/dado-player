@@ -24,6 +24,15 @@ extern "C" {
     fn dado_host_multiview_failed(slot: i32) -> i32;
     fn dado_host_multiview_ready(slot: i32) -> i32;
     fn dado_host_multiview_close(slot: i32);
+    fn dado_host_multiview_camera_side() -> i32;
+}
+
+/// Only iPhones with symmetric horizontal insets need the physical camera side.
+pub(crate) fn camera_side() -> std::cmp::Ordering {
+    #[cfg(target_os = "ios")]
+    return unsafe { dado_host_multiview_camera_side() }.cmp(&0);
+    #[cfg(not(target_os = "ios"))]
+    return std::cmp::Ordering::Equal;
 }
 
 impl TilePlayer {
