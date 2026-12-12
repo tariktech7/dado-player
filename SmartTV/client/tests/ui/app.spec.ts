@@ -3230,8 +3230,8 @@ test("multiview preserves both streams and routes audio after leaving fullscreen
   await expect.poll(async () => (await tiles.nth(1).boundingBox())!.y)
     .toBeGreaterThan((await tiles.first().boundingBox())!.y);
   await page.setViewportSize({ width: 1920, height: 1080 });
-  await expect.poll(async () => (await tiles.nth(1).boundingBox())!.y)
-    .toBeCloseTo((await tiles.first().boundingBox())!.y, 0);
+  await expect.poll(async () => (await tiles.nth(1).boundingBox())!.y - (await tiles.first().boundingBox())!.y)
+    .toBeCloseTo(0, 0);
   await page.keyboard.press("Enter");
   await expect(page.getByRole("button", { name: "Alle Sender" })).toBeFocused();
   await page.keyboard.press("Enter");
