@@ -724,7 +724,7 @@ fn header_button(ui: &mut egui::Ui, rect: Rect, text: &str, size: f32, enabled: 
                         .color(Color32::WHITE),
                 )
                 .fill(fill)
-                .stroke(Stroke::new(1.0, Color32::from_white_alpha(140))),
+                .stroke(Stroke::new(1.0_f32, Color32::from_white_alpha(140))),
             )
         })
         .inner;
