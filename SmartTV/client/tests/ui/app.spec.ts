@@ -3226,6 +3226,12 @@ test("multiview preserves both streams and routes audio after leaving fullscreen
     return box.width / box.height;
   }));
   for (const ratio of ratios) expect(ratio).toBeCloseTo(16 / 9, 1);
+  await page.setViewportSize({ width: 820, height: 1100 });
+  await expect.poll(async () => (await tiles.nth(1).boundingBox())!.y)
+    .toBeGreaterThan((await tiles.first().boundingBox())!.y);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await expect.poll(async () => (await tiles.nth(1).boundingBox())!.y)
+    .toBeCloseTo((await tiles.first().boundingBox())!.y, 0);
   await page.keyboard.press("Enter");
   await expect(page.getByRole("button", { name: "Alle Sender" })).toBeFocused();
   await page.keyboard.press("Enter");
