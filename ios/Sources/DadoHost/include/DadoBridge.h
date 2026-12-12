@@ -140,6 +140,12 @@ void dado_host_motion_active(int32_t active);
 int32_t dado_host_store_enabled(void);
 void dado_host_store_action(int32_t action);
 void dado_app_store_state(int32_t status, int64_t until, const char *price, int32_t message);
+int32_t dado_host_multiview_load(int32_t slot, const char *url);
+void dado_host_multiview_position(int32_t slot, double x, double y, double width, double height);
+void dado_host_multiview_volume(int32_t slot, int32_t volume);
+int32_t dado_host_multiview_failed(int32_t slot);
+int32_t dado_host_multiview_ready(int32_t slot);
+void dado_host_multiview_close(int32_t slot);
 
 #ifdef __cplusplus
 }

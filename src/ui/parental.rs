@@ -252,6 +252,13 @@ fn pin_panel(app: &mut App, ui: &mut Ui, compact: bool) {
                 let untracked = app.parental.untracked;
                 app.parental.close();
                 app.parental.grant = Some(key);
+                if let Some(mut view) = app.multiview.take() {
+                    let handled = view.complete_parental(app, &item);
+                    app.multiview = Some(view);
+                    if handled {
+                        return;
+                    }
+                }
                 if preview {
                     app.start_preview(item);
                 } else if untracked {

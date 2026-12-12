@@ -1,0 +1,147 @@
+.multiview {
+  position: absolute;
+  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 31;
+  color: #fff;
+}
+
+.multiview-setup,
+.multiview-picker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(3, 10, 22, .76);
+}
+
+.multiview-dialog {
+  display: flex;
+  flex-direction: column;
+  width: 580px;
+  max-width: 90%;
+  max-height: 84%;
+  padding: 28px;
+  border: 1px solid #536a84;
+  border-radius: 24px;
+  background: #16263a;
+  box-shadow: 0 30px 75px rgba(0, 0, 0, .48);
+}
+
+.multiview-dialog header,
+.multiview-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.multiview-dialog header { margin-bottom: 20px; }
+.multiview-dialog h2, .multiview-header h1 { margin: 0; }
+.multiview-options { display: flex; }
+
+.multiview-options button {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  padding: 22px 10px 18px;
+  color: #fff;
+  border-radius: 16px;
+  background: #263d57;
+}
+
+.multiview-options button + button { margin-left: 18px; }
+.multiview-options svg { width: 76px; margin-bottom: 10px; }
+.multiview-options strong { font-size: 30px; }
+
+.multiview-screen {
+  display: flex;
+  flex-direction: column;
+  background: #080f1c;
+}
+
+.multiview-header { flex: 0 0 72px; padding: 0 32px; }
+.multiview-header h1 { font-size: 26px; }
+
+.multiview-grid {
+  flex: 1;
+  display: grid;
+  align-content: center;
+  justify-content: center;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-gap: 22px;
+  width: 96%;
+  margin: 0 auto;
+  min-height: 0;
+}
+
+.multiview-grid-4 { max-width: calc((100vh - 126px) * 1.7778); }
+
+#app .multiview-tile {
+  position: relative;
+  display: block;
+  background: #000;
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid #354057;
+  border-radius: 15px;
+  color: #fff;
+}
+
+.multiview-tile::before { content: ""; display: block; padding-top: 56.25%; pointer-events: none; }
+#app .multiview-tile:focus { border-color: #fff; box-shadow: 0 0 19px rgba(227, 241, 255, .63); }
+.multiview-tile video { position: absolute; width: 100%; height: 100%; top: 0; left: 0; object-fit: contain; }
+
+.multiview-add, .multiview-video-status {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.multiview-add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  font: normal 40px/1 sans-serif;
+}
+
+.multiview-video-status { background: rgba(0, 0, 0, .74); border-radius: 8px; padding: 9px 14px; }
+.multiview-name { position: absolute; bottom: 0; left: 0; right: 0; padding: 12px; background: rgba(0, 0, 0, .72); text-align: left; }
+.multiview-name > span { float: right; }
+.multiview-fullscreen .multiview-tile { visibility: hidden; }
+#app .multiview-fullscreen .multiview-enlarged,
+#app .multiview-fullscreen .multiview-enlarged:focus {
+  position: absolute;
+  z-index: 1;
+  visibility: visible;
+  top: 72px;
+  left: 0;
+  width: 100%;
+  height: calc(100% - 72px);
+  border-radius: 0;
+  border: 0;
+  box-shadow: none;
+}
+
+.multiview-picker {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 2;
+}
+
+.multiview-picker-list { min-height: 0; overflow-y: auto; padding: 4px; }
+.multiview-picker-list button { display: block; width: 100%; margin-bottom: 8px; text-align: left; }
+.multiview-picker-list button span { float: right; }
+.home-multiview { display: inline-flex; align-items: center; margin-top: 16px; }
+.home-multiview svg { width: 32px; height: 25px; margin-right: 10px; }

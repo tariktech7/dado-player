@@ -34,6 +34,7 @@ import settingsSections from "../../../shared/settings-sections.json" with { typ
 import policy from '../../../shared/product-policy.json' with { type: 'json' };
 import releaseInfo from '../../../release.json' with { type: 'json' };
 import { Home } from "./home";
+import { Multiview, MultiviewIcon } from "./multiview";
 import { FavoriteMark } from "./favorite-mark";
 import {licenseClient} from './licensing';
 import {CheckoutQr} from './checkout';
@@ -233,6 +234,8 @@ function startupProfile(saved: Saved): Profile | undefined {
 
 function App() {
   useEffect(() => window.dadoTvBoot?.ready(), []);
+  const [multiview, setMultiview] = useState(false);
+  const multiviewKeys = useRef<((event: KeyboardEvent) => void) | null>(null);
   const [license,setLicense]=useState(licenseClient.state);
   const [checkoutLink, setCheckoutLink] = useState<string | null>(null);
   const checkoutEligible = Boolean(license.subject && license.ready && license.claims?.kind !== "revoked" &&
@@ -252,7 +255,12 @@ function App() {
   const checkoutUrl = checkoutEligible ? checkoutLink : null;
   useEffect(()=>{void prepareCloudDevice().catch(()=>{});},[]);
   useEffect(()=>{const unsubscribe=licenseClient.subscribe(()=>setLicense(licenseClient.state));void licenseClient.init();return unsubscribe;},[]);
-  useEffect(() => { if (license.ready && !license.allowed) stop(); }, [license.ready, license.allowed]);
+  useEffect(() => {
+    if (license.ready && !license.allowed) {
+      stop();
+      setMultiview(false);
+    }
+  }, [license.ready, license.allowed]);
   const [saved, setSaved] = useState<Saved>(load),
     savedRef = useRef(saved);
   savedRef.current = saved;
@@ -999,6 +1007,10 @@ function App() {
       }
       // Do not navigate the hidden catalogue or start playback behind the gate.
       if (isBackKey(e)) e.preventDefault();
+      return;
+    }
+    if (multiview && !parental.open) {
+      multiviewKeys.current?.(e);
       return;
     }
     if (isBackKey(e)) {
@@ -2477,6 +2489,9 @@ function App() {
                           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m12 2 3 6.6 7 .9-5.2 5 1.3 7.1-6.1-3.5-6.1 3.5 1.3-7.1L2 9.5l7-.9z" /></svg>
                           {t("Favoriten", "Favorites")}
                         </button>
+                        <button data-focus-key="multiview" onClick={() => { stop(); setMultiview(true); }}>
+                          <MultiviewIcon />Multiview / PiP
+                        </button>
                         <button data-focus-key="profiles" onClick={() => { profilesFromHome.current = true; setSettingsSection("profiles"); goShortcut("settings"); }}>
                           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="3.6" /><path d="M4 21v-1.5a8 6 0 0 1 16 0V21z" /></svg>
                           {t("Profile", "Profiles")}
@@ -2500,6 +2515,7 @@ function App() {
                     play={(i, pos) => void continueWatching(i, pos)}
                     section={section}
                     logo={(i) => <Logo item={i} />}
+                    multiview={() => { stop(); setMultiview(true); }}
                   />
                 ) : view === "settings" ? (
                   settingsView()
@@ -2854,6 +2870,17 @@ function App() {
             )}
         </>
       )}
+      {multiview && <Multiview
+        channels={catalog.live} categories={catalog.categories.live}
+        timeout={saved.settings.timeoutSeconds} t={t} keys={multiviewKeys}
+        authorize={(item) => parental.request(savedRef.current.activeProfile || "", item)}
+        streamUrl={(item) => session?.kind === "Xtream" && providerRef.current
+          ? providerRef.current.stream("live", item.id, "m3u8") : item.url}
+        close={() => {
+          setMultiview(false);
+          requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-focus-key="multiview"]')?.focus());
+        }}
+      />}
       <ParentalPanel controls={parental} catalog={catalog} profile={session} onChange={()=>parentalRepaint(n=>n+1)}/>
       {message && (
         <div class="notification" role="alert">

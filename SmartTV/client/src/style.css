@@ -2208,7 +2208,7 @@ hr {
 @media (hover: hover) {
   .classic-shell .classic-primary button:hover:not(:focus) { border-color: var(--tile-accent); }
 }
-.classic-actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-gap: 22px; }
+.classic-actions { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; grid-gap: 22px; }
 .classic-actions button {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
    min-height: var(--classic-action-height); font-size: 32px; font-weight: 600;

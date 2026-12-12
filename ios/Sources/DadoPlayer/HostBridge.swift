@@ -215,7 +215,7 @@ final class VideoHost {
 
     /// The window winit created. Scene-based API only; UIApplication.windows is
     /// deprecated as of the iOS 15 deployment target.
-    private static func keyWindow() -> UIWindow? {
+    static func keyWindow() -> UIWindow? {
         for scene in UIApplication.shared.connectedScenes {
             guard let windowScene = scene as? UIWindowScene else { continue }
             if let key = windowScene.windows.first(where: { $0.isKeyWindow }) {

@@ -3199,6 +3199,60 @@ test('failed seek is nonfatal; fatal playback closes even when stop throws and h
   await expect(page.locator('#video-host')).toBeHidden();
   expect(await page.locator('.fullscreen').evaluate(e=>getComputedStyle(e).backgroundColor)).toBe('rgb(0, 0, 0)');
 });
+test("multiview preserves both streams and routes audio after leaving fullscreen", async ({ page }) => {
+  await fixture(page, true);
+  await page.addInitScript(() => {
+    HTMLMediaElement.prototype.play = function () {
+      this.dispatchEvent(new Event("playing"));
+      return Promise.resolve();
+    };
+    HTMLMediaElement.prototype.pause = function () {};
+    HTMLMediaElement.prototype.load = function () {};
+  });
+  await page.route(/\/fixture\//, route => route.fulfill({ status: 204 }));
+  await page.goto("/");
+  await page.getByRole("button", { name: "Multiview / PiP" }).click();
+  await expect(page.getByRole("button", { name: "2 Fenster" })).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
+  const tiles = page.locator("[data-mv-tile]");
+  await expect(tiles).toHaveCount(4);
+  await expect(tiles.first()).toBeFocused();
+  const ratios = await tiles.evaluateAll(nodes => nodes.map(node => {
+    const box = node.getBoundingClientRect();
+    return box.width / box.height;
+  }));
+  for (const ratio of ratios) expect(ratio).toBeCloseTo(16 / 9, 1);
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Alle Sender" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("[data-mv-channel]").first()).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Alle Sender" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await expect(tiles.first().locator("video")).toHaveCount(1);
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(tiles.nth(1).locator("video")).toHaveCount(1);
+  const audio = () => tiles.locator("video").evaluateAll(videos => videos.map(video => (video as HTMLVideoElement).muted));
+  expect(await audio()).toEqual([true, false]);
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("Enter");
+  expect(await audio()).toEqual([false, true]);
+  await page.keyboard.press("Enter");
+  await expect(tiles.first()).toHaveClass(/multiview-enlarged/);
+  await page.keyboard.press("Escape");
+  await expect(tiles.first()).not.toHaveClass(/multiview-enlarged/);
+  await expect(tiles.locator("video")).toHaveCount(2);
+  expect(await audio()).toEqual([false, true]);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Multiview / PiP" })).toBeFocused();
+});
+
 test("Samsung live playback retries a sustained interruption once", async ({ page }) => {
   await fixture(page, true, true);
   await page.addInitScript(() => {

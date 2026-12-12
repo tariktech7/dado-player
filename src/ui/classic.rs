@@ -502,6 +502,7 @@ fn dashboard(app: &mut App, ui: &mut Ui, gap: f32, scale: f32) {
             false,
         ),
         (View::Settings, t("Profile", "Profiles"), Icon::User, true),
+        (View::Home, "Multiview / PiP", Icon::Series, false),
         (
             View::Settings,
             t("Einstellungen", "Settings"),
@@ -509,7 +510,7 @@ fn dashboard(app: &mut App, ui: &mut Ui, gap: f32, scale: f32) {
             false,
         ),
     ];
-    let action_count = if app.settings.watch_history { 4.0 } else { 3.0 };
+    let action_count = if app.settings.watch_history { 5.0 } else { 4.0 };
     let action_gap = media_gap * 0.75;
     let width = ((right - left - action_gap * (action_count - 1.0)) / action_count).max(1.0);
     let mut open_profiles = false;
@@ -567,6 +568,12 @@ fn dashboard(app: &mut App, ui: &mut Ui, gap: f32, scale: f32) {
         }
     }
     if let Some(view) = next {
+        if view == View::Home {
+            app.close_preview();
+            app.multiview = Some(super::multiview::Multiview::default());
+            ui.ctx().request_repaint();
+            return;
+        }
         app.navigate(view);
         if open_profiles {
             settings::open_profiles(app);

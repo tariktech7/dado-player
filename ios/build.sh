@@ -201,7 +201,7 @@ else
 
     # Swift exports: must be UNDEFINED here (provided by the Swift host, which
     # links against this archive).
-    for sym in dado_host_attach dado_host_load dado_host_is_loading dado_host_video_frame dado_host_fullscreen_video dado_host_options dado_host_motion_active dado_host_aspect dado_host_brightness dado_host_speed dado_host_episode_frame dado_host_store_enabled dado_host_store_action; do
+    for sym in dado_host_attach dado_host_load dado_host_is_loading dado_host_video_frame dado_host_fullscreen_video dado_host_options dado_host_motion_active dado_host_aspect dado_host_brightness dado_host_speed dado_host_episode_frame dado_host_store_enabled dado_host_store_action dado_host_multiview_load dado_host_multiview_position dado_host_multiview_volume dado_host_multiview_failed dado_host_multiview_ready dado_host_multiview_close; do
         if grep -qE "[[:space:]]T[[:space:]]+_${sym}$" <<<"$SYMBOLS"; then
             echo "!! $sym is defined in the Rust library — it belongs to Swift" >&2
             exit 1

@@ -90,6 +90,15 @@ pub(crate) struct Vlc {
 
 impl Vlc {
     pub(crate) fn new(window: isize, settings: &Settings) -> Result<Self, String> {
+        Self::new_with_pip(window, settings, true)
+    }
+
+    #[cfg(target_os = "android")]
+    pub(crate) fn new_multiview(settings: &Settings) -> Result<Self, String> {
+        Self::new_with_pip(0, settings, false)
+    }
+
+    fn new_with_pip(window: isize, settings: &Settings, _allow_pip: bool) -> Result<Self, String> {
         #[cfg(target_os = "windows")]
         let library = {
             let executable = std::env::current_exe().map_err(|err| err.to_string())?;
@@ -141,7 +150,7 @@ impl Vlc {
             aspect: Cell::new(DesktopAspect::Auto),
             window_ratio: Cell::new(None),
             #[cfg(target_os = "android")]
-            frames: Box::default(),
+            frames: Box::new(frames::Frames::new(!_allow_pip)),
             #[cfg(target_os = "android")]
             texture: RefCell::new(None),
         };
@@ -163,7 +172,13 @@ impl Vlc {
         }
         this.configure(settings);
         #[cfg(target_os = "android")]
-        crate::platform::android::pip::register_vlc(this.ptr(), this.api.pause, this.api.set_rate);
+        if _allow_pip {
+            crate::platform::android::pip::register_vlc(
+                this.ptr(),
+                this.api.pause,
+                this.api.set_rate,
+            );
+        }
         Ok(this)
     }
 

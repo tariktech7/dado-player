@@ -2,7 +2,7 @@ name: Google TV APK
 
 on:
   push:
-    branches: [main, master, release/v1.0-candidate]
+    branches: [main, master, 'release/**']
     paths: ['android/**', 'SmartTV/**', 'shared/**', 'connect/**', 'licensing/**', 'release.json', 'scripts/release_version.py', 'README.md', 'Cargo.*', 'src/release_info.rs', 'windows/VERSION', 'ios/Info.plist', '.github/workflows/google-tv.yml']
   pull_request:
     branches: [main, master]

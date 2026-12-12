@@ -334,7 +334,8 @@ pub struct App {
     #[cfg(target_os = "android")]
     parked_mpv: Option<Playback>,
     pub player_error: Option<String>,
-    main_hwnd: isize,
+    pub(crate) main_hwnd: isize,
+    pub(crate) multiview: Option<ui::multiview::Multiview>,
     pub fullscreen: bool,
     pub volume: i64,
     pub autostart_test: bool,
@@ -539,6 +540,7 @@ impl App {
             parked_mpv: None,
             player_error: None,
             main_hwnd: 0,
+            multiview: None,
             fullscreen: false,
             volume: 100,
             autostart_test: std::env::var("IPTV_TEST_STREAM").is_ok(),
@@ -807,7 +809,7 @@ impl App {
         #[cfg(target_os = "windows")]
         {
             crate::platform::windows::video_surface::register_repaint(ctx);
-            if crate::platform::windows::video_surface::take_click() {
+            if self.multiview.is_none() && crate::platform::windows::video_surface::take_click() {
                 if self.preview.is_some() {
                     self.promote_preview(false);
                 } else if self.view == View::Player {
@@ -1128,6 +1130,47 @@ impl App {
                 crate::ui::desktop::color_shortcut(self, ctx, color);
                 false
             });
+        }
+        if self.multiview.is_some() && !self.parental.open {
+            use crate::platform::RemoteKey;
+            if keys.is_empty() {
+                keys.extend(ctx.input(|input| {
+                    use egui::{Event, Key};
+                    input
+                        .events
+                        .iter()
+                        .filter_map(|event| {
+                            let Event::Key {
+                                key,
+                                pressed: true,
+                                repeat,
+                                ..
+                            } = event
+                            else {
+                                return None;
+                            };
+                            Some(match key {
+                                Key::ArrowUp => RemoteKey::Up,
+                                Key::ArrowDown => RemoteKey::Down,
+                                Key::ArrowLeft => RemoteKey::Left,
+                                Key::ArrowRight => RemoteKey::Right,
+                                Key::Enter if !repeat => RemoteKey::Ok,
+                                Key::Escape if !repeat => RemoteKey::Back,
+                                Key::F4 if !repeat => RemoteKey::Blue,
+                                _ => return None,
+                            })
+                        })
+                        .collect::<Vec<_>>()
+                }));
+            }
+            if let Some(mut view) = self.multiview.take() {
+                let close = keys.into_iter().any(|key| view.key(self, key));
+                if !close {
+                    self.multiview = Some(view);
+                }
+            }
+            self.draw(ctx);
+            return;
         }
         let recall = keys.contains(&crate::platform::RemoteKey::Recall)
             || ctx.input(|input| {
@@ -1476,6 +1519,7 @@ impl App {
     fn draw(&mut self, ctx: &Context) {
         #[cfg(target_os = "ios")]
         if !crate::platform::ios::purchase::allowed() {
+            self.multiview = None;
             if self.current_play.is_some() {
                 self.stop_play();
             }
@@ -1487,6 +1531,7 @@ impl App {
         }
         #[cfg(any(target_os = "windows", target_os = "android"))]
         if crate::licensing::enabled() && !crate::licensing::allowed() {
+            self.multiview = None;
             if self.current_play.is_some() {
                 self.stop_play();
             }
@@ -1496,6 +1541,15 @@ impl App {
             #[cfg(target_os = "windows")]
             self.desktop_overlay.hide();
             crate::licensing::blocked_screen(ctx);
+            return;
+        }
+        if let Some(mut view) = self.multiview.take() {
+            if !view.draw(self, ctx) {
+                self.multiview = Some(view);
+            }
+            if self.parental.open {
+                ui::parental::show(self, ctx);
+            }
             return;
         }
         if self.startup_login {
@@ -1985,6 +2039,9 @@ impl App {
     /// One step back. Returns false when there is nothing to pop (the platform
     /// may then close the app). Used by Android's back key.
     pub fn mobile_can_back(&self) -> bool {
+        if self.multiview.is_some() {
+            return true;
+        }
         if self.parental.open {
             return true;
         }
@@ -2068,6 +2125,12 @@ impl App {
     pub fn mobile_back(&mut self) -> bool {
         if self.parental.open {
             self.parental.close();
+            return true;
+        }
+        if let Some(mut view) = self.multiview.take() {
+            if !view.back() {
+                self.multiview = Some(view);
+            }
             return true;
         }
         if self.description_open.take().is_some() {
@@ -2895,6 +2958,9 @@ impl App {
             if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
                 self.parental.close();
             }
+            return;
+        }
+        if self.multiview.is_some() {
             return;
         }
         #[cfg(windows)]

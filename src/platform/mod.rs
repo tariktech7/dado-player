@@ -5,6 +5,8 @@
 //! System-Helfer. Die Zielplattform wählt per `cfg` den passenden Adapter.
 
 use std::sync::atomic::{AtomicBool, Ordering};
+#[cfg(any(windows, target_os = "android", target_os = "ios"))]
+pub(crate) mod multiview;
 
 /// A login text field currently owns the keyboard.
 ///

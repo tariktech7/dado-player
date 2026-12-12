@@ -7,6 +7,7 @@ pub mod library;
 pub mod live;
 pub mod login;
 pub mod mobile;
+pub(crate) mod multiview;
 pub mod palette;
 pub mod parental;
 pub mod player;

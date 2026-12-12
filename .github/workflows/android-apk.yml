@@ -37,7 +37,7 @@ name: Android APK Build
 on:
   push:
     # The local repository uses `master`; keep `main` for forks/mirrors.
-    branches: [master, main, 'release/v1.0-candidate']
+    branches: [master, main, 'release/**']
     tags: ['v*']
   pull_request:
     branches: [master, main]

@@ -1,6 +1,7 @@
 import { ComponentChildren } from "preact";
 import { Catalog, Item, Watched, itemKey } from "./types";
 import { tvMediaUrl } from "./google-tv";
+import { MultiviewIcon } from "./multiview";
 
 export function Home({
   name,
@@ -11,6 +12,7 @@ export function Home({
   play,
   section,
   logo,
+  multiview,
 }: {
   name: string;
   catalog: Catalog;
@@ -20,6 +22,7 @@ export function Home({
   play: (i: Item, pos: number) => void;
   section: (title: string, items: Item[]) => ComponentChildren;
   logo: (i: Item) => ComponentChildren;
+  multiview: () => void;
 }) {
   const featured =
     history.find((h) => h.item.kind !== "live") ||
@@ -33,6 +36,9 @@ export function Home({
           <span class="eyebrow">DEIN PROGRAMM</span>
           <h1>Guten Tag, {name}.</h1>
           <p>Alles an einem Ort. Einfach weiterschauen.</p>
+          <button class="home-multiview" data-focus-key="multiview" onClick={multiview}>
+            <MultiviewIcon />Multiview / PiP
+          </button>
         </header>
         {featured ? (
           <section class="home-hero glass">

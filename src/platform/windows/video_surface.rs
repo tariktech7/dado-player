@@ -4,7 +4,7 @@
 //! `STATIC` class paints white, which flashes while a stream is still loading.
 
 use crate::platform::VideoSurface;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicIsize, Ordering};
 use std::sync::Once;
 use std::sync::OnceLock;
 
@@ -203,13 +203,16 @@ impl Drop for VideoSurface {
     }
 }
 
-static VIDEO_CLICKED: AtomicBool = AtomicBool::new(false);
+static VIDEO_CLICKED: AtomicIsize = AtomicIsize::new(0);
 static REPAINT: OnceLock<egui::Context> = OnceLock::new();
 pub fn register_repaint(ctx: &egui::Context) {
     let _ = REPAINT.set(ctx.clone());
 }
 pub fn take_click() -> bool {
-    VIDEO_CLICKED.swap(false, Ordering::Relaxed)
+    take_clicked_surface() != 0
+}
+pub(crate) fn take_clicked_surface() -> isize {
+    VIDEO_CLICKED.swap(0, Ordering::Relaxed)
 }
 unsafe extern "system" fn video_window_proc(
     hwnd: HWND,
@@ -218,7 +221,7 @@ unsafe extern "system" fn video_window_proc(
     lparam: isize,
 ) -> isize {
     if message == windows_sys::Win32::UI::WindowsAndMessaging::WM_LBUTTONUP {
-        VIDEO_CLICKED.store(true, Ordering::Relaxed);
+        VIDEO_CLICKED.store(hwnd as isize, Ordering::Relaxed);
         // The child video HWND receives this instead of winit. Wake egui now,
         // rather than waiting for a later click on the parent window.
         windows_sys::Win32::UI::Input::KeyboardAndMouse::SetFocus(
