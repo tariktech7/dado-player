@@ -1,4 +1,4 @@
-use crate::{connect, store};
+use crate::{connect, store, types::AppLanguage};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{collections::BTreeMap, sync::mpsc, time::Duration};
@@ -94,8 +94,10 @@ pub(crate) struct DeviceSync {
     status: Status,
     code: Option<(String, qrcodegen::QrCode, i64)>,
     next_status: i64,
+    reveal_invite: bool,
     device_name: String,
     proof: String,
+    scanned_proof: Option<String>,
     error: String,
 }
 
@@ -123,8 +125,10 @@ impl Default for DeviceSync {
             status: Status::default(),
             code: None,
             next_status: 0,
+            reveal_invite: false,
             device_name: String::new(),
             proof: String::new(),
+            scanned_proof: None,
             error: String::new(),
         }
     }
@@ -158,6 +162,20 @@ pub(crate) fn scope_key(profile: &crate::types::Profile) -> Option<String> {
 }
 
 impl DeviceSync {
+    #[cfg(test)]
+    pub(crate) fn set_sync_layout_fixture(&mut self) {
+        self.started = true;
+        self.device_name = "Test phone".into();
+        self.proof = "1A23BC4".into();
+        self.next_status = i64::MAX;
+        self.code = Some((
+            "1A23BC4".into(),
+            qrcodegen::QrCode::encode_text("dado-sync://pair/test", qrcodegen::QrCodeEcc::Medium)
+                .unwrap(),
+            i64::MAX,
+        ));
+    }
+
     pub fn enabled(&self) -> bool {
         self.saved.group.is_some()
     }
@@ -259,8 +277,13 @@ impl DeviceSync {
                 self.code = qrcodegen::QrCode::encode_text(&url, qrcodegen::QrCodeEcc::Medium)
                     .ok()
                     .map(|image| (code.clone(), image, expiry));
+                self.reveal_invite = self.code.is_some();
             } else if ["approve", "cancel", "leave"].contains(&action) {
                 self.code = None;
+            }
+            if action == "join" {
+                self.proof.clear();
+                self.scanned_proof = None;
             }
             self.status = status;
             return None;
@@ -433,17 +456,39 @@ impl DeviceSync {
         ui: &mut egui::Ui,
         rt: &tokio::runtime::Handle,
         token: Option<&str>,
-        field: impl Fn(&mut egui::Ui, &str, &mut String),
-    ) {
-        let can_use = token.is_some();
-        let mut next = None;
-        let button = |ui: &mut egui::Ui, label: &str, enabled| {
-            let r = ui.add_enabled(enabled, egui::Button::new(label));
-            crate::ui::settings::activate(ui, &r)
+        language: AppLanguage,
+        registering: bool,
+    ) -> bool {
+        let t = |de, en| language.text(de, en);
+        let Some(token) = token else {
+            ui.label(t(
+                "Eine Internetverbindung ist nötig, um dieses Gerät zu verbinden.",
+                "An internet connection is needed to connect this device.",
+            ));
+            return sync_button(
+                ui,
+                if registering {
+                    t("Gerät wird verbunden …", "Connecting device…")
+                } else {
+                    t("Gerät verbinden", "Connect device")
+                },
+                !registering,
+                true,
+            );
         };
+
+        let mut next = None;
         if !(self.started || self.enabled()) {
-            ui.label("Favoriten und Wiedergabefortschritt auf gekoppelten Geräten abgleichen.");
-            if button(ui, "Gerätesynchronisierung einrichten", can_use) {
+            ui.label(t(
+                "Favoriten und Wiedergabefortschritt auf gekoppelten Geräten abgleichen.",
+                "Sync favorites and watch progress across paired devices.",
+            ));
+            if sync_button(
+                ui,
+                t("Synchronisierung einrichten", "Set up device sync"),
+                true,
+                true,
+            ) {
                 self.started = true;
                 next = Some(("status", json!({})));
             }
@@ -456,94 +501,68 @@ impl DeviceSync {
             {
                 self.code = None;
             }
-            let ready = can_use && !self.busy;
-            field(ui, "Name dieses Geräts", &mut self.device_name);
-            if button(
-                ui,
-                "Namen speichern",
-                ready && !self.device_name.trim().is_empty(),
-            ) {
-                next = Some(("name", json!({"name":self.device_name})));
+            self.read_scan(language);
+            let ready = !self.busy;
+            if !self.error.is_empty() {
+                ui.colored_label(ui.visuals().error_fg_color, &self.error);
             }
-            if button(
-                ui,
-                "Eigenen Code anzeigen",
-                ready && self.status.pending.is_none(),
-            ) {
-                next = Some(("invite", json!({})));
-            }
-            if let Some((code, qr, _)) = &self.code {
-                let pixel = 4.0;
-                let width = (qr.size() + 8) as f32 * pixel;
-                let (rect, _) =
-                    ui.allocate_exact_size(egui::vec2(width, width), egui::Sense::hover());
-                ui.painter().rect_filled(rect, 4.0, egui::Color32::WHITE);
-                for y in 0..qr.size() {
-                    for x in 0..qr.size() {
-                        if qr.get_module(x, y) {
-                            let position = rect.min
-                                + egui::vec2((x + 4) as f32 * pixel, (y + 4) as f32 * pixel);
-                            ui.painter().rect_filled(
-                                egui::Rect::from_min_size(position, egui::Vec2::splat(pixel)),
-                                0.0,
-                                egui::Color32::BLACK,
-                            );
-                        }
-                    }
-                }
-                ui.heading(code);
-            }
-            field(ui, "Code des anderen Geräts", &mut self.proof);
-            #[cfg(any(target_os = "android", target_os = "ios"))]
-            if !crate::platform::tv_device() {
-                if let Ok(mut result) = SCANNED.lock() {
-                    if let Some(code) = result.take() {
-                        if let Some(proof) = code.strip_prefix("dado-sync://pair/").filter(|p| {
-                            p.len() == 43
-                                && p.bytes()
-                                    .all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_')
-                        }) {
-                            self.proof = format!("dado-sync://pair/{proof}");
-                            self.error.clear();
-                        } else {
-                            self.error="Kein Dado-Kopplungscode erkannt. Bitte den Code eingeben oder erneut scannen.".into();
-                        }
-                    }
-                }
-                if button(ui, "QR-Code scannen", ready && !self.status.waiting) {
-                    #[cfg(target_os = "ios")]
-                    crate::platform::ios::bridge::scan_sync_qr();
-                    #[cfg(target_os = "android")]
-                    if !crate::platform::android::jni_bridge::scan_sync_qr() {
-                        self.error = "Kamera nicht verfügbar. Bitte den Code eingeben.".into();
-                    }
-                }
-            }
-            if button(ui, "Gerät koppeln", ready && !self.proof.trim().is_empty()) {
-                next = Some(("join", json!({"proof":self.proof})));
+            if self.status.waiting {
+                ui.label(t(
+                    "Bitte bestätige die Kopplung am anderen Gerät.",
+                    "Confirm pairing on the other device.",
+                ));
             }
             if let Some(peer) = &self.status.pending {
                 let label = format!(
-                    "Kopplung bestätigen · {}",
+                    "{} · {}",
+                    t("Kopplung bestätigen", "Confirm pairing"),
                     peer.name.as_deref().unwrap_or(&peer.platform)
                 );
-                if button(ui, &label, ready) {
+                if sync_button(ui, &label, ready, true) {
                     next = Some(("approve", json!({"pending":peer.id})));
                 }
             }
-            if self.status.waiting {
-                ui.label("Bitte bestätige die Kopplung am anderen Gerät.");
+
+            let actions = if ui.available_width() >= 480.0 {
+                ui.columns(2, |columns| {
+                    let own = self.own_device(&mut columns[0], language, ready);
+                    let other = self.other_device(&mut columns[1], language, ready);
+                    own.or(other)
+                })
+            } else {
+                ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
+                    let own = self.own_device(ui, language, ready);
+                    ui.separator();
+                    own.or(self.other_device(ui, language, ready))
+                })
+                .inner
+            };
+            next = next.or(actions);
+
+            if let Some((code, qr, _)) = &self.code {
+                ui.separator();
+                let invite = ui.scope(|ui| show_invite(ui, language, code, qr));
+                if std::mem::take(&mut self.reveal_invite) {
+                    invite.response.scroll_to_me(Some(egui::Align::Center));
+                }
             }
             if (self.status.waiting || self.status.pending.is_some() || self.code.is_some())
-                && button(ui, "Kopplung abbrechen", ready)
+                && sync_button(ui, t("Kopplung abbrechen", "Cancel pairing"), ready, false)
             {
                 next = Some(("cancel", json!({})));
             }
             if self.enabled() {
+                ui.separator();
+                ui.heading(t("Gekoppelte Geräte", "Paired devices"));
                 for peer in &self.status.peers {
                     ui.label(peer.name.as_deref().unwrap_or(&peer.platform));
                 }
-                if button(ui, "Dieses Gerät trennen", ready) {
+                if sync_button(
+                    ui,
+                    t("Dieses Gerät trennen", "Disconnect this device"),
+                    ready,
+                    false,
+                ) {
                     next = Some(("leave", json!({})));
                 }
             }
@@ -560,18 +579,280 @@ impl DeviceSync {
                 ui.ctx().request_repaint_after(Duration::from_secs(5));
             }
         }
-        if let (Some(token), Some((action, body))) = (token, next) {
+        if let Some((action, data)) = next {
             self.error.clear();
-            let request = Request {
-                action,
-                scope: String::new(),
-                data: body,
-                sent: Vec::new(),
-            };
-            self.send(ui.ctx(), rt, token, request);
+            self.send(
+                ui.ctx(),
+                rt,
+                token,
+                Request {
+                    action,
+                    data,
+                    scope: String::new(),
+                    sent: Vec::new(),
+                },
+            );
         }
-        if !self.error.is_empty() {
-            ui.label(&self.error);
+        false
+    }
+
+    fn own_device(
+        &mut self,
+        ui: &mut egui::Ui,
+        language: AppLanguage,
+        ready: bool,
+    ) -> Option<(&'static str, Value)> {
+        let t = |de, en| language.text(de, en);
+        ui.heading(t("Dieses Gerät", "This device"));
+        sync_field(
+            ui,
+            t("Gerätename", "Device name"),
+            &mut self.device_name,
+            "",
+        );
+        let save = sync_button(
+            ui,
+            t("Namen speichern", "Save name"),
+            ready && !self.device_name.trim().is_empty(),
+            false,
+        );
+        let invite = sync_button(
+            ui,
+            t("Eigenen Code anzeigen", "Show my code"),
+            ready && self.status.pending.is_none() && !self.status.waiting,
+            true,
+        );
+        if save {
+            Some(("name", json!({"name":self.device_name})))
+        } else if invite {
+            Some(("invite", json!({})))
+        } else {
+            None
+        }
+    }
+
+    fn other_device(
+        &mut self,
+        ui: &mut egui::Ui,
+        language: AppLanguage,
+        ready: bool,
+    ) -> Option<(&'static str, Value)> {
+        let t = |de, en| language.text(de, en);
+        ui.heading(t("Anderes Gerät", "Other device"));
+        let can_pair = ready && !self.status.waiting && self.status.pending.is_none();
+        if self.scanned_proof.is_some() {
+            ui.label(t("QR-Code erkannt", "QR code scanned"));
+            if sync_button(
+                ui,
+                t("Code manuell eingeben", "Enter code manually"),
+                can_pair,
+                false,
+            ) {
+                self.scanned_proof = None;
+            }
+        } else {
+            sync_field(
+                ui,
+                t("Kopplungscode", "Pairing code"),
+                &mut self.proof,
+                t("4 Zahlen, 3 Buchstaben", "4 digits, 3 letters"),
+            );
+            #[cfg(any(target_os = "android", target_os = "ios"))]
+            if !crate::platform::tv_device()
+                && sync_button(ui, t("QR-Code scannen", "Scan QR code"), can_pair, false)
+            {
+                ui.memory_mut(|memory| {
+                    if let Some(id) = memory.focused() {
+                        memory.surrender_focus(id);
+                    }
+                });
+                #[cfg(target_os = "ios")]
+                crate::platform::ios::bridge::scan_sync_qr();
+                #[cfg(target_os = "android")]
+                if !crate::platform::android::jni_bridge::scan_sync_qr() {
+                    self.error = t(
+                        "Kamera nicht verfügbar. Bitte den Code eingeben.",
+                        "Camera unavailable. Enter the code instead.",
+                    )
+                    .into();
+                }
+            }
+        }
+        let proof = self.scanned_proof.as_deref().unwrap_or(self.proof.trim());
+        sync_button(
+            ui,
+            t("Gerät koppeln", "Pair device"),
+            can_pair && !proof.is_empty(),
+            true,
+        )
+        .then(|| ("join", json!({"proof":proof})))
+    }
+
+    fn read_scan(&mut self, _language: AppLanguage) {
+        #[cfg(any(target_os = "android", target_os = "ios"))]
+        if let Some(code) = SCANNED.lock().ok().and_then(|mut result| result.take()) {
+            if code.strip_prefix("dado-sync://pair/").is_some_and(|proof| {
+                proof.len() == 43
+                    && proof
+                        .bytes()
+                        .all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_')
+            }) {
+                self.scanned_proof = Some(code);
+                self.error.clear();
+            } else {
+                self.error = if code.is_empty() {
+                    _language.text(
+                        "Kamera nicht verfügbar. Bitte den Code eingeben.",
+                        "Camera unavailable. Enter the code instead.",
+                    )
+                } else {
+                    _language.text(
+                        "Kein Dado-Kopplungscode erkannt.",
+                        "No Dado pairing code found.",
+                    )
+                }
+                .into();
+            }
+        }
+    }
+}
+
+fn sync_button(ui: &mut egui::Ui, label: &str, enabled: bool, primary: bool) -> bool {
+    let width = ui.available_width();
+    let height = ui.spacing().interact_size.y.max(44.0);
+    let response = ui
+        .add_enabled_ui(enabled, |ui| {
+            ui.add_sized(
+                [width, height],
+                egui::Button::new(label)
+                    .wrap(true)
+                    .selected(primary && enabled),
+            )
+        })
+        .inner;
+    crate::ui::settings::activate(ui, &response)
+}
+
+fn sync_field(ui: &mut egui::Ui, label: &str, value: &mut String, hint: &str) {
+    let response = if crate::ui::mobile::active(ui.ctx()) {
+        crate::ui::mobile::components::field(
+            ui,
+            label,
+            value,
+            hint,
+            if hint.is_empty() {
+                crate::ui::mobile::components::Kb::Name
+            } else {
+                crate::ui::mobile::components::Kb::Text
+            },
+            &mut false,
+        )
+    } else {
+        ui.label(label);
+        let width = ui.available_width();
+        ui.add(crate::ui::text_field(value, hint, None, |edit| {
+            edit.desired_width(width)
+        }))
+    };
+    crate::ui::settings::edit_option(ui, &response);
+    if response.has_focus() && !ui.clip_rect().contains_rect(response.rect.expand(3.0)) {
+        response.scroll_to_me(Some(egui::Align::Center));
+    }
+}
+
+fn show_invite(ui: &mut egui::Ui, language: AppLanguage, code: &str, qr: &qrcodegen::QrCode) {
+    let t = |de, en| language.text(de, en);
+    ui.horizontal_wrapped(|ui| {
+        let modules = (qr.size() + 8) as f32;
+        let pixel = (ui.available_width() / modules).floor().clamp(1.0, 4.0);
+        let (rect, _) =
+            ui.allocate_exact_size(egui::Vec2::splat(modules * pixel), egui::Sense::hover());
+        let painter = ui.painter_at(rect);
+        painter.rect_filled(rect, 4.0, egui::Color32::WHITE);
+        for y in 0..qr.size() {
+            for x in 0..qr.size() {
+                if qr.get_module(x, y) {
+                    let position =
+                        rect.min + egui::vec2((x + 4) as f32 * pixel, (y + 4) as f32 * pixel);
+                    painter.rect_filled(
+                        egui::Rect::from_min_size(position, egui::Vec2::splat(pixel)),
+                        0.0,
+                        egui::Color32::BLACK,
+                    );
+                }
+            }
+        }
+        ui.vertical(|ui| {
+            ui.label(t("Dein Kopplungscode", "Your pairing code"));
+            ui.heading(egui::RichText::new(code).monospace().strong());
+        });
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn phone_sync_controls_reflow_without_horizontal_clipping() {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap();
+        for width in [360.0, 620.0, 800.0] {
+            let context = egui::Context::default();
+            let mut sync = DeviceSync {
+                started: true,
+                device_name: "Test phone".into(),
+                proof: "1A23BC4".into(),
+                ..Default::default()
+            };
+            let output = context.run(
+                egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        egui::vec2(width, 420.0),
+                    )),
+                    ..Default::default()
+                },
+                |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        ui.spacing_mut().item_spacing.y = 8.0;
+                        egui::ScrollArea::vertical().show(ui, |ui| {
+                            sync.show(
+                                ui,
+                                runtime.handle(),
+                                Some("fixture"),
+                                AppLanguage::En,
+                                false,
+                            );
+                        });
+                    });
+                },
+            );
+            let text = |label| {
+                output
+                    .shapes
+                    .iter()
+                    .find_map(|clipped| match &clipped.shape {
+                        egui::Shape::Text(shape) if shape.galley.text() == label => {
+                            Some(shape.galley.rect.translate(shape.pos.to_vec2()))
+                        }
+                        _ => None,
+                    })
+                    .unwrap_or_else(|| panic!("missing {label} at {width} points"))
+            };
+            let own = text("This device");
+            let other = text("Other device");
+            let invite = text("Show my code");
+            let pair = text("Pair device");
+            assert!(invite.left() >= 0.0 && pair.right() <= width);
+            if width >= 620.0 {
+                assert!((own.top() - other.top()).abs() < 1.0);
+                assert!(invite.right() < pair.left());
+            } else {
+                assert!(other.top() > invite.bottom());
+                assert!(pair.top() > other.bottom());
+            }
         }
     }
 }

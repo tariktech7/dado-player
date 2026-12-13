@@ -410,27 +410,19 @@ fn parse_tracks(json: &str, cur_a: i64, cur_s: i64) -> Option<(Vec<Track>, Vec<T
 
 impl App {
     pub(crate) fn device_sync_ui(&mut self, ui: &mut egui::Ui) {
+        let language = self.settings.language;
         let token = self.connect.sync_token();
-        self.device_sync
-            .show(ui, self.rt.handle(), token, |ui, label, value| {
-                let response = if crate::ui::mobile::active(ui.ctx()) {
-                    crate::ui::mobile::components::field(
-                        ui,
-                        label,
-                        value,
-                        "",
-                        crate::ui::mobile::components::Kb::Text,
-                        &mut false,
-                    )
-                } else {
-                    ui.label(label);
-                    let width = ui.available_width();
-                    ui.add(crate::ui::text_field(value, "", None, |edit| {
-                        edit.desired_width(width)
-                    }))
-                };
-                crate::ui::settings::edit_option(ui, &response);
-            });
+        if self.device_sync.show(
+            ui,
+            self.rt.handle(),
+            token,
+            language,
+            self.connect.sync_registration_pending(),
+        ) && std::env::var_os("IPTV_DEMO").is_none()
+        {
+            self.connect
+                .retry_sync_registration(ui.ctx(), self.rt.handle());
+        }
     }
 
     fn sync_item_key(&self, key: &str, m3u: bool) -> Option<String> {
@@ -5173,6 +5165,73 @@ mod tests {
                 assert!(caption.left() < width * 0.05);
                 assert!(caption.top() > text_rect(label).bottom());
                 assert!(caption.bottom() > height * 0.90);
+            }
+        }
+    }
+
+    #[test]
+    fn phone_device_sync_settings_remain_reachable_inside_the_viewport() {
+        let expected = [
+            "Eigenen Code anzeigen",
+            "Gerät koppeln",
+            "Dein Kopplungscode",
+            "Kopplung abbrechen",
+        ];
+        for layout in [
+            crate::types::InterfaceLayout::Classic,
+            crate::types::InterfaceLayout::Modern,
+        ] {
+            for (width, height) in [(640.0, 300.0), (740.0, 360.0)] {
+                let viewport =
+                    egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(width, height));
+                let ctx = egui::Context::default();
+                crate::fonts::install(&ctx);
+                let mut app = App::test_app();
+                app.active_profile = Some(Profile::new("Sync layout fixture", ProfileKind::M3u));
+                app.settings.interface_layout = layout;
+                app.view = View::Settings;
+                app.settings_section = crate::ui::settings::section_index("device-sync");
+                app.connect.set_sync_layout_fixture();
+                app.device_sync.set_sync_layout_fixture();
+                let mut reached = std::collections::BTreeSet::new();
+                for frame in 0..25 {
+                    let mut events = vec![egui::Event::PointerMoved(egui::pos2(
+                        width * 0.6,
+                        height * 0.65,
+                    ))];
+                    if frame > 1 {
+                        events.push(egui::Event::Scroll(egui::vec2(0.0, -36.0)));
+                    }
+                    let output = ctx.run(
+                        egui::RawInput {
+                            screen_rect: Some(viewport),
+                            time: Some(f64::from(frame) * 0.05),
+                            events,
+                            ..Default::default()
+                        },
+                        |ctx| crate::ui::desktop::show(&mut app, ctx),
+                    );
+                    for clipped in &output.shapes {
+                        if let egui::Shape::Text(text) = &clipped.shape {
+                            let label = text.galley.text();
+                            if let Some(target) = expected.iter().find(|target| **target == label) {
+                                let rect = egui::Rect::from_min_size(text.pos, text.galley.size());
+                                assert!(rect.left() >= clipped.clip_rect.left() && rect.right() <= clipped.clip_rect.right(),
+                                    "{layout:?} {width}x{height}: {label} extends beyond the settings panel");
+                                if viewport.contains_rect(rect)
+                                    && clipped.clip_rect.contains_rect(rect)
+                                {
+                                    reached.insert(*target);
+                                }
+                            }
+                        }
+                    }
+                }
+                assert_eq!(
+                    reached,
+                    expected.into_iter().collect(),
+                    "{layout:?} {width}x{height}"
+                );
             }
         }
     }

@@ -30,7 +30,15 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 - [x] Gemeinsame Gestaltung in `shared/brand.mjs` und `shared/admin-shell.mjs` für DadoPay, Dado Connect und die drei Verwaltungsseiten.
 - [x] Fehler behoben: unlesbare und außerhalb des Bildes angezeigte Meldungen in Connect, Verbindungsfehler als Abmeldung gedeutet, abgebrochene Statusabfrage in DadoPay, Eingabe von Geräte-IDs ohne Trennzeichen.
 - [x] Browserabläufe mit simulierten Diensten sowie Connect- und Lizenztests geprüft. Server-Logik und Datenbank unverändert.
-- Der Branch wartet auf die Zusammenführung mit `main` nach Beta 8. Connect und Verwaltung bis dahin nicht aus einem anderen Stand veröffentlichen.
+- [x] Netlify, DadoPay, Dado Connect und Verwaltung veröffentlicht und öffentlich geprüft. DadoPay bleibt im Testbetrieb.
+
+### Beta 8 · Mobiles Gerätesync-Menü · 13.12.2026 · Codex
+
+- [x] Claudes Cleanup aus `abcf83d` übernommen und mitgebaut.
+- [x] Geräteverwaltung und Kopplung an die verfügbare Breite angepasst. Fokussierte Felder und neue QR-Karten werden ins Sichtfeld gescrollt.
+- [x] Vollständige Classic- und Modern-Ansicht bei 640 × 300 und 740 × 360 Punkten geprüft. Die Kopplungsaktionen sind im sichtbaren Bereich oder per vertikalem Scrollen erreichbar.
+- [x] Sieben GitHub-Pakete, beide signierten TV-Updates und AltStore geprüft. Windows 48, Android/Google TV 81, iOS 74 und TV 53. Quellstand `45319f0`. [GitHub-Beta](https://github.com/tariktech7/dado-player/releases/tag/v1.0.0-beta.8)
+- [ ] QR-Kamera und Tastatur auf echten Android- und iOS-Geräten abnehmen.
 
 ### GitHub-Auftritt und Aufräumen · 13.12.2026 · Claude
 

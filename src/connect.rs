@@ -195,9 +195,28 @@ fn hardware_mac() -> Option<String> {
     None
 }
 impl DeviceClient {
+    #[cfg(test)]
+    pub(crate) fn set_sync_layout_fixture(&mut self) {
+        self.saved.device_id = "fixture".into();
+        self.saved.token = "fixture".into();
+    }
+
     pub(crate) fn sync_token(&self) -> Option<&str> {
         (!self.saved.device_id.is_empty() && !self.saved.token.is_empty())
             .then_some(self.saved.token.as_str())
+    }
+
+    pub(crate) fn sync_registration_pending(&self) -> bool {
+        self.busy
+    }
+
+    pub(crate) fn retry_sync_registration(
+        &mut self,
+        ctx: &egui::Context,
+        rt: &tokio::runtime::Handle,
+    ) {
+        self.registration_attempted = true;
+        self.start(ctx, rt, true, false);
     }
 
     pub fn expanded(&self) -> bool {
