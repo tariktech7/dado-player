@@ -3768,6 +3768,68 @@ test("Samsung multiview returns to its position when AVPlay restarts a live play
   expect(await page.evaluate(() => (window as any).__players.map((p: any) => [p.opens, p.seeks.length]))).toEqual([[1, 3], [1, 3]]);
 });
 
+test("Samsung multiview waits out a short rebuffer instead of reopening at the live edge", async ({ page }) => {
+  await fixture(page, true, true, "permanent", false, "samsung", true, true);
+  await page.clock.install();
+  await page.addInitScript(() => {
+    const host = window as any;
+    host.__players = [];
+    host.__end = 120_000;
+    host.webapis.avplaystore = { getPlayer() {
+      const player = { position: 90_000, playing: false, frozenUntil: 0, frozen: 0, opens: 0, seeks: 0 };
+      host.__players.push(player);
+      return {
+        open() { player.opens++; }, close() { player.playing = false; }, stop() { player.playing = false; },
+        setDisplayMethod() {}, setDisplayRect() {}, setStreamingProperty() {}, setListener() {},
+        enableAudioStream() {}, disableAudioStream() {},
+        prepareAsync(ready: () => void) { queueMicrotask(ready); },
+        getCurrentTime() { return player.position; },
+        getStreamingProperty(name: string) { return name === "GET_LIVE_DURATION" ? `0|${host.__end}` : ""; },
+        seekTo(ms: number, done: () => void) {
+          player.seeks++; player.position = ms;
+          // Next to the live edge nothing is buffered yet, so playback runs dry.
+          if (host.__end - ms < 10_000) player.frozenUntil = Date.now() + 3500;
+          setTimeout(done, 300);
+        },
+        play() {
+          player.playing = true;
+          host.__ticker ??= setInterval(() => {
+            host.__end += 100;
+            for (const each of host.__players) {
+              if (!each.playing) continue;
+              if (Date.now() < each.frozenUntil) each.frozen += 100;
+              else each.position += 100;
+            }
+          }, 100);
+        },
+      };
+    } };
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Multiview" }).click();
+  const tiles = page.locator("[data-mv-tile]");
+  for (const index of [0, 1]) {
+    await tiles.nth(index).click();
+    await page.getByRole("button", { name: "Alle Sender" }).click();
+    await page.locator("[data-mv-channel]").nth(index).click();
+    await expect.poll(() => page.evaluate(() => (window as any).__players.length)).toBe(index + 1);
+  }
+  await page.clock.runFor(10_000);
+  await page.evaluate(() => { (window as any).__players[0].frozenUntil = Date.now() + 3500; });
+  await page.clock.runFor(20_000);
+  const summary = () => page.evaluate(() => (window as any).__players.map((p: any) => [p.opens, p.seeks, p.frozen]));
+  expect(await summary()).toEqual([[1, 0, 3500], [1, 0, 0]]);
+  // A clock restart without an audio switch belongs to the stream, not to the app.
+  await page.evaluate(() => { (window as any).__players[1].position = 1000; });
+  await page.clock.runFor(5000);
+  expect(await summary()).toEqual([[1, 0, 3500], [1, 0, 0]]);
+  // A stream that stays frozen still reconnects.
+  await page.evaluate(() => { (window as any).__players[1].frozenUntil = Infinity; });
+  await page.clock.runFor(8000);
+  await expect.poll(() => page.evaluate(() => (window as any).__players.length)).toBe(3);
+  expect(await page.evaluate(() => (window as any).__players[2].seeks)).toBe(0);
+});
+
 test("update checkboxes mark their whole row and the multiview list scrolls ahead of the focus", async ({ page }, info) => {
   await fixture(page);
   await page.goto("/");

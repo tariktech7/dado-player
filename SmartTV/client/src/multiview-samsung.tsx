@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { resolvePackagedMedia } from "./player";
 import type { Item } from "./types";
-import policy from "../../../shared/product-policy.json" with { type: "json" };
 
 interface Playback {
   open(url: string): void;
@@ -43,25 +42,32 @@ type PositionUpdate = "normal" | "immediate" | "after-paint";
 
 // AVPlay rebuilds the audio path of both multiview players when the audio
 // owner changes. Their clocks can pause for a few seconds meanwhile. The
-// regular live stall limit (policy.liveStallMs) is far shorter and would
-// reopen a healthy stream. Stalls stay tolerated only for this window.
+// tile stall limit is shorter and would reopen a healthy stream.
 export const AUDIO_SWITCH_STALL_MS = 8000;
+
+// Two live streams share the connection and decoders, so AVPlay refills its
+// buffer more often than with one stream. It resumes by itself after a few
+// seconds. A reopen takes longer and starts again with an empty buffer, so the
+// single-player limit (policy.liveStallMs) is too short here.
+export const TILE_STALL_MS = 6000;
 
 // Other platforms keep every tile's audio running and only change its volume.
 // AVPlay has no volume per player: enableAudioStream rebuilds the pipeline and
-// can restart a live playlist from its first segment. Live time never runs
-// backwards by itself, so a clock that stays behind marks such a restart and
-// the tile returns to where it was.
+// can restart a live playlist from its first segment. A clock that stays
+// behind right after a switch marks such a restart, and the tile returns once
+// to where it was. Never seek at any other time: close to the live edge there
+// is nothing buffered, so playback would run dry again.
 const REWIND_MS = 1500;
-const REWIND_CONFIRM_MS = 500;
+const REWIND_CONFIRM_MS = 200;
+const SWITCH_POLL_MS = 100;
 const LIVE_EDGE_MS = 6000;
 
 /** Keeps a target inside "start|end" (ms) of the live window, if the TV reports one. */
-export function liveTarget(range: string | undefined, wanted?: number): number | undefined {
+export function liveTarget(range: string | undefined, wanted: number): number {
   const [start, end] = String(range ?? "").split("|").map(part => part.trim() ? Number(part) : NaN);
   if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return wanted;
   const edge = Math.max(start, end - LIVE_EDGE_MS);
-  return wanted === undefined || wanted < start || wanted > edge ? edge : wanted;
+  return wanted < start || wanted > edge ? edge : wanted;
 }
 
 export type TileState = "loading" | "ready" | "failed";
@@ -104,8 +110,8 @@ export function SamsungTile({ item, index, audible, visible, expanded, fullscree
     let audioSwitchUntil = 0;
     let buffering = false;
     let rewoundAt = 0;
-    let corrections = 0;
-    let reopened = false;
+    let canReturn = false;
+    let switchPoll: ReturnType<typeof setInterval> | undefined;
     let seeking: ReturnType<typeof setTimeout> | undefined;
     let audioTimer: ReturnType<typeof setTimeout>;
     let watchdog: ReturnType<typeof setTimeout>;
@@ -128,6 +134,8 @@ export function SamsungTile({ item, index, audible, visible, expanded, fullscree
       audioSwitchUntil = 0;
       buffering = false;
       rewoundAt = 0;
+      canReturn = false;
+      clearInterval(switchPoll);
       clearTimeout(seeking);
       seeking = undefined;
       const old = player;
@@ -186,7 +194,13 @@ export function SamsungTile({ item, index, audible, visible, expanded, fullscree
       if (switching && openedAt) {
         // Both the new and the previous audio owner may stall briefly.
         audioSwitchUntil = Date.now() + AUDIO_SWITCH_STALL_MS;
-        corrections = 2;
+        canReturn = true;
+        // Notice a restart sooner than the regular clock check would.
+        clearInterval(switchPoll);
+        switchPoll = setInterval(() => {
+          if (!switchingAudio() || !canReturn) clearInterval(switchPoll);
+          else readClock();
+        }, SWITCH_POLL_MS);
         if (buffering) waiting();
       }
       if (!options.current.audible) {
@@ -210,7 +224,6 @@ export function SamsungTile({ item, index, audible, visible, expanded, fullscree
     };
     const failed = () => {
       if (!active) return;
-      reopened = reopened || !!openedAt;
       close();
       if (failures < 2) {
         setState("loading");
@@ -224,17 +237,17 @@ export function SamsungTile({ item, index, audible, visible, expanded, fullscree
       clearTimeout(watchdog);
       if (document.hidden) return;
       watchdog = setTimeout(failed, openedAt
-        ? Math.max(policy.liveStallMs, audioSwitchUntil - Date.now())
+        ? Math.max(TILE_STALL_MS, audioSwitchUntil - Date.now())
         : timeout * 1000);
     };
-    const returnTo = (wanted?: number) => {
+    const returnTo = (wanted: number) => {
       rewoundAt = 0;
+      canReturn = false;
       lastTime = undefined;
       let range: string | undefined;
       try { range = player?.getStreamingProperty?.("GET_LIVE_DURATION"); } catch { /* Not every stream has a live window. */ }
       const target = liveTarget(range, wanted);
-      if (target === undefined || !player?.seekTo || corrections <= 0) return;
-      corrections--;
+      if (!player?.seekTo) return;
       const current = generation;
       const done = () => {
         if (!active || current !== generation) return;
@@ -250,7 +263,7 @@ export function SamsungTile({ item, index, audible, visible, expanded, fullscree
     };
     const progress = (time?: number) => {
       if (!openedAt || seeking || time === undefined || !Number.isFinite(time) || time === lastTime) return;
-      if (lastTime !== undefined && time < lastTime - REWIND_MS) {
+      if (canReturn && switchingAudio() && lastTime !== undefined && time < lastTime - REWIND_MS) {
         lastProgressAt = Date.now();
         // A single low sample can be the clock of a pipeline still restarting.
         if (!rewoundAt) rewoundAt = lastProgressAt;
@@ -261,6 +274,9 @@ export function SamsungTile({ item, index, audible, visible, expanded, fullscree
       lastTime = time;
       lastProgressAt = Date.now();
       if (lastProgressAt - openedAt >= 30_000) failures = 0;
+    };
+    const readClock = () => {
+      try { progress(player?.getCurrentTime?.()); } catch { /* The callback still tracks the clock. */ }
     };
     const open = () => {
       const current = ++generation;
@@ -316,10 +332,6 @@ export function SamsungTile({ item, index, audible, visible, expanded, fullscree
             clearTimeout(watchdog);
             setState("ready");
             queueAudio();
-            corrections = 2;
-            // A fresh open starts at the oldest segment, not at the live edge.
-            if (reopened) returnTo();
-            reopened = false;
           } catch { fail(); }
         }, fail);
       }).catch(fail);
@@ -329,9 +341,9 @@ export function SamsungTile({ item, index, audible, visible, expanded, fullscree
     position.current = queuePosition;
     const progressWatch = setInterval(() => {
       if (!openedAt || document.hidden) return;
-      try { progress(player?.getCurrentTime?.()); } catch { /* The callback still tracks the clock. */ }
+      readClock();
       // After the audio window a still frozen clock is a real outage.
-      if (!switchingAudio() && Date.now() - lastProgressAt >= policy.liveStallMs) failed();
+      if (!switchingAudio() && Date.now() - lastProgressAt >= TILE_STALL_MS) failed();
     }, 250);
     const resize = () => queuePosition();
     const visibility = () => {

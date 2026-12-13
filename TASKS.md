@@ -4,6 +4,12 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
+### 1.0.1 · Standbilder im Samsung-Multiview · 13.12.2026 · Claude · `release/v1.0.1`
+
+- [x] Befund von Tarik mit Beta 11: Sender ruckeln und laden ständig neu. Ursache: Nach 2 s Stillstand öffnete die App neu und sprang 6 s vor die Live-Kante. Dort fehlt Puffer, also wieder Stillstand.
+- [x] Nach dem Neuöffnen kein Sprung mehr. Kacheln dürfen 6 s nachladen. Zurückspringen nur einmal direkt nach einem Tonwechsel, erkannt nach etwa 0,2 statt 0,5 s. 113 UI-Tests bestanden, Schleife mit dem alten Code nachgestellt.
+- [ ] Tariks Test auf dem S94C, danach veröffentlichen: `python scripts/release_beta.py publish Releases/Tests/V1.0.1/Release-Notizen.md`.
+
 ### Beta 11 · Rücksprung beim Tonwechsel, Fokus, Scrollen, Glasoptik · 13.12.2026 · Claude · `release/v1.0.0-beta.11`
 
 - [x] Befund von Tarik mit Beta 10 auf dem S94C: Der Sender springt beim Tonwechsel weiter an den Startpunkt. iPhone, Windows, Android und Google TV ändern nur die Lautstärke laufender Player. AVPlay hat das nicht, `enableAudioStream` baut den Tonpfad um.
