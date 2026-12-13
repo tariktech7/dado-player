@@ -39,6 +39,8 @@ import { FavoriteMark } from "./favorite-mark";
 import {licenseClient} from './licensing';
 import {CheckoutQr} from './checkout';
 import {ConnectPanel,mergeCloudProfiles,prepareCloudDevice} from './connect';
+import {activeSyncGroup,SyncSettings} from './sync-settings';
+import {useDeviceSync} from './device-sync';
 import { accessStorage } from './update-format';
 import { publishedVersions, restorePrevious, signedVersions, stageUpdate, type PublishedVersion, type SignedVersion } from './update-client';
 import packageInfo from "../package.json";
@@ -434,6 +436,17 @@ function App() {
       setMessage((e as Error).message);
     }
   };
+  const [syncGroup, setSyncGroup] = useState(activeSyncGroup);
+  const syncExchange = useDeviceSync(syncGroup, session, {
+    saved, catalog,
+    episodes: async (series) => detailCache.current.get(itemKey(series))?.episodes ||
+      await providerRef.current?.episodes(series) || [],
+    save: (next) => {
+      save(next);
+      savedRef.current = next;
+      setSaved(next);
+    },
+  });
   const setting = <K extends keyof Settings>(key: K, value: Settings[K]) => {
     changed({
       ...savedRef.current,
@@ -466,7 +479,7 @@ function App() {
   const favoriteKeys = useMemo(() => new Set(favorites.map(itemKey)), [favorites]);
   const allowEpisodePreviews = (item: Item) => !full && !parental.open && !resume && !parental.locked(pid, item);
   const isFavorite = (i: Item) => favoriteKeys.has(itemKey(favoriteTarget(i)));
-  const toggleFavorite = (i: Item) =>
+  const toggleFavorite = (i: Item) => {
     changed({
       ...savedRef.current,
       favorites: {
@@ -474,6 +487,8 @@ function App() {
         [pid]: favorite(savedRef.current, pid, favoriteTarget(i)),
       },
     });
+    void Promise.resolve().then(() => syncExchange.current("checkpoint"));
+  };
   const untrackedPlayback = useRef(false);
   const record = () => {
     if (untrackedPlayback.current || !savedRef.current.settings.watchHistory) return;
@@ -509,6 +524,7 @@ function App() {
   const stop = () => {
     loadToken.current++;
     record();
+    void Promise.resolve().then(() => syncExchange.current("handoff"));
     playerRef.current?.stop();
     untrackedPlayback.current = false;
     previewRef.current = null;
@@ -1815,6 +1831,7 @@ function App() {
             {update && <p role="status">{update}</p>}
           </div>;
         }
+        case "device-sync": return <SyncSettings group={syncGroup} setGroup={setSyncGroup} language={saved.settings.language} />;
         case "license": return <>
           <p class="license-state"><strong>{license.text}</strong></p>
           <dl class="license-identity">

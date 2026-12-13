@@ -11,6 +11,7 @@ pub mod app;
 pub mod client;
 pub mod connect;
 pub mod demo;
+pub(crate) mod device_sync;
 pub mod fonts;
 #[cfg(any(target_os = "windows", target_os = "android"))]
 pub mod licensing;

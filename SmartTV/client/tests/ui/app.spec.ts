@@ -2493,7 +2493,7 @@ test("settings tiles support spatial navigation and return to the originating ti
   await page.getByRole("button", {name: "⚙ Einstellungen", exact: true}).click();
   const general = page.locator('.settings-sections [data-focus-key="general"]');
   const stream = page.locator('.settings-sections [data-focus-key="stream"]');
-  const player = page.locator('.settings-sections [data-focus-key="player"]');
+  const playback = page.locator('.settings-sections [data-focus-key="playback"]');
   await general.focus();
   await page.screenshot({path:test.info().outputPath("dado-settings-tiles.png"), animations:"disabled"});
   await page.keyboard.press("ArrowRight");
@@ -2501,11 +2501,11 @@ test("settings tiles support spatial navigation and return to the originating ti
   await page.keyboard.press("ArrowLeft");
   await expect(general).toBeFocused();
   await page.keyboard.press("ArrowDown");
-  await expect(player).toBeFocused();
+  await expect(playback).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(page.locator('[data-settings-section="player"]')).toBeVisible();
+  await expect(page.locator('[data-settings-section="playback"]')).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(player).toBeFocused();
+  await expect(playback).toBeFocused();
 });
 
 test("classic dashboard moves a single focus ring without transitioning the tiles", async ({page}) => {
@@ -2643,6 +2643,42 @@ test("turning off watch history hides continue and the saved progress prompts", 
   await expect(page.locator('.category-list').getByRole('button',{name:/Fortsetzen/})).toHaveCount(0);
 });
 
+test("device sync only requests data after opt-in and applies the latest progress on open",async ({page})=>{
+  await fixture(page);
+  const exchanges: unknown[]=[];
+  let paired=false;
+  await page.route('https://dado-connect.dado-licensing.workers.dev/v1/device/sync/**',async route=>{
+    const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'Authorization, Content-Type'};
+    if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
+    const action=new URL(route.request().url()).pathname.split('/').pop();
+    const status={group:paired?'qa-group':null,name:'Wohnzimmer',pending:null,waiting:false,peers:paired?[{id:'phone',platform:'ios',name:'Handy'}]:[]};
+    if(action==='invite') return route.fulfill({headers,json:{...status,code:'1B2C3D4',qr:'A'.repeat(43),expires:Math.floor(Date.now()/1000)+600}});
+    if(action==='join') {paired=true;return route.fulfill({headers,json:{...status,group:'qa-group',peers:[{id:'phone',platform:'ios',name:'Handy'}]}});}
+    if(action==='exchange') {
+      exchanges.push(route.request().postDataJSON());
+      return route.fulfill({headers,json:{group:'qa-group',cursor:1,more:false,entries:[
+        {key:'vod:1',kind:'history',at:Date.now(),value:{position:321,duration:2700}}
+      ]}});
+    }
+    return route.fulfill({headers,json:status});
+  });
+  await page.goto("/");
+  await page.getByRole('button',{name:'⚙ Einstellungen',exact:true}).click();
+  await page.locator('[data-focus-key="device-sync"]').click();
+  expect(exchanges).toHaveLength(0);
+  await page.getByRole('button',{name:'Gerätesynchronisierung einrichten'}).click();
+  await page.getByRole('button',{name:'Eigenen Code anzeigen'}).click();
+  await expect(page.getByText('1B2C3D4')).toBeVisible();
+  await expect(page.getByRole('img',{name:'QR-Code für die Gerätekopplung'})).toBeVisible();
+  const entry=page.locator('.sync-settings input').last();
+  await entry.click();
+  await entry.fill('1A2B3C4');
+  await page.getByRole('button',{name:'Gerät koppeln',exact:true}).click();
+  await expect(page.getByText('Handy',{exact:true})).toBeVisible();
+  await expect.poll(()=>exchanges).toEqual([expect.objectContaining({intent:'open',group:'qa-group'})]);
+  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('dado.tv.v1')||'{}').history?.qa?.[0]?.position)).toBe(321);
+});
+
 for (const target of menuTargets) for (const classic of [false, true]) test(`${target === 'lg' ? 'LG webOS ' : ''}all settings submenus stay centered in the ${classic ? "Classic" : "Modern"} layout`, async ({page}, testInfo) => {
   test.setTimeout(60_000);
   await fixture(page, true, target === 'samsung', 'permanent', classic, target);
@@ -2689,7 +2725,7 @@ for (const target of menuTargets) for (const classic of [false, true]) test(`${t
   const backTop = (await page.locator('.classic-header').boundingBox())!.y;
   const keys = await page.locator('.settings-sections button').evaluateAll(nodes =>
     nodes.map(node => (node as HTMLElement).dataset.focusKey!));
-  expect(keys).toHaveLength(12);
+  expect(keys).toHaveLength(13);
   for (const key of keys) {
     const tile = page.locator(`.settings-sections [data-focus-key="${key}"]`);
     await tile.focus();
@@ -3338,7 +3374,7 @@ test("Samsung multiview opens directly and restarts only the hidden native strea
     const host = window as any;
     host.__tiles = [];
     host.webapis.avplaystore = { getPlayer() {
-      const tile = { opens: 0, closed: false, audible: false, bounds: [] as number[], sub: false, audioChanges: 0 };
+      const tile = { opens: 0, closed: false, audible: false, bounds: [] as number[], sub: false, audioChanges: 0, playing: false };
       host.__tiles.push(tile);
       return {
         open() { tile.opens++; },
@@ -3356,11 +3392,19 @@ test("Samsung multiview opens directly and restarts only the hidden native strea
           }
           tile.bounds = bounds;
         },
-        enableAudioStream() { tile.audible = true; tile.audioChanges++; },
+        enableAudioStream() {
+          if (!tile.playing) throw new DOMException("Player is not ready", "InvalidStateError");
+          if (host.__holdAudioOnce) {
+            host.__holdAudioOnce = false;
+            throw new DOMException("Audio is busy", "InvalidStateError");
+          }
+          for (const other of host.__tiles) other.audible = other === tile;
+          tile.audioChanges++;
+        },
         disableAudioStream() { tile.audible = false; tile.audioChanges++; },
         prepareAsync(ready: () => void) { queueMicrotask(ready); },
         getCurrentTime() { return tile.bounds[2] === 2 ? 1000 : Date.now(); },
-        play() {},
+        play() { tile.playing = true; },
       };
     } };
   });
@@ -3394,6 +3438,15 @@ test("Samsung multiview opens directly and restarts only the hidden native strea
     document.dispatchEvent(new Event("visibilitychange"));
   });
   await expect.poll(lastScreensaver).toBe(0);
+  await expect.poll(async () => (await state()).map((slot: any) => slot.audible)).toEqual([false, true]);
+  const beforeSwitch = (await state()).map((slot: any) => slot.audioChanges);
+  await page.evaluate(() => { (window as any).__holdAudioOnce = true; });
+  await tiles.first().click();
+  await expect.poll(async () => (await state()).map((slot: any) => slot.audible)).toEqual([true, false]);
+  expect((await state()).map((slot: any) => slot.audioChanges)).toEqual([beforeSwitch[0] + 1, beforeSwitch[1]]);
+  await tiles.nth(1).click();
+  await expect.poll(async () => (await state()).map((slot: any) => slot.audible)).toEqual([false, true]);
+  expect((await state()).map((slot: any) => slot.opens)).toEqual([1, 1]);
   const audioBefore = (await state()).map((slot: any) => slot.audioChanges);
   const firstFrame = await tiles.nth(1).evaluate(async tile => {
     const host = window as any;

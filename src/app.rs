@@ -278,6 +278,7 @@ pub struct App {
     pub images: ImageState,
     episode_frame_request: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
     pub connect: crate::connect::DeviceClient,
+    pub(crate) device_sync: crate::device_sync::DeviceSync,
     pub epg: HashMap<u32, Vec<EpgEntry>>,
     epg_order: VecDeque<u32>,
     epg_requested: HashSet<u32>,
@@ -408,6 +409,201 @@ fn parse_tracks(json: &str, cur_a: i64, cur_s: i64) -> Option<(Vec<Track>, Vec<T
 }
 
 impl App {
+    pub(crate) fn device_sync_ui(&mut self, ui: &mut egui::Ui) {
+        let token = self.connect.sync_token();
+        self.device_sync
+            .show(ui, self.rt.handle(), token, |ui, label, value| {
+                let response = if crate::ui::mobile::active(ui.ctx()) {
+                    crate::ui::mobile::components::field(
+                        ui,
+                        label,
+                        value,
+                        "",
+                        crate::ui::mobile::components::Kb::Text,
+                        &mut false,
+                    )
+                } else {
+                    ui.label(label);
+                    let width = ui.available_width();
+                    ui.add(crate::ui::text_field(value, "", None, |edit| {
+                        edit.desired_width(width)
+                    }))
+                };
+                crate::ui::settings::edit_option(ui, &response);
+            });
+    }
+
+    fn sync_item_key(&self, key: &str, m3u: bool) -> Option<String> {
+        if m3u {
+            let url = reqwest::Url::parse(&self.resolve_play(key)?.url).ok()?;
+            return Some(format!("m3u:{}", crate::device_sync::digest(url.as_str())));
+        }
+        let (kind, id) = key.split_once(':')?;
+        if kind == "ep" {
+            let (series, episode) = id.split_once(':')?;
+            return (series.parse::<u32>().is_ok() && episode.parse::<u32>().is_ok())
+                .then(|| key.to_owned());
+        }
+        (matches!(kind, "live" | "vod" | "series") && id.parse::<u32>().is_ok())
+            .then(|| key.to_owned())
+    }
+
+    fn device_sync_snapshot(
+        &self,
+        m3u: bool,
+    ) -> std::collections::BTreeMap<String, crate::device_sync::Entry> {
+        use crate::device_sync::Entry;
+        let mut entries = std::collections::BTreeMap::new();
+        for key in &self.favorites {
+            if let Some(key) = self.sync_item_key(key, m3u) {
+                let entry = Entry {
+                    key,
+                    kind: "favorite".into(),
+                    at: 1,
+                    value: serde_json::Value::Bool(true),
+                };
+                entries.insert(entry.slot(), entry);
+            }
+        }
+        for row in self
+            .history
+            .iter()
+            .filter(|row| self.settings.watch_history && !row.key.starts_with("live:"))
+        {
+            let position = self.progress.get(&row.key).copied().unwrap_or_default();
+            if let Some(key) = self.sync_item_key(&row.key, m3u).filter(|_| position > 0) {
+                let duration = self.durations.get(&row.key).copied().unwrap_or_default();
+                let entry = Entry {
+                    key,
+                    kind: "history".into(),
+                    at: row.ts * 1000,
+                    value: serde_json::json!({"position":position.min(604800),"duration":duration.min(604800)}),
+                };
+                entries.insert(entry.slot(), entry);
+            }
+        }
+        entries
+    }
+
+    fn tick_device_sync(&mut self, ctx: &Context) {
+        if !self.device_sync.enabled() {
+            self.device_sync.poll("");
+            return;
+        }
+        let Some(profile) = self
+            .active_profile
+            .as_ref()
+            .filter(|profile| self.data_profile.as_ref() == Some(&profile.id))
+        else {
+            self.device_sync.poll("");
+            return;
+        };
+        let Some(scope) = self.device_sync.profile_scope(profile) else {
+            self.device_sync.poll("");
+            return;
+        };
+        let m3u = profile.kind == ProfileKind::M3u;
+        if let Some((cursor, entries)) = self.device_sync.poll(&scope) {
+            let current = self.device_sync_snapshot(m3u);
+            self.device_sync
+                .snapshot_before_apply(&scope, current, self.settings.watch_history);
+            let playlist_keys: std::collections::HashMap<_, _> = if m3u && !entries.is_empty() {
+                self.library
+                    .channels
+                    .iter()
+                    .filter_map(|channel| {
+                        let url = reqwest::Url::parse(&channel.stream_url).ok()?;
+                        Some((
+                            format!("m3u:{}", crate::device_sync::digest(url.as_str())),
+                            format!("live:{}", channel.id),
+                        ))
+                    })
+                    .collect()
+            } else {
+                Default::default()
+            };
+            let mut changed = false;
+            for entry in entries {
+                if self.device_sync.newer_local(&scope, &entry) {
+                    continue;
+                }
+                let key = if m3u {
+                    let Some(key) = playlist_keys.get(&entry.key) else {
+                        continue;
+                    };
+                    key.clone()
+                } else {
+                    entry.key
+                };
+                if entry.kind == "favorite" {
+                    changed |= if entry.value == true {
+                        self.favorites.insert(key)
+                    } else {
+                        self.favorites.remove(&key)
+                    };
+                } else if entry.kind == "history" && self.settings.watch_history {
+                    self.history.retain(|row| row.key != key);
+                    if let Some(position) = entry.value["position"].as_u64() {
+                        self.progress.insert(key.clone(), position);
+                        self.durations.insert(
+                            key.clone(),
+                            entry.value["duration"].as_u64().unwrap_or_default(),
+                        );
+                        let (title, sub) = self
+                            .describe_key(&key)
+                            .filter(|(title, _)| !title.is_empty())
+                            .unwrap_or_else(|| ("Fortsetzen".into(), String::new()));
+                        self.history.push(HistEntry {
+                            key,
+                            title,
+                            sub,
+                            ts: entry.at / 1000,
+                        });
+                    } else {
+                        self.progress.remove(&key);
+                        self.durations.remove(&key);
+                    }
+                    changed = true;
+                }
+            }
+            if changed {
+                self.history.sort_by_key(|row| std::cmp::Reverse(row.ts));
+                self.history.truncate(crate::release_info::HISTORY_LIMIT);
+            }
+            if !changed
+                || store::save_profile_data(
+                    &profile.id,
+                    &self.favorites,
+                    &self.progress,
+                    &self.durations,
+                    &self.history,
+                )
+                .is_ok()
+            {
+                self.device_sync
+                    .accept_received(&scope, cursor, self.device_sync_snapshot(m3u));
+            }
+        }
+        if self.busy || self.catalog_refreshing {
+            return;
+        }
+        self.device_sync
+            .activation(ctx, &scope, self.current_play.is_some());
+        if self.device_sync.needs_snapshot() {
+            let snapshot = self.device_sync_snapshot(m3u);
+            if let Some(token) = self.connect.sync_token() {
+                self.device_sync.start_exchange(
+                    ctx,
+                    self.rt.handle(),
+                    token,
+                    &scope,
+                    snapshot,
+                    self.settings.watch_history,
+                );
+            }
+        }
+    }
+
     pub fn cloud_profiles_ui(&mut self, ui: &mut egui::Ui, row_height: f32) {
         let remote = self.shared_remote_navigation();
         crate::connect::show(
@@ -507,6 +703,7 @@ impl App {
             images: ImageState::default(),
             episode_frame_request: None,
             connect: crate::connect::DeviceClient::default(),
+            device_sync: crate::device_sync::DeviceSync::default(),
             epg: HashMap::new(),
             epg_order: VecDeque::new(),
             epg_requested: HashSet::new(),
@@ -784,6 +981,7 @@ impl App {
         if std::env::var_os("IPTV_DEMO").is_none() {
             self.connect
                 .prepare(ctx, self.rt.handle(), &mut self.profiles);
+            self.tick_device_sync(ctx);
         }
         #[cfg(any(target_os = "windows", target_os = "android"))]
         crate::licensing::tick(ctx);
@@ -3586,6 +3784,7 @@ impl App {
                 self.progress.insert(key, pos as u64);
             }
             self.save_user_data();
+            self.device_sync.handoff();
             self.queue_desktop_player_return();
         }
         self.untracked_playback = false;
@@ -3730,6 +3929,7 @@ impl App {
             self.favorites.insert(key.to_string());
         }
         self.save_user_data();
+        self.device_sync.favorites_changed(self.tx.context.get());
     }
 
     pub fn get_progress(&self, key: &str) -> u64 {
@@ -5015,7 +5215,7 @@ mod tests {
                         _ => None,
                     })
                     .collect();
-                assert_eq!(tiles.len(), if cfg!(windows) { 12 } else { 11 });
+                assert_eq!(tiles.len(), if cfg!(windows) { 13 } else { 12 });
                 for (tile, clip) in tiles {
                     assert!(
                         clip.contains_rect(tile),

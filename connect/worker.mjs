@@ -1,5 +1,6 @@
 import {page,script,css,privacy} from './web.mjs';
 import {logoSvg} from '../shared/brand.mjs';
+import {deviceSync} from './device-sync.mjs';
 import {transferUpdateToken,updateTransferPage,updateTransferScript} from './update-transfer.mjs';
 import {ApiError,fail,random,hash,keyed,equal,passwordHash,password,text,email,mac,profile,encrypt,decrypt,json,body,safeError} from './protocol.mjs';
 const SESSION='__Host-dado_connect',DAYS=86400;
@@ -141,7 +142,8 @@ export function createHandler({clock=()=>Math.floor(Date.now()/1000)}={}){return
     const rows=await env.DB.prepare('SELECT id,device_id,name,kind,state,created_at,expires,received_at FROM messages WHERE sender_id=? ORDER BY created_at DESC LIMIT 100').bind(u.id).all();response=json({messages:rows.results.map(m=>({...m,state:m.state==='queued'&&m.expires<=now?'expired':m.state}))});
    }else fail('Nicht gefunden.',404);
   }else if(isDevice&&request.method==='POST'){
-   await limit(env,'device-ip:'+ip,now,60,60);
+   const exchange=path==='/v1/device/sync/exchange' && env.SYNC_REQUESTS;
+   if(!exchange) await limit(env,'device-ip:'+ip,now,60,60);
    const input=await body(request),secret=token(request),h=await hash(secret);
    if(path==='/v1/device/register'){
     const platform=text(input.platform,30);if(!['windows','android','android-tv','ios','samsung','lg'].includes(platform))fail('Unbekannte Plattform.');
@@ -151,8 +153,19 @@ export function createHandler({clock=()=>Math.floor(Date.now()/1000)}={}){return
     await env.DB.prepare('INSERT INTO devices(id,token_hash,address,mac_hash,platform,created_at) VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING').bind(id,h,address(h),m?await keyed('mac:'+m,env.AUTH_PEPPER):null,platform,now).run();
     response=json(await deviceState(env,await device(request,env)));
    }else{
-    const d=await device(request,env);await limit(env,'device:'+d.id,now,30,60);
-    if(path==='/v1/device/disconnect'){
+    const d=await device(request,env);
+    if(exchange){
+     const {success}=await env.SYNC_REQUESTS.limit({key:d.id});
+     if(!success)fail('Zu viele Versuche. Bitte später erneut versuchen.',429);
+    }else await limit(env,'device:'+d.id,now,30,60);
+    if(path.startsWith('/v1/device/sync/')){
+     const action=path.slice('/v1/device/sync/'.length);
+     if(action==='join'){
+      await limit(env,'sync-join-ip:'+ip,now,12,600);
+      await limit(env,'sync-join-device:'+d.id,now,6,600);
+     }
+     response=await deviceSync(env,action,d.id,input,now);
+    }else if(path==='/v1/device/disconnect'){
      await clearDeviceLinks(env,d.id);response=json(await deviceState(env,d));
     }else if(path==='/v1/device/pairing'){
      const state=await deviceState(env,d);
@@ -175,6 +188,6 @@ export function createHandler({clock=()=>Math.floor(Date.now()/1000)}={}){return
  return response;
 };}
 export async function cleanup(env,now=Math.floor(Date.now()/1000)){
- await env.DB.batch([env.DB.prepare('DELETE FROM update_transfers WHERE expires<=?').bind(now),env.DB.prepare('DELETE FROM sessions WHERE expires<?').bind(now),env.DB.prepare('DELETE FROM rate_limits WHERE expires<?').bind(now),env.DB.prepare('UPDATE messages SET state=?,cipher=NULL WHERE state=? AND expires<=?').bind('expired','queued',now),env.DB.prepare('DELETE FROM messages WHERE created_at<?').bind(now-30*DAYS),env.DB.prepare('DELETE FROM audit WHERE at<?').bind(now-90*DAYS)]);
+ await env.DB.batch([env.DB.prepare('DELETE FROM update_transfers WHERE expires<=?').bind(now),env.DB.prepare('DELETE FROM sync_invites WHERE expires<=?').bind(now),env.DB.prepare('DELETE FROM sessions WHERE expires<?').bind(now),env.DB.prepare('DELETE FROM rate_limits WHERE expires<?').bind(now),env.DB.prepare('UPDATE messages SET state=?,cipher=NULL WHERE state=? AND expires<=?').bind('expired','queued',now),env.DB.prepare('DELETE FROM messages WHERE created_at<?').bind(now-30*DAYS),env.DB.prepare('DELETE FROM audit WHERE at<?').bind(now-90*DAYS)]);
 }
 export default {fetch:createHandler(),scheduled:(_event,env,ctx)=>ctx.waitUntil(cleanup(env))};

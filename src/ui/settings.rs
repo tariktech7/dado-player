@@ -608,6 +608,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                                     "cache" => Icon::Trash,
                                     "parental" => Icon::EyeOff,
                                     "license" => Icon::Info,
+                                    "device-sync" => Icon::Refresh,
                                     _ => Icon::Settings,
                                 };
                                 let (rect, response) = ui.allocate_exact_size(
@@ -1410,6 +1411,7 @@ fn panel(
                     #[cfg(any(target_os = "ios", target_os = "android"))]
                     super::mobile::update::show(ui, app.settings.beta_updates);
                 }
+                "device-sync" => app.device_sync_ui(ui),
                 "license" => {
                     #[cfg(any(target_os = "windows", target_os = "android"))]
                     crate::licensing::settings(ui);

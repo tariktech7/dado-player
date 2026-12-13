@@ -1,4 +1,5 @@
 import UIKit
+import AVFoundation
 import DadoBridge
 
 private func presentingController() -> UIViewController? {
@@ -6,6 +7,96 @@ private func presentingController() -> UIViewController? {
     var controller = (windows.first { $0.isKeyWindow } ?? UIApplication.shared.windows.first { $0.isKeyWindow })?.rootViewController
     while let shown = controller?.presentedViewController { controller = shown }
     return controller
+}
+
+private final class DadoSyncScanner: UIViewController, AVCaptureMetadataOutputObjectsDelegate {
+    private let session = AVCaptureSession()
+    private let queue = DispatchQueue(label: "dado.sync.camera")
+    private var preview: AVCaptureVideoPreviewLayer?
+    private var finished = false
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .black
+        let close = UIButton(type: .system)
+        close.setTitle("Abbrechen", for: .normal)
+        close.backgroundColor = .systemBackground
+        close.layer.cornerRadius = 12
+        close.addTarget(self, action: #selector(cancel), for: .touchUpInside)
+        close.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(close)
+        NSLayoutConstraint.activate([
+            close.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 12),
+            close.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 16),
+            close.widthAnchor.constraint(greaterThanOrEqualToConstant: 110),
+            close.heightAnchor.constraint(equalToConstant: 44)
+        ])
+        guard let camera = AVCaptureDevice.default(for: .video),
+              let input = try? AVCaptureDeviceInput(device: camera),
+              session.canAddInput(input) else { cancel(); return }
+        session.addInput(input)
+        let output = AVCaptureMetadataOutput()
+        guard session.canAddOutput(output) else { cancel(); return }
+        session.addOutput(output)
+        output.setMetadataObjectsDelegate(self, queue: .main)
+        guard output.availableMetadataObjectTypes.contains(.qr) else { cancel(); return }
+        output.metadataObjectTypes = [.qr]
+        let layer = AVCaptureVideoPreviewLayer(session: session)
+        layer.videoGravity = .resizeAspectFill
+        layer.frame = view.bounds
+        view.layer.insertSublayer(layer, at: 0)
+        preview = layer
+        let session = self.session
+        queue.async { session.startRunning() }
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        preview?.frame = view.bounds
+        if let connection = preview?.connection, connection.isVideoOrientationSupported {
+            switch view.window?.windowScene?.interfaceOrientation {
+            case .landscapeLeft: connection.videoOrientation = .landscapeLeft
+            case .landscapeRight: connection.videoOrientation = .landscapeRight
+            default: connection.videoOrientation = .portrait
+            }
+        }
+    }
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        let session = self.session
+        queue.async { if session.isRunning { session.stopRunning() } }
+    }
+
+    func metadataOutput(_ output: AVCaptureMetadataOutput, didOutput objects: [AVMetadataObject],
+                        from connection: AVCaptureConnection) {
+        guard let value = (objects.first as? AVMetadataMachineReadableCodeObject)?.stringValue,
+              value.hasPrefix("dado-sync://pair/"), !finished else { return }
+        finished = true
+        value.withCString { dado_app_sync_scan($0) }
+        dismiss(animated: true)
+    }
+
+    @objc private func cancel() {
+        finished = true
+        dismiss(animated: true)
+    }
+}
+
+@_cdecl("dado_host_scan_sync_qr")
+public func scanDadoSyncQr() {
+    AVCaptureDevice.requestAccess(for: .video) { granted in
+        DispatchQueue.main.async {
+            guard granted, let parent = presentingController(), !(parent is DadoSyncScanner) else {
+                if !granted { "".withCString { dado_app_sync_scan($0) } }
+                return
+            }
+            InlineEditor.shared.close()
+            let scanner = DadoSyncScanner()
+            scanner.modalPresentationStyle = .fullScreen
+            parent.present(scanner, animated: true)
+        }
+    }
 }
 
 private final class InlineEditor: NSObject, UITextFieldDelegate {

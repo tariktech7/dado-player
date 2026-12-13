@@ -4,6 +4,14 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
+### Multiview-Tonwechsel und Gerätesync im Release · 13.12.2026 · Codex
+
+- [x] Samsung-Tonwechsel mit einmaliger Audioübergabe und kurzem Wiederholungsversuch im Browser geprüft. Beide Streams bleiben geöffnet.
+- [x] Gerätesync in den Release-Branch übernommen. Worker-Tests und UI-Test für Opt-in und Wiedergabefortschritt bestanden.
+- [ ] Cloudflare-Migrationen und Worker veröffentlichen.
+- [ ] Beta 7 bauen, bereitstellen und öffentliche Pakete verifizieren.
+- Stand `release/v1.0.0-beta.7`. Beta 6 enthält den separaten Sync-Branch noch nicht.
+
 ### Gerätesynchronisierung · Feature-Branch · noch ohne öffentliche Freigabe
 
 - [x] Opt-in, Codes/QR, Gerätenamen, Favoriten und Wiedergabefortschritt, aktives Gerät und fünf Zwischenstände pro UTC-Tag implementiert. Backend und TV-Simulation geprüft. Android- und iOS-Pakete gebaut.

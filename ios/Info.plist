@@ -22,6 +22,8 @@
 <dict>
     <key>CFBundleDevelopmentRegion</key>
     <string>de</string>
+    <key>NSCameraUsageDescription</key>
+    <string>Die Kamera scannt den Dado-QR-Code, um Deine Geräte zu koppeln.</string>
     <key>CFBundleDisplayName</key>
     <string>Dado Player</string>
     <key>CFBundleExecutable</key>
@@ -37,7 +39,7 @@
     <key>CFBundleShortVersionString</key>
     <string>1.0.0</string>
     <key>CFBundleVersion</key>
-    <string>72</string>
+    <string>73</string>
     <key>CFBundleIcons</key>
     <dict><key>CFBundlePrimaryIcon</key><dict><key>CFBundleIconFiles</key><array><string>AppIcon60</string></array></dict></dict>
     <key>CFBundleIcons~ipad</key>

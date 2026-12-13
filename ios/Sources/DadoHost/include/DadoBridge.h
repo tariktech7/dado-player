@@ -132,6 +132,8 @@ void dado_app_cancel_player_gesture(void);
 void dado_app_step_live_channel(int32_t delta);
 void dado_app_edit_finished(uint64_t id, int32_t next);
 void dado_app_edited(uint64_t id, const char *value);
+void dado_app_sync_scan(const char *value);
+void dado_host_scan_sync_qr(void);
 void dado_host_edit(uint64_t id, const char *title, const char *value, int32_t kind, double x, double y, double w, double h, int32_t mode, int32_t dark);
 int32_t dado_host_error_code(void);
 void dado_host_mobile_update(int32_t install);

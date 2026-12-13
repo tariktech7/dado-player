@@ -51,7 +51,7 @@ export function SamsungTile({ item, index, audible, visible, expanded, fullscree
   options.current = { audible, visible, expanded };
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
 
-  useLayoutEffect(() => { setAudio.current?.(); }, [audible]);
+  useEffect(() => { setAudio.current?.(); }, [audible]);
   useLayoutEffect(() => {
     const entering = fullscreen && !previous.current.fullscreen;
     const leavingExpanded = previous.current.expanded && !expanded;
@@ -68,7 +68,8 @@ export function SamsungTile({ item, index, audible, visible, expanded, fullscree
     let lastProgressAt = 0;
     let lastTime: number | undefined;
     let display = "";
-    let selectedAudio: boolean | undefined;
+    let audioRequested = false;
+    let audioTimer: ReturnType<typeof setTimeout>;
     let watchdog: ReturnType<typeof setTimeout>;
     let reconnect: ReturnType<typeof setTimeout>;
     let geometry: ReturnType<typeof setTimeout>;
@@ -79,6 +80,7 @@ export function SamsungTile({ item, index, audible, visible, expanded, fullscree
     const close = () => {
       generation++;
       clearTimeout(watchdog);
+      clearTimeout(audioTimer);
       clearTimeout(geometry);
       if (paintFrame !== undefined) cancelAnimationFrame(paintFrame);
       paintFrame = undefined;
@@ -134,11 +136,26 @@ export function SamsungTile({ item, index, audible, visible, expanded, fullscree
         geometry = setTimeout(() => retryPosition(0), 0);
       else retryPosition(0);
     };
-    const audio = () => {
-      if (!player || selectedAudio === options.current.audible) return;
-      if (options.current.audible) player.enableAudioStream();
-      else player.disableAudioStream();
-      selectedAudio = options.current.audible;
+    const queueAudio = () => {
+      clearTimeout(audioTimer);
+      if (!options.current.audible) {
+        audioRequested = false;
+        return;
+      }
+      if (!player || !openedAt || audioRequested) return;
+      const current = generation;
+      const enable = (retry: boolean) => {
+        if (!active || current !== generation || !player || !options.current.audible) return;
+        try {
+          // AVPlay switches away from the previous audio owner by itself.
+          // Disabling that player's audio separately races the native switch.
+          player.enableAudioStream();
+          audioRequested = true;
+        } catch {
+          if (retry) audioTimer = setTimeout(() => enable(false), 80);
+        }
+      };
+      audioTimer = setTimeout(() => enable(true), 0);
     };
     const failed = () => {
       if (!active) return;
@@ -164,7 +181,7 @@ export function SamsungTile({ item, index, audible, visible, expanded, fullscree
       const current = ++generation;
       const currentPlayer = () => active && generation === current;
       const fail = () => { if (currentPlayer()) failed(); };
-      selectedAudio = undefined;
+      audioRequested = false;
       display = "";
       waiting();
       void resolvePackagedMedia(item.url).then(url => {
@@ -181,8 +198,6 @@ export function SamsungTile({ item, index, audible, visible, expanded, fullscree
           player.setStreamingProperty("ADAPTIVE_INFO", "FIXED_MAX_RESOLUTION=" + maximum);
         } catch { /* Non-adaptive streams can reject this optional setting. */ }
         player.disableAudioStream();
-        selectedAudio = false;
-        audio();
         player.setDisplayMethod("PLAYER_DISPLAY_MODE_LETTER_BOX");
         player.setListener({
           onerror: fail,
@@ -200,18 +215,18 @@ export function SamsungTile({ item, index, audible, visible, expanded, fullscree
           try {
             display = "";
             positionVideo();
-            audio();
             player.play();
             openedAt = lastProgressAt = Date.now();
             lastTime = undefined;
             clearTimeout(watchdog);
             setState("ready");
+            queueAudio();
           } catch { fail(); }
         }, fail);
       }).catch(fail);
     };
 
-    setAudio.current = () => { try { audio(); } catch { /* Retry during prepare. */ } };
+    setAudio.current = queueAudio;
     position.current = queuePosition;
     const progressWatch = setInterval(() => {
       if (!openedAt || document.hidden) return;

@@ -90,6 +90,27 @@ public class GameActivity extends com.google.androidgamesdk.GameActivity {
     private static volatile GameActivity sSelf;
     private StoreBilling storeBilling;
     private static native void nativeStoreState(int state, String price, String token);
+    private static native void nativeSyncQr(String result);
+    private static final int SYNC_QR_REQUEST = 17488;
+
+    public static boolean scanSyncQr() {
+        GameActivity activity = sSelf;
+        if (activity == null || !activity.getPackageManager().hasSystemFeature(
+                android.content.pm.PackageManager.FEATURE_CAMERA_ANY)) return false;
+        activity.runOnUiThread(() -> {
+            com.journeyapps.barcodescanner.ScanOptions options = new com.journeyapps.barcodescanner.ScanOptions();
+            options.setDesiredBarcodeFormats(com.journeyapps.barcodescanner.ScanOptions.QR_CODE);
+            options.setPrompt("Dado-Kopplungscode scannen");
+            options.setBeepEnabled(false);
+            options.setOrientationLocked(false);
+            try {
+                activity.startActivityForResult(options.createScanIntent(activity), SYNC_QR_REQUEST);
+            } catch (RuntimeException error) {
+                nativeSyncQr("");
+            }
+        });
+        return true;
+    }
 
     void storeState(int state, String price, String token) {
         nativeStoreState(state, price, token);
@@ -148,6 +169,13 @@ public class GameActivity extends com.google.androidgamesdk.GameActivity {
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if (request == SYNC_QR_REQUEST) {
+            if (result == RESULT_OK && data != null) {
+                String code = data.getStringExtra("SCAN_RESULT");
+                if (code != null) nativeSyncQr(code);
+            }
+            return;
+        }
         if (request == PlayerUpdate.PERMISSION_REQUEST) {
             PlayerUpdate.installPermissionReturned(this);
         }

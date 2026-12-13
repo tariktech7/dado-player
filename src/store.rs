@@ -129,6 +129,12 @@ pub fn save_parental(policy: &crate::parental::Policy) -> Result<()> {
 pub fn load_connect_state() -> serde_json::Value {
     read_json(&app_dir().join("connect-device.json")).unwrap_or(serde_json::Value::Null)
 }
+pub(crate) fn load_sync_state<T: serde::de::DeserializeOwned + Default>() -> T {
+    read_json(&app_dir().join("device-sync.json")).unwrap_or_default()
+}
+pub(crate) fn save_sync_state<T: serde::Serialize>(state: &T) -> Result<()> {
+    write_json(&app_dir().join("device-sync.json"), state)
+}
 pub fn save_connect_state(value: &impl serde::Serialize) -> Result<()> {
     let path = app_dir().join("connect-device.json");
     write_json(&path, value)?;
