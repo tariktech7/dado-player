@@ -39,12 +39,23 @@ export function registerKeys(): void {
     }
   }
 }
+// Only the display-idle screensaver is controlled here (Samsung AppCommon,
+// Google TV bridge). Device power-off timers such as Samsung "Auto Power Off"
+// are user settings and stay untouched.
 let playerScreensaver = true;
 let awakeOwners = 0;
+let screensaverRetry: ReturnType<typeof setTimeout> | undefined;
+let screensaverAttempts = 0;
+// AppCommon answers asynchronously. Only the latest request may touch the
+// shared retry state; callbacks of superseded requests are ignored.
+let screensaverRequest = 0;
 const screensaverEnabled = () => document.hidden || (playerScreensaver && awakeOwners === 0);
 
-function applyScreensaver(): void {
+function applyScreensaver(retry = false): void {
   const enabled = screensaverEnabled();
+  const request = ++screensaverRequest;
+  clearTimeout(screensaverRetry);
+  if (!retry) screensaverAttempts = 0;
   if (googleTv()) {
     tvCommand("screensaver", { enabled });
     return;
@@ -54,8 +65,21 @@ function applyScreensaver(): void {
     const states = appcommon?.AppCommonScreenSaverState;
     appcommon?.setScreenSaver(
       enabled ? states?.SCREEN_SAVER_ON ?? 1 : states?.SCREEN_SAVER_OFF ?? 0,
-      () => { if (screensaverEnabled() !== enabled) applyScreensaver(); },
-      () => {},
+      () => {
+        if (request !== screensaverRequest) return;
+        if (screensaverEnabled() !== enabled) applyScreensaver();
+      },
+      () => {
+        // A rejected request used to be ignored, leaving the TV idle timer
+        // active for the whole session. Retry a few times while still wanted.
+        if (request !== screensaverRequest || screensaverAttempts >= 3) return;
+        screensaverAttempts++;
+        screensaverRetry = setTimeout(() => {
+          if (request !== screensaverRequest) return;
+          // Never repeat a state that is no longer wanted; send the current one.
+          applyScreensaver(screensaverEnabled() === enabled);
+        }, 1000);
+      },
     );
   } catch {
     /* Browser preview has no Samsung APIs. */
@@ -67,13 +91,21 @@ export function screensaver(enabled: boolean): void {
   applyScreensaver();
 }
 
+/** Re-sends the current wake state, e.g. after a native player was reopened. */
+export function refreshScreenAwake(): void {
+  if (awakeOwners > 0) applyScreensaver();
+}
+
 export function keepScreenAwake(): () => void {
   awakeOwners++;
   applyScreensaver();
   const refresh = () => applyScreensaver();
   document.addEventListener("visibilitychange", refresh);
   window.addEventListener("focus", refresh);
+  let released = false;
   return () => {
+    if (released) return;
+    released = true;
     awakeOwners--;
     document.removeEventListener("visibilitychange", refresh);
     window.removeEventListener("focus", refresh);

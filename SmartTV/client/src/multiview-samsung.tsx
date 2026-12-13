@@ -47,9 +47,12 @@ type PositionUpdate = "normal" | "immediate" | "after-paint";
 // first segment on a fresh open, which shows as a jump back to the start.
 export const AUDIO_SWITCH_STALL_MS = 8000;
 
-export function SamsungTile({ item, index, audible, visible, expanded, fullscreen, timeout, loading, unavailable }: {
+export type TileState = "loading" | "ready" | "failed";
+
+export function SamsungTile({ item, index, audible, visible, expanded, fullscreen, timeout, loading, unavailable, onState }: {
   item: Item; index: number; audible: boolean; visible: boolean;
   expanded: boolean; fullscreen: boolean; timeout: number; loading: string; unavailable: string;
+  onState?: (state: TileState | null) => void;
 }) {
   const surface = useRef<HTMLObjectElement>(null);
   const position = useRef<((mode?: PositionUpdate) => void) | null>(null);
@@ -57,7 +60,11 @@ export function SamsungTile({ item, index, audible, visible, expanded, fullscree
   const setAudio = useRef<((switching?: boolean) => void) | null>(null);
   const options = useRef({ audible, visible, expanded });
   options.current = { audible, visible, expanded };
-  const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
+  const [state, setState] = useState<TileState>("loading");
+  const report = useRef(onState);
+  report.current = onState;
+  useEffect(() => { report.current?.(state); }, [state]);
+  useEffect(() => () => report.current?.(null), []);
 
   useEffect(() => { setAudio.current?.(true); }, [audible]);
   useLayoutEffect(() => {
@@ -82,6 +89,7 @@ export function SamsungTile({ item, index, audible, visible, expanded, fullscree
     let audioTimer: ReturnType<typeof setTimeout>;
     let watchdog: ReturnType<typeof setTimeout>;
     let reconnect: ReturnType<typeof setTimeout>;
+    let opening = false;
     let geometry: ReturnType<typeof setTimeout>;
     let paintFrame: number | undefined;
     let observer: ResizeObserver | null = null;
@@ -89,6 +97,7 @@ export function SamsungTile({ item, index, audible, visible, expanded, fullscree
 
     const close = () => {
       generation++;
+      opening = false;
       clearTimeout(watchdog);
       clearTimeout(audioTimer);
       clearTimeout(geometry);
@@ -202,6 +211,7 @@ export function SamsungTile({ item, index, audible, visible, expanded, fullscree
       const current = ++generation;
       const currentPlayer = () => active && generation === current;
       const fail = () => { if (currentPlayer()) failed(); };
+      opening = true;
       audioRequested = false;
       display = "";
       waiting();
@@ -246,6 +256,7 @@ export function SamsungTile({ item, index, audible, visible, expanded, fullscree
             positionVideo();
             player.play();
             openedAt = lastProgressAt = Date.now();
+            opening = false;
             lastTime = undefined;
             clearTimeout(watchdog);
             setState("ready");
@@ -265,7 +276,12 @@ export function SamsungTile({ item, index, audible, visible, expanded, fullscree
     }, 250);
     const resize = () => queuePosition();
     const visibility = () => {
-      if (!document.hidden) lastProgressAt = Date.now();
+      if (!document.hidden) {
+        lastProgressAt = Date.now();
+        // A reconnect started in the background has no watchdog yet. Without
+        // one a hanging prepare would stay "loading" and keep the TV awake.
+        if (opening) waiting();
+      }
       queuePosition();
     };
     observer = element && typeof ResizeObserver === "function" ? new ResizeObserver(resize) : null;

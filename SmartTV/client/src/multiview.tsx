@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { flushSync } from "preact/compat";
 import { tvMediaUrl } from "./google-tv";
-import { canUseSamsungTiles, samsungMultiview, SamsungTile } from "./multiview-samsung";
-import { focusables, isBackKey, keepScreenAwake, moveFocus, webosTv } from "./platform";
+import { canUseSamsungTiles, samsungMultiview, SamsungTile, type TileState } from "./multiview-samsung";
+import { focusables, isBackKey, keepScreenAwake, moveFocus, refreshScreenAwake, webosTv } from "./platform";
 import type { Category, Item } from "./types";
 import policy from "../../../shared/product-policy.json" with { type: "json" };
 import "./multiview.css";
@@ -22,13 +22,19 @@ export function MultiviewIcon({ count = 4 }: { count?: Layout }) {
   </svg>;
 }
 
-function TileVideo({ item, audible, timeout, t }: {
-  item: Item; audible: boolean; timeout: number; t: Translate;
+type ReportState = (state: TileState | null) => void;
+
+function TileVideo({ item, audible, timeout, t, onState }: {
+  item: Item; audible: boolean; timeout: number; t: Translate; onState?: ReportState;
 }) {
   const ref = useRef<HTMLVideoElement>(null);
   const audibleRef = useRef(audible);
   audibleRef.current = audible;
-  const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
+  const [status, setStatus] = useState<TileState>("loading");
+  const report = useRef(onState);
+  report.current = onState;
+  useEffect(() => { report.current?.(status); }, [status]);
+  useEffect(() => () => report.current?.(null), []);
   useEffect(() => {
     const video = ref.current;
     if (!video) return;
@@ -125,14 +131,15 @@ function TileVideo({ item, audible, timeout, t }: {
   </>;
 }
 
-function StreamTile({ item, index, audible, visible, expanded, fullscreen, nativeSamsung, timeout, t }: {
+function StreamTile({ item, index, audible, visible, expanded, fullscreen, nativeSamsung, timeout, t, onState }: {
   item: Item; index: number; audible: boolean; visible: boolean; expanded: boolean;
-  fullscreen: boolean; nativeSamsung: boolean; timeout: number; t: Translate;
+  fullscreen: boolean; nativeSamsung: boolean; timeout: number; t: Translate; onState: ReportState;
 }) {
   return nativeSamsung
     ? <SamsungTile item={item} index={index} audible={audible} visible={visible} expanded={expanded} fullscreen={fullscreen}
-        timeout={timeout} loading={t("Lädt …", "Loading…")} unavailable={t("Stream nicht verfügbar", "Stream unavailable")} />
-    : <TileVideo item={item} audible={audible} timeout={timeout} t={t} />;
+        timeout={timeout} loading={t("Lädt …", "Loading…")} unavailable={t("Stream nicht verfügbar", "Stream unavailable")}
+        onState={onState} />
+    : <TileVideo item={item} audible={audible} timeout={timeout} t={t} onState={onState} />;
 }
 
 export function Multiview({ channels, categories, timeout, authorize, streamUrl, close, keys, t, isFavorite }: {
@@ -176,11 +183,23 @@ export function Multiview({ channels, categories, timeout, authorize, streamUrl,
   // Decide the engine once. A flipping capability check during a rerender
   // (e.g. an audio switch) would swap the tile component and reopen it.
   const [nativeSamsung] = useState(canUseSamsungTiles);
-  const hasStream = audible !== null;
-  useEffect(() => {
-    if (!hasStream) return;
-    return keepScreenAwake();
-  }, [hasStream]);
+  // Keep the display awake only while a tile actually plays (or recovers after
+  // playing). An assigned but failed or never started tile releases the hold.
+  const playback = useRef(new Map<number, { state: TileState; played: boolean }>());
+  const [awake, setAwake] = useState(false);
+  const [started, setStarted] = useState(0);
+  const tileState = (index: number, state: TileState | null) => {
+    const entries = playback.current;
+    const previous = entries.get(index);
+    if (state === null) entries.delete(index);
+    else entries.set(index, { state, played: state === "ready" || (state === "loading" && !!previous?.played) });
+    if (!mounted.current) return;
+    if (state === "ready" && previous?.state !== "ready") setStarted(count => count + 1);
+    setAwake([...entries.values()].some(entry => entry.state === "ready" || entry.played));
+  };
+  useEffect(() => awake ? keepScreenAwake() : undefined, [awake]);
+  // A reopened AVPlay or video element must not leave the idle timer re-armed.
+  useEffect(() => { if (started > 1) refreshScreenAwake(); }, [started]);
 
   const favoriteCategory = "@favorites";
   const categoryRows = [
@@ -360,7 +379,8 @@ export function Multiview({ channels, categories, timeout, authorize, streamUrl,
               {item ? (!parked || visible) && (!singleStream || audible === index)
                 ? <StreamTile key={item.revision} item={item} index={index} audible={audible === index}
                     visible={visible && picker === null} expanded={full === index} fullscreen={full !== null}
-                    nativeSamsung={nativeSamsung} timeout={timeout} t={t} />
+                    nativeSamsung={nativeSamsung} timeout={timeout} t={t}
+                    onState={state => tileState(index, state)} />
                 : <span class="multiview-video-status">{t("Zum Abspielen auswählen", "Select to play")}</span>
                 : <span class="multiview-add" aria-hidden="true">+</span>}
             </span>
