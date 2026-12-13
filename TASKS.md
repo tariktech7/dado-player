@@ -9,7 +9,10 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 - [x] Altstand und aktuellen Samsung-Client verglichen. Der Standby-Fix steckt bereits im Quellstand. Claude hat den Reconnect-Regressionsfall ergänzt, Codex hat ihn gegen die aktuelle TV-Version ausgeführt.
 - [x] Das frühere Google-TV-APK wurde korrekt gebaut. Zwei UI-Evidence-Läufe verloren die ADB-Verbindung. Claude hat Gerätewahl, asynchrones ADB und DevTools-Diagnose verbessert. Codex prüft den neuen Lauf und baut das öffentliche TV-APK im Release-Modus.
 - [x] Aufgaben, Reihenfolge und Abnahme mit Claude besprochen. [Qualitätsplan](docs/plans/STORE-QUALITY.md) · [Review-Unterlagen](docs/plans/STORE-REVIEW.md)
-- [ ] Die Beta mit Samsung-Webupdates und den TV-Paketen veröffentlichen, wenn Builds und Checks bestehen. Windows und Android Mobile benötigen vor der nächsten Veröffentlichung die Klärung ihrer ausgelieferten Medienbibliotheken. [Paketbefund](docs/THIRD-PARTY-DOWNLOADS.md)
+- [x] [1.0.1 Beta 2](https://github.com/tariktech7/dado-player/releases/tag/v1.0.1-beta.2) veröffentlicht. Tizen und Tizen 5 liefern öffentlich Build 61 aus `bbeb49f` aus. Die vier TV-Pakete und der Index stimmen mit GitHub überein. Das Google-TV-Release-APK ist nicht debuggbar und nutzt den bisherigen Signaturschlüssel. [Google-TV-CI](https://github.com/tariktech7/dado-player/actions/runs/49167825233)
+- [x] Samsung/LG-CI, 47 TV-Client-Tests und 117 TV-Browsertests bestanden, zwei lokale Codec-Tests im regulären Chromium übersprungen und H.264 separat per CI bestätigt. Der neue Samsung-Test schlägt ohne den Watchdog beim Vordergrundwechsel fehl. Google-TV-CI erzeugte 72 geprüfte Screenshots. Lizenz, Checkout und Dado Connect bestehen 41 Backend-Tests mit simulierten Diensten.
+- [x] Öffentliche Website wählt für jede Plattform ihre passende Beta. Die App-Datenflüsse sind für die spätere Store-Prüfung in [STORE-DATA.md](docs/plans/STORE-DATA.md) erfasst.
+- [ ] Für Windows und Android Mobile die Herkunft, Lizenzierung und korrespondierenden Quellen der ausgelieferten Medienbibliotheken entscheiden. [Paketbefund](docs/THIRD-PARTY-DOWNLOADS.md)
 - [ ] Hardware-Abnahme mit aktualisiertem Samsung und realem Google TV. Bei Samsung zwischen Bildschirmschoner, Ambient-Modus und echtem Ausschalten unterscheiden.
 
 ### Multiview · Samsung-Bildschirmschoner · Claude und Codex
