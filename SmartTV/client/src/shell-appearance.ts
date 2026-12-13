@@ -23,6 +23,7 @@ export function installShellAppearance() {
     '--live-preview-width':appearance.livePreviewWidth+'px',
     '--classic-category-width':appearance.classicCategoryShare*100+'%',
     '--classic-poster-row-height':appearance.classicPosterRowHeight+'px',
+    '--catalog-poster-row-height':appearance.classicPosterRowHeight+'px',
     '--classic-live-category-width':appearance.classicLiveCategoryShare*100+'%',
     '--classic-live-preview-width':appearance.classicLivePreviewShare*100+'%',
     '--classic-header-height':appearance.classicHeaderHeight+'px',

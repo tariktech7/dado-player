@@ -9,6 +9,20 @@ use std::hash::Hash;
 const POSTER_W: f32 = 112.0;
 const POSTER_H: f32 = 166.0;
 
+/// The rails were drawn in fixed points and shrank next to the scaled shell on
+/// large windows. Phones and small windows keep the original sizes.
+fn grow(ui: &Ui) -> f32 {
+    if super::desktop::active(ui.ctx()) && !super::desktop::handheld() {
+        (super::desktop::scale(ui.ctx()) * 1.7).clamp(1.0, 2.2)
+    } else {
+        1.0
+    }
+}
+
+fn text_size(ui: &Ui, size: f32, handheld: f32) -> f32 {
+    super::desktop::handheld_type(size * grow(ui), handheld)
+}
+
 #[derive(Clone, Copy)]
 struct HomeSwipe {
     origin: Pos2,
@@ -192,8 +206,8 @@ fn show_content(app: &mut App, ui: &mut Ui, inline_favorites: bool) {
             let desktop=super::desktop::active(ui.ctx());let scale=super::desktop::scale(ui.ctx());
             if desktop && !super::desktop::handheld() {ui.label(RichText::new("DEIN PROGRAMM").size(18.0*scale).color(theme::muted(ui)));}
             ui.label(RichText::new(format!("Guten Tag, {name}.")).size(if desktop{super::desktop::handheld_type(44.0*scale, 26.0)}else if app.tv{22.0}else{26.0}).strong());
-            if !super::desktop::handheld() { ui.label(RichText::new("Dein Programm. Dein Überblick.").small().color(theme::muted(ui))); }
-            let multiview = ui.button("▦  Multiview");
+            if !super::desktop::handheld() { ui.label(RichText::new("Dein Programm. Dein Überblick.").size(13.0 * grow(ui)).color(theme::muted(ui))); }
+            let multiview = ui.button(RichText::new("Multiview").size(14.0 * grow(ui)));
             if crate::ui::mobile::focus::clicked(ui, &multiview) {
                 app.close_preview();
                 app.multiview = Some(super::multiview::Multiview::default());
@@ -623,53 +637,59 @@ fn poster_rail(
     target: Option<View>,
 ) {
     section_title(app, ui, title, items.len(), target);
+    let grow = grow(ui);
     let mut play = None;
-    home_scroll(ui, ("home-poster-rail", title), true, POSTER_H + 60.0)
-        .auto_shrink([false, true])
-        .show(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 12.0;
-                for (key, name, cover, url, kind) in items {
-                    ui.vertical(|ui| {
-                        ui.set_width(POSTER_W);
-                        let resp = home_poster(app, ui, key, cover, name);
-                        if hit(app, ui, &resp) {
-                            if let Some(id) = key
-                                .strip_prefix("series:")
-                                .and_then(|s| s.parse::<u32>().ok())
-                            {
-                                app.open_series(id);
-                                ui.ctx().request_repaint();
-                            } else if key.starts_with("ep:") {
-                                app.play_history_key(key);
-                                ui.ctx().request_repaint();
-                            } else if let Some(item) = app.resolve_play(key) {
-                                play = Some(item);
-                            } else if !url.is_empty() {
-                                play = Some(PlayItem {
-                                    title: name.clone(),
-                                    url: url.clone(),
-                                    kind: *kind,
-                                    progress_key: key.clone(),
-                                });
-                            }
+    home_scroll(
+        ui,
+        ("home-poster-rail", title),
+        true,
+        (POSTER_H + 60.0) * grow,
+    )
+    .auto_shrink([false, true])
+    .show(ui, |ui| {
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 12.0;
+            for (key, name, cover, url, kind) in items {
+                ui.vertical(|ui| {
+                    ui.set_width(POSTER_W * grow);
+                    let resp = home_poster(app, ui, key, cover, name);
+                    if hit(app, ui, &resp) {
+                        if let Some(id) = key
+                            .strip_prefix("series:")
+                            .and_then(|s| s.parse::<u32>().ok())
+                        {
+                            app.open_series(id);
+                            ui.ctx().request_repaint();
+                        } else if key.starts_with("ep:") {
+                            app.play_history_key(key);
+                            ui.ctx().request_repaint();
+                        } else if let Some(item) = app.resolve_play(key) {
+                            play = Some(item);
+                        } else if !url.is_empty() {
+                            play = Some(PlayItem {
+                                title: name.clone(),
+                                url: url.clone(),
+                                kind: *kind,
+                                progress_key: key.clone(),
+                            });
                         }
-                        ui.add_space(3.0);
-                        ui::one_line(ui, name, super::desktop::handheld_type(12.0, 16.0), true);
-                        if show_progress {
-                            if let Some(pos) = app.progress.get(key) {
-                                ui.label(
-                                    RichText::new(format!("Bei {}", ui::fmt_time(*pos as f64)))
-                                        .size(super::desktop::handheld_type(10.0, 14.0))
-                                        .color(theme::muted(ui)),
-                                );
-                            }
+                    }
+                    ui.add_space(3.0);
+                    ui::one_line(ui, name, text_size(ui, 12.0, 16.0), true);
+                    if show_progress {
+                        if let Some(pos) = app.progress.get(key) {
+                            ui.label(
+                                RichText::new(format!("Bei {}", ui::fmt_time(*pos as f64)))
+                                    .size(text_size(ui, 10.0, 14.0))
+                                    .color(theme::muted(ui)),
+                            );
                         }
-                    });
-                }
-                ui.add_space(8.0);
-            });
+                    }
+                });
+            }
+            ui.add_space(8.0);
         });
+    });
     if let Some(item) = play {
         app.play(item);
         ui.ctx().request_repaint();
@@ -677,7 +697,7 @@ fn poster_rail(
 }
 
 fn home_poster(app: &mut App, ui: &mut Ui, key: &str, url: &str, title: &str) -> egui::Response {
-    let size = Vec2::new(POSTER_W, POSTER_H);
+    let size = Vec2::new(POSTER_W, POSTER_H) * grow(ui);
     let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
     #[cfg(windows)]
     super::desktop::remember_favorite_target(&resp, key);
@@ -747,7 +767,7 @@ fn poster_art(ui: &Ui, rect: egui::Rect, title: &str, key: &str) {
         egui::pos2(rect.left() + 8.0, rect.top() + 12.0),
         egui::Align2::LEFT_TOP,
         title.to_uppercase(),
-        egui::FontId::proportional(13.0),
+        egui::FontId::proportional(13.0 * grow(ui)),
         Color32::from_white_alpha(225),
     );
     let horizon = rect.top() + rect.height() * 0.68;
@@ -791,8 +811,9 @@ fn live_rail(
 ) {
     section_title(app, ui, title, items.len(), target);
     let mut play = None;
-    let height = super::desktop::handheld_size(58.0, 68.0);
-    let width = super::desktop::handheld_size(148.0, 190.0);
+    let grow = grow(ui);
+    let height = super::desktop::handheld_size(58.0 * grow, 68.0);
+    let width = super::desktop::handheld_size(160.0 * grow, 190.0);
     home_scroll(ui, ("home-live-rail", title), true, height)
         .auto_shrink([false, true])
         .show(ui, |ui| {
@@ -811,25 +832,20 @@ fn live_rail(
                             key,
                             logo,
                             egui::Rect::from_min_size(
-                                egui::pos2(rect.left() + 8.0, rect.center().y - 20.0),
-                                Vec2::splat(40.0),
+                                egui::pos2(rect.left() + 8.0 * grow, rect.center().y - 20.0 * grow),
+                                Vec2::splat(40.0 * grow),
                             ),
                             name,
                         );
                         let text_rect = egui::Rect::from_min_max(
-                            rect.min + Vec2::new(56.0, 12.0),
-                            rect.max - Vec2::new(8.0, 8.0),
+                            rect.min + Vec2::new(56.0, 12.0) * grow,
+                            rect.max - Vec2::splat(8.0 * grow),
                         );
                         let mut child = ui.child_ui(text_rect, Layout::top_down(Align::Min));
-                        ui::one_line(
-                            &mut child,
-                            name,
-                            super::desktop::handheld_type(12.0, 16.0),
-                            true,
-                        );
+                        ui::one_line(&mut child, name, text_size(ui, 12.0, 16.0), true);
                         child.label(
                             RichText::new("Live-TV")
-                                .size(super::desktop::handheld_type(10.0, 14.0))
+                                .size(text_size(ui, 10.0, 14.0))
                                 .color(theme::muted(ui)),
                         );
                     }
@@ -888,11 +904,12 @@ fn channel_logo(app: &mut App, ui: &Ui, key: &str, url: &str, rect: egui::Rect, 
 }
 
 fn favorite_epg(app: &mut App, ui: &mut Ui) {
+    let grow = grow(ui);
     crate::ui::mobile::focus::set_zone(2);
     ui.add_space(8.0);
     ui.label(
         RichText::new("Das läuft auf deinen Favoriten")
-            .size(18.0)
+            .size(18.0 * grow.min(1.5))
             .strong(),
     );
     ui.add_space(12.0);
@@ -914,7 +931,7 @@ fn favorite_epg(app: &mut App, ui: &mut Ui) {
     let mut play = None;
     for channel in channels {
         let (rect, resp) =
-            ui.allocate_exact_size(Vec2::new(ui.available_width(), 96.0), Sense::click());
+            ui.allocate_exact_size(Vec2::new(ui.available_width(), 96.0 * grow), Sense::click());
         if !ui.is_rect_visible(rect) {
             continue;
         }
@@ -943,21 +960,24 @@ fn favorite_epg(app: &mut App, ui: &mut Ui) {
             ui,
             &format!("live:{}", channel.id),
             &channel.logo,
-            egui::Rect::from_min_size(rect.min + Vec2::new(12.0, 16.0), Vec2::splat(40.0)),
+            egui::Rect::from_min_size(
+                rect.min + Vec2::new(12.0, 16.0) * grow,
+                Vec2::splat(40.0 * grow),
+            ),
             &channel.name,
         );
         let text = egui::Rect::from_min_max(
-            rect.min + Vec2::new(64.0, 12.0),
-            rect.max - Vec2::new(12.0, 12.0),
+            rect.min + Vec2::new(64.0, 12.0) * grow,
+            rect.max - Vec2::splat(12.0 * grow),
         );
         let mut child = ui.child_ui(text, Layout::top_down(Align::Min));
-        ui::one_line(&mut child, &channel.name, 13.0, true);
+        ui::one_line(&mut child, &channel.name, 13.0 * grow, true);
         if let Some(entry) = current {
-            ui::one_line(&mut child, &entry.title, 13.0, false);
+            ui::one_line(&mut child, &entry.title, 13.0 * grow, false);
             let local = |ts| app.settings.clock_format.format(ts);
             child.label(
                 RichText::new(format!("{} – {}", local(entry.start), local(entry.end)))
-                    .size(11.0)
+                    .size(11.0 * grow)
                     .color(theme::muted(ui)),
             );
             let fraction = ((now - entry.start) as f32 / (entry.end - entry.start).max(1) as f32)
@@ -980,7 +1000,11 @@ fn favorite_epg(app: &mut App, ui: &mut Ui) {
             } else {
                 "Keine aktuelle EPG-Sendung"
             };
-            child.label(RichText::new(status).size(12.0).color(theme::muted(ui)));
+            child.label(
+                RichText::new(status)
+                    .size(11.0 * grow)
+                    .color(theme::muted(ui)),
+            );
         }
         if hit(app, ui, &resp) {
             play = Some(PlayItem {
@@ -1003,12 +1027,12 @@ fn section_title(app: &mut App, ui: &mut Ui, title: &str, count: usize, target: 
     ui.horizontal(|ui| {
         ui.label(
             RichText::new(title)
-                .size(super::desktop::handheld_type(15.0, 20.0))
+                .size(text_size(ui, 15.0, 20.0))
                 .strong(),
         );
         ui.label(
             RichText::new(format!("({})", count))
-                .size(super::desktop::handheld_type(11.0, 15.0))
+                .size(text_size(ui, 11.0, 15.0))
                 .color(theme::muted(ui)),
         );
         if let Some(view) = target {
@@ -1016,7 +1040,7 @@ fn section_title(app: &mut App, ui: &mut Ui, title: &str, count: usize, target: 
                 let btn = ui.add(
                     egui::Button::new(
                         RichText::new("Alle anzeigen  ›")
-                            .size(super::desktop::handheld_type(11.0, 15.0))
+                            .size(text_size(ui, 11.0, 15.0))
                             .color(theme::accent(ui)),
                     )
                     .frame(false),

@@ -99,13 +99,23 @@ function ShortcutLegend({t, labels, onAction, marked}: {
   );
 }
 
-function RailIcon({kind}: {kind: "settings" | "search" | "refresh" | "success" | "error"}) {
+const RAIL_SHAPES: Record<string, string> = {
+  home: "M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5",
+  live: "M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM8 20.5h8",
+  vod: "M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm4 4.8 5.4 3.2-5.4 3.2z",
+  series: "M8 4h11a2 2 0 0 1 2 2v9M5 8h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z",
+  history: "M4 12a8 8 0 1 0 2.4-5.7L4 8.6M4 4v4.6h4.6M12 8v4.4l3 1.8",
+  favorites: "m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z",
+};
+
+function RailIcon({kind}: {kind: "settings" | "search" | "refresh" | "success" | "error" | Exclude<View, "settings" | "search">}) {
   return <svg class={kind} aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
     stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
     {kind === "settings" ? <>
       <path d="M10 2h4l.6 3 2 .9 2.6-1.7 2.8 2.8-1.7 2.6.9 2 3 .6v4l-3 .6-.9 2 1.7 2.6-2.8 2.8-2.6-1.7-2 .9-.6 3h-4l-.6-3-2-.9-2.6 1.7L2 21.4l1.7-2.6-.9-2-3-.6v-4l3-.6.9-2L2 7l2.8-2.8 2.6 1.7 2-.9z" transform="translate(2 1) scale(.83)" />
       <circle cx="12" cy="13" r="3" />
-    </> : kind === "refresh" ? <path d="M20 8a8 8 0 1 0-.8 9.1M20 3v5h-5" />
+    </> : RAIL_SHAPES[kind] ? <path d={RAIL_SHAPES[kind]} />
+      : kind === "refresh" ? <path d="M20 8a8 8 0 1 0-.8 9.1M20 3v5h-5" />
       : kind === "search" ? <><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.2 15.2 4.8 4.8" /></>
       : kind === "success" ? <path d="m5 12 4.5 4.5L19 7" />
       : <path d="m6 6 12 12M18 6 6 18" />}
@@ -123,6 +133,7 @@ function SettingsTileIcon({section}: {section: string}) {
     parental: "m12 2 8 4v6c0 5-4 8-8 10-4-2-8-5-8-10V6zm-4 10 3 3 5-5",
     cache: "M5 6h14m-12 0 1 15h8l1-15m-7 0V3h4v3m-4 4v7m4-7v7",
     updates: "M20 9a8 8 0 1 0-1 8m1-13v5h-5",
+    "device-sync": "M4 9h14l-4-4m6 10H6l4 4",
     license: "M5 3h14v18H5zm3 6h8m-8 4h8m-8 4h5",
     advanced: "M5 4v16m7-16v16m7-16v16M2 9h6m1 7h6m1-7h6",
   };
@@ -2277,6 +2288,9 @@ function App() {
                 : t("‹ Zurück", "‹ Back")}</button>}
               {classic && <><img class="brand-normal" src="d7.svg" alt="" /><img class="brand-dark" src="d7-dark.svg" alt="" />
               <strong>Dado Player</strong></>}
+              {!classic && !(view === "settings" && settingsSection) && <span class="header-date">
+                {new Date().toLocaleDateString(t("de-DE", "en-GB"), {weekday: "long", day: "numeric", month: "long"})}
+              </span>}
               {classic && license.claims?.kind === 'trial' && <small class="trial-badge" data-trial-badge>Testversion · {license.text.replace(' Testzeit', '').replace('Noch', 'noch')}</small>}
               <div class="header-search">
                 <button type="button" tabIndex={-1} aria-label={t("Suche", "Search")} onClick={() => {
@@ -2324,7 +2338,7 @@ function App() {
                     class={view === id ? "selected" : ""}
                     onClick={() => go(id)}
                   >
-                    <span>{id === "settings" ? <RailIcon kind="settings" /> : icon}</span>
+                    <span><RailIcon kind={id} /></span>
                     <span class="nav-label">{t(de, en)}</span>
                   </button>
                 ))}
@@ -2626,7 +2640,7 @@ function App() {
                         </button>
                       ))}
                     </div>
-                    {visibleFavorites.length ? <div class="media-grid">
+                    {visibleFavorites.length ? <div class={favoriteKind === "live" ? "media-grid" : "media-grid poster-grid"}>
                       {visibleFavorites.map((item) => card(item))}
                     </div> : <p class="empty-view">{personalQuery
                       ? t("Keine passenden Favoriten.", "No matching favorites.")
@@ -2636,7 +2650,7 @@ function App() {
                   searchResults.length ? (
                     <>
                       <h1>{t("Suchergebnisse", "Search results")}</h1>
-                      <div class="media-grid">
+                      <div class={searchResults.some((item) => item.kind === "live") ? "media-grid" : "media-grid poster-grid"}>
                         {searchResults.map((item) => card(item))}
                       </div>
                     </>

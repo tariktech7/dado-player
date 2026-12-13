@@ -371,7 +371,7 @@ impl Multiview {
             let scale = super::desktop::scale(ctx);
             let edge = super::desktop::handheld_size(22.0 * scale, 8.0);
             let controls_height = super::desktop::handheld_size(
-                (super::desktop::appearance().classic_header_height * scale - 8.0).max(34.0),
+                (super::desktop::appearance().classic_header_height * 0.75 * scale).max(34.0),
                 44.0,
             );
             let header = Rect::from_min_size(

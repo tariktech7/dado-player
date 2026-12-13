@@ -236,16 +236,16 @@ pub(super) fn browse_shortcuts(
         } else {
             label.into()
         };
-        let galley = painter.layout_no_wrap(label, FontId::proportional(16.0 * scale), color);
+        let galley = painter.layout_no_wrap(label, FontId::proportional(18.0 * scale), color);
         x -= galley.size().x;
         painter.galley(
             pos2(x, header.center().y - galley.size().y * 0.5),
             galley,
             color,
         );
-        x -= 8.0 * scale;
+        x -= 12.0 * scale;
         let dot = Color32::from_hex(&shortcut.color).expect("bundled shortcut color");
-        painter.circle_filled(pos2(x, header.center().y), 3.5 * scale, dot);
+        painter.circle_filled(pos2(x, header.center().y), 4.5 * scale, dot);
         x -= 15.0 * scale;
     }
 }
@@ -951,7 +951,7 @@ pub fn show(app: &mut App, ctx: &Context) {
                 is_collapsed,
             );
             let mut body = Rect::from_min_max(
-                pos2(left + target + pad, screen.top() + pad),
+                pos2(left + target + pad, screen.top() + 14.0 * s),
                 pos2(
                     screen.right()
                         - if handheld() {
@@ -965,7 +965,7 @@ pub fn show(app: &mut App, ctx: &Context) {
                         .max(screen.top() + pad + 1.0),
                 ),
             );
-            let header_height = handheld_size(a.classic_header_height * s, 40.0);
+            let header_height = handheld_size(a.classic_header_height * s, 46.0);
             let header = Rect::from_min_size(body.min, vec2(body.width(), header_height));
             ui::mobile::focus::set_zone(1);
             super::classic::show_header(app, ui, header, s, false);

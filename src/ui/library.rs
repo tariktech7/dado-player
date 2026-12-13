@@ -960,6 +960,8 @@ fn posters(app: &mut App, ui: &mut Ui, series: bool, touch: bool) {
     let width = ((ui.available_width() - gap * (cols - 1) as f32) / cols as f32).max(24.0);
     let art_h = (width * 1.4).min(if classic {
         (a.classic_poster_row_height * scale - 38.0).max(144.0)
+    } else if desktop && !handheld {
+        (a.classic_poster_row_height * scale - 38.0).max(154.0)
     } else if tv {
         154.0
     } else {
@@ -1075,7 +1077,7 @@ fn posters(app: &mut App, ui: &mut Ui, series: bool, touch: bool) {
                             }
                             let size = if handheld {
                                 15.0
-                            } else if classic {
+                            } else if classic || desktop {
                                 (22.0 * scale).max(14.0)
                             } else if tv {
                                 11.0

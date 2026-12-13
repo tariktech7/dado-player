@@ -235,7 +235,7 @@ function PosterGrid({
     [width, setWidth] = useState(600),
     [height, setHeight] = useState(700);
   const columns = Math.max(2, Math.floor(width / (classic ? appearance.classicPosterWidth : appearance.catalogPosterWidth))),
-    rowHeight = classic ? appearance.classicPosterRowHeight : 248;
+    rowHeight = appearance.classicPosterRowHeight;
   useLayoutEffect(() => {
     const el = root.current!;
     const resize = () => {
@@ -472,10 +472,10 @@ export function CatalogBrowser({
         <header class="catalog-heading">
           <h1>{classic ? choices.find((choice) => choice.id === category)?.name : kind === "series" ? t("Serien", "Series") : t("Filme", "Movies")}</h1>
           {legend}
+          {!classic && <button class="catalog-sort" onClick={() => setAlphabetic(!alphabetic)} aria-pressed={alphabetic}>
+            {alphabetic ? t("Sortierung: A–Z", "Sort: A–Z") : t("Sortierung: Anbieter", "Sort: Provider")}
+          </button>}
         </header>
-        {!classic && <div class="catalog-tools"><button class="catalog-sort" onClick={() => setAlphabetic(!alphabetic)} aria-pressed={alphabetic}>
-          {alphabetic ? t("Sortierung: A–Z", "Sort: A–Z") : t("Sortierung: Anbieter", "Sort: Provider")}
-        </button></div>}
         <PosterGrid items={filtered} selected={selected} select={activate} favoriteKeys={favoriteKeys} classic={classic}
           resetKey={JSON.stringify([category, query, alphabetic])}
           emptyMessage={t("Keine passenden Titel.", "No matching titles.")} />

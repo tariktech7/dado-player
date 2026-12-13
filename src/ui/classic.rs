@@ -159,9 +159,75 @@ pub(super) fn back(app: &mut App, ctx: &egui::Context) {
     }
 }
 
+fn today(language: crate::types::AppLanguage) -> String {
+    use chrono::Datelike;
+    let now = chrono::Local::now();
+    let day = now.weekday().num_days_from_monday() as usize;
+    let month = now.month0() as usize;
+    language
+        .text(
+            [
+                "Montag",
+                "Dienstag",
+                "Mittwoch",
+                "Donnerstag",
+                "Freitag",
+                "Samstag",
+                "Sonntag",
+            ][day],
+            [
+                "Monday",
+                "Tuesday",
+                "Wednesday",
+                "Thursday",
+                "Friday",
+                "Saturday",
+                "Sunday",
+            ][day],
+        )
+        .to_owned()
+        + &format!(
+            "{} {}{} {}",
+            language.text(",", ""),
+            now.day(),
+            language.text(".", ""),
+            language.text(
+                [
+                    "Januar",
+                    "Februar",
+                    "März",
+                    "April",
+                    "Mai",
+                    "Juni",
+                    "Juli",
+                    "August",
+                    "September",
+                    "Oktober",
+                    "November",
+                    "Dezember",
+                ][month],
+                [
+                    "January",
+                    "February",
+                    "March",
+                    "April",
+                    "May",
+                    "June",
+                    "July",
+                    "August",
+                    "September",
+                    "October",
+                    "November",
+                    "December",
+                ][month],
+            )
+        )
+}
+
 pub(super) fn show_header(app: &mut App, ui: &mut Ui, header: Rect, scale: f32, classic: bool) {
     let header_height = header.height();
-    let control_height = (header_height * 0.82).max(28.0);
+    // Leave the same air around the controls as the TV header does.
+    let control_height = (header_height * if desktop::handheld() { 0.76 } else { 0.65 }).max(28.0);
     focus::set_header_zone();
     desktop::column(ui, header, "classic-header", 0.0, |ui| {
         let language = app.settings.language;
@@ -177,7 +243,7 @@ pub(super) fn show_header(app: &mut App, ui: &mut Ui, header: Rect, scale: f32, 
                     } else {
                         language.text("‹ Zurück", "‹ Back")
                     },
-                    header_height - 8.0,
+                    control_height,
                 );
                 let clicked = if app.shared_remote_navigation() {
                     focus::clicked_with_custom_ring(ui, &response)
@@ -192,6 +258,9 @@ pub(super) fn show_header(app: &mut App, ui: &mut Ui, header: Rect, scale: f32, 
                 ui.heading("Dado Player");
                 #[cfg(windows)]
                 crate::licensing::trial_badge(ui, false);
+            } else if !in_settings && !desktop::handheld() {
+                ui.add_space(10.0 * scale);
+                ui.label(egui::RichText::new(today(language)).color(theme::muted(ui)));
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let mut search_editor = None;
@@ -303,7 +372,7 @@ pub(super) fn show_header(app: &mut App, ui: &mut Ui, header: Rect, scale: f32, 
 pub(super) fn show(app: &mut App, ui: &mut Ui, canvas: Rect, scale: f32) -> Option<Rect> {
     let a = desktop::appearance();
     let gap = desktop::handheld_size(a.classic_gap * scale, 8.0);
-    let header_height = desktop::handheld_size(a.classic_header_height * scale, 40.0);
+    let header_height = desktop::handheld_size(a.classic_header_height * scale, 46.0);
     let header = Rect::from_min_size(canvas.min, vec2(canvas.width(), header_height));
     show_header(app, ui, header, scale, true);
     ui.ctx()

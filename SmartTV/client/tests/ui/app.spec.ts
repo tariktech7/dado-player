@@ -575,10 +575,13 @@ test('Classic tiles keep their spacing, scale and visible focus on HD and 4K dis
     const search = (await page.locator('.header-search-field').boundingBox())!;
     const logo = (await page.locator('.classic-header img:visible').boundingBox())!;
     const refresh = (await page.locator('.classic-header .refresh-library').boundingBox())!;
-    expect(header.height / unit).toBeCloseTo(67, 0);
-    expect(search.height / unit).toBeCloseTo(55, 0);
-    expect(refresh.height / unit).toBeCloseTo(55, 0);
-    expect(logo.height / unit).toBeCloseTo(37, 0);
+    expect(header.height / unit).toBeCloseTo(80, 0);
+    expect(logo.height / unit).toBeCloseTo(42, 0);
+    for (const control of [search, refresh]) {
+      expect(control.height / unit).toBeCloseTo(52, 0);
+      expect((control.y - header.y) / unit).toBeGreaterThanOrEqual(12);
+      expect((header.y + header.height - control.y - control.height) / unit).toBeGreaterThanOrEqual(12);
+    }
     expect((await page.locator('.classic-deck').boundingBox())!.height / unit).toBeGreaterThan(710);
     expect(Math.max(...sizes.map(card => card.top)) - Math.min(...sizes.map(card => card.top))).toBeLessThan(8 * unit);
     expect(sizes[1].left - sizes[0].right).toBeGreaterThan(18 * unit);
@@ -591,6 +594,24 @@ test('Classic tiles keep their spacing, scale and visible focus on HD and 4K dis
       expect(card.shadow).not.toBe('none');
     }
     if (width === 1920) await page.screenshot({path: test.info().outputPath('classic-depth-1920.png')});
+  }
+});
+
+test('modern pages share one right edge and keep every list on the screen', async ({page}) => {
+  await fixture(page, true, true);
+  await page.setViewportSize({width: 1920, height: 1080});
+  await page.goto('/');
+  for (const view of ['home', 'live', 'vod', 'series', 'favorites', 'settings']) {
+    await page.locator(`.navigation [data-focus-key="${view}"]`).click();
+    await expect(page.locator('.shell')).toHaveAttribute('data-focus-scope', view);
+    const bar = page.locator('.modern-header');
+    await expect.poll(async () => { const box = (await bar.boundingBox())!; return Math.round(box.x + box.width); }).toBe(1888);
+    const header = (await bar.boundingBox())!;
+    for (const list of await page.locator('.category-list, .channel-list, .catalog-title-list').all()) {
+      const box = (await list.boundingBox())!;
+      expect(box.y).toBeGreaterThan(header.y + header.height);
+      expect(box.y + box.height).toBeLessThanOrEqual(1080);
+    }
   }
 });
 
