@@ -3481,6 +3481,86 @@ test("Samsung multiview opens directly and restarts only the hidden native strea
   await expect.poll(lastScreensaver).toBe(1);
 });
 
+test("Samsung multiview audio switch tolerates the AVPlay clock pause without reopening", async ({ page }) => {
+  await fixture(page, true, true, "permanent", false, "samsung", true, true);
+  await page.clock.install();
+  await page.addInitScript(() => {
+    const host = window as any;
+    host.__tiles = [];
+    host.__switchStall = 0;
+    host.__freezeUntil = 0;
+    host.__dead = false;
+    host.webapis.avplaystore = { getPlayer() {
+      const tile = { opens: 0, audible: false, playing: false, time: undefined as number | undefined,
+        listener: {} as Record<string, () => void> };
+      host.__tiles.push(tile);
+      return {
+        open() { tile.opens++; },
+        close() {},
+        stop() {},
+        setDisplayMethod() {},
+        setDisplayRect() {},
+        setStreamingProperty() {},
+        setListener(callbacks: Record<string, () => void>) { tile.listener = callbacks; },
+        enableAudioStream() {
+          if (!tile.playing) throw new DOMException("Player is not ready", "InvalidStateError");
+          for (const other of host.__tiles) other.audible = other === tile;
+          // Model the device: both clocks pause and AVPlay reports buffering.
+          const stall = host.__switchStall;
+          if (!stall) return;
+          host.__freezeUntil = Date.now() + stall;
+          for (const other of host.__tiles) other.listener.onbufferingstart?.();
+          setTimeout(() => { for (const other of host.__tiles) other.listener.onbufferingcomplete?.(); }, stall);
+        },
+        disableAudioStream() { tile.audible = false; },
+        prepareAsync(ready: () => void) { queueMicrotask(ready); },
+        getCurrentTime() {
+          if (!host.__dead && Date.now() >= host.__freezeUntil) tile.time = Date.now();
+          return tile.time;
+        },
+        play() { tile.playing = true; },
+      };
+    } };
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Multiview" }).click();
+  const tiles = page.locator("[data-mv-tile]");
+  await expect(tiles).toHaveCount(2);
+  await tiles.first().click();
+  await page.getByRole("button", { name: "Favoriten", exact: true }).click();
+  const channels = page.locator("[data-mv-channel]");
+  await channels.first().click();
+  await tiles.nth(1).click();
+  await page.getByRole("button", { name: "Alle Sender" }).click();
+  await channels.nth(1).click();
+  const state = (): Promise<{ opens: number; audible: boolean }[]> => page.evaluate(() =>
+    (window as any).__tiles.map((slot: any) => ({ opens: slot.opens, audible: slot.audible })));
+  await expect.poll(state).toEqual([{ opens: 1, audible: false }, { opens: 1, audible: true }]);
+  await expect(tiles.locator(".multiview-video-status")).toHaveCount(0);
+
+  // A switch stall longer than policy.liveStallMs must not reopen either stream.
+  await page.evaluate(() => { (window as any).__switchStall = 3500; });
+  for (const target of [0, 1, 0, 1]) {
+    await tiles.nth(target).click();
+    await expect.poll(async () => (await state()).map(slot => slot.audible))
+      .toEqual(target === 0 ? [true, false] : [false, true]);
+    await page.clock.runFor(4500);
+    expect((await state()).map(slot => slot.opens)).toEqual([1, 1]);
+    await expect(tiles.locator(".multiview-video-status")).toHaveCount(0);
+  }
+  await page.clock.runFor(10_000);
+  expect(await page.evaluate(() => (window as any).__tiles.length)).toBe(2);
+
+  // A stream that stays frozen after the audio window is still a real outage.
+  await page.evaluate(() => { (window as any).__switchStall = 0; (window as any).__dead = true; });
+  await tiles.first().click();
+  await expect.poll(async () => (await state()).map(slot => slot.audible)).toEqual([true, false]);
+  await page.clock.runFor(6000);
+  expect(await page.evaluate(() => (window as any).__tiles.length)).toBe(2);
+  await page.clock.runFor(3000);
+  await expect.poll(() => page.evaluate(() => (window as any).__tiles.length)).toBeGreaterThan(2);
+});
+
 test("multiview opens channel selection from an unavailable tile and can retry the same channel", async ({ page }) => {
   await fixture(page, true, true);
   await page.addInitScript(() => {
