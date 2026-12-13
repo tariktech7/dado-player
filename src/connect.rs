@@ -200,6 +200,19 @@ impl DeviceClient {
             .then_some(self.saved.token.as_str())
     }
 
+    pub(crate) fn sync_registration_pending(&self) -> bool {
+        self.busy
+    }
+
+    pub(crate) fn retry_sync_registration(
+        &mut self,
+        ctx: &egui::Context,
+        rt: &tokio::runtime::Handle,
+    ) {
+        self.registration_attempted = true;
+        self.start(ctx, rt, true, false);
+    }
+
     pub fn expanded(&self) -> bool {
         false
     }

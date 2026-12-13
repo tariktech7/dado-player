@@ -410,27 +410,19 @@ fn parse_tracks(json: &str, cur_a: i64, cur_s: i64) -> Option<(Vec<Track>, Vec<T
 
 impl App {
     pub(crate) fn device_sync_ui(&mut self, ui: &mut egui::Ui) {
+        let language = self.settings.language;
         let token = self.connect.sync_token();
-        self.device_sync
-            .show(ui, self.rt.handle(), token, |ui, label, value| {
-                let response = if crate::ui::mobile::active(ui.ctx()) {
-                    crate::ui::mobile::components::field(
-                        ui,
-                        label,
-                        value,
-                        "",
-                        crate::ui::mobile::components::Kb::Text,
-                        &mut false,
-                    )
-                } else {
-                    ui.label(label);
-                    let width = ui.available_width();
-                    ui.add(crate::ui::text_field(value, "", None, |edit| {
-                        edit.desired_width(width)
-                    }))
-                };
-                crate::ui::settings::edit_option(ui, &response);
-            });
+        if self.device_sync.show(
+            ui,
+            self.rt.handle(),
+            token,
+            language,
+            self.connect.sync_registration_pending(),
+        ) && std::env::var_os("IPTV_DEMO").is_none()
+        {
+            self.connect
+                .retry_sync_registration(ui.ctx(), self.rt.handle());
+        }
     }
 
     fn sync_item_key(&self, key: &str, m3u: bool) -> Option<String> {

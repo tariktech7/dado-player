@@ -33,13 +33,13 @@ private final class DadoSyncScanner: UIViewController, AVCaptureMetadataOutputOb
         ])
         guard let camera = AVCaptureDevice.default(for: .video),
               let input = try? AVCaptureDeviceInput(device: camera),
-              session.canAddInput(input) else { cancel(); return }
+              session.canAddInput(input) else { cameraUnavailable(); return }
         session.addInput(input)
         let output = AVCaptureMetadataOutput()
-        guard session.canAddOutput(output) else { cancel(); return }
+        guard session.canAddOutput(output) else { cameraUnavailable(); return }
         session.addOutput(output)
         output.setMetadataObjectsDelegate(self, queue: .main)
-        guard output.availableMetadataObjectTypes.contains(.qr) else { cancel(); return }
+        guard output.availableMetadataObjectTypes.contains(.qr) else { cameraUnavailable(); return }
         output.metadataObjectTypes = [.qr]
         let layer = AVCaptureVideoPreviewLayer(session: session)
         layer.videoGravity = .resizeAspectFill
@@ -75,6 +75,11 @@ private final class DadoSyncScanner: UIViewController, AVCaptureMetadataOutputOb
         finished = true
         value.withCString { dado_app_sync_scan($0) }
         dismiss(animated: true)
+    }
+
+    private func cameraUnavailable() {
+        "".withCString { dado_app_sync_scan($0) }
+        DispatchQueue.main.async { [weak self] in self?.cancel() }
     }
 
     @objc private func cancel() {

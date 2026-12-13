@@ -524,6 +524,8 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                             (700.0 * scale).clamp(540.0, 840.0)
                         };
                         (available.x * 0.94).min(profile_width)
+                    } else if section.id == "device-sync" {
+                        (available.x * 0.96).min((820.0 * scale).clamp(580.0, 1000.0))
                     } else if section.id == "updates" {
                         (available.x * 0.94).min((720.0 * scale).clamp(480.0, 900.0))
                     } else {
@@ -1096,7 +1098,9 @@ fn panel(
     let heading_size = (viewport_height * 0.055).clamp(23.0, 45.0);
     let short_phone = super::desktop::handheld() && viewport_height < 420.0;
     let compact_updates = section.id == "updates" && viewport_height < 420.0;
-    let (inset, spacing, heading_gap) = if compact_updates {
+    let (inset, spacing, heading_gap) = if section.id == "device-sync" {
+        (14.0, 8.0, 14.0)
+    } else if compact_updates {
         (10.0, 6.0, 14.0)
     } else if section.id == "updates" {
         let inset = (26.0 * scale).clamp(12.0, 36.0);
