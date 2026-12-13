@@ -86,6 +86,8 @@ Jede Version läuft auf einem sauberen Zweig `release/v…` über [release_beta.
 4. `python scripts/release_beta.py collect` wartet auf die CI, signiert die APKs und schreibt den Downloadindex.
 5. `python scripts/release_beta.py publish <Notizen.md>` pusht nach `main` und veröffentlicht GitHub-Release und TV-Updates.
 
+Auf den Haupt-TV kommt das Paket mit `./SmartTV/client/deploy.ps1 -SigningProfile DadoPlayer`. Ein unbekannter Profilname ergibt ein unsigniertes Paket und auf dem TV „Check certificate error“.
+
 Die einzelnen Anforderungen dahinter:
 
 1. Version in [release.json](../release.json) setzen und `python scripts/release_version.py` ausführen. `--check` muss erfolgreich sein. Metadaten und native Buildnummern gehören zum Paket.
