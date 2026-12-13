@@ -26,7 +26,7 @@ Claude übernimmt abgegrenzte Code- und UX-Aufgaben im Arbeitszweig. Codex prüf
 | Lizenz und Kauf | Testphase und Ablauf, stabile Identität, Offline-Start mit bestätigter Lizenz, Wiederherstellen, ausstehende Zahlung und Rückerstattung. Pro Store das passende Sandbox-Produkt. DadoPay bleibt der separate Direktvertriebsweg. |
 | Updates und Wiederherstellung | Direktvertrieb mit Stable/Beta-Auswahl, neuerem kompatiblen Build, Rate-Limit, abgebrochenem Download und Rollback. Store-Pakete über den jeweiligen Store aktualisieren. Kein Fenster oder Store-Link, der Pakete des anderen Vertriebskanals installiert. |
 
-Für Wiedergabe und Eingabe sind Builds und Browser-Simulation getrennt von Gerätebefunden. Die Gerätematrix umfasst Samsung aktuell, Tizen 5, LG webOS, Google TV, Fire OS, Android-Handy, iPhone und Windows. Pro Eintrag reichen Modell, Betriebssystem, Build, Testfall und Ergebnis. Die Prüfanleitung und Store-Texte stehen unter [Review-Unterlagen](STORE-REVIEW.md).
+Für Wiedergabe und Eingabe sind Builds und Browser-Simulation getrennt von Gerätebefunden. Die Gerätematrix umfasst Samsung aktuell, Tizen 5, LG webOS, Google TV, Fire OS, Android-Handy, iPhone und Windows. Pro Eintrag reichen Modell, Betriebssystem, Build, Testfall und Ergebnis. [Review-Unterlagen](STORE-REVIEW.md) · [Dateninventar für Store-Angaben](STORE-DATA.md)
 
 ## Prioritäten nach Vertriebskanal
 
