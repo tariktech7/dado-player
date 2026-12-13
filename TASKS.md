@@ -4,10 +4,19 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
+### 1.0.1 Beta 2 · TV und Store-Qualität · Claude und Codex
+
+- [x] Altstand und aktuellen Samsung-Client verglichen. Der Standby-Fix steckt bereits im Quellstand. Claude hat den Reconnect-Regressionsfall ergänzt, Codex hat ihn gegen die aktuelle TV-Version ausgeführt.
+- [x] Das frühere Google-TV-APK wurde korrekt gebaut. Zwei UI-Evidence-Läufe verloren die ADB-Verbindung. Claude hat Gerätewahl, asynchrones ADB und DevTools-Diagnose verbessert. Codex prüft den neuen Lauf und baut das öffentliche TV-APK im Release-Modus.
+- [x] Aufgaben, Reihenfolge und Abnahme mit Claude besprochen. [Qualitätsplan](docs/plans/STORE-QUALITY.md) · [Review-Unterlagen](docs/plans/STORE-REVIEW.md)
+- [ ] Die Beta mit Samsung-Webupdates und den TV-Paketen veröffentlichen, wenn Builds und Checks bestehen. Windows und Android Mobile benötigen vor der nächsten Veröffentlichung die Klärung ihrer ausgelieferten Medienbibliotheken. [Paketbefund](docs/THIRD-PARTY-DOWNLOADS.md)
+- [ ] Hardware-Abnahme mit aktualisiertem Samsung und realem Google TV. Bei Samsung zwischen Bildschirmschoner, Ambient-Modus und echtem Ausschalten unterscheiden.
+
 ### Multiview · Samsung-Bildschirmschoner · Claude und Codex
 
 - [x] Claude hat den Wachschutz an aktive Wiedergabe gekoppelt und Wiederholungen für abgelehnte AppCommon-Aufrufe ergänzt. Codex hat 47 Client-Tests, sechs Multiview-Browsertests und beide unsignierten WGTs verifiziert. [Kandidat](https://github.com/tariktech7/dado-player/tree/fix/claude-multiview-standby)
-- [ ] Auf den aktuellen Release-Stand portieren und am Samsung prüfen, ob bei zwei laufenden Streams Bildschirmschoner, Ambient-Modus oder echter Geräte-Standby ausgelöst wird. Der separate Kandidat `cabf16d` steckt noch nicht in Build 60.
+- [x] Vergleich mit `cabf16d` bestätigt, dass Build 60 die Standby-Änderungen bereits enthält. Die frühere Übergabe hatte den separaten Kandidaten noch als fehlend behandelt.
+- [ ] Mit dem nächsten Beta-Build am Samsung prüfen, ob sich bei zwei laufenden Streams der Bildschirmschoner, Ambient-Modus oder echter Geräte-Standby meldet.
 
 ### Oberfläche auffrischen, Klassisch und Modern · 13.12.2026 · Claude · `release/v1.0.1-beta.1`
 

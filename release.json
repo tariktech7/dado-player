@@ -1,9 +1,9 @@
 {
   "version": "1.0.1",
-  "androidBuild": 86,
-  "iosBuild": 79,
-  "windowsBuild": 53,
-  "tizenBuild": 60,
+  "androidBuild": 87,
+  "iosBuild": 80,
+  "windowsBuild": 54,
+  "tizenBuild": 61,
   "channel": "beta",
-  "betaNumber": 1
+  "betaNumber": 2
 }

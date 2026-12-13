@@ -1,5 +1,14 @@
+// Google TV UI evidence: drives the packaged WebView over CDP and captures screenshots via ADB.
+//
+// Device selection: ANDROID_SERIAL pins the target; otherwise exactly one online emulator must be
+// attached. Every ADB call is sent with an explicit `-s <serial>`.
+//
+// Exit codes separate infrastructure from product findings:
+//   1  UI/assertion failure (product behaviour under test)
+//   2  ADB/emulator failure (device lost, adb timeout, adb error) - not a UI verdict
+//   3  WebView DevTools (CDP) connection closed or failed - not a UI verdict by itself
 import assert from 'node:assert/strict';
-import {execFileSync} from 'node:child_process';
+import {execFile} from 'node:child_process';
 import {mkdir, readFile, writeFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import {join} from 'node:path';
@@ -9,7 +18,41 @@ import {fingerprint, signLicense} from '../../licensing/shared/protocol.mjs';
 const [apk, output, fixtureKey] = process.argv.slice(2);
 const app = 'com.tarik.dadoplayer.tv';
 const origin = 'http://10.0.2.2:18498';
-const adb = (...args) => execFileSync('adb', args, {timeout: 30_000, maxBuffer: 16 * 1024 * 1024});
+
+class AdbError extends Error { name = 'AdbError'; }
+class CdpError extends Error { name = 'CdpError'; }
+
+// Asynchronous so the fixture server and the CDP socket keep running while adb transfers frames.
+function runAdb(args, timeout = 30_000) {
+  return new Promise((resolve, reject) => {
+    execFile('adb', args, {timeout, maxBuffer: 32 * 1024 * 1024, encoding: 'buffer'}, (error, stdout, stderr) => {
+      if (!error) return resolve(stdout);
+      const detail = stderr?.toString().trim() || error.message;
+      reject(new AdbError('adb ' + args.join(' ') + ' failed'
+        + (error.killed ? ' (killed after ' + timeout + ' ms)' : '') + ': ' + detail));
+    });
+  });
+}
+let serial;
+const adb = (...args) => runAdb(['-s', serial, ...args]);
+
+async function resolveSerial() {
+  const devices = (await runAdb(['devices'], 10_000)).toString().split('\n').slice(1)
+    .map(line => line.trim().split(/\s+/)).filter(([id]) => id);
+  const requested = process.env.ANDROID_SERIAL?.trim();
+  if (requested) {
+    const state = devices.find(([id]) => id === requested)?.[1];
+    if (state !== 'device') throw new AdbError('ANDROID_SERIAL ' + requested + ' is ' + (state ?? 'not attached'));
+    return requested;
+  }
+  const online = devices.filter(([id, state]) => id.startsWith('emulator-') && state === 'device');
+  if (online.length !== 1) {
+    throw new AdbError('Expected exactly one online emulator, found: '
+      + (devices.map(entry => entry.join(' ')).join(', ') || 'none'));
+  }
+  return online[0][0];
+}
+
 const clip = await readFile('ios/Resources/Playback.mp4');
 const category = [{category_id: '1', category_name: 'Testbibliothek'}];
 const artwork = kind => origin + '/artwork/' + kind;
@@ -54,12 +97,12 @@ async function waitFor(probe, description, milliseconds = 18_000) {
     if (result) return result;
     await delay(250);
   }
-  throw new Error('Timed out waiting for ' + description);
+  throw new Error('Timed out waiting for ' + (typeof description === 'function' ? description() : description));
 }
 
 async function webView() {
-  const pid = await waitFor(() => adb('shell', 'pidof ' + app + ' || true').toString().trim(), 'Google TV app');
-  adb('forward', 'tcp:18497', 'localabstract:webview_devtools_remote_' + pid);
+  const pid = await waitFor(async () => (await adb('shell', 'pidof ' + app + ' || true')).toString().trim(), 'Google TV app');
+  await adb('forward', 'tcp:18497', 'localabstract:webview_devtools_remote_' + pid);
   const target = await waitFor(async () => {
     try {
       const response = await fetch('http://127.0.0.1:18497/json/list', {signal: AbortSignal.timeout(1500)});
@@ -69,30 +112,41 @@ async function webView() {
     }
   }, 'packaged WebView');
   const socket = new WebSocket(target.webSocketDebuggerUrl);
+  const pending = new Map();
+  let closed, intentional = false;
+  socket.addEventListener('close', event => {
+    closed = new CdpError('WebView CDP socket closed (code ' + event.code + (event.reason ? ', ' + event.reason : '') + ')');
+    if (!intentional) console.error(closed.message);
+    for (const fail of pending.values()) fail(closed);
+    pending.clear();
+  });
   await new Promise((resolve, reject) => {
     socket.addEventListener('open', resolve, {once: true});
-    socket.addEventListener('error', reject, {once: true});
+    socket.addEventListener('error', () => reject(new CdpError('WebView CDP socket failed to open')), {once: true});
+  });
+  socket.addEventListener('message', event => {
+    const message = JSON.parse(event.data);
+    pending.get(message.id)?.(null, message);
   });
   let id = 0;
   return {
-    close: () => socket.close(),
-    async evaluate(expression) {
+    close: () => { intentional = true; socket.close(); },
+    evaluate(expression) {
+      if (closed) return Promise.reject(closed);
       const command = ++id;
       return new Promise((resolve, reject) => {
-        function settle(event) {
-          const message = JSON.parse(event.data);
-          if (message.id !== command) return;
-          socket.removeEventListener('message', settle);
+        const timer = setTimeout(() => {
+          pending.delete(command);
+          reject(new CdpError('WebView did not answer Runtime.evaluate within 15 s: ' + expression.slice(0, 100)));
+        }, 15_000);
+        pending.set(command, (failure, message) => {
+          pending.delete(command);
           clearTimeout(timer);
+          if (failure) return reject(failure);
           const issue = message.error ?? message.result?.exceptionDetails;
           if (issue) reject(new Error(issue.exception?.description ?? issue.message ?? issue.text));
           else resolve(message.result.result.value);
-        }
-        const timer = setTimeout(() => {
-          socket.removeEventListener('message', settle);
-          reject(new Error('WebView did not answer Runtime.evaluate: ' + expression.slice(0, 100)));
-        }, 15_000);
-        socket.addEventListener('message', settle);
+        });
         socket.send(JSON.stringify({id: command, method: 'Runtime.evaluate',
           params: {expression, returnByValue: true, awaitPromise: true}}));
       });
@@ -103,10 +157,12 @@ async function webView() {
 await new Promise(resolve => server.listen(18498, '127.0.0.1', resolve));
 let page;
 try {
+  serial = await resolveSerial();
+  console.log('Using device ' + serial);
   await mkdir(output, {recursive: true});
-  console.log(adb('shell', 'wm', 'size').toString().trim());
-  adb('install', '-r', apk);
-  adb('shell', 'am', 'start', '-W', '-n', app + '/.GoogleTvActivity');
+  console.log((await adb('shell', 'wm', 'size')).toString().trim());
+  await adb('install', '-r', apk);
+  await adb('shell', 'am', 'start', '-W', '-n', app + '/.GoogleTvActivity');
   page = await webView();
   const query = selector => 'document.querySelector(' + JSON.stringify(selector) + ')';
   const visible = selector => waitFor(() => page.evaluate(
@@ -119,6 +175,12 @@ try {
     await visible(selector);
     await page.evaluate(query(selector) + '.click()');
   }
+  async function save(name, png) {
+    assert.equal(png.toString('ascii', 1, 4), 'PNG');
+    assert.ok(png.readUInt32BE(16) > png.readUInt32BE(20), 'Google TV screenshot must be landscape');
+    await writeFile(join(output, name + '.png'), png);
+    console.log(name);
+  }
   async function capture(name) {
     // The WebView DOM can be ready before Android has presented the new surface.
     await page.evaluate(`Promise.race([
@@ -128,27 +190,16 @@ try {
       new Promise(resolve => setTimeout(resolve, 750)),
     ])`);
     await delay(900);
-    const png = adb('exec-out', 'screencap', '-p');
-    assert.equal(png.toString('ascii', 1, 4), 'PNG');
-    assert.ok(png.readUInt32BE(16) > png.readUInt32BE(20), 'Google TV screenshot must be landscape');
-    await writeFile(join(output, name + '.png'), png);
-    console.log(name);
+    await save(name, await adb('exec-out', 'screencap', '-p'));
   }
-  async function waitForClassicHomeFrame() {
+  async function captureClassicHomeFrame(name) {
     const tile = await page.evaluate(`(() => {
       const box = document.querySelector('.classic-primary [data-focus-key="vod"]').getBoundingClientRect();
       return [(box.left + box.width / 4) / innerWidth, (box.top + box.height / 4) / innerHeight];
     })()`);
-    await waitFor(() => {
-      // The orange film tile distinguishes the rendered home frame from the loading screen.
-      let pixels;
-      try {
-        pixels = adb('exec-out', 'screencap');
-      } catch (error) {
-        if (/device (?:'[^']+' )?(?:not found|offline)/.test(error.stderr?.toString() ?? '')) return false;
-        throw error;
-      }
-      // The emulator can briefly return an incomplete frame while the surface changes.
+    await waitFor(async () => {
+      // The orange film tile confirms that Android presented the home surface.
+      const pixels = await adb('exec-out', 'screencap');
       if (pixels.length < 12) return false;
       const width = pixels.readUInt32LE(0);
       const height = pixels.readUInt32LE(4);
@@ -158,6 +209,7 @@ try {
       const [red, green, blue] = pixels.subarray(index, index + 3);
       return red > green + 25 && green > blue + 15;
     }, 'presented classic home frame');
+    await save(name, await adb('exec-out', 'screencap', '-p'));
   }
   const back = () => adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
   await visible('[data-license-gate] .license-actions');
@@ -197,7 +249,7 @@ try {
       try {
         return await page.evaluate(`performance.timeOrigin !== ${beforeReload}`);
       } catch (error) {
-        if (!/context|navigation/i.test(error.message)) throw error;
+        if (error instanceof CdpError || !/context|navigation/i.test(error.message)) throw error;
         return false;
       }
     }, 'reloaded WebView');
@@ -206,8 +258,8 @@ try {
     const homeFocus = layout === 'classic' ? '.classic-primary' : '.home-primary';
     await waitFor(() => page.evaluate(`!!document.activeElement?.closest('${homeFocus}')`),
       layout + ' start menu action focus');
-    if (layout === 'classic') await waitForClassicHomeFrame();
-    await capture(layout + '-start');
+    if (layout === 'classic') await captureClassicHomeFrame(layout + '-start');
+    else await capture(layout + '-start');
     for (const [view, content] of [
       ['live', '.channel-list .channel'], ['vod', '.catalog-poster'],
       ['series', '.catalog-poster'], ['favorites', '.personal-main'], ['history', '.personal-main'],
@@ -218,7 +270,7 @@ try {
       if (view === 'live') {
         await waitFor(() => page.evaluate('!!document.activeElement?.closest(".category-list")'), 'Live TV category focus');
         const first = await page.evaluate('document.activeElement?.textContent');
-        adb('shell', 'input', 'keyevent', 'KEYCODE_DPAD_DOWN');
+        await adb('shell', 'input', 'keyevent', 'KEYCODE_DPAD_DOWN');
         await waitFor(() => page.evaluate('!!document.activeElement?.closest(".category-list") && document.activeElement.textContent !== ' + JSON.stringify(first)), 'D-pad category movement');
       }
       await capture(layout + '-' + view);
@@ -231,10 +283,10 @@ try {
           await visible('.episode-list button');
         }
         await capture(layout + '-' + view + '-details');
-        back();
+        await back();
         await visible('.catalog-poster');
       }
-      if (layout === 'classic') back();
+      if (layout === 'classic') await back();
       else await click('.navigation button[data-focus-key="home"]');
       await viewReady('home');
     }
@@ -249,7 +301,7 @@ try {
     })()`);
     await visible('.personal-main .media-grid');
     await capture(layout + '-suchergebnisse');
-    if (layout === 'classic') back();
+    if (layout === 'classic') await back();
     else await click('.navigation button[data-focus-key="home"]');
     await viewReady('home');
     await click('.shell button[data-focus-key="settings"]');
@@ -269,7 +321,7 @@ try {
         const trigger = dropdowns + '[' + index + ']';
         if (await page.evaluate(trigger + '.disabled')) continue;
         await page.evaluate(trigger + '.focus()');
-        adb('shell', 'input', 'keyevent', 'KEYCODE_DPAD_CENTER');
+        await adb('shell', 'input', 'keyevent', 'KEYCODE_DPAD_CENTER');
         await visible('.selection-dialog');
         await waitFor(() => page.evaluate(`(() => {
           const menu = document.querySelector('.selection-dialog');
@@ -277,7 +329,7 @@ try {
           return initial && initial === document.activeElement;
         })()`), 'initial dropdown option');
         await capture(layout + '-settings-' + section + '-auswahl-' + (index + 1));
-        back();
+        await back();
         await waitFor(() => page.evaluate(`document.activeElement === ${trigger}`), 'dropdown focus restored');
       }
       if (section === 'advanced') {
@@ -289,14 +341,27 @@ try {
         await click('.vod-player .player-options-toggle');
         await visible('.vod-player .player-options');
         await capture(layout + '-player-bildformat');
-        back();
+        await back();
         await waitFor(() => page.evaluate('!document.querySelector(".player-options")'), 'closed picture format');
-        back();
+        await back();
         await waitFor(() => page.evaluate('!document.querySelector(".vod-player")'), 'closed player');
       }
-      back();
+      await back();
       await visible('.settings-overview');
     }
+  }
+} catch (error) {
+  if (error instanceof AdbError) {
+    console.error('::error title=ADB/emulator failure (not a UI verdict)::' + error.message);
+    // One diagnostic snapshot of the adb transport, no retry.
+    await runAdb(['devices', '-l'], 5_000).then(out => console.error(out.toString().trim()), issue => console.error(issue.message));
+    process.exitCode = 2;
+  } else if (error instanceof CdpError) {
+    console.error('::error title=WebView CDP failure (not a UI verdict by itself)::' + error.message);
+    process.exitCode = 3;
+  } else {
+    console.error('::error title=Google TV UI failure::' + (error.stack ?? error));
+    process.exitCode = 1;
   }
 } finally {
   page?.close();

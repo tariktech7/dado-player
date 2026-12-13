@@ -31,11 +31,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Build Google TV with the shared TV client
         shell: pwsh
-        run: ./android/build-tv.ps1 -Configuration Debug
+        run: ./android/build-tv.ps1 -Configuration Release -Unsigned
       - uses: actions/upload-artifact@v4
         with:
-          name: dado-player-google-tv-debug
-          path: android/google-tv/build/outputs/apk/debug/google-tv-debug.apk
+          name: dado-player-google-tv-release-unsigned
+          path: android/google-tv/build/outputs/apk/release/google-tv-release-unsigned.apk
           if-no-files-found: error
   ui-evidence:
     needs: build
@@ -73,6 +73,7 @@ jobs:
           target: google-tv
           arch: x86_64
           profile: tv_1080p
+          emulator-options: -no-window -gpu swiftshader -feature -Vulkan -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
           script: node android/tests/google_tv_screens.mjs android/google-tv/build/outputs/apk/debug/google-tv-debug.apk google-tv-qa-images "${RUNNER_TEMP}/tv-license-test-key.json"
       - uses: actions/upload-artifact@v4

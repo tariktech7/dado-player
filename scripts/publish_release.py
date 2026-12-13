@@ -58,7 +58,11 @@ def digest(data):
     return f"sha256:{hashlib.sha256(data).hexdigest()}"
 
 
-def deliveries(release, folder=ROOT / "Releases"):
+def is_tv_package(name):
+    return name in {"Dado-Player-Google-TV.apk", "Dado-Player-LG-TV.ipk"} or name.endswith("-unsigned.wgt")
+
+
+def deliveries(release, folder=ROOT / "Releases", *, tv_only=False):
     index = json.loads((folder / "AKTUELL.json").read_bytes())
     expected = {
         "Dado-Player.exe": f"windows-build-{release['windowsBuild']}",
@@ -70,6 +74,8 @@ def deliveries(release, folder=ROOT / "Releases"):
     version = public_version(release)
     expected[f"Dado-Player-Tizen-{version}-unsigned.wgt"] = ""
     expected[f"Dado-Player-Tizen5-{version}-unsigned.wgt"] = ""
+    if tv_only:
+        expected = {name: label for name, label in expected.items() if is_tv_package(name)}
     entries = {entry["file"]: entry for entry in index["packages"]}
     if not expected.keys() <= entries.keys() or len(entries) != len(index["packages"]):
         raise ValueError("The release index must contain each public package exactly once")
@@ -94,6 +100,8 @@ def deliveries(release, folder=ROOT / "Releases"):
         result["Dado-Player-Google-TV.apk"][0],
     )
     index["packages"] = [entry for entry in index["packages"] if entry["file"] in expected]
+    if tv_only:
+        index.pop("ios", None)
     index["samsungUsb"].pop("preparationFile", None)
     result["AKTUELL.json"] = (json.dumps(index, indent=2, ensure_ascii=False) + "\n").encode("utf-8"), ""
     return result
@@ -106,11 +114,13 @@ def validate_asset(asset, data, label):
         raise ValueError(f"GitHub asset verification failed: {asset['name']}")
 
 
-def publish(release, notes, folder=ROOT / "Releases"):
+def publish(release, notes, folder=ROOT / "Releases", *, tv_only=False):
     tag = github_release_tag(release)
     prerelease = release["channel"] == "beta"
+    if tv_only and not prerelease:
+        raise ValueError("A TV-only publication must be a prerelease")
     title = release_title(release)
-    files = deliveries(release, folder)
+    files = deliveries(release, folder, tv_only=tv_only)
     source = git("rev-parse", "HEAD")
     if git("ls-remote", "origin", "refs/heads/main").partition("\t")[0] != source:
         raise ValueError("Push the built source to origin/main before publishing")
@@ -173,6 +183,7 @@ if __name__ == "__main__":
     parser.add_argument("notes", type=Path)
     parser.add_argument("--packages", type=Path, default=ROOT / "Releases",
                         help="Folder containing the verified release index and all packages")
+    parser.add_argument("--tv-only", action="store_true", help="Publish only the verified TV packages in a beta")
     args = parser.parse_args()
     release = json.loads((ROOT / "release.json").read_text(encoding="utf-8"))
-    publish(release, args.notes.read_text(encoding="utf-8"), args.packages)
+    publish(release, args.notes.read_text(encoding="utf-8"), args.packages, tv_only=args.tv_only)

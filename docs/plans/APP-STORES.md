@@ -2,6 +2,8 @@
 
 Stand 6. Dezember 2026. Die Reihenfolge berücksichtigt die vorhandenen Dado-Player-Builds, die Einstiegskosten und die Hürden bis zur Veröffentlichung. Die Gebühren unten betreffen den Einstieg. Verkaufsprovisionen, Steuern, Prüfgeräte und optionale Zertifikate sind gesondert zu betrachten.
 
+Der gemeinsame [Qualitätsplan](STORE-QUALITY.md) und die [Review-Unterlagen](STORE-REVIEW.md) ergänzen die Store-Reihenfolge mit konkreten Zuständigkeiten und Prüfschritten.
+
 | Reihenfolge | Store | Einstieg | Kürzester Weg und offene Hürde |
 | --- | --- | --- | --- |
 | 1 | Amazon Appstore für Fire TV | Entwicklerkonto kostenlos | Fire-OS-APK als eigenes Store-Paket vorbereiten. Am vorhandenen Fire TV Fernbedienung, Start, Logo und Wiedergabe prüfen. Reviewer erhalten Demoquellen oder einen Testzugang. Beim ersten Store-Release einen transparenten kostenlosen Funktionsumfang anbieten oder Amazon IAP für den Einmalkauf anbinden. Vega OS ist ein eigenes Ziel mit VPKG. [Einreichung](https://developer.amazon.com/docs/app-submission/publish-app-login-and-add-app) · [Amazon IAP](https://developer.amazon.com/docs/in-app-purchasing/iap-overview.html) |

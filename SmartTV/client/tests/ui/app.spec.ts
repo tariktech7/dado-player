@@ -3880,6 +3880,63 @@ test("Samsung multiview waits out a short rebuffer instead of reopening at the l
   expect(await page.evaluate(() => (window as any).__players[2].seeks)).toBe(0);
 });
 
+test("Samsung multiview arms the watchdog for a reconnect started in the background and then releases the screen", async ({ page }) => {
+  await fixture(page, true, true, "permanent", false, "samsung", true, true);
+  await page.clock.install();
+  await page.addInitScript(() => {
+    const host = window as any;
+    host.__players = [];
+    host.webapis.avplaystore = { getPlayer() {
+      const player: any = { opens: 0, listener: {}, time: 0 };
+      host.__players.push(player);
+      return {
+        open() { player.opens++; }, close() {}, stop() {},
+        setDisplayMethod() {}, setDisplayRect() {}, setStreamingProperty() {},
+        enableAudioStream() {}, disableAudioStream() {},
+        setListener(callbacks: Record<string, () => void>) { player.listener = callbacks; },
+        // Only the first player prepares. Every reconnect hangs in prepare.
+        prepareAsync(ready: () => void) { if (host.__players.length === 1) queueMicrotask(ready); },
+        getCurrentTime() { return player.time += 100; },
+        play() {},
+      };
+    } };
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Multiview" }).click();
+  const tile = page.locator("[data-mv-tile]").first();
+  await tile.click();
+  await page.getByRole("button", { name: "Alle Sender" }).click();
+  await page.locator("[data-mv-channel]").first().click();
+  await expect(tile.locator(".multiview-video-status")).toHaveCount(0);
+  const lastScreensaver = () => page.evaluate(() => (window as any).__avLog
+    .filter((entry: unknown[]) => entry[0] === "screensaver").slice(-1)[0]?.[1]);
+  await expect.poll(lastScreensaver).toBe(0);
+
+  // The stream breaks while the app is in the background; the reconnect starts hidden.
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { configurable: true, value: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+    (window as any).__players[0].listener.onerror();
+  });
+  await page.clock.runFor(1000);
+  expect(await page.evaluate(() => (window as any).__players.length)).toBe(2);
+  await expect.poll(lastScreensaver).toBe(1);
+
+  // Back in the foreground the recovering tile holds the display awake again,
+  // but its hanging prepare must still time out instead of loading forever.
+  await page.evaluate(() => {
+    Reflect.deleteProperty(document, "hidden");
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect.poll(lastScreensaver).toBe(0);
+  await expect(tile.getByText("Lädt …")).toBeVisible();
+  await page.clock.runFor(180_000);
+  await expect(tile.getByText("Stream nicht verfügbar")).toBeVisible();
+  // Retry limit: the first error and two reconnects, no further players.
+  expect(await page.evaluate(() => (window as any).__players.length)).toBe(3);
+  await expect.poll(lastScreensaver).toBe(1);
+});
+
 test("the first multiview start warns once about a single provider connection", async ({ page }, info) => {
   await page.addInitScript(() => sessionStorage.setItem("show-multiview-notice", "1"));
   await fixture(page);

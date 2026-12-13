@@ -4,6 +4,8 @@
     python scripts/release_beta.py build     Windows, Samsung, LG and signed TV updates (local)
     python scripts/release_beta.py collect   wait for CI, then sign Android and Google TV, take the IPA
     python scripts/release_beta.py publish NOTES.md
+    python scripts/release_beta.py build-tv  build, sign and index only the four TV packages
+    python scripts/release_beta.py publish-tv NOTES.md
 
 Version order: 1.0.0 Beta 9, 1.0.1 (stable), 1.0.1 Beta 1 ... 1.0.1 Beta 9, 1.0.2 (stable).
 Packages land in Releases/Tests/V<version>[-Beta-<n>]. Signing keys stay on this computer.
@@ -33,7 +35,7 @@ if not shutil.which("git") and GIT.exists():
     os.environ["PATH"] = f"{GIT}{os.pathsep}{os.environ['PATH']}"
 
 ARTIFACTS = {
-    "dado-player-google-tv-debug": (".apk", "google-tv.apk"),
+    "dado-player-google-tv-release-unsigned": ("google-tv-release-unsigned.apk", "google-tv.apk"),
     "dado-player-debug-apk": (".apk", "android.apk"),
     "dado-player-ios-ipa": (".ipa", "Dado-Player-unsigned.ipa"),
 }
@@ -64,11 +66,16 @@ def stage():
 
 
 def previous_stage(release):
-    """The packages of the release before this one, whatever its version was."""
-    for index in (ROOT / "Releases/Tests").glob("*/AKTUELL.json"):
-        if json.loads(index.read_text(encoding="utf-8"))["ios"]["build"] == str(release["iosBuild"] - 1):
-            return index.parent
-    sys.exit(f"Pakete der Vorversion fehlen (iOS Build {release['iosBuild'] - 1})")
+    """Most recent full package set, including when a TV-only beta came after it."""
+    candidates = []
+    for path in (ROOT / "Releases/Tests").glob("*/AKTUELL.json"):
+        index = json.loads(path.read_text(encoding="utf-8"))
+        build = int(index.get("ios", {}).get("build", 0))
+        if 0 < build < release["iosBuild"]:
+            candidates.append((build, path.parent))
+    if not candidates:
+        sys.exit("Vorheriges vollständiges Paketset fehlt")
+    return max(candidates)[1]
 
 
 def next_release(release):
@@ -94,11 +101,11 @@ def bump():
     print(json.dumps(release))
 
 
-def build():
+def build_tv():
     folder = stage()
     folder.mkdir(parents=True, exist_ok=True)
     version = read_release()["version"]
-    modern = {"DADO_PACKAGE_DIR": str(folder)}
+    modern = {"DADO_PACKAGE_DIR": str(folder), "DADO_TIZEN_PROFILE": "modern"}
     legacy = {**modern, "DADO_TIZEN_PROFILE": "2019"}
     for env, name in ((modern, "Tizen"), (legacy, "Tizen5")):
         run("npm", "run", "build", cwd=CLIENT, env=env)
@@ -107,9 +114,29 @@ def build():
         run("npm", "run", "sign:update", "--", folder / "Tizen-Updates", cwd=CLIENT, env=env)
         if env is modern:
             run("npm", "run", "package", "--prefix", "../webos", cwd=CLIENT, env=env)
+
+
+def build():
+    build_tv()
+    folder = stage()
     run("powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "windows/package.ps1", env={"CARGO_BUILD_JOBS": "2"})
     shutil.copy2(ROOT / "Releases/Dado-Player.exe", folder)
     print("Lokale Pakete:", *sorted(p.name for p in folder.iterdir()), sep="\n  ")
+
+
+def build_tv_release():
+    release = read_release()
+    if release["channel"] != "beta":
+        sys.exit("Ein reines TV-Paketset ist nur für Betas vorgesehen")
+    previous = previous_stage(release)
+    build_tv()
+    run("pwsh", "-NoProfile", "-File", "android/build-tv.ps1", "-OutputDirectory", stage())
+    apk = stage() / "Dado-Player-Google-TV.apk"
+    env = {"JAVA_HOME": str(next((SDK / "jdk").iterdir()))}
+    signer = SDK / "sdkroot/build-tools/34.0.0/apksigner.bat"
+    if certificate(signer, apk, env) != certificate(signer, previous / apk.name, env):
+        sys.exit("Google-TV-APK: anderes Zertifikat als in der Vorversion")
+    write_index(stage(), previous, release, tv_only=True)
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -179,18 +206,27 @@ def collect():
             target.with_name(name + ".idsig").unlink(missing_ok=True)
             if certificate(tools / "apksigner.bat", target, env) != certificate(tools / "apksigner.bat", previous / name, env):
                 sys.exit(f"{name}: anderes Zertifikat als in der Vorversion")
-            badge = run(tools / "aapt.exe", "dump", "badging", target, quiet=True).splitlines()[0]
+            badging = run(tools / "aapt.exe", "dump", "badging", target, quiet=True)
+            badge = badging.splitlines()[0]
             if f"name='{package}' versionCode='{release['androidBuild']}' versionName='{release['version']}'" not in badge:
                 sys.exit(f"Unerwartete Kennung: {badge}")
+            if source == "google-tv.apk":
+                if "application-debuggable" in badging or "android.software.leanback" not in badging:
+                    sys.exit("Google-TV-APK muss ein regulärer TV-Build ohne Debug-Zugriff sein")
+                run(tools / "zipalign.exe", "-c", "4", target, env=env)
         shutil.copy2(scratch / "Dado-Player-unsigned.ipa", folder)
     write_index(folder, previous, release)
     print("Vollständig:", folder)
 
 
-def write_index(folder, previous, release):
+def write_index(folder, previous, release, *, tv_only=False):
+    from publish_release import is_tv_package
     index = json.loads((previous / "AKTUELL.json").read_text(encoding="utf-8"))
     builds = {"windows": "windowsBuild", "android": "androidBuild", "google-tv": "androidBuild", "lg-tv": "tizenBuild", "ios": "iosBuild"}
     old, version = index["ios"]["version"], release["version"]
+    old_build = index["ios"]["build"]
+    if tv_only:
+        index["packages"] = [item for item in index["packages"] if is_tv_package(item["file"])]
     for item in index["packages"]:
         item["file"] = item["file"].replace(f"-{old}-", f"-{version}-")
         item["version"] = version
@@ -206,15 +242,20 @@ def write_index(folder, previous, release):
             if (info["CFBundleIdentifier"], str(info["CFBundleVersion"])) != ("com.tarik.dadoplayer", str(release["iosBuild"])):
                 sys.exit("IPA hat eine unerwartete Kennung")
             item["version"] = f"{release['version']} / Build {release['iosBuild']}"
-    index["ios"].update(version=version, build=str(release["iosBuild"]))
+    if tv_only:
+        index.pop("ios")
+    else:
+        index["ios"].update(version=version, build=str(release["iosBuild"]))
     (folder / "AKTUELL.json").write_text(json.dumps(index, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    if tv_only:
+        return
     readme = (previous / "README.md").read_text(encoding="utf-8")
     before = previous.name[1:].replace("-Beta-", " Beta ")
-    readme = readme.replace(before, release_title(release)).replace(f"-{old}-", f"-{version}-").replace(f"| {old} ", f"| {version} ").replace(f"Build {release['iosBuild'] - 1}", f"Build {release['iosBuild']}")
+    readme = readme.replace(before, release_title(release)).replace(f"-{old}-", f"-{version}-").replace(f"| {old} ", f"| {version} ").replace(f"Build {old_build}", f"Build {release['iosBuild']}")
     (folder / "README.md").write_text(readme, encoding="utf-8")
 
 
-def publish(notes):
+def publish(notes, *, tv_only=False):
     folder, release = stage(), read_release()
     if run("git", "status", "--porcelain", "--untracked-files=no", quiet=True):
         sys.exit("Erst alle Änderungen committen")
@@ -222,16 +263,17 @@ def publish(notes):
     run("python", "scripts/webos_package.py", folder / "Dado-Player-LG-TV.ipk", folder / f"Dado-Player-Tizen-{version}-unsigned.wgt",
         "--legacy", folder / f"Dado-Player-Tizen5-{version}-unsigned.wgt", "--google", folder / "Dado-Player-Google-TV.apk")
     run("git", "push", "origin", "HEAD:main")
-    print(run("python", "-u", "scripts/publish_release.py", notes, "--packages", folder))
+    options = ["--tv-only"] if tv_only else []
+    print(run("python", "-u", "scripts/publish_release.py", notes, "--packages", folder, *options))
     print(run("npm", "run", "publish:update", "--", folder / "Tizen-Updates", cwd=CLIENT)[-400:])
 
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    steps = {"bump": bump, "build": build, "collect": collect}
+    steps = {"bump": bump, "build": build, "build-tv": build_tv_release, "collect": collect}
     if len(sys.argv) == 2 and sys.argv[1] in steps:
         steps[sys.argv[1]]()
-    elif len(sys.argv) == 3 and sys.argv[1] == "publish":
-        publish(Path(sys.argv[2]).resolve())
+    elif len(sys.argv) == 3 and sys.argv[1] in {"publish", "publish-tv"}:
+        publish(Path(sys.argv[2]).resolve(), tv_only=(sys.argv[1] == "publish-tv"))
     else:
         sys.exit(__doc__)

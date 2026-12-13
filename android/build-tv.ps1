@@ -2,13 +2,18 @@ param(
     [ValidateSet('Debug', 'Release')][string]$Configuration = 'Release',
     [string]$KeyFile,
     [string]$Certificate,
+    [string]$OutputDirectory,
     [switch]$Offline,
-    [switch]$UiLicenseFixture
+    [switch]$UiLicenseFixture,
+    [switch]$Unsigned
 )
 
 $ErrorActionPreference = 'Stop'
 if ($UiLicenseFixture -and ($Configuration -ne 'Debug' -or -not $env:DADO_LICENSE_TEST_CONFIG)) {
     throw 'UI license fixtures require a debug build and an explicit test configuration.'
+}
+if ($Unsigned -and $Configuration -ne 'Release') {
+    throw 'Unsigned output is only supported for Release builds.'
 }
 $root = Split-Path -Parent $PSScriptRoot
 if (-not $env:ANDROID_HOME) { $env:ANDROID_HOME = $env:ANDROID_SDK_ROOT }
@@ -68,9 +73,15 @@ if ($Configuration -eq 'Debug') {
     return
 }
 
+$apk = Join-Path $androidBuild 'release/google-tv-release-unsigned.apk'
+if (-not (Test-Path -LiteralPath $apk)) { throw 'Unsigned Google TV APK is missing.' }
+if ($Unsigned) {
+    Write-Output $apk
+    return
+}
+
 if (-not $KeyFile) { $KeyFile = Join-Path $PSScriptRoot 'app/dadoplayer-release.pk8.der' }
 if (-not $Certificate) { $Certificate = Join-Path $PSScriptRoot 'app/dadoplayer-release.x509.pem' }
-$apk = Join-Path $androidBuild 'release/google-tv-release-unsigned.apk'
 $signed = Join-Path $androidBuild 'release/Dado-Player-Google-TV.apk'
 & (Join-Path $tools $signer) sign --key $KeyFile --cert $Certificate --out $signed $apk
 if ($LASTEXITCODE -ne 0) { throw 'Google TV APK signing failed.' }
@@ -84,7 +95,7 @@ if ($LASTEXITCODE -ne 0 -or -not $manifest.Contains($expected) -or
     $manifest.Contains('application-debuggable') -or -not $manifest.Contains("android.software.leanback")) {
     throw 'Google TV APK identity, version or TV manifest differs.'
 }
-$releases = Join-Path $root 'Releases'
+$releases = if ($OutputDirectory) { $OutputDirectory } else { Join-Path $root 'Releases' }
 [void](New-Item -ItemType Directory -Path $releases -Force)
 $delivery = Join-Path $releases 'Dado-Player-Google-TV.apk'
 if ((Test-Path -LiteralPath $delivery) -and
