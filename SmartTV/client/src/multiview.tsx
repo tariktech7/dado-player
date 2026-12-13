@@ -23,6 +23,8 @@ export function MultiviewIcon({ count = 4 }: { count?: Layout }) {
   </svg>;
 }
 
+const noticeStorage = "dado.tv.multiview-notice";
+
 type ReportState = (state: TileState | null) => void;
 
 function TileVideo({ item, audible, timeout, t, onState }: {
@@ -157,6 +159,12 @@ export function Multiview({ channels, categories, timeout, authorize, streamUrl,
   const [layout, setLayout] = useState<Layout | null>(samsungLimit ? 2 : null);
   const [tiles, setTiles] = useState<(Assignment | null)[]>(() => samsungLimit ? [null, null] : []);
   const [audible, setAudible] = useState<number | null>(null);
+  // Shown once per device. LG plays a single stream and needs no warning.
+  const [notice, setNotice] = useState(() => !webosTv() && !localStorage.getItem(noticeStorage));
+  const closeNotice = () => {
+    try { localStorage.setItem(noticeStorage, "1"); } catch { /* It only appears again next time. */ }
+    setNotice(false);
+  };
   const [focusTile, setFocusTile] = useState(0);
   const [full, setFull] = useState<number | null>(null);
   const [parked, setParked] = useState(false);
@@ -234,7 +242,7 @@ export function Multiview({ channels, categories, timeout, authorize, streamUrl,
     return () => { observer?.disconnect(); window.removeEventListener("resize", size); };
   }, [layout, full]);
   const placeFocus = () => {
-    const selector = full !== null ? ".multiview-grid-full" : picker !== null
+    const selector = notice ? ".multiview-notice button" : full !== null ? ".multiview-grid-full" : picker !== null
       ? opened !== null ? "[data-mv-channel]" : "[data-mv-category]"
       : layout === null ? "[data-mv-layout]" : '[data-mv-tile="' + focusTile + '"]';
     const elements = root.current?.querySelectorAll<HTMLButtonElement>(selector);
@@ -246,9 +254,10 @@ export function Multiview({ channels, categories, timeout, authorize, streamUrl,
       ? Array.from(elements).find(button => button.dataset.mvCategory === returnCategory) : undefined;
     (previous || elements[0]).focus({ preventScroll: true });
   };
-  useLayoutEffect(placeFocus, [layout, picker, opened, full]);
+  useLayoutEffect(placeFocus, [notice, layout, picker, opened, full]);
 
   const back = () => {
+    if (notice) { closeNotice(); return; }
     if (selecting.current) return;
     if (opened !== null) {
       setReturnCategory(opened);
@@ -264,7 +273,7 @@ export function Multiview({ channels, categories, timeout, authorize, streamUrl,
   };
   useLayoutEffect(() => {
     keys.current = event => {
-      const area = root.current?.querySelector(".multiview-picker") || root.current;
+      const area = root.current?.querySelector(".multiview-notice") || root.current?.querySelector(".multiview-picker") || root.current;
       if (isBackKey(event) || event.key === "Backspace") {
         event.preventDefault();
         if (!event.repeat) back();
@@ -408,5 +417,13 @@ export function Multiview({ channels, categories, timeout, authorize, streamUrl,
         </div>
       </div>}
     </>}
+    {notice && <div class="multiview-notice">
+      <div class="multiview-dialog" role="alertdialog" aria-modal="true" aria-label={t("Hinweis zu Multiview", "About Multiview")}>
+        <header><h2>{t("Hinweis zu Multiview", "About Multiview")}</h2></header>
+        <p>{t("Multiview spielt mehrere Sender gleichzeitig. Erlaubt dein Anbieter nur eine Verbindung, kann es immer wieder zu Stopps und Rucklern kommen.",
+          "Multiview plays several channels at once. If your provider allows only one connection, playback can stop and stutter repeatedly.")}</p>
+        <button onClick={closeNotice}>{t("Verstanden", "Got it")}</button>
+      </div>
+    </div>}
   </section>;
 }

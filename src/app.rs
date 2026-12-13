@@ -2352,7 +2352,7 @@ impl App {
             return true;
         }
         if let Some(mut view) = self.multiview.take() {
-            if !view.back() {
+            if view.dismiss_notice(self) || !view.back() {
                 self.multiview = Some(view);
             }
             return true;

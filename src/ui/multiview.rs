@@ -87,6 +87,16 @@ impl Multiview {
         false
     }
 
+    /// Returns true if the one-time notice was open and is now closed for good.
+    pub(crate) fn dismiss_notice(&self, app: &mut App) -> bool {
+        if app.settings.multiview_notice_seen {
+            return false;
+        }
+        app.settings.multiview_notice_seen = true;
+        app.save_settings_now();
+        true
+    }
+
     fn select_layout(&mut self, choice: usize) {
         self.tiles.resize_with(2 + choice * 2, || None);
         self.focused = 0;
@@ -234,6 +244,12 @@ impl Multiview {
     }
 
     pub(crate) fn key(&mut self, app: &mut App, key: RemoteKey) -> bool {
+        if !app.settings.multiview_notice_seen {
+            if matches!(key, RemoteKey::Back | RemoteKey::Ok) {
+                self.dismiss_notice(app);
+            }
+            return false;
+        }
         if key == RemoteKey::Back {
             return self.back();
         }
@@ -556,6 +572,27 @@ impl Multiview {
         });
         if close {
             return true;
+        }
+        if !app.settings.multiview_notice_seen {
+            let (confirmed, dismissed) = super::centered_dialog(
+                ctx,
+                egui::Id::new("multiview-notice"),
+                520.0,
+                |ui, width, _| {
+                    ui.heading(t("Hinweis zu Multiview", "About Multiview"));
+                    ui.label(t(
+                        "Multiview spielt mehrere Sender gleichzeitig. Erlaubt dein Anbieter nur eine Verbindung, kann es immer wieder zu Stopps und Rucklern kommen.",
+                        "Multiview plays several channels at once. If your provider allows only one connection, playback can stop and stutter repeatedly.",
+                    ));
+                    ui.add_sized([width, 44.0], egui::Button::new(t("Verstanden", "Got it")))
+                        .clicked()
+                },
+            );
+            if confirmed || dismissed {
+                self.dismiss_notice(app);
+                ctx.request_repaint();
+            }
+            return false;
         }
         if self.tiles.is_empty() {
             let (choice, dismissed) = super::centered_dialog(

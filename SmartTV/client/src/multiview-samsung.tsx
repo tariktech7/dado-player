@@ -299,7 +299,11 @@ export function SamsungTile({ item, index, audible, visible, expanded, fullscree
           const maximum = index === 1 ? "1280X720" : "1920X1080";
           player.setStreamingProperty("ADAPTIVE_INFO", "FIXED_MAX_RESOLUTION=" + maximum);
         } catch { /* Non-adaptive streams can reject this optional setting. */ }
-        player.disableAudioStream();
+        // Enabling audio on a playing live stream restarts it at its oldest
+        // segment, so the audible tile owns the audio before it prepares.
+        if (options.current.audible) {
+          try { player.enableAudioStream(); audioRequested = true; } catch { /* queueAudio enables it once playing. */ }
+        } else player.disableAudioStream();
         player.setDisplayMethod("PLAYER_DISPLAY_MODE_LETTER_BOX");
         player.setListener({
           onerror: fail,

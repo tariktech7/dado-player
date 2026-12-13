@@ -1009,6 +1009,7 @@ async function fixture(page: Page, seed = true, native = false, licenseKind: 'pe
   const serialized = JSON.stringify(s, (key, value) => withoutLayout && key === 'interfaceLayout' ? undefined : value);
   await page.addInitScript((value) => {
     if (!localStorage.getItem("dado.tv.v1")) localStorage.setItem("dado.tv.v1", value);
+    if (!sessionStorage.getItem("show-multiview-notice")) localStorage.setItem("dado.tv.multiview-notice", "1");
   }, serialized);
   if (native) {
     await page.route("**/$WEBAPIS/webapis/webapis.js", (route) =>
@@ -3674,6 +3675,7 @@ test("Samsung multiview audio handoff keeps the running position without reopen 
   const named = (name: string) => calls.filter(([, call]) => call === name).map(([id]) => id);
   expect(named("open")).toEqual([0, 1]);
   expect(named("prepareAsync")).toEqual([0, 1]);
+  expect(named("enableAudioStream").length).toBe(6);
   expect(named("play")).toEqual([0, 1]);
   expect([...named("stop"), ...named("close")]).toEqual([]);
   expect([...named("seekTo"), ...named("jumpForward"), ...named("jumpBackward")]).toEqual([]);
@@ -3828,6 +3830,28 @@ test("Samsung multiview waits out a short rebuffer instead of reopening at the l
   await page.clock.runFor(8000);
   await expect.poll(() => page.evaluate(() => (window as any).__players.length)).toBe(3);
   expect(await page.evaluate(() => (window as any).__players[2].seeks)).toBe(0);
+});
+
+test("the first multiview start warns once about a single provider connection", async ({ page }, info) => {
+  await page.addInitScript(() => sessionStorage.setItem("show-multiview-notice", "1"));
+  await fixture(page);
+  await page.goto("/");
+  const open = page.getByRole("button", { name: "Multiview" });
+  await open.click();
+  const notice = page.getByRole("alertdialog", { name: "Hinweis zu Multiview" });
+  await expect(notice).toContainText("nur eine Verbindung");
+  await expect(page.getByRole("button", { name: "Verstanden" })).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("button", { name: "Verstanden" })).toBeFocused();
+  await page.screenshot({ path: info.outputPath("notice.png") });
+  await page.keyboard.press("Enter");
+  await expect(notice).toHaveCount(0);
+  await expect(page.locator("[data-mv-layout]").first()).toBeFocused();
+  await page.keyboard.press("Escape");
+  await page.reload();
+  await open.click();
+  await expect(page.locator("[data-mv-layout]").first()).toBeFocused();
+  await expect(notice).toHaveCount(0);
 });
 
 test("update checkboxes mark their whole row and the multiview list scrolls ahead of the focus", async ({ page }, info) => {

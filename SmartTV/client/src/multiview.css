@@ -39,6 +39,21 @@
   justify-content: space-between;
 }
 
+.multiview-notice {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(3, 10, 22, .76);
+}
+.multiview-notice .multiview-dialog { width: 820px; color: var(--text); }
+.multiview-notice p { margin: 0 0 28px; font-size: 30px; line-height: 1.4; }
+.multiview-notice button { text-align: center; }
 .multiview-dialog header { margin-bottom: 20px; }
 .multiview-dialog h2, .multiview-header h1 { margin: 0; }
 .multiview-options { display: flex; }

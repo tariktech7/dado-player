@@ -495,6 +495,9 @@ pub struct Settings {
     pub automatic_updates: bool,
     #[serde(default = "default_watch_history")]
     pub beta_updates: bool,
+    /// The connection limit notice appears once, on the first Multiview start.
+    #[serde(default)]
+    pub multiview_notice_seen: bool,
 }
 
 fn default_cache() -> u64 {
@@ -535,6 +538,7 @@ impl Default for Settings {
             signed_out: false,
             automatic_updates: true,
             beta_updates: true,
+            multiview_notice_seen: false,
             hwdec: HwDec::AutoSafe,
             vo: VideoOut::Gpu,
             video_sync: VideoSync::Audio,
