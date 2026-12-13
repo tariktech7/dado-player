@@ -1471,10 +1471,10 @@ function App() {
       <Logo item={item} />
       <span class="channel-copy">
         <strong>{item.name}</strong>
-        {!classic && <span class="epg-pair">
+        <span class="epg-pair">
           <small>Jetzt: {info(item)[0]?.title || "Keine Programmdaten"}</small>
           <small>Danach: {info(item)[1]?.title || "Keine Programmdaten"}</small>
-        </span>}
+        </span>
       </span>
       <FavoriteMark marked={isFavorite(item)} />
     </button>
@@ -2410,7 +2410,6 @@ function App() {
                     row={channelRow}
                     epg={getEpg}
                     density={saved.settings.density}
-                    classic={classic}
                     returnIndex={returnChannel}
                   />
                 </section>

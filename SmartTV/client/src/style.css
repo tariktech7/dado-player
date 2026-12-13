@@ -2207,10 +2207,11 @@ hr {
 .classic-shell .classic-epg li { background: var(--panel); border-radius: 9px; padding-left: 12px; padding-right: 12px; }
 /* Older Chromium lays out grid children of native buttons as a block. */
 .classic-shell .channel-number { flex: 0 0 48px; }
-.classic-shell .channel .logo { width: 48px; height: 42px; margin-left: 10px; }
+.classic-shell .channel .logo { width: 52px; height: 52px; margin-left: 10px; }
+.classic-shell .epg-pair { grid-column-gap: 24px; }
 .classic-shell .channel-copy { min-width: 0; margin-left: 10px; }
 .classic-shell .channel .favorite-mark { margin-left: 8px; }
-.classic-shell .channel-copy strong { font-size: var(--classic-channel-font); }
+.classic-shell .channel-copy strong { font-size: var(--classic-channel-font); line-height: 36px; }
 .classic-shell .catalog-title-list, .classic-shell .category-list { padding-bottom: 10px; }
 .classic-shell .catalog-poster { height: var(--classic-poster-row-height); --poster-art-height: calc(var(--classic-poster-row-height) - 74px); }
 .classic-shell .preview-panel { min-height: 0; padding: 0 2px; }

@@ -482,7 +482,13 @@ test('Classic persists, keeps its navigation usable and shares the playback layo
   await expect(page.locator('.catalog-details')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await page.locator('.classic-primary [data-focus-key="live"]').click();
-  await expect(page.locator('.channel .epg-pair')).toHaveCount(0);
+  const programme = page.locator('.channel').first().locator('.epg-pair small');
+  await expect(programme).toHaveText([/^Jetzt: (?!Keine)/, /^Danach: (?!Keine)/]);
+  const row = (await page.locator('.channel').first().boundingBox())!;
+  for (const line of await programme.all()) {
+    const box = (await line.boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(row.y + row.height);
+  }
   const legend = page.locator('.preview-panel .shortcut-legend');
   const surface = page.locator('.preview-panel .preview-surface');
   await expect(legend).toBeVisible();

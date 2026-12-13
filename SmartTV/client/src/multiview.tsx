@@ -410,7 +410,7 @@ export function Multiview({ channels, categories, timeout, authorize, streamUrl,
           {opened === null ? <div class="multiview-picker-list" data-focus-zone="multiview-picker">
             {categoryRows.map(row => <button key={row.id} data-mv-category={row.id}
               onClick={() => setOpened(row.id)}>{row.name} <span aria-hidden="true">›</span></button>)}
-          </div> : <VirtualChannels items={visibleChannels} classic density="comfortable" leaveTop
+          </div> : <VirtualChannels items={visibleChannels} density="comfortable" leaveTop
             empty={t("Keine Sender in dieser Kategorie.", "No channels in this category.")}
             row={item => <button data-mv-channel onClick={() => void chooseChannel(item, picker)}>
               {channelLabel(item.name)}</button>} />}

@@ -9,6 +9,7 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 - [x] Auftrag von Tarik: Größen, Abstände und Platzverschwendung verbessern, kein neues Design, alles groß und lesbar. Kopfleiste 80 statt 67 px mit 52er Knöpfen (14 px Luft), Modern mit einheitlichem rechten Rand, Listen enden im Bild, 7 große Poster pro Reihe mit zweizeiligen Titeln, gezeichnete Symbole in der Navigation.
 - [x] Windows nutzt dieselben Maße. Startseite und Poster in Modern wachsen mit dem Fenster. 115 UI-Tests, 47 Client-Tests und 122 Rust-Tests bestanden. Handy-Maße nicht auf einem Gerät angesehen.
 - [x] Tarik: kommt in 1.0.1. In `release/v1.0.1` übernommen, TV Build 59.
+- [x] Wunsch von Tarik: Klassisch zeigt „Jetzt“ und „Danach“ in der Senderliste wie Modern (TV und nativ).
 - [ ] Neu bauen, auf dem Haupt-TV installieren, sobald Tarik ihn freigibt, dann ansehen lassen.
 
 ### 1.0.1 · Standbilder im Samsung-Multiview · 13.12.2026 · Claude · `release/v1.0.1`

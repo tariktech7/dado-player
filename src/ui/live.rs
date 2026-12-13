@@ -747,9 +747,7 @@ fn channels(app: &mut App, ui: &mut Ui, controls: bool) {
     } else {
         (13.0, 10.0)
     };
-    let row_h = if classic {
-        super::desktop::handheld_size((56.0 * scale).max(29.0), 42.0)
-    } else if handheld {
+    let row_h = if handheld {
         ((super::desktop::appearance().channel_row_height - 6.0) * scale * 1.25).max(54.0)
     } else if desktop {
         (super::desktop::appearance().channel_row_height - 6.0) * scale
@@ -759,13 +757,7 @@ fn channels(app: &mut App, ui: &mut Ui, controls: bool) {
         90.0
     };
     let stride = row_h + ui.spacing().item_spacing.y;
-    let desktop_name_y = if classic {
-        row_h * 0.5
-    } else if handheld {
-        row_h * 0.33
-    } else {
-        26.0 * scale
-    };
+    let desktop_name_y = if handheld { row_h * 0.33 } else { 26.0 * scale };
     let desktop_epg_y = if handheld { row_h * 0.76 } else { 57.0 * scale };
     let (name_y, current_y, next_y) = ui.fonts(|fonts| {
         let name_h = fonts.row_height(&tokens::reg(name_size));
@@ -916,11 +908,8 @@ fn channels(app: &mut App, ui: &mut Ui, controls: bool) {
                             app.is_favorite(&key),
                         );
                     }
-                    let (current, next) = if classic {
-                        (None, None)
-                    } else {
-                        epg_lines(app.epg_for(id).map(Vec::as_slice).unwrap_or(&[]), now)
-                    };
+                    let (current, next) =
+                        epg_lines(app.epg_for(id).map(Vec::as_slice).unwrap_or(&[]), now);
                     for (line, (offset, text, size, color)) in [
                         (
                             if desktop {
@@ -968,9 +957,6 @@ fn channels(app: &mut App, ui: &mut Ui, controls: bool) {
                     .into_iter()
                     .enumerate()
                     {
-                        if classic && line > 0 {
-                            continue;
-                        }
                         let epg_width = ((width - 24.0) * 0.5).max(1.0);
                         let line_x = if (desktop || tv) && line == 2 {
                             x + epg_width + 24.0

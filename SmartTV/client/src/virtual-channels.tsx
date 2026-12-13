@@ -10,16 +10,15 @@ export function VirtualChannels({
   row,
   epg,
   density,
-  classic,
   returnIndex = -1,
   leaveTop = false,
   empty = "Keine passenden Sender.",
 }: {
   items: Item[];
   row: (i: Item) => ComponentChildren;
+  /** Loads the programme of visible rows, which then need room for a second line. */
   epg?: (i: Item) => Promise<void>;
   density: Settings["density"];
-  classic: boolean;
   returnIndex?: number;
   /** Up on the first row moves on to the controls above the list. */
   leaveTop?: boolean;
@@ -29,7 +28,7 @@ export function VirtualChannels({
   const pendingFocus = useRef<number | null>(null);
   const [top, setTop] = useState(0),
     ref = useRef<HTMLDivElement>(null),
-    height = (classic ? 56 : shellAppearance.channelRowHeight) * (density === "compact" ? 1 : 1.25);
+    height = (epg ? shellAppearance.channelRowHeight : 56) * (density === "compact" ? 1 : 1.25);
   useEffect(() => {
     if (ref.current) ref.current.scrollTop = 0;
     setTop(0);
@@ -51,7 +50,7 @@ export function VirtualChannels({
     if (target) { pendingFocus.current=null; target.focus({preventScroll:true}); scrollFocused(target); }
   }, [focusIndex, start, returnIndex]);
   useEffect(() => {
-    if (classic || !epg) return;
+    if (!epg) return;
     let cancelled = false;
     void (async () => {
       for (const item of items.slice(start, Math.min(end, start + 16))) {
@@ -62,7 +61,7 @@ export function VirtualChannels({
     return () => {
       cancelled = true;
     };
-  }, [items, start, classic]);
+  }, [items, start]);
   return (
     <div
       class="channel-list"
