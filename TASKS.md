@@ -4,6 +4,11 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
+### Multiview · Samsung-Bildschirmschoner · Claude und Codex
+
+- [x] Claude hat den Wachschutz an aktive Wiedergabe gekoppelt und Wiederholungen für abgelehnte AppCommon-Aufrufe ergänzt. Codex hat 47 Client-Tests, sechs Multiview-Browsertests und beide unsignierten WGTs verifiziert. [Kandidat](https://github.com/tariktech7/dado-player/tree/fix/claude-multiview-standby)
+- [ ] Auf den aktuellen Release-Stand portieren und am Samsung prüfen, ob bei zwei laufenden Streams Bildschirmschoner, Ambient-Modus oder echter Geräte-Standby ausgelöst wird. Der separate Kandidat `cabf16d` steckt noch nicht in Build 60.
+
 ### Oberfläche auffrischen, Klassisch und Modern · 13.12.2026 · Claude · `release/v1.0.1-beta.1`
 
 - [x] Auftrag von Tarik: Größen, Abstände und Platzverschwendung verbessern, kein neues Design, alles groß und lesbar. Kopfleiste 80 statt 67 px mit 52er Knöpfen (14 px Luft), Modern mit einheitlichem rechten Rand, Listen enden im Bild, 7 große Poster pro Reihe mit zweizeiligen Titeln, gezeichnete Symbole in der Navigation.
