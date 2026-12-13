@@ -610,7 +610,16 @@ hr {
   margin-bottom: 28px;
 }
 .media-grid.poster-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); grid-gap: 18px; }
-.poster-grid .media-card strong { font-size: 23px; }
+.poster-grid .media-card strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  min-height: 55px;
+  white-space: normal;
+  word-break: break-word;
+  font-size: 23px;
+  line-height: 1.2;
+}
 .media-grid .media-card {
   width: 100%;
 }
@@ -1492,6 +1501,7 @@ hr {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   white-space: normal;
+  word-break: break-word;
   overflow: hidden;
   text-align: left;
   font-weight: 500;

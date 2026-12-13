@@ -11,7 +11,8 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 - [x] Tarik: kommt in 1.0.1. In `release/v1.0.1` übernommen, TV Build 59.
 - [x] Wunsch von Tarik: Klassisch zeigt „Jetzt“ und „Danach“ in der Senderliste wie Modern (TV und nativ).
 - [x] Tarik will das Update über die App bekommen. Der TV vergleicht die Buildnummer mit dem veröffentlichten Kanal (Beta 11, Build 56), auf dem TV liegt 57. Der Stand heißt deshalb 1.0.1 Beta 1 mit TV Build 60, Zweig `release/v1.0.1-beta.1`. Das stabile 1.0.1 wurde nicht veröffentlicht.
-- [ ] Tarik hat die Veröffentlichung freigegeben. `release_beta.py build` und `collect` abwarten, Befunde aus dem Codex-Review beheben (dann neu bauen), danach `python scripts/release_beta.py publish Releases/Tests/V1.0.1-Beta-1/Release-Notizen.md`. Tarik lädt das Update selbst über „App-Updates“.
+- [x] Codex-CLI geprüft (0.177.4, angemeldet). Drei Befunde aus dem Review behoben: doppelte EPG-Abrufe, enge EPG-Texte auf Handys in Klassisch, abgeschnittene Postertitel. 116 UI-Tests und 122 Rust-Tests bestanden.
+- [ ] Tarik hat die Veröffentlichung freigegeben. `release_beta.py build` und `collect` abwarten, danach `python scripts/release_beta.py publish Releases/Tests/V1.0.1-Beta-1/Release-Notizen.md`. Tarik lädt das Update selbst über „App-Updates“.
 
 ### 1.0.1 · Standbilder im Samsung-Multiview · 13.12.2026 · Claude · `release/v1.0.1`
 

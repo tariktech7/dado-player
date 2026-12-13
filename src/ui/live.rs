@@ -747,7 +747,11 @@ fn channels(app: &mut App, ui: &mut Ui, controls: bool) {
     } else {
         (13.0, 10.0)
     };
-    let row_h = if handheld {
+    // The narrow classic column on phones has no room for two programmes side by side.
+    let stacked = classic && handheld && ui.available_width() < 420.0;
+    let row_h = if stacked {
+        70.0
+    } else if handheld {
         ((super::desktop::appearance().channel_row_height - 6.0) * scale * 1.25).max(54.0)
     } else if desktop {
         (super::desktop::appearance().channel_row_height - 6.0) * scale
@@ -757,8 +761,14 @@ fn channels(app: &mut App, ui: &mut Ui, controls: bool) {
         90.0
     };
     let stride = row_h + ui.spacing().item_spacing.y;
-    let desktop_name_y = if handheld { row_h * 0.33 } else { 26.0 * scale };
-    let desktop_epg_y = if handheld { row_h * 0.76 } else { 57.0 * scale };
+    let (desktop_name_y, desktop_epg_y) = if stacked {
+        (row_h * 0.22, row_h * 0.56)
+    } else if handheld {
+        (row_h * 0.33, row_h * 0.76)
+    } else {
+        (26.0 * scale, 57.0 * scale)
+    };
+    let desktop_next_y = if stacked { row_h * 0.83 } else { desktop_epg_y };
     let (name_y, current_y, next_y) = ui.fonts(|fonts| {
         let name_h = fonts.row_height(&tokens::reg(name_size));
         let epg_h = fonts.row_height(&tokens::reg(epg_size));
@@ -943,7 +953,7 @@ fn channels(app: &mut App, ui: &mut Ui, controls: bool) {
                         ),
                         (
                             if desktop {
-                                desktop_epg_y
+                                desktop_next_y
                             } else if tv {
                                 next_y
                             } else {
@@ -958,7 +968,7 @@ fn channels(app: &mut App, ui: &mut Ui, controls: bool) {
                     .enumerate()
                     {
                         let epg_width = ((width - 24.0) * 0.5).max(1.0);
-                        let line_x = if (desktop || tv) && line == 2 {
+                        let line_x = if (desktop || tv) && !stacked && line == 2 {
                             x + epg_width + 24.0
                         } else {
                             x
@@ -969,7 +979,7 @@ fn channels(app: &mut App, ui: &mut Ui, controls: bool) {
                             &text,
                             tokens::reg(size),
                             color,
-                            if (desktop || tv) && line > 0 {
+                            if (desktop || tv) && !stacked && line > 0 {
                                 epg_width
                             } else {
                                 width

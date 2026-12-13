@@ -603,6 +603,27 @@ test('Classic tiles keep their spacing, scale and visible focus on HD and 4K dis
   }
 });
 
+test('classic channel list loads each programme once while the remote moves ahead of the preload', async ({page}) => {
+  await fixture(page, true, true, 'permanent', true);
+  const requests = new Map<string, number>();
+  await page.route('https://provider.invalid/**', async route => {
+    const query = new URL(route.request().url()).searchParams;
+    if (query.get('action') !== 'get_short_epg') return route.fallback();
+    const id = query.get('stream_id')!;
+    requests.set(id, (requests.get(id) ?? 0) + 1);
+    await new Promise(resolve => setTimeout(resolve, 60));
+    return route.fallback();
+  });
+  await page.goto('/');
+  await page.locator('.classic-primary [data-focus-key="live"]').click();
+  await page.locator('.channel').nth(6).focus();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await expect.poll(() => requests.size).toBeGreaterThanOrEqual(14);
+  await page.waitForTimeout(400);
+  expect([...requests.values()].filter(count => count > 1)).toEqual([]);
+});
+
 test('modern pages share one right edge and keep every list on the screen', async ({page}) => {
   await fixture(page, true, true);
   await page.setViewportSize({width: 1920, height: 1080});

@@ -389,6 +389,7 @@ function App() {
   const [selectedTitle, setSelectedTitle] = useState<Item | null>(null);
   const restoringPosterFocus = useRef(false);
   const catalogOrigin = useRef<{titleTop: number; categoryTop: number} | null>(null);
+  const epgRows = useRef<Record<string, Epg[]>>({});
   const [epg, setEpg] = useState<Record<string, Epg[]>>({}),
     [resume, setResume] = useState<{ item: Item; position: number } | null>(
       null,
@@ -691,12 +692,18 @@ function App() {
       }
     }
   }
+  // A running preload keeps its first closure, so cached rows are read from here.
+  epgRows.current = epg;
+  const storeEpg = (key: string, rows: Epg[]) => {
+    epgRows.current = { ...epgRows.current, [key]: rows };
+    setEpg((old) => ({ ...old, [key]: rows }));
+  };
   const getEpg = async (item: Item) => {
     if (item.kind !== "live") return;
     const key = item.id;
     if (
       epgPending.current.has(key) ||
-      epg[key]?.some((e) => e.end > Date.now() / 1000) ||
+      epgRows.current[key]?.some((e) => e.end > Date.now() / 1000) ||
       !providerRef.current
     )
       return;
@@ -705,9 +712,9 @@ function App() {
     try {
       const rows = await providerRef.current.epg(item);
       if (gen === generation.current && cacheEpoch === epgCacheEpoch.current)
-        setEpg((old) => ({ ...old, [key]: rows }));
+        storeEpg(key, rows);
     } catch {
-      if (gen === generation.current && cacheEpoch === epgCacheEpoch.current) setEpg((old) => ({ ...old, [key]: [] }));
+      if (gen === generation.current && cacheEpoch === epgCacheEpoch.current) storeEpg(key, []);
     } finally {
       if (gen === generation.current && cacheEpoch === epgCacheEpoch.current) epgPending.current.delete(key);
     }
