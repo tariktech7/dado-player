@@ -3548,6 +3548,7 @@ test("Samsung live playback retries a sustained interruption once", async ({ pag
   await page.addInitScript(() => {
     const host = window as any;
     host.__liveListeners = [];
+    host.webapis.avplay.getCurrentTime = () => host.__bufferingAt ?? Date.now();
     host.webapis.avplay.setListener = (listener: { onbufferingstart?: () => void }) => {
       if (listener.onbufferingstart) host.__liveListeners.push(listener);
     };
@@ -3560,22 +3561,33 @@ test("Samsung live playback retries a sustained interruption once", async ({ pag
   const plays = () => page.evaluate(() => (window as any).__avLog.filter(([event]: string[]) => event === "play").length);
   await expect.poll(plays).toBe(1);
 
-  await page.evaluate(() => (window as any).__liveListeners[0].onbufferingstart());
-  await page.clock.fastForward(5000);
-  await page.evaluate(() => (window as any).__liveListeners[0].onbufferingcomplete());
-  await page.clock.fastForward(21000);
+  const beginBuffering = (index: number) => page.evaluate(index => {
+    const host = window as any;
+    host.__bufferingAt = Date.now();
+    host.__liveListeners[index].onbufferingstart();
+  }, index);
+
+  await page.clock.runFor(500);
+  await beginBuffering(0);
+  await page.clock.runFor(500);
+  await page.evaluate(() => {
+    const host = window as any;
+    delete host.__bufferingAt;
+    host.__liveListeners[0].onbufferingcomplete();
+  });
+  await page.clock.runFor(2_500);
   expect(await plays()).toBe(1);
 
-  await page.evaluate(() => (window as any).__liveListeners[0].onbufferingstart());
-  await page.clock.fastForward(21000);
+  await beginBuffering(0);
+  await page.clock.runFor(2_500);
   await expect.poll(plays).toBe(2);
   await page.evaluate(() => (window as any).__liveListeners[0].onbufferingstart());
-  await page.clock.fastForward(21000);
+  await page.clock.runFor(2_500);
   expect(await plays()).toBe(2);
   await expect(page.locator(".fullscreen")).toHaveClass(/live-player/);
 
-  await page.evaluate(() => (window as any).__liveListeners[1].onbufferingstart());
-  await page.clock.fastForward(21000);
+  await beginBuffering(1);
+  await page.clock.runFor(2_500);
   await expect(page.locator(".fullscreen [role=alert]")).toContainText("Live-Signal unterbrochen");
   expect(await plays()).toBe(2);
 });

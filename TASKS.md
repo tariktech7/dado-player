@@ -8,15 +8,14 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 - [x] Samsung-Tonwechsel mit einmaliger Audioübergabe und kurzem Wiederholungsversuch im Browser geprüft. Beide Streams bleiben geöffnet.
 - [x] Gerätesync in den Release-Branch übernommen. Worker-Tests und UI-Test für Opt-in und Wiedergabefortschritt bestanden.
-- [ ] Cloudflare-Migrationen und Worker veröffentlichen.
-- [ ] Beta 7 bauen, bereitstellen und öffentliche Pakete verifizieren.
-- Stand `release/v1.0.0-beta.7`. Beta 6 enthält den separaten Sync-Branch noch nicht.
+- [x] Cloudflare-Migrationen und Worker veröffentlicht. Kopplung, Bestätigung und Übertragung eines Folgenfortschritts produktiv mit zwei synthetischen Geräten geprüft und Testgeräte entfernt.
+- [x] Signierte TV-Webupdates für modern und legacy auf Build 52 veröffentlicht und öffentlich geprüft.
+- [x] Beta 7 mit sieben geprüften GitHub-Paketen veröffentlicht.
+- Quelle `900ce79`, Builds 47/80/73/52. [Beta 7](https://github.com/tariktech7/dado-player/releases/tag/v1.0.0-beta.7)
 
-### Gerätesynchronisierung · Feature-Branch · noch ohne öffentliche Freigabe
+### Hardware-Abnahme für Beta 7
 
-- [x] Opt-in, Codes/QR, Gerätenamen, Favoriten und Wiedergabefortschritt, aktives Gerät und fünf Zwischenstände pro UTC-Tag implementiert. Backend und TV-Simulation geprüft. Android- und iOS-Pakete gebaut.
-- [ ] Abnahme mit echten Handys und TVs. Branch mit aktuellem `main` zusammenführen, verifizieren und Cloudflare- sowie App-Freigabe gemeinsam vornehmen.
-- Stand `4397a8b` auf [feature/device-sync](https://github.com/tariktech7/dado-player/tree/feature/device-sync). Details im dortigen `connect/README.md`. Öffentliche Worker- und App-Stände getrennt prüfen.
+- [ ] Tonwechsel auf Samsung und Kopplung zwischen zwei physischen Geräten prüfen.
 
 ## Zurückgestellt
 

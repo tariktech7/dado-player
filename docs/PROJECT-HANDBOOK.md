@@ -62,7 +62,7 @@ flowchart TD
 | DadoPay | [licensing/checkout/worker.mjs](../licensing/checkout/worker.mjs), [stripe.mjs](../licensing/checkout/stripe.mjs), [checkout/public](../licensing/checkout/public), [Betriebsdoku](../licensing/checkout/README.md) | Einmalig 10 € als Basispreis. Gerät und Plattform vor Zahlung zeigen. Stripe-Bestätigung im Backend auswerten, bei Erstattung oder Rückbuchung abgleichen. QR und Freischaltlink nur zeigen, solange relevant. |
 | Store-Käufe | [STORE-PURCHASES.md](STORE-PURCHASES.md), [Android-Kaufbrücke](../src/platform/android/purchase.rs), [iOS-Kaufbrücke](../src/platform/ios/purchase.rs), [Google-Serverprüfung](../licensing/google-play.mjs) | Nicht verbrauchbarer Kauf je Store, Zielpreis 12 € in Deutschland. Store-Konfiguration, Test und Veröffentlichung separat nachweisen. |
 | Dado Connect | [connect/worker.mjs](../connect/worker.mjs), [connect/admin.mjs](../connect/admin.mjs), [src/connect.rs](../src/connect.rs), [TV connect.tsx](../SmartTV/client/src/connect.tsx), [connect/README.md](../connect/README.md) | Browserportal, genehmigte Sender, Gerätetoken, verschlüsselter Profilversand, Abruf und Bestätigung nach dauerhaftem Speichern. Eigener D1-Bestand neben dem Lizenzsystem. |
-| Gerätesync | [Feature-Branch](https://github.com/tariktech7/dado-player/tree/feature/device-sync) | Opt-in per QR oder Kurzcode. Bis zu zwölf benennbare Geräte. Zuletzt geöffnetes Gerät aktiv, fünf automatische Zwischenstände pro UTC-Tag. Start und Handoff separat. Gleiche Quelle, Favoriten und Verlauf. Anbieterpasswörter, PINs und Lizenzen bleiben getrennt. Branch und Produktionsstand gesondert prüfen. |
+| Gerätesync | [src/device_sync.rs](../src/device_sync.rs), [TV device-sync.ts](../SmartTV/client/src/device-sync.ts), [TV sync-settings.tsx](../SmartTV/client/src/sync-settings.tsx), [connect/device-sync.mjs](../connect/device-sync.mjs) | Ab Beta 7 unter „Synchronisierung zwischen Geräten“. Opt-in per QR oder Kurzcode. Bis zu zwölf benennbare Geräte, fünf automatische Zwischenstände pro UTC-Tag. Start und Handoff separat. Favoriten und Verlauf für dasselbe Anbieterprofil. Anbieterpasswörter, PINs und Lizenzen bleiben getrennt. |
 
 ## Veröffentlichung und Links
 
@@ -90,7 +90,7 @@ flowchart TD
 - [Plattform-Parität](PLATFORM-PARITY.md) ist die längere technische Entscheidungsliste.
 - [TV-Kennung und Lizenzwiederherstellung](handover/2026-12-05-0.8.7.5-TV-Kennung.md) dokumentiert den historischen Fix für wechselnde Kennungen. Zeitbezug beachten.
 - [History](history), [Reports](reports), [Plans](plans) und [GitHub-Releaseverlauf](https://github.com/tariktech7/dado-player/releases) enthalten frühere Builds, Screenshots und Entscheidungen. Datierte Berichte erklären damaliges Verhalten. Gegenwärtiges Verhalten zuerst im Code und am ausgelieferten Build überprüfen.
-- Wichtige Meilensteine waren gemeinsames TV-UI, stabile Gerätekennungen und Checkout, GitHub- und AltStore-Updates, Mobile-Gesten und PiP, Multiview und schnelle Wiederverbindung. Der Gerätesync wird separat abgenommen.
+- Wichtige Meilensteine waren gemeinsames TV-UI, stabile Gerätekennungen und Checkout, GitHub- und AltStore-Updates, Mobile-Gesten und PiP, Multiview und schnelle Wiederverbindung. Die Gerätesynchronisierung ist ab Beta 7 enthalten. Die plattformübergreifende Abnahme auf Hardware bleibt separat dokumentiert.
 - Memory Poker ist ein eigenständiges Tizen-Spiel und eine eigenständige Samsung-Partneranfrage. Den Kontext bei Partnerkommunikation am jeweiligen Auftrag ausrichten.
 
 ## Gemeinsame Arbeitsweise
