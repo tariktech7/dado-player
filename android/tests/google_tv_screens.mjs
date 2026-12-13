@@ -13,6 +13,7 @@ import {mkdir, readFile, writeFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import {join} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
+import {PNG} from 'pngjs';
 import {fingerprint, signLicense} from '../../licensing/shared/protocol.mjs';
 
 const [apk, output, fixtureKey] = process.argv.slice(2);
@@ -197,19 +198,16 @@ try {
       const box = document.querySelector('.classic-primary [data-focus-key="vod"]').getBoundingClientRect();
       return [(box.left + box.width / 4) / innerWidth, (box.top + box.height / 4) / innerHeight];
     })()`);
-    await waitFor(async () => {
+    const screenshot = await waitFor(async () => {
       // The orange film tile confirms that Android presented the home surface.
-      const pixels = await adb('exec-out', 'screencap');
-      if (pixels.length < 12) return false;
-      const width = pixels.readUInt32LE(0);
-      const height = pixels.readUInt32LE(4);
-      const header = pixels.length - width * height * 4;
-      if (width <= height || height === 0 || (header !== 12 && header !== 16)) return false;
-      const index = header + (Math.floor(tile[1] * height) * width + Math.floor(tile[0] * width)) * 4;
-      const [red, green, blue] = pixels.subarray(index, index + 3);
-      return red > green + 25 && green > blue + 15;
+      const frame = await adb('exec-out', 'screencap', '-p');
+      const {width, height, data} = PNG.sync.read(frame);
+      if (width <= height) return false;
+      const index = (Math.floor(tile[1] * height) * width + Math.floor(tile[0] * width)) * 4;
+      const [red, green, blue] = data.subarray(index, index + 3);
+      return red > green + 25 && green > blue + 15 && frame;
     }, 'presented classic home frame');
-    await save(name, await adb('exec-out', 'screencap', '-p'));
+    await save(name, screenshot);
   }
   const back = () => adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
   await visible('[data-license-gate] .license-actions');
