@@ -13,6 +13,7 @@ private final class DadoSyncScanner: UIViewController, AVCaptureMetadataOutputOb
     private let session = AVCaptureSession()
     private let queue = DispatchQueue(label: "dado.sync.camera")
     private var preview: AVCaptureVideoPreviewLayer?
+    private var camera: AVCaptureDevice?
     private var finished = false
 
     override func viewDidLoad() {
@@ -46,8 +47,61 @@ private final class DadoSyncScanner: UIViewController, AVCaptureMetadataOutputOb
         layer.frame = view.bounds
         view.layer.insertSublayer(layer, at: 0)
         preview = layer
+        self.camera = camera
+        addZoomSlider(camera)
         let session = self.session
         queue.async { session.startRunning() }
+    }
+
+    private func addZoomSlider(_ camera: AVCaptureDevice) {
+        let minimum = Float(camera.minAvailableVideoZoomFactor)
+        let maximum = Float(camera.maxAvailableVideoZoomFactor)
+        guard maximum > minimum else { return }
+        let slider = UISlider()
+        slider.minimumValue = minimum
+        slider.maximumValue = maximum
+        slider.value = Float(camera.videoZoomFactor)
+        slider.accessibilityLabel = NSLocalizedString("Camera zoom", comment: "QR scanner zoom slider")
+        slider.minimumTrackTintColor = .white
+        slider.maximumTrackTintColor = UIColor.white.withAlphaComponent(0.55)
+        slider.addTarget(self, action: #selector(changeZoom(_:)), for: .valueChanged)
+        slider.translatesAutoresizingMaskIntoConstraints = false
+        let track = UIView()
+        track.backgroundColor = UIColor.black.withAlphaComponent(0.76)
+        track.layer.cornerRadius = 20
+        track.translatesAutoresizingMaskIntoConstraints = false
+        track.addSubview(slider)
+        view.addSubview(track)
+        let safe = view.safeAreaLayoutGuide
+        let preferredWidth = track.widthAnchor.constraint(equalToConstant: 280)
+        preferredWidth.priority = .defaultHigh
+        NSLayoutConstraint.activate([
+            track.centerXAnchor.constraint(equalTo: safe.centerXAnchor),
+            track.topAnchor.constraint(equalTo: safe.topAnchor, constant: 12),
+            track.leadingAnchor.constraint(greaterThanOrEqualTo: safe.leadingAnchor, constant: 136),
+            track.trailingAnchor.constraint(lessThanOrEqualTo: safe.trailingAnchor, constant: -16),
+            track.heightAnchor.constraint(equalToConstant: 44),
+            preferredWidth,
+            slider.leadingAnchor.constraint(equalTo: track.leadingAnchor, constant: 16),
+            slider.trailingAnchor.constraint(equalTo: track.trailingAnchor, constant: -16),
+            slider.topAnchor.constraint(equalTo: track.topAnchor),
+            slider.bottomAnchor.constraint(equalTo: track.bottomAnchor),
+        ])
+    }
+
+    @objc private func changeZoom(_ slider: UISlider) {
+        guard let camera, !finished else { return }
+        let target = CGFloat(slider.value)
+        queue.async {
+            do {
+                try camera.lockForConfiguration()
+            } catch {
+                return
+            }
+            defer { camera.unlockForConfiguration() }
+            camera.videoZoomFactor = min(max(target, camera.minAvailableVideoZoomFactor),
+                                         camera.maxAvailableVideoZoomFactor)
+        }
     }
 
     override func viewDidLayoutSubviews() {

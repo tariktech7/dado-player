@@ -103,6 +103,7 @@ public class GameActivity extends com.google.androidgamesdk.GameActivity {
             options.setPrompt("Dado-Kopplungscode scannen");
             options.setBeepEnabled(false);
             options.setOrientationLocked(false);
+            options.setCaptureActivity(SyncQrActivity.class);
             try {
                 activity.startActivityForResult(options.createScanIntent(activity), SYNC_QR_REQUEST);
             } catch (RuntimeException error) {
