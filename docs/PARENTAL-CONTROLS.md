@@ -33,5 +33,5 @@ Synchronisierung von Eltern-PINs oder Sperrlisten.
 
 Fernbedienung und Touch verwenden ein Ziffernfeld. Die Verwaltung lädt nur einen
 begrenzten Ausschnitt der Treffer; der native Client hält den Suchindex zwischen
-Frames fest. LG übernimmt diesen Vertrag bei einer künftigen Portierung und ist
-weiterhin kein gebautes Ziel.
+Frames fest. LG und Google TV verwenden dieselbe Umsetzung
+wie Samsung aus dem gemeinsamen TV-Client.

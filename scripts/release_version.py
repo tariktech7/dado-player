@@ -56,6 +56,12 @@ def updates():
     )
     if count != 1:
         raise ValueError("Expected exactly one shared download link in README.md")
+    # The download table links straight to the packages of the same release.
+    packages = "https://github.com/tariktech7/dado-player/releases/download/"
+    result[readme] = re.sub(rf"{re.escape(packages)}[^/]+/", f"{packages}{tag}/", result[readme])
+    result[readme] = re.sub(
+        r"(Dado-Player-Tizen5?-)[\d.]+(-unsigned\.wgt)", rf"\g<1>{number}\g<2>", result[readme]
+    )
     cargo = ROOT / "Cargo.toml"
     result[cargo] = re.sub(r'(?m)^version = "[^"]+"', f'version = "{version}"', cargo.read_text(encoding="utf-8"), count=1)
     lock = ROOT / "Cargo.lock"

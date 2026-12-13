@@ -8,13 +8,14 @@
 | Android | `bash android/build.sh` | Benötigt JDK, Android SDK, NDK und cargo-ndk. Das Skript prüft die APK-Signatur. |
 | Google TV | `./android/build-tv.ps1` | Erzeugt `Releases/Dado-Player-Google-TV.apk` aus dem aktuellen TV-Webclient. Benötigt Node.js, JDK 17 und Android SDK 34. |
 | iOS | `bash ios/build.sh --ipa` | Erzeugt die IPA zur nachträglichen Gerätesignierung. [Build und Tests für iOS](../ios/README.md) |
+| LG webOS | `npm run package --prefix SmartTV/webos` | Verpackt den modernen TV-Client als IPK. [LG-Build](../SmartTV/webos/README.md) |
 | Samsung Tizen | `./SmartTV/client/build.ps1` | Das WGT braucht für die Installation eine passende TV-Signatur. [Samsung-Profile und Entwicklungsrichtlinien](../SmartTV/README.md) |
 
 Windows, Android und iOS teilen den Rust-Kern in `src/`. Tizen, Tizen 5, Google TV und LG webOS teilen den Web-TV-Client in `SmartTV/client/`. Gemeinsame UI-Einstellungen liegen in `shared/`. Funktionsumfang und Plattformunterschiede stehen im [Plattformabgleich](PLATFORM-PARITY.md).
 
 ## Google TV und Android TV
 
-Die APK läuft auf Google TV oder Android TV mit Android 7.0 und neuer sowie aktuellem Android System WebView. Mit zwei getrennten App-IDs können die mobile APK und **Dado Player TV** parallel installiert werden. Die TV-App nutzt Media3 für Live-TV, Filme und Serien.
+Die APK läuft auf Google TV oder Android TV mit Android 5.1 (API 22) und neuer sowie aktuellem Android System WebView. Mit zwei getrennten App-IDs können die mobile APK und **Dado Player TV** parallel installiert werden. Die TV-App nutzt Media3 für Live-TV, Filme und Serien.
 
 - Installiere `Dado-Player-Google-TV.apk` mit einem APK-Installer auf dem TV. Für ein am PC verbundenes Testgerät geht es auch mit `adb install -r Releases/Dado-Player-Google-TV.apk`.
 - Entwickler können mit `./android/build-tv.ps1 -Configuration Debug` ein APK für den Emulator erzeugen. Ein Release verwendet den lokalen Android-Verteilungsschlüssel.

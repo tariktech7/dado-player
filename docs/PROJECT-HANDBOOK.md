@@ -88,7 +88,7 @@ flowchart TD
 ## Wo Entscheidungen und Geschichte liegen
 
 - [Plattform-Parität](PLATFORM-PARITY.md) ist die längere technische Entscheidungsliste.
-- [TV-Kennung und Lizenzwiederherstellung](handover/2026-12-05-0.8.7.5-TV-Kennung.md) dokumentiert den historischen Fix für wechselnde Kennungen. Zeitbezug beachten.
+- Die lokale Übergabe `docs/handover/2026-12-05-0.8.7.5-TV-Kennung.md` (nicht in Git) dokumentiert den historischen Fix für wechselnde Kennungen. Zeitbezug beachten.
 - [History](history), [Reports](reports), [Plans](plans) und [GitHub-Releaseverlauf](https://github.com/tariktech7/dado-player/releases) enthalten frühere Builds, Screenshots und Entscheidungen. Datierte Berichte erklären damaliges Verhalten. Gegenwärtiges Verhalten zuerst im Code und am ausgelieferten Build überprüfen.
 - Wichtige Meilensteine waren gemeinsames TV-UI, stabile Gerätekennungen und Checkout, GitHub- und AltStore-Updates, Mobile-Gesten und PiP, Multiview und schnelle Wiederverbindung. Die Gerätesynchronisierung ist ab Beta 7 enthalten. Die plattformübergreifende Abnahme auf Hardware bleibt separat dokumentiert.
 - Memory Poker ist ein eigenständiges Tizen-Spiel und eine eigenständige Samsung-Partneranfrage. Den Kontext bei Partnerkommunikation am jeweiligen Auftrag ausrichten.

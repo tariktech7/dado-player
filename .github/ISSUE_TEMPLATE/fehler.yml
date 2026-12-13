@@ -1,0 +1,43 @@
+name: Fehler melden
+description: Etwas funktioniert nicht wie erwartet.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Dieses Formular ist öffentlich.** Bitte keine Zugangsdaten, Playlist-Adressen, Geräte-IDs oder MAC-Adressen eintragen, auch nicht auf Screenshots.
+        Fragen zur Freischaltung bitte per E-Mail an dado7player@gmail.com.
+  - type: dropdown
+    id: plattform
+    attributes:
+      label: Plattform
+      options: [Windows, Android, iPhone / iPad, Google TV / Android TV, Fire TV, Samsung Tizen, LG webOS]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Steht in der App unter Einstellungen → App-Updates.
+      placeholder: 1.0.0 Beta 7
+    validations:
+      required: true
+  - type: input
+    id: geraet
+    attributes:
+      label: Gerät und Systemversion
+      placeholder: Samsung QLED 2022, Tizen 6.5
+  - type: textarea
+    id: beschreibung
+    attributes:
+      label: Was passiert?
+      description: Beschreibe auch, was du stattdessen erwartet hast.
+    validations:
+      required: true
+  - type: textarea
+    id: schritte
+    attributes:
+      label: So lässt es sich nachstellen
+      placeholder: |
+        1. Live-TV öffnen
+        2. …

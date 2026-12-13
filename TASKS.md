@@ -24,6 +24,15 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## Erledigt
 
+### GitHub-Auftritt und Aufräumen · 13.12.2026 · Claude
+
+- [x] README mit Banner, neuen Screenshots der Oberfläche und direkten Paketlinks neu gestaltet. `scripts/release_version.py` hält die Paketlinks mit der Version aktuell.
+- [x] Doku-Übersicht unter `docs/README.md`, Issue-Vorlagen und Sicherheitskontakt ergänzt. Veraltete Angaben zu LG und Android TV korrigiert.
+- [x] Drei Clippy-Fehler in `device_sync.rs` und `settings.rs` behoben. Sie ließen „Rust QA Gates“ scheitern und blockierten die Windows-Menüprüfung. Ein abgeschlossener Sync löscht jetzt eine frühere Fehlermeldung.
+- [x] Ungenutzten TV-Code und 14 CSS-Regeln entfernt. Gelöscht sind außerdem alte QA-Skripte unter `probe/`, `windows/publish-portable.ps1`, `scripts/publish_beta.py`, `setup_env.bat` und der doppelte Samsung-Plan. Startdateien für Demo und Emulator liegen unter `scripts/dev/`.
+- [x] Geprüft: Rust-Format, Clippy, 120 Tests und Windows-Menüaudit. TV-Client mit 47 Unit-Tests und Browsertests für modern und 2019. Dado Connect mit 16 Tests.
+- Die Codeänderungen sind noch in keinem Release und kommen mit der nächsten Version.
+
 ### Gemeinsame Übergaben für Claude und Codex · 13.12.2026
 
 - [x] Automatische Einstiegsdateien, Funktionskarte und gemeinsame Checkliste im Projekt eingerichtet und ihre lokalen Links geprüft.

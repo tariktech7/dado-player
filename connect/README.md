@@ -25,7 +25,7 @@ Die Versandwarteschlange ist davon getrennt und ebenfalls verschlüsselt. Nach d
 
 Ab 0.7.2 verwenden gespeicherte Vorlagen stabile Geräteprofil-IDs (cloud-profile-UUID). Erneutes Senden aktualisiert ausschließlich den eigenen importierten Vorlageneintrag, ohne weitere Duplikate; manuelle Profile bleiben erhalten. Native letzte Senderposition bleibt dabei erhalten. Alte Einmalsendungen bleiben nach Nachrichten-ID dedupliziert. Ältere Apps ignorieren die zusätzliche sourceId; für Vorlagen-Aktualisierungen auf 0.7.2 aktualisieren.
 
-Die Gerätezuordnung wird im Portal getrennt; keine Kontoverwaltung im Endnutzer-UI. Bereits lokal gespeicherte Profile werden dadurch nicht gelöscht. iOS/Android geben keine verlässliche Hardware-MAC heraus; dort gilt die dauerhaft private Geräteadresse im MAC-Format. LG ist vorbereitet, noch kein gebauter Client.
+Die Gerätezuordnung wird im Portal getrennt; keine Kontoverwaltung im Endnutzer-UI. Bereits lokal gespeicherte Profile werden dadurch nicht gelöscht. iOS/Android geben keine verlässliche Hardware-MAC heraus; dort gilt die dauerhaft private Geräteadresse im MAC-Format. LG registriert sich ebenfalls mit einer App-Geräteadresse.
 
 ## Gerätesynchronisierung
 
