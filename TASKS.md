@@ -9,7 +9,7 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 - [x] Tonwechsel: `multiview-samsung.tsx` gibt AVPlay nach einem Wechsel 8 s (`AUDIO_SWITCH_STALL_MS`), bevor eine stehende Uhr als Ausfall gilt. Vorher öffnete die App den Sender nach 2 s neu. Bei mitlaufender Playlist beginnt er dann am Startpunkt, das passt zu Tariks Befund. Codex: Test schlägt auf dem alten Code fehl und besteht mit dem Fix.
 - [x] Wachzustand: `platform.ts` wiederholt abgelehnte AppCommon-Anfragen bis zu dreimal. Der Schutz hängt an laufender Wiedergabe und wird nach jedem Neustart einer Kachel erneut gesendet.
 - [x] Zusammengeführt. `npm run check`, 110 UI-Tests und alle CI-Läufe zu `5f97c1c` bestanden. Sieben Pakete liegen in `Releases/Tests/V1.0.0-Beta-10`, Windows-Start geprüft. Windows 50, Android/Google TV 83, iOS 76, TV 55.
-- [ ] Veröffentlichen. Nächster Schritt: `python scripts/release_beta.py publish Releases/Tests/V1.0.0-Beta-10/Release-Notizen.md`, danach Release, TV-Updates und AltStore öffentlich prüfen.
+- [x] [Beta 10](https://github.com/tariktech7/dado-player/releases/tag/v1.0.0-beta.10) veröffentlicht. Release, beide TV-Updates (Build 55) und AltStore (Build 76) öffentlich geprüft. Nächster Schritt: Hardware-Test unten.
 - [ ] Hardware (Tarik): Ton mehrfach zwischen zwei Sendern wechseln, danach Multiview ohne Eingabe laufen lassen. Springt der Ton-Fix weiterhin zurück, ohne dass „Lädt …“ erscheint, setzt AVPlay selbst zurück. Schaltet der TV trotz Fix ab, „Automatisch ausschalten“ in den TV-Einstellungen prüfen.
 
 ### Multiview-Tonwechsel und Gerätesync im Release · 13.12.2026 · Codex
