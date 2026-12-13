@@ -39,6 +39,14 @@ export function canUseSamsungTiles() {
 
 type PositionUpdate = "normal" | "immediate" | "after-paint";
 
+// AVPlay rebuilds the audio path of both multiview players when the audio
+// owner changes. Their clocks can pause for a few seconds meanwhile. The
+// regular live stall limit (policy.liveStallMs) is far shorter and would
+// reopen a healthy stream. Stalls stay tolerated only for this window.
+// Never seek or reopen here: an Xtream live playlist can restart from its
+// first segment on a fresh open, which shows as a jump back to the start.
+export const AUDIO_SWITCH_STALL_MS = 8000;
+
 export function SamsungTile({ item, index, audible, visible, expanded, fullscreen, timeout, loading, unavailable }: {
   item: Item; index: number; audible: boolean; visible: boolean;
   expanded: boolean; fullscreen: boolean; timeout: number; loading: string; unavailable: string;
@@ -46,12 +54,12 @@ export function SamsungTile({ item, index, audible, visible, expanded, fullscree
   const surface = useRef<HTMLObjectElement>(null);
   const position = useRef<((mode?: PositionUpdate) => void) | null>(null);
   const previous = useRef({ fullscreen, expanded });
-  const setAudio = useRef<(() => void) | null>(null);
+  const setAudio = useRef<((switching?: boolean) => void) | null>(null);
   const options = useRef({ audible, visible, expanded });
   options.current = { audible, visible, expanded };
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
 
-  useEffect(() => { setAudio.current?.(); }, [audible]);
+  useEffect(() => { setAudio.current?.(true); }, [audible]);
   useLayoutEffect(() => {
     const entering = fullscreen && !previous.current.fullscreen;
     const leavingExpanded = previous.current.expanded && !expanded;
@@ -69,6 +77,8 @@ export function SamsungTile({ item, index, audible, visible, expanded, fullscree
     let lastTime: number | undefined;
     let display = "";
     let audioRequested = false;
+    let audioSwitchUntil = 0;
+    let buffering = false;
     let audioTimer: ReturnType<typeof setTimeout>;
     let watchdog: ReturnType<typeof setTimeout>;
     let reconnect: ReturnType<typeof setTimeout>;
@@ -85,6 +95,8 @@ export function SamsungTile({ item, index, audible, visible, expanded, fullscree
       if (paintFrame !== undefined) cancelAnimationFrame(paintFrame);
       paintFrame = undefined;
       openedAt = 0;
+      audioSwitchUntil = 0;
+      buffering = false;
       const old = player;
       player = undefined;
       try { old?.stop(); } catch { /* The decoder may still be preparing. */ }
@@ -136,8 +148,13 @@ export function SamsungTile({ item, index, audible, visible, expanded, fullscree
         geometry = setTimeout(() => retryPosition(0), 0);
       else retryPosition(0);
     };
-    const queueAudio = () => {
+    const queueAudio = (switching = false) => {
       clearTimeout(audioTimer);
+      if (switching && openedAt) {
+        // Both the new and the previous audio owner may stall briefly.
+        audioSwitchUntil = Date.now() + AUDIO_SWITCH_STALL_MS;
+        if (buffering) waiting();
+      }
       if (!options.current.audible) {
         audioRequested = false;
         return;
@@ -167,9 +184,13 @@ export function SamsungTile({ item, index, audible, visible, expanded, fullscree
         setState("failed");
       }
     };
+    const switchingAudio = () => Date.now() < audioSwitchUntil;
     const waiting = () => {
       clearTimeout(watchdog);
-      if (!document.hidden) watchdog = setTimeout(failed, openedAt ? policy.liveStallMs : timeout * 1000);
+      if (document.hidden) return;
+      watchdog = setTimeout(failed, openedAt
+        ? Math.max(policy.liveStallMs, audioSwitchUntil - Date.now())
+        : timeout * 1000);
     };
     const progress = (time?: number) => {
       if (!openedAt || time === undefined || !Number.isFinite(time) || time === lastTime) return;
@@ -202,8 +223,16 @@ export function SamsungTile({ item, index, audible, visible, expanded, fullscree
         player.setListener({
           onerror: fail,
           onstreamcompleted: fail,
-          onbufferingstart: () => { if (currentPlayer()) waiting(); },
-          onbufferingcomplete: () => { if (currentPlayer() && openedAt) clearTimeout(watchdog); },
+          onbufferingstart: () => {
+            if (!currentPlayer()) return;
+            buffering = true;
+            waiting();
+          },
+          onbufferingcomplete: () => {
+            if (!currentPlayer()) return;
+            buffering = false;
+            if (openedAt) clearTimeout(watchdog);
+          },
           oncurrentplaytime: (time) => {
             if (currentPlayer()) progress(time);
           },
@@ -231,7 +260,8 @@ export function SamsungTile({ item, index, audible, visible, expanded, fullscree
     const progressWatch = setInterval(() => {
       if (!openedAt || document.hidden) return;
       try { progress(player?.getCurrentTime?.()); } catch { /* The callback still tracks the clock. */ }
-      if (Date.now() - lastProgressAt >= policy.liveStallMs) failed();
+      // After the audio window a still frozen clock is a real outage.
+      if (!switchingAudio() && Date.now() - lastProgressAt >= policy.liveStallMs) failed();
     }, 250);
     const resize = () => queuePosition();
     const visibility = () => {

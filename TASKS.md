@@ -4,22 +4,12 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
+### Beta 10 · Multiview-Ton und Wachzustand · 13.12.2026 · Claude (von Codex übernommen) · `release/v1.0.0-beta.10`
 
-### Multiview · Tonwechsel lädt laufenden Sender neu · Claude
-
-- [ ] In der 2er-Ansicht zwei funktionierende Live-Sender bis zur laufenden Wiedergabe laden. Ohne Vollbild mit OK den Ton von Fenster 1 auf 2 und zurück schalten, auch mehrmals hintereinander. Tariks Beobachtung nach Beta 8: kurze bis mehrsekündige Hänger und ein Sender lädt neu. TV-Modell und Engine der Reproduktion festhalten.
-- [ ] Samsung Tizen als Erstes untersuchen. `SmartTV/client/src/multiview-samsung.tsx` und `multiview.tsx`: Audioübergabe und Player-Lebenszyklus voneinander trennen. Prüfen, ob AVPlay beim Audio-Wechsel selbst stockt oder der Stall-Watchdog bzw. Buffering-Callback einen Neustart auslöst. Den HTML-Pfad für ältere Tizen und die mobilen/nativen Pfade als Vergleich nutzen.
-- [ ] Regression prüfen. Bei zwei laufenden Sendern ändert OK nur die Tonquelle. Beide Bilder laufen weiter, der Stream wird nicht neu geöffnet, keine Ladeanzeige und keine längere Stille. Ein echter Streamausfall bleibt erkennbar. Simulation und Test auf einem echten Samsung getrennt ausweisen.
-- [x] Kandidat `5e47beb` im separaten Branch. Codex reproduzierte zusätzliche Player-Starts mit dem alten Code und prüfte den Kandidaten dreimal gegen dieselbe 3,5-s-AVPlay-Pause. Der Code schützt vor einem vorschnellen Reconnect, ist noch kein Beleg für nahtlosen Ton.
-- [ ] Neuer Hardware-Befund von Tarik: Beim Wechsel der Tonquelle springt der gewählte Sender exakt zu der Stelle zurück, an der er ursprünglich gestartet wurde. Bei laufenden Streams müssen Bild und Ton ab der aktuellen Stelle weiterlaufen. Je Fenster Zeit und API-Ereignisse vor und nach dem OK vergleichen. Unterscheiden, ob die App `open` auslöst oder AVPlay intern zurückspringt. Keine selbst ausgelösten Seeks als Standard für Live-TV.
-- Stand `fix/claude-multiview-audio`. Die Kamera-Beta 9 enthält den Kandidaten nicht. Nächster Schritt: Zeitkontinuität ausdrücklich testen und Ursache des Sprungs auf Samsung-Hardware belegen.
-
-### Multiview · TV wird bei laufendem Bild inaktiv · Claude
-
-- [ ] Zwei Live-Sender im Raster laufen lassen und jede Eingabe für das vom TV konfigurierte Leerlauffenster unterlassen. Prüfen, ob Bildschirmschoner einblendet, Ambient-Modus erscheint oder das Gerät tatsächlich in Standby schaltet.
-- [ ] In `SmartTV/client/src/platform.ts` und `multiview.tsx` den Besitz von `keepScreenAwake()` nachvollziehen. Prüfen, ob Aufstarten, Audio-Wechsel, Vollbild, Buffering, Overlay oder Visibility-Events den laufenden Schutz aufheben. Normalen Player und Google-TV-Bridge zum Vergleich nutzen.
-- [ ] Regression prüfen. Bei mindestens einem laufenden Sender bleibt der Bildschirm aktiv, auch ohne Fernbedienungseingabe. Schutz beim Verlassen, Stoppen/Fatalfehler und im Hintergrund freigeben. System-Standby und Bildschirmschoner getrennt dokumentieren. [Samsung AppCommon](https://developer.samsung.com/smarttv/develop/guides/fundamentals/setting-screensaver.html)
-- Nächster Schritt: Claude liefert den Fix beziehungsweise den nachgewiesenen Geräteblocker. Codex prüft den Diff, führt die Tests aus und entscheidet über Build und Veröffentlichung. Physische Verifikation gesondert markieren.
+- [x] Tonwechsel: `multiview-samsung.tsx` gibt AVPlay nach einem Wechsel 8 s (`AUDIO_SWITCH_STALL_MS`), bevor eine stehende Uhr als Ausfall gilt. Vorher öffnete die App den Sender nach 2 s neu. Bei mitlaufender Playlist beginnt er dann am Startpunkt, das passt zu Tariks Befund. Codex: Test schlägt auf dem alten Code fehl und besteht mit dem Fix.
+- [x] Wachzustand: `platform.ts` wiederholt abgelehnte AppCommon-Anfragen bis zu dreimal. Der Schutz hängt an laufender Wiedergabe und wird nach jedem Neustart einer Kachel erneut gesendet.
+- [ ] Beide Fixes zusammengeführt testen, bauen, veröffentlichen.
+- [ ] Hardware (Tarik): Ton mehrfach zwischen zwei Sendern wechseln, danach Multiview ohne Eingabe laufen lassen. Springt der Ton-Fix weiterhin zurück, ohne dass „Lädt …“ erscheint, setzt AVPlay selbst zurück. Schaltet der TV trotz Fix ab, „Automatisch ausschalten“ in den TV-Einstellungen prüfen.
 
 ### Multiview-Tonwechsel und Gerätesync im Release · 13.12.2026 · Codex
 
