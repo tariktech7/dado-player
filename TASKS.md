@@ -11,6 +11,7 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 - [x] Checkbox-Zeilen in den Einstellungen zeigen den Fokus über die ganze Zeile. Die Senderwahl im Multiview nutzt dieselbe Liste wie Live-TV (`virtual-channels.tsx`). Glasoptik aus statischen Verläufen ohne `backdrop-filter`.
 - [x] 112 UI-Tests bestanden, sieben Pakete in `Releases/Tests/V1.0.0-Beta-11`. Windows 51, Android/Google TV 84, iOS 77, TV 56.
 - [x] [Beta 11](https://github.com/tariktech7/dado-player/releases/tag/v1.0.0-beta.11) veröffentlicht, Release und beide TV-Updates (Build 56) öffentlich geprüft.
+- [x] Versionsregel von Tarik in `release_beta.py bump` eingebaut: nach Beta 9 die nächste Version, dann deren Beta 1. Auf Beta 11 folgt 1.0.1.
 - [ ] Hardware: Tonwechsel auf dem S94C. Springt er weiter zurück, per Web-Inspector `getCurrentTime` und `GET_LIVE_DURATION` vor und nach `enableAudioStream` messen.
 
 ### Beta 10 · Multiview-Ton und Wachzustand · 13.12.2026 · Claude (von Codex übernommen) · `release/v1.0.0-beta.10`

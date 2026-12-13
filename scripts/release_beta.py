@@ -1,11 +1,12 @@
-"""Build and publish a beta for all seven targets. Run from a clean release branch.
+"""Build and publish the next release for all seven targets. Run from a clean release branch.
 
-    python scripts/release_beta.py bump      raise all build numbers, then commit and push
+    python scripts/release_beta.py bump      next version and build numbers, then commit and push
     python scripts/release_beta.py build     Windows, Samsung, LG and signed TV updates (local)
     python scripts/release_beta.py collect   wait for CI, then sign Android and Google TV, take the IPA
     python scripts/release_beta.py publish NOTES.md
 
-Packages land in Releases/Tests/V<version>-Beta-<n>. Signing keys stay on this computer.
+Version order: 1.0.0 Beta 9, 1.0.1 (stable), 1.0.1 Beta 1 ... 1.0.1 Beta 9, 1.0.2 (stable).
+Packages land in Releases/Tests/V<version>[-Beta-<n>]. Signing keys stay on this computer.
 """
 import hashlib
 import io
@@ -21,6 +22,8 @@ import zipfile
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
+
+from release_version import release_title
 
 ROOT = Path(__file__).resolve().parents[1]
 CLIENT = ROOT / "SmartTV/client"
@@ -56,15 +59,35 @@ def read_release():
     return json.loads((ROOT / "release.json").read_text(encoding="utf-8"))
 
 
-def stage(number=None):
-    release = read_release()
-    return ROOT / f"Releases/Tests/V{release['version']}-Beta-{number or release['betaNumber']}"
+def stage():
+    return ROOT / "Releases/Tests" / f"V{release_title(read_release()).replace(' ', '-')}"
+
+
+def previous_stage(release):
+    """The packages of the release before this one, whatever its version was."""
+    for index in (ROOT / "Releases/Tests").glob("*/AKTUELL.json"):
+        if json.loads(index.read_text(encoding="utf-8"))["ios"]["build"] == str(release["iosBuild"] - 1):
+            return index.parent
+    sys.exit(f"Pakete der Vorversion fehlen (iOS Build {release['iosBuild'] - 1})")
+
+
+def next_release(release):
+    """Tarik's rule: after Beta 9 comes the next patch version, then its Beta 1."""
+    result = {key: value + 1 if key.endswith("Build") else value for key, value in release.items()}
+    result.pop("revision", None)
+    if release["channel"] == "stable":
+        result.update(channel="beta", betaNumber=1)
+    elif release["betaNumber"] < 9:
+        result["betaNumber"] += 1
+    else:
+        major, minor, patch = release["version"].split(".")
+        result.update(version=f"{major}.{minor}.{int(patch) + 1}", channel="stable")
+        del result["betaNumber"]
+    return result
 
 
 def bump():
-    release = read_release()
-    for key in ("androidBuild", "iosBuild", "windowsBuild", "tizenBuild", "betaNumber"):
-        release[key] += 1
+    release = next_release(read_release())
     (ROOT / "release.json").write_text(json.dumps(release, indent=2) + "\n", encoding="utf-8")
     run("python", "scripts/release_version.py")
     run("python", "scripts/release_version.py", "--check")
@@ -143,7 +166,7 @@ def certificate(signer, apk, env):
 
 def collect():
     folder, release = stage(), read_release()
-    previous = stage(release["betaNumber"] - 1)
+    previous = previous_stage(release)
     env = {"JAVA_HOME": str(next((SDK / "jdk").iterdir()))}
     tools = SDK / "sdkroot/build-tools/34.0.0"
     with tempfile.TemporaryDirectory(prefix="dado-ci-") as scratch:
@@ -155,7 +178,7 @@ def collect():
                 "--cert", "android/app/dadoplayer-release.x509.pem", "--out", target, scratch / source, env=env)
             target.with_name(name + ".idsig").unlink(missing_ok=True)
             if certificate(tools / "apksigner.bat", target, env) != certificate(tools / "apksigner.bat", previous / name, env):
-                sys.exit(f"{name}: anderes Zertifikat als in der vorigen Beta")
+                sys.exit(f"{name}: anderes Zertifikat als in der Vorversion")
             badge = run(tools / "aapt.exe", "dump", "badging", target, quiet=True).splitlines()[0]
             if f"name='{package}' versionCode='{release['androidBuild']}' versionName='{release['version']}'" not in badge:
                 sys.exit(f"Unerwartete Kennung: {badge}")
@@ -167,7 +190,10 @@ def collect():
 def write_index(folder, previous, release):
     index = json.loads((previous / "AKTUELL.json").read_text(encoding="utf-8"))
     builds = {"windows": "windowsBuild", "android": "androidBuild", "google-tv": "androidBuild", "lg-tv": "tizenBuild", "ios": "iosBuild"}
+    old, version = index["ios"]["version"], release["version"]
     for item in index["packages"]:
+        item["file"] = item["file"].replace(f"-{old}-", f"-{version}-")
+        item["version"] = version
         path = folder / item["file"]
         data = path.read_bytes()
         item.update(bytes=len(data), sha256=hashlib.sha256(data).hexdigest())
@@ -180,11 +206,11 @@ def write_index(folder, previous, release):
             if (info["CFBundleIdentifier"], str(info["CFBundleVersion"])) != ("com.tarik.dadoplayer", str(release["iosBuild"])):
                 sys.exit("IPA hat eine unerwartete Kennung")
             item["version"] = f"{release['version']} / Build {release['iosBuild']}"
-    index["ios"]["build"] = str(release["iosBuild"])
+    index["ios"].update(version=version, build=str(release["iosBuild"]))
     (folder / "AKTUELL.json").write_text(json.dumps(index, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    number = release["betaNumber"]
     readme = (previous / "README.md").read_text(encoding="utf-8")
-    readme = readme.replace(f"Beta {number - 1}", f"Beta {number}").replace(f"Build {release['iosBuild'] - 1}", f"Build {release['iosBuild']}")
+    before = previous.name[1:].replace("-Beta-", " Beta ")
+    readme = readme.replace(before, release_title(release)).replace(f"-{old}-", f"-{version}-").replace(f"| {old} ", f"| {version} ").replace(f"Build {release['iosBuild'] - 1}", f"Build {release['iosBuild']}")
     (folder / "README.md").write_text(readme, encoding="utf-8")
 
 

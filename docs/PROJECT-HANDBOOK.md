@@ -78,13 +78,13 @@ flowchart TD
 
 ### So kommt ein Build zu den Nutzern
 
-Eine Beta läuft auf einem sauberen Zweig `release/v…-beta.N` über [release_beta.py](../scripts/release_beta.py):
+Jede Version läuft auf einem sauberen Zweig `release/v…` über [release_beta.py](../scripts/release_beta.py). Nach Beta 9 kommt die nächste Version als stabiles Release, danach deren Beta 1 (1.0.0 Beta 9, 1.0.1, 1.0.1 Beta 1):
 
-1. `python scripts/release_beta.py bump`, dann committen und pushen. Die CI baut Android, Google TV und iOS.
+1. `python scripts/release_beta.py bump` setzt die nächste Version, dann committen und pushen. Die CI baut Android, Google TV und iOS.
 2. In `SmartTV/client` `npm run check` und danach `npm run test:ui`. Währenddessen keinen weiteren Build im selben Ordner starten, sonst überschreibt er den Test-Build.
 3. `python scripts/release_beta.py build` für Windows, Samsung, LG und die signierten TV-Updates.
 4. `python scripts/release_beta.py collect` wartet auf die CI, signiert die APKs und schreibt den Downloadindex.
-5. `python scripts/release_beta.py publish <Notizen.md>` pusht nach `main` und veröffentlicht GitHub-Beta und TV-Updates.
+5. `python scripts/release_beta.py publish <Notizen.md>` pusht nach `main` und veröffentlicht GitHub-Release und TV-Updates.
 
 Die einzelnen Anforderungen dahinter:
 

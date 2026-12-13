@@ -29,6 +29,9 @@ mit dem Tag v<VERSION> veröffentlichen. Dafür in release.json den Kanal auf st
 Stabile Korrekturen nach der Basisversion verwenden revision von 1 bis 9, zum Beispiel
 v0.8.5.1. Die Plattform-Buildnummern auch dabei erhöhen. Cargo, das iOS-Manifest und
 die Tizen-Widgetversion verwenden die dreiteilige Basisversion.
+Reihenfolge, immer gültig (Tarik, 13.12.2026): Nach Beta 9 folgt die nächste Version, danach
+deren Beta 1. Also 1.0.0 Beta 9, 1.0.1, 1.0.1 Beta 1 bis 1.0.1 Beta 9, 1.0.2. Kein Beta 10 mehr.
+python scripts/release_beta.py bump setzt das automatisch um. Version nicht von Hand anders zählen.
 Größere Beta-Änderungen erhöhen betaNumber und werden als eigene GitHub-Prereleases veröffentlicht.
 Abgenommene Release-Stände direkt nach origin/main pushen und beide Kanäle mit
 python scripts/publish_release.py <Release-Notizen> veröffentlichen.
