@@ -4,14 +4,14 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
-### Oberfläche auffrischen, Klassisch und Modern · 13.12.2026 · Claude · `release/v1.0.1`
+### Oberfläche auffrischen, Klassisch und Modern · 13.12.2026 · Claude · `release/v1.0.1-beta.1`
 
 - [x] Auftrag von Tarik: Größen, Abstände und Platzverschwendung verbessern, kein neues Design, alles groß und lesbar. Kopfleiste 80 statt 67 px mit 52er Knöpfen (14 px Luft), Modern mit einheitlichem rechten Rand, Listen enden im Bild, 7 große Poster pro Reihe mit zweizeiligen Titeln, gezeichnete Symbole in der Navigation.
 - [x] Windows nutzt dieselben Maße. Startseite und Poster in Modern wachsen mit dem Fenster. 115 UI-Tests, 47 Client-Tests und 122 Rust-Tests bestanden. Handy-Maße nicht auf einem Gerät angesehen.
 - [x] Tarik: kommt in 1.0.1. In `release/v1.0.1` übernommen, TV Build 59.
 - [x] Wunsch von Tarik: Klassisch zeigt „Jetzt“ und „Danach“ in der Senderliste wie Modern (TV und nativ).
 - [x] Tarik will das Update über die App bekommen. Der TV vergleicht die Buildnummer mit dem veröffentlichten Kanal (Beta 11, Build 56), auf dem TV liegt 57. Der Stand heißt deshalb 1.0.1 Beta 1 mit TV Build 60, Zweig `release/v1.0.1-beta.1`. Das stabile 1.0.1 wurde nicht veröffentlicht.
-- [ ] Pakete in `Releases/Tests/V1.0.1-Beta-1`, nach Tariks Ja veröffentlichen, dann auf dem TV über „App-Updates“ laden.
+- [ ] Tarik hat die Veröffentlichung freigegeben. `release_beta.py build` und `collect` abwarten, Befunde aus dem Codex-Review beheben (dann neu bauen), danach `python scripts/release_beta.py publish Releases/Tests/V1.0.1-Beta-1/Release-Notizen.md`. Tarik lädt das Update selbst über „App-Updates“.
 
 ### 1.0.1 · Standbilder im Samsung-Multiview · 13.12.2026 · Claude · `release/v1.0.1`
 
@@ -21,8 +21,8 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 - [x] Auf dem S94C gemessen: Der Zugang erlaubt 1 Verbindung. Jede neue Senderanfrage sperrt die vorige mit HTTP 406, daher Standbilder und „nicht verfügbar“. Das ist keine Grenze der App. Tarik will das Neuverbinden so lassen.
 - [x] Gemessen: `enableAudioStream` auf einem laufenden Live-Sender startet ihn am ältesten Segment, `seekTo` auf die alte Uhrzeit stellt ihn zurück. Beim Senderstart wird der Ton jetzt vor `prepareAsync` aktiviert, dann entfällt der Rücksprung.
 - [x] Einmalige Multiview-Warnung zur Verbindungsgrenze im TV-Client und in der nativen App (LG ohne, dort läuft nur ein Stream). 114 UI-Tests und 122 Rust-Tests bestanden. TV Build 58.
-- [ ] Build 59 (ersetzt 58) auf dem Haupt-TV installieren, sobald Tarik den TV freigibt.
-- [ ] Tariks Test auf dem S94C, danach veröffentlichen: `python scripts/release_beta.py publish Releases/Tests/V1.0.1/Release-Notizen.md`.
+- [x] Ersetzt durch 1.0.1 Beta 1 (Eintrag oben). Das stabile 1.0.1 nicht veröffentlichen.
+- [ ] Tariks Multiview-Test auf dem S94C mit 1.0.1 Beta 1.
 
 ### Beta 11 · Rücksprung beim Tonwechsel, Fokus, Scrollen, Glasoptik · 13.12.2026 · Claude · `release/v1.0.0-beta.11`
 
