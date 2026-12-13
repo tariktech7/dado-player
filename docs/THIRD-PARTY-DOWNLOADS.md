@@ -12,6 +12,8 @@ Für Fragen zu den Quellständen und zu Lizenztexten ist [dado7player@gmail.com]
 
 Für Android wurden `libmpv.so`, die ausgelieferten FFmpeg-Bibliotheken und `libc++_shared.so` zusätzlich mit dem offiziellen ARM64-Paket von mpv-android 2026-09-17 verglichen. Alle neun verglichenen Dateien sind bytegleich. Die GPL-Buildoption von FFmpeg betrifft damit genau die veröffentlichte Android-Medienkette.
 
+Nachprüfung mit [1.0.1 Beta 1](https://github.com/tariktech7/dado-player/releases/tag/v1.0.1-beta) am 13. Dezember 2026. Das Android-Mobile-APK enthält weiterhin dieselbe oben genannte `libmpv.so` und die Bibliotheken `libavcodec.so` und `libavformat.so`. Als eigener auffindbarer Lizenzhinweis in den App-Assets ist `VLC-Notices.txt` vorhanden. Die derzeit lokale Windows-`libmpv-2.dll` stimmt weiterhin mit der oben dokumentierten DLL-Prüfsumme überein. Daher bleibt die Herkunfts- und Quellprüfung für Windows und Android Mobile offen.
+
 ## Vor der nächsten Veröffentlichung von Windows oder Android
 
 - Für Windows die Herkunft der konkreten DLL, die Buildkonfiguration und die korrespondierenden Quellen aller eingebundenen Medienbibliotheken nachweisen. Die mpv-Revision allein reicht dafür nicht.
