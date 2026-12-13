@@ -95,7 +95,7 @@
   "stable": "Stable",
   "beta": "Bêta",
   "stableNote": "Vous téléchargez la dernière version stable. Multiview et la synchronisation font partie de la bêta.",
-  "betaNote": "Vous téléchargez la bêta {x}. Elle contient des nouveautés et peut encore comporter des erreurs.",
+  "betaNote": "Téléchargez la dernière bêta pour votre appareil, ou la version stable si aucune bêta n’est disponible.",
   "loading": "Recherche de la bêta …",
   "failed": "La bêta est indisponible pour le moment. Vous téléchargez la version stable.",
   "own": "Pour cet appareil",

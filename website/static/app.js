@@ -78,25 +78,29 @@
       .then(response => { if (!response.ok) throw Error(); return response.json(); })
       .catch(error => { delete cache[path]; throw error; });
     const find = (release, link) => release.assets.find(asset => new RegExp(link.dataset.asset).test(asset.name));
-    const apply = release => {
+    const apply = (releases = []) => {
       for (const link of links) {
+        const release = releases.find(candidate => find(candidate, link));
         const asset = release && find(release, link);
-        link.href = asset?.browser_download_url || (release ? release.html_url : stable.get(link));
+        link.href = asset?.browser_download_url || stable.get(link);
+        if (release) link.setAttribute("title", release.name || release.tag_name);
+        else link.removeAttribute("title");
       }
     };
     channel.addEventListener("change", async () => {
       const wanted = channel.querySelector(":checked").value;
-      apply(null);
+      apply();
       note.textContent = stableNote;
       if (wanted !== "beta") return;
       note.textContent = channel.dataset.loading;
       try {
-        const release = (await load("?per_page=15")).find(item => item.prerelease && !item.draft);
-        if (!release) throw Error();
+        const releases = (await load("?per_page=30"))
+          .filter(item => item.prerelease && !item.draft && item.published_at)
+          .sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at));
+        if (!releases.length) throw Error();
         if (channel.querySelector(":checked").value !== "beta") return;
-        apply(release);
-        const day = new Intl.DateTimeFormat(html.lang, {dateStyle: "medium"}).format(new Date(release.published_at));
-        note.textContent = channel.dataset.beta.replace("{x}", `${release.tag_name.replace(/^v/, "")} · ${day}`);
+        apply(releases);
+        note.textContent = channel.dataset.beta;
       } catch {
         if (channel.querySelector(":checked").value !== "beta") return;
         channel.querySelector("[value=stable]").checked = true;

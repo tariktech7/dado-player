@@ -95,7 +95,7 @@
   "stable": "Stabil",
   "beta": "Beta",
   "stableNote": "Du lädst die neueste stabile Version. Multiview und Gerätesync sind in der Beta enthalten.",
-  "betaNote": "Du lädst die Beta {x}. Sie enthält neue Funktionen und kann noch Fehler haben.",
+  "betaNote": "Du lädst die neueste Beta für dein Gerät. Falls keine Beta verfügbar ist, erhältst du die stabile Version.",
   "loading": "Beta wird gesucht …",
   "failed": "Die Beta ist gerade nicht abrufbar. Du lädst die stabile Version.",
   "own": "Passt zu diesem Gerät",
