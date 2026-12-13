@@ -2,13 +2,13 @@
 chcp 65001 >nul
 setlocal
 title Dado-Player - Android Emulator
-cd /d "%~dp0"
+cd /d "%~dp0..\.."
 
 set "SDK=C:\Users\Tarik\AppData\Local\Temp\android-build\sdkroot"
 set "JAVA_HOME=C:\Users\Tarik\AppData\Local\Temp\android-build\jdk\jdk-17.0.21+9"
 set "ADB=%SDK%\platform-tools\adb.exe"
 set "EMU=%SDK%\emulator\emulator.exe"
-set "APK=%~dp0Dado-Player-arm64-debug.apk"
+set "APK=%~dp0..\..\Dado-Player-arm64-debug.apk"
 
 if not exist "%APK%" (
   echo [!] APK nicht gefunden: %APK%

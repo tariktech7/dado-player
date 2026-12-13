@@ -1601,10 +1601,12 @@ fn expert_stepper(
     *value != before
 }
 
+type Preset = (&'static str, &'static str, fn(&mut crate::types::Settings));
+
 fn expert(app: &mut App, ui: &mut Ui, q: &str, changed: &mut bool) {
     // ---------- presets ----------
     if sec(ui, q, "Schnellauswahl") {
-        let presets: [(&str, &str, fn(&mut crate::types::Settings)); 3] = [
+        let presets: [Preset; 3] = [
             (
                 "Standard",
                 "Ausgewogene Einstellungen",

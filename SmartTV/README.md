@@ -8,7 +8,7 @@ sind getrennte Schritte.
 - [UI-SPEC.md](UI-SPEC.md): Darstellung und Fernbedienungsabläufe.
 - [TECHNICAL-PLAN.md](TECHNICAL-PLAN.md): Architektur, Schnittstellen, Referenz und Paketwege.
 - [shared/tv-ui.json](shared/tv-ui.json): maschinenlesbare Maße für den künftigen Web-Client.
-- [PORTING-PLAN.md](PORTING-PLAN.md): historischer Samsung-Plan, ausdrücklich abgelöst.
+- [Portierungsplan vom 07.11.2026](../docs/history/2026-11-07-samsung-porting-plan.md): historischer Samsung-Plan, ausdrücklich abgelöst.
 - [client/README.md](client/README.md): Tizen-Build, Einstellungen, Companion und Installation.
 
 Aktuelle Implementierung: src/ui/mobile/tv.rs (Shell), src/ui/live.rs (Live-TV-Spalten),

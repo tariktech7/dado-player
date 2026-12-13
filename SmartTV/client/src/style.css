@@ -373,16 +373,6 @@ hr {
 .channels > * {
   position: relative;
 }
-.channel-search {
-  width: 100%;
-  height: 56px;
-  min-height: 56px;
-  padding: 6px 14px;
-  background: #070d10;
-  font-size: 30px;
-  border-radius: 18px;
-  margin: 0 0 8px;
-}
 .channel-list {
   height: 832px;
   overflow: auto;
@@ -613,29 +603,6 @@ hr {
 }
 .media-grid .live-card .logo.large {
   height: 64px;
-}
-.library-header {
-  display: flex;
-  align-items: center;
-
-  position: sticky;
-  top: -16px;
-  background: var(--bg);
-  z-index: 6;
-  padding: 10px 0 20px;
-}
-.library-header h1 {
-  margin: 0 auto 0 0;
-}
-.library-header select {
-  max-width: 390px;
-}
-.library-header input {
-  width: 330px;
-}
-.global-search {
-  width: 100%;
-  margin: 20px 0 32px;
 }
 .history-list > div {
   display: flex;
@@ -922,21 +889,6 @@ hr {
 .description-dialog .modal-actions { flex-shrink: 0; }
 .modal > button {
   margin: 10px 14px 10px 0;
-}
-.detail-body {
-  display: flex;
-
-  margin-bottom: 30px;
-}
-.detail-body > .logo {
-  width: 220px;
-  height: 300px;
-}
-.detail-body > div {
-  flex: 1;
-}
-.detail-body button {
-  margin: 10px 10px 0 0;
 }
 .episode-list {
   max-height: 430px;
@@ -1468,7 +1420,6 @@ hr {
 .connect-panel p { font-size:22px; margin:12px 0; }
 .connect-panel small { font-size:18px; }
 .connect-panel button { font-size:22px; margin:6px; }
-.connect-url { overflow-wrap:anywhere; color:var(--accent); }
 .welcome-panel .connect-panel { padding:18px; margin:0 0 20px; }
 .catalog-poster {
   height: 248px;
@@ -1862,7 +1813,6 @@ hr {
 .epg-detail h3, .epg-detail p, .epg-detail small { max-width: 100%; word-wrap: break-word; word-break: break-word; }
 .epg-detail p { font-size: 24px; line-height: 1.4; }
 .preview-panel > .player-feedback, .preview-panel > .player-feedback p { position: static; max-width: 100%; word-wrap: break-word; }
-.channel-search { background: var(--panel); }
 :root { --danger: #ff8d9b; }
 :root[data-theme="warm"], :root[data-theme="light"] { --danger: #9f3048; }
 .error { color: var(--danger); }
@@ -2540,12 +2490,10 @@ hr {
 .favorite-toggle > * + * { margin-left: 8px; }
 .card-rail > * + * { margin-left: 20px; }
 .favorite-programs button > * + * { margin-left: 20px; }
-.library-header > * + * { margin-left: 20px; }
 .history-list > div > * + * { margin-left: 16px; }
 .history-list > div > button:first-child > * + * { margin-left: 20px; }
 .field > * + * { margin-left: 24px; }
 .profile-list > div > * + * { margin-left: 8px; }
-.detail-body > * + * { margin-left: 30px; }
 .episode-list button > * + * { margin-left: 20px; }
 .player-top > * + * { margin-left: 18px; }
 .transport > * + * { margin-left: 8px; }

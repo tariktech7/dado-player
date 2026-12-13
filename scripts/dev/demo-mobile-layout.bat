@@ -6,4 +6,4 @@ rem um das echte Phone-Layout zu sehen.
 set IPTV_MOBILE=1
 set IPTV_DEMO=1
 set IPTV_DEMO_VIEW=home
-start "" "%~dp0dist\Dado-Player.exe"
+start "" "%~dp0..\..\dist\Dado-Player.exe"

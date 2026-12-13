@@ -7,7 +7,6 @@ import {
 } from "preact/hooks";
 import { createPortal } from "preact/compat";
 import { Item, Category, Watched, itemKey } from "./types";
-import { TVInput } from "./input";
 import { isBackKey } from "./platform";
 import { useEpisodeFrames } from "./episode-frames";
 import { tvMediaUrl } from "./google-tv";

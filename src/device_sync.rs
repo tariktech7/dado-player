@@ -60,6 +60,13 @@ struct Exchange {
 type Reply = Result<Value, String>;
 type Event = (&'static str, String, Vec<Entry>, Reply);
 
+struct Request {
+    action: &'static str,
+    scope: String,
+    data: Value,
+    sent: Vec<Entry>,
+}
+
 #[cfg(any(target_os = "android", target_os = "ios"))]
 static SCANNED: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 
@@ -180,11 +187,14 @@ impl DeviceSync {
         ctx: &egui::Context,
         rt: &tokio::runtime::Handle,
         token: &str,
-        action: &'static str,
-        scope: String,
-        data: Value,
-        sent: Vec<Entry>,
+        request: Request,
     ) {
+        let Request {
+            action,
+            scope,
+            data,
+            sent,
+        } = request;
         self.busy = true;
         let token = token.to_owned();
         let tx = self.tx.clone();
@@ -261,6 +271,8 @@ impl DeviceSync {
         if self.saved.group.as_ref() != Some(&exchange.group) {
             return None;
         }
+        // A completed exchange supersedes an earlier connection error.
+        self.error.clear();
         if let Some(state) = self.saved.scopes.get_mut(&scope) {
             for entry in sent {
                 let key = entry.slot();
@@ -391,7 +403,13 @@ impl DeviceSync {
         changes.truncate(48);
         if intent == "open" || !changes.is_empty() {
             let body = json!({"group":group,"profileKey":scope,"cursor":state.cursor,"changes":changes,"intent":intent});
-            self.send(ctx, rt, token, intent, scope.to_owned(), body, changes);
+            let request = Request {
+                action: intent,
+                scope: scope.to_owned(),
+                data: body,
+                sent: changes,
+            };
+            self.send(ctx, rt, token, request);
         }
     }
 
@@ -516,10 +534,10 @@ impl DeviceSync {
             if self.status.waiting {
                 ui.label("Bitte bestätige die Kopplung am anderen Gerät.");
             }
-            if self.status.waiting || self.status.pending.is_some() || self.code.is_some() {
-                if button(ui, "Kopplung abbrechen", ready) {
-                    next = Some(("cancel", json!({})));
-                }
+            if (self.status.waiting || self.status.pending.is_some() || self.code.is_some())
+                && button(ui, "Kopplung abbrechen", ready)
+            {
+                next = Some(("cancel", json!({})));
             }
             if self.enabled() {
                 for peer in &self.status.peers {
@@ -544,7 +562,13 @@ impl DeviceSync {
         }
         if let (Some(token), Some((action, body))) = (token, next) {
             self.error.clear();
-            self.send(ui.ctx(), rt, token, action, String::new(), body, Vec::new());
+            let request = Request {
+                action,
+                scope: String::new(),
+                data: body,
+                sent: Vec::new(),
+            };
+            self.send(ui.ctx(), rt, token, request);
         }
         if !self.error.is_empty() {
             ui.label(&self.error);

@@ -47,7 +47,6 @@ import packageInfo from "../package.json";
 const APP_VERSION = releaseInfo.channel === "beta" && "betaNumber" in releaseInfo
   ? `${packageInfo.releaseVersion} Beta ${releaseInfo.betaNumber}`
   : packageInfo.releaseVersion;
-const APP_BUILD = window.dadoTvBoot?.running.build || releaseInfo.tizenBuild;
 const tvPlatformName = googleTv() ? "Google TV" : webosTv() ? "LG webOS" : "Tizen";
 const tvPlayerName = googleTv() ? "Android Media3" : "Samsung AVPlay";
 import {
