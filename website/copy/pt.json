@@ -95,7 +95,7 @@
   "stable": "Estável",
   "beta": "Beta",
   "stableNote": "Está a descarregar a versão estável mais recente. O Multiview e a sincronização fazem parte da beta.",
-  "betaNote": "Está a descarregar a beta {x}. Tem funções novas e ainda pode conter erros.",
+  "betaNote": "Descarregue a versão beta mais recente para o seu dispositivo ou a versão estável se não houver uma beta disponível.",
   "loading": "A procurar a beta …",
   "failed": "A beta não está disponível de momento. Está a descarregar a versão estável.",
   "own": "Adequado a este dispositivo",

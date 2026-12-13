@@ -95,7 +95,7 @@
   "stable": "Kararlı",
   "beta": "Beta",
   "stableNote": "En yeni kararlı sürümü indiriyorsun. Multiview ve cihaz eşitleme beta sürümünde.",
-  "betaNote": "Beta {x} sürümünü indiriyorsun. Yeni özellikler içerir, hâlâ hataları olabilir.",
+  "betaNote": "Cihazın için en yeni beta sürümü, beta yoksa kararlı sürüm indirilir.",
   "loading": "Beta aranıyor …",
   "failed": "Betaya şu anda ulaşılamıyor. Kararlı sürümü indiriyorsun.",
   "own": "Bu cihaza uygun",
