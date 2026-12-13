@@ -78,6 +78,16 @@ flowchart TD
 
 ### So kommt ein Build zu den Nutzern
 
+Eine Beta läuft auf einem sauberen Zweig `release/v…-beta.N` über [release_beta.py](../scripts/release_beta.py):
+
+1. `python scripts/release_beta.py bump`, dann committen und pushen. Die CI baut Android, Google TV und iOS.
+2. In `SmartTV/client` `npm run check` und danach `npm run test:ui`. Währenddessen keinen weiteren Build im selben Ordner starten, sonst überschreibt er den Test-Build.
+3. `python scripts/release_beta.py build` für Windows, Samsung, LG und die signierten TV-Updates.
+4. `python scripts/release_beta.py collect` wartet auf die CI, signiert die APKs und schreibt den Downloadindex.
+5. `python scripts/release_beta.py publish <Notizen.md>` pusht nach `main` und veröffentlicht GitHub-Beta und TV-Updates.
+
+Die einzelnen Anforderungen dahinter:
+
 1. Version in [release.json](../release.json) setzen und `python scripts/release_version.py` ausführen. `--check` muss erfolgreich sein. Metadaten und native Buildnummern gehören zum Paket.
 2. Gemeinsamen Client und jedes Paket bauen. [BUILD.md](BUILD.md), [TV-Anleitung](../SmartTV/client/README.md), [Android](../android/README.md), [iOS](../ios/README.md) und [LG](../SmartTV/webos/README.md) enthalten die Einstiegspunkte. Google TV baut mit `android/build-tv.ps1`. Es benötigt denselben TV-Client wie das moderne WGT.
 3. Änderungen testen. Native Rust-Tests, TV-Typprüfung und Browsertests für modern und 2019, Windows-Portable starten, Android-Paket und signierte APK prüfen, iOS mit Apple-SDK bauen. UI-Simulation, Paketsignatur und Test auf einem echten Gerät separat festhalten.

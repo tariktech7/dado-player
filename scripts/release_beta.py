@@ -108,13 +108,15 @@ def download(token, url):
 def fetch(folder):
     from publish_release import API, access_token, request
     token, repo = access_token(), API.removesuffix("/releases")
-    source = run("git", "rev-parse", "HEAD", quiet=True)
+    # Later commits that only touch notes or scripts do not need new packages.
+    built = run("git", "log", "-1", "--format=%H", "--", ".", ":!*.md", ":!scripts", quiet=True)
+    sources = {built, *run("git", "rev-list", f"{built}..HEAD", quiet=True).split()}
     deadline = time.time() + 75 * 60
     missing = dict(ARTIFACTS)
     while missing:
-        runs = request(token, f"{repo}/actions/runs?head_sha={source}&per_page=50")["workflow_runs"]
+        runs = [r for sha in sources for r in request(token, f"{repo}/actions/runs?head_sha={sha}&per_page=50")["workflow_runs"]]
         if not runs:
-            print("Noch keine CI-Läufe für", source[:7], flush=True)
+            print("Noch keine CI-Läufe für", built[:7], flush=True)
         for item in runs:
             if not missing:
                 break
