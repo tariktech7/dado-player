@@ -4,6 +4,18 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
+
+### Multiview · Tonwechsel lädt laufenden Sender neu · Claude
+
+- [ ] In der 2er-Ansicht zwei funktionierende Live-Sender bis zur laufenden Wiedergabe laden. Ohne Vollbild mit OK den Ton von Fenster 1 auf 2 und zurück schalten, auch mehrmals hintereinander. Tariks Beobachtung nach Beta 8: kurze bis mehrsekündige Hänger und ein Sender lädt neu. TV-Modell und Engine der Reproduktion festhalten.
+- [ ] Samsung Tizen als Erstes untersuchen. `SmartTV/client/src/multiview-samsung.tsx` und `multiview.tsx`: Audioübergabe und Player-Lebenszyklus voneinander trennen. Prüfen, ob AVPlay beim Audio-Wechsel selbst stockt oder der Stall-Watchdog bzw. Buffering-Callback einen Neustart auslöst. Den HTML-Pfad für ältere Tizen und die mobilen/nativen Pfade als Vergleich nutzen.
+- [ ] Regression prüfen. Bei zwei laufenden Sendern ändert OK nur die Tonquelle. Beide Bilder laufen weiter, der Stream wird nicht neu geöffnet, keine Ladeanzeige und keine längere Stille. Ein echter Streamausfall bleibt erkennbar. Simulation und Test auf einem echten Samsung getrennt ausweisen.
+- Stand `fix/claude-multiview-audio`. Beta 7 reduzierte den AVPlay-Wechsel auf einen Audio-Aufruf. Die Simulation war grün, der Fehler bleibt auf dem Gerät. Nächster Schritt: tatsächliche AVPlay-Ereignisse und Ursache des Reconnects erfassen. Release erst nach Rückmeldung und Codex-Review.
+
+### QR-Scanner · Kamerazoom für Android und iOS · Codex
+
+- [ ] Zoom im vorhandenen Scanner ergänzen und Builds prüfen.
+
 ### Multiview-Tonwechsel und Gerätesync im Release · 13.12.2026 · Codex
 
 - [x] Samsung-Tonwechsel mit einmaliger Audioübergabe und kurzem Wiederholungsversuch im Browser geprüft. Beide Streams bleiben geöffnet.
