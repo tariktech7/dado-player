@@ -1,32 +1,25 @@
-import {logoSvg,brandCss} from '../shared/brand.mjs';
+import {adminLayout} from '../shared/admin-shell.mjs';
 
-export const overviewPage = `<!doctype html><html lang="de"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width"><title>Dado · Geräteübersicht</title>
-<style>
-${brandCss}
-body{background:var(--bg);color:var(--text);font:16px system-ui;margin:0}
-main{max-width:1180px;margin:42px auto;padding:0 24px}a{color:var(--accent)}
-dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
-dl div,.table{background:var(--panel);border:1px solid var(--line);border-radius:16px}
-dl div{padding:14px}dt{font-weight:600}dd{font-size:1.55rem;margin:6px 0 0}
-.table{overflow:auto}table{border-collapse:collapse;text-align:left;width:100%}
-th,td{padding:12px 16px;border-bottom:1px solid var(--line)}th{white-space:nowrap}
-td small{display:block;opacity:.8;margin-top:5px}
-button{font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 14px}
-button:disabled{opacity:.55}nav{display:flex;align-items:center;gap:12px;margin:14px 0}
-</style></head>
-<body><main>
-<span class="brand-logo">${logoSvg}</span><p><a href="/admin">Zur Lizenzverwaltung</a></p>
-<h1>Geräteübersicht</h1>
+export const overviewPage = adminLayout({
+  title: 'Geräte', path: '/admin/devices',
+  extraCss: `
+#totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:24px 0}
+#totals div{display:flex;flex-direction:column-reverse;justify-content:flex-end;padding:16px 18px;background:var(--panel);border-radius:var(--radius)}
+#totals dt{color:var(--muted);font-size:.94rem;line-height:1.35}#totals dd{margin:0;font-size:2rem;font-weight:700;line-height:1.2}
+.table{overflow:auto;background:var(--panel);border-radius:var(--radius-lg)}table{border-collapse:collapse;text-align:left;width:100%}
+th,td{padding:13px 18px;border-bottom:1px solid var(--line)}tr:last-child td{border-bottom:0}th{white-space:nowrap;color:var(--muted);font-weight:600}td small{display:block;margin-top:4px}
+td:first-child{font-variant-numeric:tabular-nums;white-space:nowrap}
+.pager{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:18px 0}
+`,
+  body: `<p>Alle registrierten Geräte. Ein Klick auf die Geräte-ID öffnet die Freischaltung.</p>
 <dl id="totals"></dl>
-<p id="billing" hidden>Die Kaufzahlen beziehen sich auf DadoPay-Livebestellungen. Der Live-Checkout ist noch nicht angebunden.</p>
-<div class="table"><table aria-label="Registrierte Geräte">
+<p id="billing" class="notice" hidden>Die Kaufzahlen beziehen sich auf DadoPay-Livebestellungen. Der Live-Checkout ist noch nicht angebunden.</p>
+<div class="table" tabindex="0" role="region" aria-label="Geräteliste"><table aria-label="Registrierte Geräte">
 <thead><tr><th scope="col">Geräte-ID</th><th scope="col">Plattform</th><th scope="col">Testbeginn</th><th scope="col">Status</th></tr></thead>
 <tbody id="devices"></tbody></table></div>
-<nav aria-label="Tabellenseiten"><button id="prev" disabled>Zurück</button><button id="next" disabled>Weiter</button><span id="status" role="status"></span></nav>
-</main><script>
-const el=id=>document.getElementById(id);
-const states={registered:'Registriert · Testzeit ungestartet',manual:'Manuell freigeschaltet',paid:'Bezahlt',inactive:'Kauflizenz inaktiv',trial:'Testphase aktiv',expired:'Testzeit abgelaufen',revoked:'Gesperrt'};
+<nav class="pager" aria-label="Tabellenseiten"><button id="prev" disabled>Zurück</button><button id="next" disabled>Weiter</button><span id="status" role="status"></span></nav>`,
+  script: `const states={registered:'Registriert · Testzeit ungestartet',manual:'Manuell freigeschaltet',paid:'Bezahlt',inactive:'Kauflizenz inaktiv',trial:'Testphase aktiv',expired:'Testzeit abgelaufen',revoked:'Gesperrt'};
+const tones={manual:'ok',paid:'ok',trial:'warn',expired:'bad',inactive:'bad',revoked:'bad'};
 const metrics={devices:'Geräte insgesamt',bought:'Mit DadoPay-Kauf',paid:'Aktive Kauflizenzen',manual:'Manuelle Freischaltungen',trial_only:'Nur getestet',registered_only:'Registriert ohne Test',revoked:'Manuell gesperrt'};
 const platforms={windows:'Windows',android:'Android','android-tv':'Google TV / Fire TV',samsung:'Samsung TV',lg:'LG webOS'};
 let offset=0;
@@ -40,7 +33,7 @@ async function load(to){
     el('billing').hidden=purchases_enabled;
     el('totals').replaceChildren(...Object.entries(metrics).map(([field,label])=>{
       const box=document.createElement('div'), title=document.createElement('dt'), value=document.createElement('dd');
-      title.textContent=label;value.textContent=totals[field].toLocaleString('de-DE');box.append(title,value);return box;
+      title.textContent=label;value.textContent=(totals[field] ?? 0).toLocaleString('de-DE');box.append(title,value);return box;
     }));
     el('devices').replaceChildren(...devices.map(device=>{
       const row=document.createElement('tr'), cell=row.insertCell(), link=document.createElement('a');
@@ -50,7 +43,7 @@ async function load(to){
       }
       row.insertCell().textContent=platforms[device.platform] || device.platform;
       row.insertCell().textContent=device.started_at ? new Date(device.started_at*1000).toLocaleDateString('de-DE') : '–';
-      row.insertCell().textContent=states[device.status];
+      const badge=document.createElement('span');badge.className='badge';badge.dataset.tone=tones[device.status] || '';badge.textContent=states[device.status] || device.status;row.insertCell().append(badge);
       return row;
     }));
     el('prev').disabled=offset===0;
@@ -61,4 +54,5 @@ async function load(to){
 el('prev').onclick=()=>void load(Math.max(0,offset-50));
 el('next').onclick=()=>void load(offset+50);
 void load(0);
-</script></body></html>`;
+`,
+});

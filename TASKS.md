@@ -24,6 +24,14 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## Erledigt
 
+### Website, DadoPay, Dado Connect und Verwaltung neu gestaltet · 13.12.2026 · Claude · `feature/web-refresh`
+
+- [x] Website-Quelle erstmals im Repo unter `website/`. Startseite, Downloads mit Wahl zwischen Stabil und Beta sowie Rechtstexte in acht Sprachen. Die Anschrift bleibt lokal.
+- [x] Gemeinsame Gestaltung in `shared/brand.mjs` und `shared/admin-shell.mjs` für DadoPay, Dado Connect und die drei Verwaltungsseiten.
+- [x] Fehler behoben: unlesbare und außerhalb des Bildes angezeigte Meldungen in Connect, Verbindungsfehler als Abmeldung gedeutet, abgebrochene Statusabfrage in DadoPay, Eingabe von Geräte-IDs ohne Trennzeichen.
+- [x] Browserabläufe mit simulierten Diensten sowie Connect- und Lizenztests geprüft. Server-Logik und Datenbank unverändert.
+- Der Branch wartet auf die Zusammenführung mit `main` nach Beta 8. Connect und Verwaltung bis dahin nicht aus einem anderen Stand veröffentlichen.
+
 ### GitHub-Auftritt und Aufräumen · 13.12.2026 · Claude
 
 - [x] README mit Banner, neuen Screenshots der Oberfläche und direkten Paketlinks neu gestaltet. `scripts/release_version.py` hält die Paketlinks mit der Version aktuell.

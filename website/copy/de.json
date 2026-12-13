@@ -1,0 +1,154 @@
+{
+ "name": "Deutsch",
+ "meta": {
+  "description": "Dado Player für Live-TV, Filme und Serien aus deiner eigenen Quelle. Für Windows, Android, iPhone, Samsung, LG, Google TV und Fire TV."
+ },
+ "nav": {
+  "connect": "Profil ans Gerät senden",
+  "downloads": "Downloads",
+  "features": "Funktionen",
+  "contact": "Kontakt",
+  "unlock": "Gerät freischalten",
+  "imprint": "Impressum",
+  "privacy": "Datenschutz",
+  "language": "Sprache",
+  "skip": "Zum Inhalt springen",
+  "menuOpen": "Menü öffnen",
+  "menuClose": "Menü schließen"
+ },
+ "hero": {
+  "line1": "Dein Programm.",
+  "line2": "Dein Player.",
+  "lead": "Live-TV, Filme und Serien aus deiner eigenen Quelle. Auf Fernseher, Handy und PC.",
+  "mainFor": "Dado Player für {x}",
+  "all": "Alle Geräte",
+  "trial": "Sieben Tage kostenlos testen. Ohne Konto."
+ },
+ "tv": {
+  "label": "Ansichten von Dado Player",
+  "live": "Live-TV",
+  "liveText": "Kategorien, Sender und laufende Vorschau nebeneinander. Liefert dein Anbieter Programmdaten, siehst du, was jetzt und danach läuft.",
+  "movies": "Filme",
+  "moviesText": "Dein Katalog mit Postern, Suche, Sortierung und Favoriten.",
+  "series": "Serien",
+  "seriesText": "Staffeln und Folgen auf einer Seite, die nächste Folge immer griffbereit.",
+  "multi": "Multiview",
+  "multiText": "Zwei oder vier Sender gleichzeitig. Der Ton folgt dem ausgewählten Fenster. Samsung zeigt zwei Fenster, LG spielt jeweils den gewählten Sender.",
+  "classic": "Klassisch",
+  "classicText": "Große Kacheln, die du vom Sofa aus gut lesen kannst. Die Oberfläche wechselst du in den Einstellungen.",
+  "note": "Die Bilder zeigen die TV-Oberfläche mit erfundenen Sendern und Titeln."
+ },
+ "features": {
+  "title": "Für jeden Abend gemacht",
+  "resume": "Weiterschauen",
+  "resumeText": "Filme und Folgen starten dort, wo du aufgehört hast. Den Verlauf kannst du abschalten.",
+  "lock": "Elternsperre",
+  "lockText": "Schütze einzelne Sender, Filme und Serien mit einer PIN.",
+  "audio": "Ton und Untertitel",
+  "audioText": "Lege bevorzugte Sprachen fest und wechsle die Spur während der Wiedergabe.",
+  "profiles": "Mehrere Anbieter",
+  "profilesText": "Jedes Profil hat eigene Favoriten und einen eigenen Verlauf.",
+  "sync": "Gerätesync",
+  "syncText": "Gleiche Favoriten und Fortschritt per QR-Code zwischen deinen Geräten ab. Freiwillig und ohne Zugangsdaten.",
+  "connect": "Dado Connect",
+  "connectText": "Tippe lange Zugangsdaten am Computer ein und schicke sie an den Fernseher.",
+  "connectLink": "Dado Connect öffnen"
+ },
+ "platforms": {
+  "title": "Läuft auf deinen Geräten",
+  "lead": "Mit Fernbedienung, Maus oder Touch."
+ },
+ "steps": {
+  "title": "In drei Schritten startklar",
+  "one": "App installieren",
+  "oneText": "Lade das Paket für dein Gerät und installiere es.",
+  "two": "Quelle eintragen",
+  "twoText": "Gib deine M3U-Adresse oder deine Xtream-Zugangsdaten ein.",
+  "three": "Sender wählen",
+  "threeText": "Such dir etwas aus und schau los."
+ },
+ "unlock": {
+  "title": "Erst testen, dann freischalten",
+  "price": "10 €",
+  "priceNote": "einmalig pro Gerät",
+  "text": "Du testest die App sieben Tage lang. Danach schaltest du dein Gerät einmalig frei. Auf iPhone und iPad ist derzeit keine Freischaltung nötig.",
+  "demo": "DadoPay läuft noch im Testbetrieb und nimmt keine Zahlungen an. Schreib dem Support, wenn du dein Gerät freischalten möchtest.",
+  "pay": "DadoPay ansehen",
+  "support": "Freischaltung anfragen"
+ },
+ "faq": {
+  "title": "Häufige Fragen",
+  "q1": "Sind Sender oder Filme enthalten?",
+  "a1": "Nein. Dado Player spielt ab, was du selbst einträgst. Du brauchst eine eigene M3U-Playlist oder einen Xtream-Zugang, den du nutzen darfst.",
+  "q2": "Wo liegen meine Zugangsdaten?",
+  "a2": "Auf deinem Gerät. Nutzt du Dado Connect, werden sie verschlüsselt übertragen und nach dem Empfang aus der Warteschlange gelöscht. Schaltest du den Debug-Modus ein, steht die Stream-Adresse auch im Protokoll.",
+  "q3": "Stabil oder Beta?",
+  "a3": "Die stabile Version ist die ruhige Wahl. Multiview und Gerätesync gibt es derzeit nur in der Beta.",
+  "q4": "Wie bekomme ich Updates?",
+  "a4": "In der App unter „Einstellungen“ und „App-Updates“.",
+  "q5": "Wo finde ich meine Geräte-ID?",
+  "a5": "In der App unter „Lizenz & Gerät“. Sie beginnt mit D7."
+ },
+ "downloads": {
+  "lead": "Wähle dein Gerät und die Version, die du möchtest.",
+  "channel": "Version",
+  "stable": "Stabil",
+  "beta": "Beta",
+  "stableNote": "Du lädst die neueste stabile Version. Multiview und Gerätesync sind in der Beta enthalten.",
+  "betaNote": "Du lädst die Beta {x}. Sie enthält neue Funktionen und kann noch Fehler haben.",
+  "loading": "Beta wird gesucht …",
+  "failed": "Die Beta ist gerade nicht abrufbar. Du lädst die stabile Version.",
+  "own": "Passt zu diesem Gerät",
+  "guide": "Anleitung",
+  "title": "Dado Player herunterladen",
+  "github": "Versionen und Prüfsummen auf GitHub",
+  "firetvName": "Fire TV & Google TV",
+  "firetv": "Gemeinsame APK für kompatible Fire-TV- und Google-TV-Geräte mit Fernbedienung.",
+  "windowsName": "Windows",
+  "windows": "Für Windows 10 und 11. Die EXE nach dem Download direkt starten.",
+  "androidName": "Android",
+  "android": "APK für kompatible Android-Smartphones und Tablets mit ARM64.",
+  "iosName": "iPhone & iPad",
+  "ios": "Unsignierte IPA zur Installation mit AltStore Classic oder Sideloadly.",
+  "tizenName": "Samsung Tizen",
+  "tizen": "Für Tizen 6.5 oder neuer. Das Paket vor der Installation selbst signieren.",
+  "tizen5Name": "Samsung Tizen 5",
+  "tizen5": "Für Tizen 5.0 bis 6.0. Das Paket vor der Installation selbst signieren.",
+  "webosName": "LG webOS",
+  "webos": "Für kompatible LG-Fernseher. Installation über den LG-Entwicklermodus.",
+  "button": "Herunterladen",
+  "altstore": "In AltStore Classic öffnen",
+  "install": "Installation",
+  "installText": "Auf Android, Google TV und kompatiblen Fire-TV-Geräten installierst du die APK manuell. Samsung- und LG-Pakete sind für die Installation im Entwicklermodus vorgesehen.",
+  "project": "Projekt und Anleitungen auf GitHub",
+  "libraries": "Bibliotheken, Lizenzhinweise und Quellstände"
+ },
+ "legal": {
+  "beta": "Wählst du auf der Downloadseite „Beta“, fragt dein Browser die aktuelle Beta-Version bei GitHub ab."
+ },
+ "missing": {
+  "title": "Diese Seite gibt es nicht",
+  "text": "Der Link ist veraltet oder enthält einen Tippfehler."
+ },
+ "footer": {
+  "note": "Dado Player enthält keine Sender, Filme oder Abonnements."
+ },
+ "contact": {
+  "title": "Schreib uns",
+  "lead": "Wir helfen dir bei Installation, Freischaltung und Nutzung.",
+  "name": "Name",
+  "email": "E-Mail",
+  "topic": "Thema",
+  "optInstall": "Installation",
+  "optGeneral": "Allgemeine Frage",
+  "optBug": "Fehler melden",
+  "optLicence": "Lizenz und Freischaltung",
+  "message": "Nachricht",
+  "consent": "Ich habe die Datenschutzhinweise gelesen.",
+  "send": "Nachricht senden",
+  "sending": "Wird gesendet …",
+  "doneTitle": "Nachricht gesendet",
+  "doneText": "Danke für deine Nachricht. Wir melden uns per E-Mail.",
+  "back": "Zur Startseite"
+ }
+}

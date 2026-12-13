@@ -68,7 +68,7 @@ flowchart TD
 
 | Link | Zweck |
 |---|---|
-| [Dado Player Website](https://dadoplayer.netlify.app/) | Öffentliche Produktseite, Downloads, Freischalt-Einstieg und Rechtstexte. Das Netlify-Site-Projekt bei Änderungen getrennt vom App-Repo prüfen. |
+| [Dado Player Website](https://dadoplayer.netlify.app/) | Öffentliche Produktseite, Downloads, Freischalt-Einstieg und Rechtstexte. Quelle und Veröffentlichung stehen in [website](../website/README.md). Gemeinsame Gestaltung aller Webseiten in [shared/brand.mjs](../shared/brand.mjs). |
 | [GitHub-Repository](https://github.com/tariktech7/dado-player) · [Releases](https://github.com/tariktech7/dado-player/releases) | Quellcode, Build-Workflows und nummerierte Downloads. Volle Produktversion als reguläres Release, Beta als Vorabrelease. |
 | [TV-Updates Beta](https://github.com/tariktech7/dado-player/tree/tizen-updates) · [TV-Updates stabil](https://github.com/tariktech7/dado-player/tree/tizen-updates-stable) | Zwei signierte JSON-Bündel für moderne und ältere TV-Profile. Der Raw-Download ist der normale Pfad. GitHub-REST dient als Ausweichweg. |
 | [AltStore-Quelle](https://raw.githubusercontent.com/tariktech7/dado-player/altstore/altstore.json) | Klassische AltStore-Quelle für die öffentliche iOS-IPA. Workflow `.github/workflows/altstore.yml` aktualisiert sie. |

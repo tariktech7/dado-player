@@ -1,10 +1,43 @@
-import {logoSvg,brandCss} from '../shared/brand.mjs';
+import {adminLayout} from '../shared/admin-shell.mjs';
 import {body,json,fail,random,hash,text,safeError} from './protocol.mjs';
-export const adminPage=`<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Dado Connect · Kontofreigaben</title><style>body{font:17px/1.5 system-ui;background:#101b23;color:#ecf8f6;max-width:900px;margin:40px auto;padding:24px}a{color:#71dfd1}input,select,button{font:inherit;border:1px solid #658d9455;border-radius:12px;padding:12px;background:#1b303a;color:inherit;margin:5px}article{border:1px solid #719e9630;border-radius:20px;padding:20px;margin:16px 0}button{cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:anywhere}#message{color:#71dfd1}${brandCss}body{background:var(--bg);color:var(--text)}input,select,button,article{background:var(--panel);color:var(--text);border-color:var(--line)}button{background:var(--accent-fill);color:white}a,#message{color:var(--accent)}.error{color:#ff9fb0}</style><span class="brand-logo">${logoSvg}</span><h1>Dado Connect · Kontofreigaben</h1><p><a href="/admin">Gerätelizenzen</a> · <a href="https://dado-connect.dado-licensing.workers.dev" target="_blank" rel="noopener">Kundenportal</a></p><p>Registrierungen werden nicht automatisch per E-Mail verifiziert. Identität vor Freigabe selbst bestätigen. Neue Konten können erst nach deiner Freigabe Geräte koppeln und Zugangsdaten senden.</p><form id="search"><input id="query" placeholder="E-Mail oder Name"><select id="status"><option value="pending">Wartet auf Freigabe</option><option value="approved">Freigegeben</option><option value="suspended">Gesperrt</option><option value="all">Alle</option></select><button>Anzeigen</button></form><p id="message" role="status"></p><div id="results"></div><script>
-const el=id=>document.getElementById(id);
-async function api(path,data){const r=await fetch('/admin/connect/api/'+path,{method:data?'POST':'GET',headers:data?{'Content-Type':'application/json'}:{},...(data?{body:JSON.stringify(data)}:{})});const v=await r.json();if(!r.ok)throw Error(v.error||'Fehler');return v;}
-async function load(){try{const {users}=await api('users?status='+encodeURIComponent(el('status').value)+'&q='+encodeURIComponent(el('query').value));el('results').replaceChildren();el('message').textContent=users.length+' Konto/Konten';for(const u of users){const a=document.createElement('article'),info=document.createElement('pre');info.textContent=u.name+'\\n'+u.email+'\\nStatus: '+u.status+'\\nAngelegt: '+new Date(u.created_at*1000).toLocaleString();a.append(info);for(const [label,status] of [['Freigeben','approved'],['Sperren','suspended']]){const b=document.createElement('button');b.textContent=label;b.disabled=u.status===status;b.onclick=async()=>{if(!confirm(u.email+' → '+label+'?'))return;try{await api('status',{id:u.id,status});await load();}catch(e){el('message').textContent=e.message;}};a.append(b);}const reset=document.createElement('button');reset.textContent='Einmaligen Passwort-Reset-Link erzeugen';reset.onclick=async()=>{if(!confirm('Reset-Link für '+u.email+' erzeugen? Nur persönlich an diese Person weitergeben.'))return;try{const r=await api('reset',{id:u.id});const output=document.createElement('pre');output.textContent='Eine Stunde gültig, einmal verwendbar:\\n'+r.url;a.append(output);}catch(e){el('message').textContent=e.message;}};a.append(reset);el('results').append(a);}}catch(e){el('message').textContent=e.message;}}
-el('search').onsubmit=e=>{e.preventDefault();load();};load();</script></html>`;
+
+export const adminPage = adminLayout({
+  title: 'Connect-Konten', path: '/admin/connect',
+  body: `<p>Neue Konten können erst nach deiner Freigabe Geräte verbinden und Zugangsdaten senden. E-Mail-Adressen werden nicht automatisch geprüft, bestätige die Person also selbst.</p>
+<p><a href="https://dado-connect.dado-licensing.workers.dev" target="_blank" rel="noopener">Kundenportal öffnen</a></p>
+<form id="search"><label>E-Mail oder Name<input id="query" autocomplete="off"></label><label>Status<select id="status"><option value="pending">Wartet auf Freigabe</option><option value="approved">Freigegeben</option><option value="suspended">Gesperrt</option><option value="all">Alle</option></select></label><button class="primary">Anzeigen</button></form>
+<p id="message" class="status" role="status"></p><div id="results"></div>`,
+  script: `
+const states={pending:['Wartet auf Freigabe','warn'],approved:['Freigegeben','ok'],suspended:['Gesperrt','bad']};
+async function api(path,data){const r=await fetch('/admin/connect/api/'+path,{method:data?'POST':'GET',headers:data?{'Content-Type':'application/json'}:{},...(data?{body:JSON.stringify(data)}:{})});const v=await r.json().catch(()=>({}));if(!r.ok)throw Error(v.error||'Der Dienst antwortet nicht. Bitte Seite neu laden.');return v;}
+async function load(){
+  try{
+    const {users}=await api('users?status='+encodeURIComponent(el('status').value)+'&q='+encodeURIComponent(el('query').value.trim()));
+    el('results').replaceChildren();
+    say(users.length?(users.length===1?'1 Konto':users.length+' Konten'):'Keine Konten in dieser Auswahl.');
+    for(const u of users){
+      const [state,tone]=states[u.status] || [u.status,''];
+      const {root,actions}=card(u.name,state,tone,[['E-Mail',u.email],['Angelegt',new Date(u.created_at*1000).toLocaleString('de-DE')],['Freigegeben',u.approved_at?new Date(u.approved_at*1000).toLocaleString('de-DE'):'']]);
+      const change=(label,kind,status)=>action(label,kind,async()=>{if(!confirm(u.email+' wirklich '+(status==='approved'?'freigeben':'sperren')+'?'))return;await api('status',{id:u.id,status});await load();});
+      if(u.status!=='approved')actions.append(change(u.status==='suspended'?'Sperre aufheben':'Freigeben','primary','approved'));
+      actions.append(action('Passwort-Link erzeugen','',async()=>{
+        if(!confirm('Reset-Link für '+u.email+' erzeugen? Nur persönlich an diese Person weitergeben.'))return;
+        const r=await api('reset',{id:u.id}),line=document.createElement('div'),field=document.createElement('input');
+        root.querySelector('.link')?.remove();
+        line.className='link';field.readOnly=true;field.value=r.url;field.setAttribute('aria-label','Reset-Link');field.onfocus=()=>field.select();
+        line.append(field,action('Kopieren','',async button=>{await navigator.clipboard.writeText(r.url);button.textContent='Kopiert';}));
+        actions.append(line);say('Der Link gilt eine Stunde und lässt sich einmal verwenden.');
+      }));
+      if(u.status!=='suspended')actions.append(change('Sperren','danger','suspended'));
+      el('results').append(root);
+    }
+  }catch(e){say(e.message,true);}
+}
+el('search').onsubmit=e=>{e.preventDefault();void load();};
+el('status').onchange=()=>void load();
+void load();
+`,
+});
 export async function handleAdmin(request,env,actor,clock=()=>Math.floor(Date.now()/1000)){
  try{
   if(!env.DB)fail('Connect-Datenbank noch nicht eingerichtet.',503);

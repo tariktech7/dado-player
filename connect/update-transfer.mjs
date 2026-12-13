@@ -1,3 +1,4 @@
+import { logoSvg } from '../shared/brand.mjs';
 import { body, fail, hash, json } from './protocol.mjs';
 
 const hex = /^[a-f0-9]{64}$/;
@@ -44,11 +45,11 @@ export const updateTransferPage = `<!doctype html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Dado Player · GitHub-Token übertragen</title><link rel="stylesheet" href="/style.css">
 <script defer src="/update-transfer.js"></script></head>
-<body><main><section class="glass"><h1>GitHub-Token übertragen</h1>
+<body><header class="site-bar"><span class="brand"><span class="brand-logo">${logoSvg}</span>Dado Player</span></header><main class="page legal"><section class="glass"><h1>GitHub-Token übertragen</h1>
 <p>Füge deinen GitHub-Lese-Token ein. Das Handy verschlüsselt ihn für den TV, der den QR-Code anzeigt.</p>
 <form id="transfer"><label>GitHub-Lese-Token<input id="token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required maxlength="512"></label>
-<button type="submit">An den TV senden</button></form>
-<p id="result" role="status"></p></section></main></body></html>`;
+<button type="submit" class="primary wide">An den TV senden</button></form>
+<p id="result" class="status" role="status"></p></section></main></body></html>`;
 
 export const updateTransferScript = String.raw`
 const form = document.getElementById('transfer');

@@ -5,26 +5,27 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
   <title>Dado Player · Zahlungen</title>
+  <link rel="stylesheet" href="/brand.css">
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/admin.js"></script>
 </head>
 <body>
-  <main>
-    <header class="brand"><img src="/d7.svg" alt="" width="42" height="42"> Dado Player</header>
+  <header class="site-bar"><a class="brand" href="/admin"><span class="brand-logo"><img src="/d7.svg" alt="" width="40" height="40"></span>Dado Verwaltung</a></header>
+  <main class="page">
     <section class="admin card">
       <h1>Zahlungen</h1>
       <form id="search">
         <label for="query">D7-ID, MAC-Adresse oder Bestellreferenz</label>
         <input id="query" name="query" autocomplete="off">
-        <button type="submit">Suchen</button>
+        <button type="submit" class="primary">Suchen</button>
       </form>
-      <p id="status" role="status"></p>
+      <p id="status" class="status" role="status"></p>
       <div id="orders"></div>
     </section>
     <section class="admin card">
       <h2>Widerrufe aus der Sandbox</h2>
       <button id="load-withdrawals" type="button">Widerrufe laden</button>
-      <p id="withdrawal-status" role="status"></p>
+      <p id="withdrawal-status" class="status" role="status"></p>
       <div id="withdrawals"></div>
     </section>
   </main>

@@ -75,3 +75,7 @@ __pycache__/
 /licensing/.wrangler/
 /licensing/.local/
 /licensing/.dev.vars*
+
+# Website: gebaute Seiten und die nur lokal gespeicherte Anschrift
+/website/dist/
+/website/.local/
