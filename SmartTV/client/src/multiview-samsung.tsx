@@ -43,6 +43,8 @@ type PositionUpdate = "normal" | "immediate" | "after-paint";
 // owner changes. Their clocks can pause for a few seconds meanwhile. The
 // regular live stall limit (policy.liveStallMs) is far shorter and would
 // reopen a healthy stream. Stalls stay tolerated only for this window.
+// Never seek or reopen here: an Xtream live playlist can restart from its
+// first segment on a fresh open, which shows as a jump back to the start.
 export const AUDIO_SWITCH_STALL_MS = 8000;
 
 export function SamsungTile({ item, index, audible, visible, expanded, fullscreen, timeout, loading, unavailable }: {

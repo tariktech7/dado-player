@@ -3561,6 +3561,125 @@ test("Samsung multiview audio switch tolerates the AVPlay clock pause without re
   await expect.poll(() => page.evaluate(() => (window as any).__tiles.length)).toBeGreaterThan(2);
 });
 
+test("Samsung multiview audio handoff keeps the running position without reopen or seek", async ({ page }) => {
+  await fixture(page, true, true, "permanent", false, "samsung", true, true);
+  await page.clock.install();
+  await page.addInitScript(() => {
+    const host = window as any;
+    host.__players = [];
+    host.__calls = [];
+    host.__switchStall = 0;
+    host.__freezeUntil = 0;
+    host.webapis.avplaystore = { getPlayer() {
+      // The position counts from this instance's start, like a live playlist
+      // that a fresh open plays from its first segment. Only a reopen or a
+      // seek can therefore move a tile back to where it started.
+      const id = host.__players.length;
+      const player = { position: 0, playing: false, closed: false, listener: {} as Record<string, (time?: number) => void> };
+      host.__players.push(player);
+      const log = (name: string) => host.__calls.push([id, name]);
+      const seek = (name: string) => (ms: number, ok?: () => void) => {
+        log(name);
+        player.position = name === "seekTo" ? ms : Math.max(0, player.position + (name === "jumpForward" ? ms : -ms));
+        ok?.();
+      };
+      return {
+        open() { log("open"); },
+        close() { log("close"); player.closed = true; player.playing = false; },
+        stop() { log("stop"); player.playing = false; },
+        setDisplayMethod() {},
+        setDisplayRect() {},
+        setStreamingProperty() {},
+        setListener(callbacks: Record<string, (time?: number) => void>) { player.listener = callbacks; },
+        enableAudioStream() {
+          if (!player.playing) throw new DOMException("Player is not ready", "InvalidStateError");
+          log("enableAudioStream");
+          const stall = host.__switchStall;
+          if (!stall) return;
+          host.__freezeUntil = Date.now() + stall;
+          for (const other of host.__players) other.listener.onbufferingstart?.();
+          setTimeout(() => { for (const other of host.__players) other.listener.onbufferingcomplete?.(); }, stall);
+        },
+        disableAudioStream() {},
+        prepareAsync(ready: () => void) { log("prepareAsync"); queueMicrotask(ready); },
+        getCurrentTime() { return player.position; },
+        seekTo: seek("seekTo"),
+        jumpForward: seek("jumpForward"),
+        jumpBackward: seek("jumpBackward"),
+        play() {
+          log("play");
+          player.playing = true;
+          host.__ticker ??= setInterval(() => {
+            if (Date.now() < host.__freezeUntil) return;
+            for (const each of host.__players) {
+              if (!each.playing) continue;
+              each.position += 100;
+              each.listener.oncurrentplaytime?.(each.position);
+            }
+          }, 100);
+        },
+      };
+    } };
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Multiview" }).click();
+  const tiles = page.locator("[data-mv-tile]");
+  await expect(tiles).toHaveCount(2);
+  await tiles.first().click();
+  await page.getByRole("button", { name: "Favoriten", exact: true }).click();
+  const channels = page.locator("[data-mv-channel]");
+  await channels.first().click();
+  await tiles.nth(1).click();
+  await page.getByRole("button", { name: "Alle Sender" }).click();
+  await channels.nth(1).click();
+  await expect.poll(() => page.evaluate(() => (window as any).__players.length)).toBe(2);
+  await expect(tiles.locator(".multiview-video-status")).toHaveCount(0);
+
+  // The visible position of a tile is that of the newest instance for it.
+  // With exactly two instances this is index 0 and 1; a reopen would add more.
+  const positions = (): Promise<number[]> => page.evaluate(() =>
+    (window as any).__players.map((player: any) => player.position));
+  await page.clock.runFor(3000);
+  const started = await positions();
+  expect(started.every(time => time >= 2500)).toBe(true);
+
+  await page.evaluate(() => { (window as any).__switchStall = 3500; });
+  const history: number[][] = [started];
+  for (const target of [0, 1, 0, 1]) {
+    const before = await positions();
+    await tiles.nth(target).click();
+    for (let step = 0; step < 9; step++) {
+      await page.clock.runFor(500);
+      history.push(await positions());
+    }
+    const after = await positions();
+    // Monotone over the handoff and running again after the AVPlay pause.
+    expect(after.length).toBe(2);
+    expect(after[0]).toBeGreaterThan(before[0]);
+    expect(after[1]).toBeGreaterThan(before[1]);
+    await expect(tiles.locator(".multiview-video-status")).toHaveCount(0);
+  }
+  for (let i = 1; i < history.length; i++) {
+    expect(history[i].length).toBe(2);
+    expect(history[i][0]).toBeGreaterThanOrEqual(history[i - 1][0]);
+    expect(history[i][1]).toBeGreaterThanOrEqual(history[i - 1][1]);
+  }
+  // Four handoffs with 1 s of running time each after the 3.5 s pause.
+  const final = history[history.length - 1];
+  expect(final[0] - started[0]).toBeGreaterThanOrEqual(3500);
+  expect(final[1] - started[1]).toBeGreaterThanOrEqual(3500);
+
+  // No App path reopened, re-prepared, stopped or seeked a running player.
+  const calls: [number, string][] = await page.evaluate(() => (window as any).__calls);
+  const named = (name: string) => calls.filter(([, call]) => call === name).map(([id]) => id);
+  expect(named("open")).toEqual([0, 1]);
+  expect(named("prepareAsync")).toEqual([0, 1]);
+  expect(named("play")).toEqual([0, 1]);
+  expect([...named("stop"), ...named("close")]).toEqual([]);
+  expect([...named("seekTo"), ...named("jumpForward"), ...named("jumpBackward")]).toEqual([]);
+  expect(named("enableAudioStream").slice(-4)).toEqual([0, 1, 0, 1]);
+});
+
 test("multiview opens channel selection from an unavailable tile and can retry the same channel", async ({ page }) => {
   await fixture(page, true, true);
   await page.addInitScript(() => {

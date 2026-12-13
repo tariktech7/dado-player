@@ -173,7 +173,9 @@ export function Multiview({ channels, categories, timeout, authorize, streamUrl,
   const [returnCategory, setReturnCategory] = useState<string | null>(null);
   useEffect(() => () => { mounted.current = false; }, []);
   const singleStream = webosTv();
-  const nativeSamsung = canUseSamsungTiles();
+  // Decide the engine once. A flipping capability check during a rerender
+  // (e.g. an audio switch) would swap the tile component and reopen it.
+  const [nativeSamsung] = useState(canUseSamsungTiles);
   const hasStream = audible !== null;
   useEffect(() => {
     if (!hasStream) return;
