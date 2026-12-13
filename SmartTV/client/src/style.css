@@ -2563,3 +2563,44 @@ hr {
   max-width: 20ch;
   font-size: 20px;
 }
+
+/* The whole row carries the focus of a checkbox, like every other setting. */
+.settings-options .field-checkbox:focus-within {
+  background: var(--select);
+  border-color: var(--focus-edge, #fff);
+  box-shadow: inset 0 0 0 3px var(--focus-edge, #fff);
+}
+#app .settings-options .field-checkbox input:focus { box-shadow: none; border-color: var(--focus-edge, #fff); }
+
+/* Glass look from static gradients only. No backdrop-filter: blurring the
+   picture behind a panel costs GPU time and memory on every TV frame. */
+:root {
+  --glass: rgba(26, 41, 61, .74);
+  --glass-solid: rgba(24, 38, 57, .95);
+  --glass-edge: rgba(205, 226, 255, .22);
+  --glass-light: rgba(255, 255, 255, .2);
+  --glass-sheen: linear-gradient(165deg, rgba(255, 255, 255, .12) 0%, rgba(255, 255, 255, .03) 38%, rgba(255, 255, 255, 0) 62%, rgba(255, 255, 255, .05) 100%);
+}
+:root[data-theme="warm"] { --glass: rgba(38, 76, 109, .66); --glass-solid: rgba(31, 62, 90, .95); --glass-edge: rgba(190, 222, 255, .28); }
+:root[data-theme="light"] {
+  --glass: rgba(255, 255, 255, .66); --glass-solid: rgba(246, 250, 254, .97);
+  --glass-edge: rgba(91, 127, 160, .34); --glass-light: rgba(255, 255, 255, .95);
+  --glass-sheen: linear-gradient(165deg, rgba(255, 255, 255, .8) 0%, rgba(255, 255, 255, .15) 45%, rgba(255, 255, 255, .4) 100%);
+}
+.settings-options,
+.settings-sections button:not(:focus),
+.classic-header:not(.multiview-header-full) {
+  background: var(--glass-sheen), var(--glass);
+  border: 1px solid var(--glass-edge);
+  box-shadow: inset 0 1px var(--glass-light), 0 10px 28px rgba(4, 14, 28, .18);
+}
+.modal, .multiview-dialog {
+  background: var(--glass-sheen), var(--glass-solid);
+  border: 1px solid var(--glass-edge);
+  box-shadow: inset 0 1px var(--glass-light), 0 24px 60px rgba(2, 9, 20, .42);
+}
+#app .fullscreen .player-options,
+.player-aspect-notice {
+  background-image: var(--glass-sheen);
+  box-shadow: inset 0 1px rgba(255, 255, 255, .2), 0 6px 16px rgba(0, 0, 0, .27);
+}

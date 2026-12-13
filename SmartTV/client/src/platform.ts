@@ -392,7 +392,7 @@ function revealFocused(target: HTMLElement): void {
       const box = parent.getBoundingClientRect(),
         rect = target.getBoundingClientRect(),
         scale = innerWidth / 1920,
-        pad = (virtual || parent.classList.contains("category-list")) && rect.height <= box.height / 2
+        pad = (virtual || parent.matches(".category-list,.multiview-picker-list")) && rect.height <= box.height / 2
           ? box.height / 4
           : 8 * scale;
       const shift = (top-parent.scrollTop)*scale;

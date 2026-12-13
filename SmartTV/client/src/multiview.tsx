@@ -1,9 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { flushSync } from "preact/compat";
 import { tvMediaUrl } from "./google-tv";
 import { canUseSamsungTiles, samsungMultiview, SamsungTile, type TileState } from "./multiview-samsung";
 import { focusables, isBackKey, keepScreenAwake, moveFocus, refreshScreenAwake, webosTv } from "./platform";
 import type { Category, Item } from "./types";
+import { VirtualChannels } from "./virtual-channels";
 import policy from "../../../shared/product-policy.json" with { type: "json" };
 import "./multiview.css";
 
@@ -207,8 +208,10 @@ export function Multiview({ channels, categories, timeout, authorize, streamUrl,
     { id: favoriteCategory, name: t("Favoriten", "Favorites") },
     ...categories,
   ];
-  const visibleChannels = opened === favoriteCategory ? channels.filter(isFavorite)
-    : opened ? channels.filter(channel => channel.category === opened) : channels;
+  // A stable list keeps the scroll position while the app around it rerenders.
+  const visibleChannels = useMemo(() => opened === favoriteCategory ? channels.filter(isFavorite)
+    : opened ? channels.filter(channel => channel.category === opened) : channels,
+  [opened, picker, channels.length]);
 
   useLayoutEffect(() => {
     const element = grid.current;
@@ -395,13 +398,13 @@ export function Multiview({ channels, categories, timeout, authorize, streamUrl,
         <div class="multiview-dialog" role="dialog" aria-modal="true" aria-label={t("Sender auswählen", "Choose a channel")}>
           <header><h2>{opened === null ? t("Kategorien", "Categories") : categoryRows.find(row => row.id === opened)?.name}</h2>
             <button onClick={back} aria-label={t("Zurück", "Back")}>‹</button></header>
-          <div class="multiview-picker-list" data-focus-zone="multiview-picker">
-            {opened === null ? categoryRows.map(row => <button key={row.id} data-mv-category={row.id}
-              onClick={() => setOpened(row.id)}>{row.name} <span aria-hidden="true">›</span></button>)
-              : visibleChannels.length ? visibleChannels.map(item => <button key={item.id} data-mv-channel
-                onClick={() => void chooseChannel(item, picker)}>{channelLabel(item.name)}</button>)
-                : <p>{t("Keine Sender in dieser Kategorie.", "No channels in this category.")}</p>}
-          </div>
+          {opened === null ? <div class="multiview-picker-list" data-focus-zone="multiview-picker">
+            {categoryRows.map(row => <button key={row.id} data-mv-category={row.id}
+              onClick={() => setOpened(row.id)}>{row.name} <span aria-hidden="true">›</span></button>)}
+          </div> : <VirtualChannels items={visibleChannels} classic density="comfortable" leaveTop
+            empty={t("Keine Sender in dieser Kategorie.", "No channels in this category.")}
+            row={item => <button data-mv-channel onClick={() => void chooseChannel(item, picker)}>
+              {channelLabel(item.name)}</button>} />}
         </div>
       </div>}
     </>}

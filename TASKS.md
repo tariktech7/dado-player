@@ -4,6 +4,14 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
+### Beta 11 · Rücksprung beim Tonwechsel, Fokus, Scrollen, Glasoptik · 13.12.2026 · Claude · `release/v1.0.0-beta.11`
+
+- [x] Befund von Tarik mit Beta 10 auf dem S94C: Der Sender springt beim Tonwechsel weiter an den Startpunkt. iPhone, Windows, Android und Google TV ändern nur die Lautstärke laufender Player. AVPlay hat das nicht, `enableAudioStream` baut den Tonpfad um.
+- [x] `multiview-samsung.tsx` erkennt eine zurücklaufende Live-Uhr und springt per `seekTo` zur vorigen Stelle, begrenzt auf `GET_LIVE_DURATION`. Nach einem Neuöffnen geht es an die Live-Kante. Nur simuliert geprüft.
+- [x] Checkbox-Zeilen in den Einstellungen zeigen den Fokus über die ganze Zeile. Die Senderwahl im Multiview nutzt dieselbe Liste wie Live-TV (`virtual-channels.tsx`). Glasoptik aus statischen Verläufen ohne `backdrop-filter`.
+- [ ] Volle Tests, Pakete, Veröffentlichung.
+- [ ] Hardware: Tonwechsel auf dem S94C. Springt er weiter zurück, per Web-Inspector `getCurrentTime` und `GET_LIVE_DURATION` vor und nach `enableAudioStream` messen.
+
 ### Beta 10 · Multiview-Ton und Wachzustand · 13.12.2026 · Claude (von Codex übernommen) · `release/v1.0.0-beta.10`
 
 - [x] Tonwechsel: `multiview-samsung.tsx` gibt AVPlay nach einem Wechsel 8 s (`AUDIO_SWITCH_STALL_MS`), bevor eine stehende Uhr als Ausfall gilt. Vorher öffnete die App den Sender nach 2 s neu. Bei mitlaufender Playlist beginnt er dann am Startpunkt, das passt zu Tariks Befund. Codex: Test schlägt auf dem alten Code fehl und besteht mit dem Fix.

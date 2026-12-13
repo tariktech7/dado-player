@@ -3714,6 +3714,103 @@ test("multiview opens channel selection from an unavailable tile and can retry t
   await expect(tile).toBeVisible();
 });
 
+test("Samsung multiview returns to its position when AVPlay restarts a live playlist on an audio switch", async ({ page }) => {
+  await fixture(page, true, true, "permanent", false, "samsung", true, true);
+  await page.clock.install();
+  await page.addInitScript(() => {
+    const host = window as any;
+    host.__players = [];
+    host.__rewind = false;
+    host.webapis.avplaystore = { getPlayer() {
+      const player = { position: 60_000, playing: false, opens: 0, seeks: [] as number[] };
+      host.__players.push(player);
+      return {
+        open() { player.opens++; }, close() { player.playing = false; }, stop() { player.playing = false; },
+        setDisplayMethod() {}, setDisplayRect() {}, setStreamingProperty() {}, setListener() {}, disableAudioStream() {},
+        enableAudioStream() {
+          if (!player.playing) throw new DOMException("Player is not ready", "InvalidStateError");
+          if (host.__rewind) for (const each of host.__players) each.position = 0;
+        },
+        prepareAsync(ready: () => void) { queueMicrotask(ready); },
+        getCurrentTime() { return player.position; },
+        getStreamingProperty(name: string) { return name === "GET_LIVE_DURATION" ? "0|120000" : ""; },
+        seekTo(ms: number, done: () => void) { player.seeks.push(ms); player.position = ms; setTimeout(done, 300); },
+        play() {
+          player.playing = true;
+          host.__ticker ??= setInterval(() => {
+            for (const each of host.__players) if (each.playing) each.position += 100;
+          }, 100);
+        },
+      };
+    } };
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Multiview" }).click();
+  const tiles = page.locator("[data-mv-tile]");
+  for (const index of [0, 1]) {
+    await tiles.nth(index).click();
+    await page.getByRole("button", { name: "Alle Sender" }).click();
+    await page.locator("[data-mv-channel]").nth(index).click();
+    await expect.poll(() => page.evaluate(() => (window as any).__players.length)).toBe(index + 1);
+  }
+  await page.clock.runFor(3000);
+  await page.evaluate(() => { (window as any).__rewind = true; });
+  for (const target of [0, 1, 0]) {
+    const before = await page.evaluate(() => (window as any).__players.map((p: any) => p.position));
+    await tiles.nth(target).click();
+    await page.clock.runFor(2500);
+    const after = await page.evaluate(() => (window as any).__players.map((p: any) => p.position));
+    expect(after[0]).toBeGreaterThanOrEqual(before[0]);
+    expect(after[1]).toBeGreaterThanOrEqual(before[1]);
+    await expect(tiles.locator(".multiview-video-status")).toHaveCount(0);
+  }
+  // One correction per tile and switch, never a reopened stream.
+  expect(await page.evaluate(() => (window as any).__players.map((p: any) => [p.opens, p.seeks.length]))).toEqual([[1, 3], [1, 3]]);
+});
+
+test("update checkboxes mark their whole row and the multiview list scrolls ahead of the focus", async ({ page }, info) => {
+  await fixture(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Multiview" }).click();
+  await page.locator("[data-mv-layout]").first().click();
+  await page.locator("[data-mv-tile]").first().click();
+  await page.screenshot({ path: info.outputPath("multiview-categories.png") });
+  await page.getByRole("button", { name: "Alle Sender" }).click();
+  const list = page.locator(".multiview-picker .channel-list");
+  await expect(page.locator("[data-mv-channel]").first()).toBeFocused();
+  // Thousands of channels stay windowed instead of filling the DOM.
+  expect(await page.locator("[data-mv-channel]").count()).toBeLessThan(60);
+  for (let i = 0; i < 25; i++) await page.keyboard.press("ArrowDown");
+  await expect(page.locator(":focus")).toContainText("Dado Kanal 0026");
+  // Like Live TV, the rows below the focus are visible before it gets there.
+  await expect.poll(() => list.evaluate(element => {
+    const box = element.getBoundingClientRect(), row = document.activeElement!.getBoundingClientRect();
+    return (box.bottom - row.bottom) / row.height;
+  })).toBeGreaterThan(1.8);
+  await page.screenshot({ path: info.outputPath("multiview-list.png") });
+  for (const key of ["Escape", "Escape", "Escape"]) await page.keyboard.press(key);
+
+  await expect(page.locator(".multiview")).toHaveCount(0);
+  await page.locator('[data-focus-key="settings"]').first().click();
+  await openSettingsSection(page, "updates");
+  const ring = (label: string) => page.getByRole("checkbox", { name: label })
+    .evaluate(input => getComputedStyle(input.closest(".field")!).boxShadow);
+  await page.getByRole("checkbox", { name: "Automatische Updates" }).focus();
+  expect(await ring("Automatische Updates")).toContain("inset");
+  expect(await ring("Beta-Updates erhalten")).not.toContain("inset");
+  await page.screenshot({ path: info.outputPath("updates.png") });
+  await page.keyboard.press("ArrowDown");
+  expect(await ring("Beta-Updates erhalten")).toContain("inset");
+  expect(await ring("Automatische Updates")).not.toContain("inset");
+  for (const theme of ["dark", "light"]) {
+    await page.evaluate(theme => { document.documentElement.dataset.theme = theme; }, theme);
+    await page.screenshot({ path: info.outputPath(`updates-${theme}.png`) });
+  }
+  await page.evaluate(() => { document.documentElement.dataset.theme = "warm"; });
+  await page.keyboard.press("Escape");
+  await page.screenshot({ path: info.outputPath("settings.png") });
+});
+
 test("multiview keeps the screen awake only while a tile plays and retries rejected AppCommon requests", async ({ page }) => {
   await fixture(page, true, true);
   await page.addInitScript(() => {
