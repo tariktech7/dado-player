@@ -14,6 +14,13 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 - [ ] Neuer Hardware-Befund von Tarik: Beim Wechsel der Tonquelle springt der gewählte Sender exakt zu der Stelle zurück, an der er ursprünglich gestartet wurde. Bei laufenden Streams müssen Bild und Ton ab der aktuellen Stelle weiterlaufen. Je Fenster Zeit und API-Ereignisse vor und nach dem OK vergleichen. Unterscheiden, ob die App `open` auslöst oder AVPlay intern zurückspringt. Keine selbst ausgelösten Seeks als Standard für Live-TV.
 - Stand `fix/claude-multiview-audio`. Die Kamera-Beta 9 enthält den Kandidaten nicht. Nächster Schritt: Zeitkontinuität ausdrücklich testen und Ursache des Sprungs auf Samsung-Hardware belegen.
 
+### Multiview · TV wird bei laufendem Bild inaktiv · Claude
+
+- [ ] Zwei Live-Sender im Raster laufen lassen und jede Eingabe für das vom TV konfigurierte Leerlauffenster unterlassen. Prüfen, ob Bildschirmschoner einblendet, Ambient-Modus erscheint oder das Gerät tatsächlich in Standby schaltet.
+- [ ] In `SmartTV/client/src/platform.ts` und `multiview.tsx` den Besitz von `keepScreenAwake()` nachvollziehen. Prüfen, ob Aufstarten, Audio-Wechsel, Vollbild, Buffering, Overlay oder Visibility-Events den laufenden Schutz aufheben. Normalen Player und Google-TV-Bridge zum Vergleich nutzen.
+- [ ] Regression prüfen. Bei mindestens einem laufenden Sender bleibt der Bildschirm aktiv, auch ohne Fernbedienungseingabe. Schutz beim Verlassen, Stoppen/Fatalfehler und im Hintergrund freigeben. System-Standby und Bildschirmschoner getrennt dokumentieren. [Samsung AppCommon](https://developer.samsung.com/smarttv/develop/guides/fundamentals/setting-screensaver.html)
+- Nächster Schritt: Claude liefert den Fix beziehungsweise den nachgewiesenen Geräteblocker. Codex prüft den Diff, führt die Tests aus und entscheidet über Build und Veröffentlichung. Physische Verifikation gesondert markieren.
+
 ### Multiview-Tonwechsel und Gerätesync im Release · 13.12.2026 · Codex
 
 - [x] Samsung-Tonwechsel mit einmaliger Audioübergabe und kurzem Wiederholungsversuch im Browser geprüft. Beide Streams bleiben geöffnet.
