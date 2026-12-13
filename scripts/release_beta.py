@@ -5,6 +5,8 @@
     python scripts/release_beta.py collect   wait for CI, then sign Android and Google TV, take the IPA
     python scripts/release_beta.py publish NOTES.md
     python scripts/release_beta.py build-tv  build, sign and index only the four TV packages
+    python scripts/release_beta.py prepare-tv  build the local widgets, LG IPK and signed web updates
+    python scripts/release_beta.py collect-tv  sign Google TV from CI and write the TV package index
     python scripts/release_beta.py publish-tv NOTES.md
 
 Version order: 1.0.0 Beta 9, 1.0.1 (stable), 1.0.1 Beta 1 ... 1.0.1 Beta 9, 1.0.2 (stable).
@@ -132,10 +134,7 @@ def build_tv_release():
     build_tv()
     run("pwsh", "-NoProfile", "-File", "android/build-tv.ps1", "-OutputDirectory", stage())
     apk = stage() / "Dado-Player-Google-TV.apk"
-    env = {"JAVA_HOME": str(next((SDK / "jdk").iterdir()))}
-    signer = SDK / "sdkroot/build-tools/34.0.0/apksigner.bat"
-    if certificate(signer, apk, env) != certificate(signer, previous / apk.name, env):
-        sys.exit("Google-TV-APK: anderes Zertifikat als in der Vorversion")
+    verify_google_tv(apk, previous, release, android_tools(), android_env())
     write_index(stage(), previous, release, tv_only=True)
 
 
@@ -155,14 +154,14 @@ def download(token, url):
         return urlopen(error.headers["Location"], timeout=180).read()
 
 
-def fetch(folder):
+def fetch(folder, artifacts=ARTIFACTS):
     from publish_release import API, access_token, request
     token, repo = access_token(), API.removesuffix("/releases")
     # Later commits that only touch notes or scripts do not need new packages.
     built = run("git", "log", "-1", "--format=%H", "--", ".", ":!*.md", ":!scripts", quiet=True)
     sources = {built, *run("git", "rev-list", f"{built}..HEAD", quiet=True).split()}
     deadline = time.time() + 75 * 60
-    missing = dict(ARTIFACTS)
+    missing = dict(artifacts)
     while missing:
         runs = [r for sha in sources for r in request(token, f"{repo}/actions/runs?head_sha={sha}&per_page=50")["workflow_runs"]]
         if not runs:
@@ -191,29 +190,68 @@ def certificate(signer, apk, env):
     return next(line for line in output.splitlines() if "certificate SHA-256 digest" in line)
 
 
+def android_env():
+    return {"JAVA_HOME": str(next((SDK / "jdk").iterdir()))}
+
+
+def android_tools():
+    return SDK / "sdkroot/build-tools/34.0.0"
+
+
+def sign_apk(source, target, tools, env):
+    run(tools / "apksigner.bat", "sign", "--key", "android/app/dadoplayer-release.pk8.der",
+        "--cert", "android/app/dadoplayer-release.x509.pem", "--out", target, source, env=env)
+    target.with_name(target.name + ".idsig").unlink(missing_ok=True)
+
+
+def verify_google_tv(target, previous, release, tools, env):
+    signer = tools / "apksigner.bat"
+    if certificate(signer, target, env) != certificate(signer, previous / target.name, env):
+        sys.exit(f"{target.name}: anderes Zertifikat als in der Vorversion")
+    badging = run(tools / "aapt.exe", "dump", "badging", target, quiet=True)
+    package = "com.tarik.dadoplayer.tv"
+    if (f"name='{package}' versionCode='{release['androidBuild']}' versionName='{release['version']}'" not in badging
+            or "application-debuggable" in badging or "android.software.leanback" not in badging):
+        sys.exit("Google-TV-APK muss ein regulärer TV-Build ohne Debug-Zugriff sein")
+    run(tools / "zipalign.exe", "-c", "4", target, env=env)
+
+
+def collect_tv():
+    folder, release = stage(), read_release()
+    if release["channel"] != "beta":
+        sys.exit("Ein reines TV-Paketset ist nur für Betas vorgesehen")
+    previous = previous_stage(release)
+    env, tools = android_env(), android_tools()
+    with tempfile.TemporaryDirectory(prefix="dado-ci-tv-") as scratch:
+        scratch = Path(scratch)
+        name = "dado-player-google-tv-release-unsigned"
+        fetch(scratch, {name: ARTIFACTS[name]})
+        apk = folder / APKS["google-tv.apk"][0]
+        sign_apk(scratch / "google-tv.apk", apk, tools, env)
+        verify_google_tv(apk, previous, release, tools, env)
+    write_index(folder, previous, release, tv_only=True)
+    print("TV-Pakete vollständig:", folder)
+
+
 def collect():
     folder, release = stage(), read_release()
     previous = previous_stage(release)
-    env = {"JAVA_HOME": str(next((SDK / "jdk").iterdir()))}
-    tools = SDK / "sdkroot/build-tools/34.0.0"
+    env, tools = android_env(), android_tools()
     with tempfile.TemporaryDirectory(prefix="dado-ci-") as scratch:
         scratch = Path(scratch)
         fetch(scratch)
         for source, (name, package) in APKS.items():
             target = folder / name
-            run(tools / "apksigner.bat", "sign", "--key", "android/app/dadoplayer-release.pk8.der",
-                "--cert", "android/app/dadoplayer-release.x509.pem", "--out", target, scratch / source, env=env)
-            target.with_name(name + ".idsig").unlink(missing_ok=True)
+            sign_apk(scratch / source, target, tools, env)
+            if source == "google-tv.apk":
+                verify_google_tv(target, previous, release, tools, env)
+                continue
             if certificate(tools / "apksigner.bat", target, env) != certificate(tools / "apksigner.bat", previous / name, env):
                 sys.exit(f"{name}: anderes Zertifikat als in der Vorversion")
             badging = run(tools / "aapt.exe", "dump", "badging", target, quiet=True)
             badge = badging.splitlines()[0]
             if f"name='{package}' versionCode='{release['androidBuild']}' versionName='{release['version']}'" not in badge:
                 sys.exit(f"Unerwartete Kennung: {badge}")
-            if source == "google-tv.apk":
-                if "application-debuggable" in badging or "android.software.leanback" not in badging:
-                    sys.exit("Google-TV-APK muss ein regulärer TV-Build ohne Debug-Zugriff sein")
-                run(tools / "zipalign.exe", "-c", "4", target, env=env)
         shutil.copy2(scratch / "Dado-Player-unsigned.ipa", folder)
     write_index(folder, previous, release)
     print("Vollständig:", folder)
@@ -270,7 +308,8 @@ def publish(notes, *, tv_only=False):
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    steps = {"bump": bump, "build": build, "build-tv": build_tv_release, "collect": collect}
+    steps = {"bump": bump, "build": build, "build-tv": build_tv_release,
+             "prepare-tv": build_tv, "collect-tv": collect_tv, "collect": collect}
     if len(sys.argv) == 2 and sys.argv[1] in steps:
         steps[sys.argv[1]]()
     elif len(sys.argv) == 3 and sys.argv[1] in {"publish", "publish-tv"}:
