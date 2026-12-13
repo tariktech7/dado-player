@@ -88,6 +88,12 @@ func dadoHostMultiviewClose(_ slot: Int32) {
     if Thread.isMainThread { MultiviewHost.shared.close(slot) }
 }
 
+@_cdecl("dado_host_multiview_time")
+func dadoHostMultiviewTime(_ slot: Int32) -> Double {
+    guard Thread.isMainThread, let player = MultiviewHost.shared.slots[slot]?.player else { return 0 }
+    return player.currentTime().seconds
+}
+
 /// UIKit can reserve the camera inset on both sides in iPhone landscape.
 /// Keep the real inset on the camera side and the default safe area elsewhere.
 @_cdecl("dado_host_multiview_camera_side")

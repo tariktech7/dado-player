@@ -1,8 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { flushSync } from "preact/compat";
 import { tvMediaUrl } from "./google-tv";
 import { canUseSamsungTiles, samsungMultiview, SamsungTile } from "./multiview-samsung";
 import { focusables, isBackKey, keepScreenAwake, moveFocus, webosTv } from "./platform";
 import type { Category, Item } from "./types";
+import policy from "../../../shared/product-policy.json" with { type: "json" };
 import "./multiview.css";
 
 type Layout = 2 | 4;
@@ -56,11 +58,11 @@ function TileVideo({ item, audible, timeout, t }: {
         restoring = false;
         video.src = url;
         visibility();
-      }, 400 * ++attempts);
+      }, 400 * attempts++);
     };
     const waiting = () => {
       clearTimeout(timer);
-      timer = setTimeout(failed, timeout * 1000);
+      timer = setTimeout(failed, playedAt ? policy.liveStallMs : timeout * 1000);
     };
     const playing = () => {
       clearTimeout(timer);
@@ -95,8 +97,8 @@ function TileVideo({ item, audible, timeout, t }: {
       if (video.currentTime !== lastTime) {
         lastTime = video.currentTime;
         lastProgressAt = Date.now();
-      } else if (Date.now() - lastProgressAt >= Math.max(12, timeout) * 1000) failed();
-    }, 2000);
+      } else if (Date.now() - lastProgressAt >= policy.liveStallMs) failed();
+    }, 250);
     return () => {
       active = false;
       clearTimeout(timer);
@@ -143,11 +145,14 @@ export function Multiview({ channels, categories, timeout, authorize, streamUrl,
   const grid = useRef<HTMLDivElement>(null);
   const mounted = useRef(true);
   const selecting = useRef(false);
-  const [layout, setLayout] = useState<Layout | null>(null);
-  const [tiles, setTiles] = useState<(Assignment | null)[]>([]);
+  const samsungLimit = samsungMultiview();
+  const [layout, setLayout] = useState<Layout | null>(samsungLimit ? 2 : null);
+  const [tiles, setTiles] = useState<(Assignment | null)[]>(() => samsungLimit ? [null, null] : []);
   const [audible, setAudible] = useState<number | null>(null);
   const [focusTile, setFocusTile] = useState(0);
   const [full, setFull] = useState<number | null>(null);
+  const [parked, setParked] = useState(false);
+  const fullscreenEntered = useRef(0);
   const [controls, setControls] = useState(false);
   const controlsTimer = useRef<ReturnType<typeof setTimeout>>();
   const showControls = () => {
@@ -156,12 +161,18 @@ export function Multiview({ channels, categories, timeout, authorize, streamUrl,
     controlsTimer.current = setTimeout(() => setControls(false), 2500);
   };
   useEffect(() => () => clearTimeout(controlsTimer.current), []);
+  useLayoutEffect(() => {
+    if (full === null) return;
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => setParked(true));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [full]);
   const [picker, setPicker] = useState<number | null>(null);
   const [opened, setOpened] = useState<string | null>(null);
   const [returnCategory, setReturnCategory] = useState<string | null>(null);
   useEffect(() => () => { mounted.current = false; }, []);
   const singleStream = webosTv();
-  const samsungLimit = samsungMultiview();
   const nativeSamsung = canUseSamsungTiles();
   const hasStream = audible !== null;
   useEffect(() => {
@@ -222,6 +233,7 @@ export function Multiview({ channels, categories, timeout, authorize, streamUrl,
     else if (full !== null) {
       clearTimeout(controlsTimer.current);
       setControls(false);
+      setParked(false);
       setFull(null);
     }
     else close();
@@ -269,6 +281,7 @@ export function Multiview({ channels, categories, timeout, authorize, streamUrl,
     if (full !== null) {
       clearTimeout(controlsTimer.current);
       setControls(false);
+      setParked(false);
       setFull(null);
     }
     openPicker(index);
@@ -298,15 +311,11 @@ export function Multiview({ channels, categories, timeout, authorize, streamUrl,
     {layout === null ? <div class="multiview-dialog">
       <header><h2>Multiview</h2><button onClick={back} aria-label={t("Schließen", "Close")}>×</button></header>
       <div class="multiview-options">
-        {([2, 4] as const).filter(count => !samsungLimit || count === 2).map(count => <button key={count} data-mv-layout
+        {([2, 4] as const).map(count => <button key={count} data-mv-layout
           aria-label={count + " " + t("Fenster", "windows")} onClick={() => chooseLayout(count)}>
           <MultiviewIcon count={count} /><strong>{count}</strong>
         </button>)}
       </div>
-      {samsungLimit && <p class="multiview-platform-note">
-        {t("Auf Samsung-TVs stehen zwei gleichzeitige Streams zur Verfügung.",
-          "Two simultaneous streams are available on Samsung TVs.")}
-      </p>}
       {singleStream && <p class="multiview-platform-note">
         {t("LG webOS spielt jeweils den ausgewählten Sender ab. Die übrigen Sender bleiben im Raster gespeichert.",
           "LG webOS plays the selected channel. Other channels stay assigned to the grid.")}
@@ -324,7 +333,9 @@ export function Multiview({ channels, categories, timeout, authorize, streamUrl,
         </>}
       </header>
       <div ref={grid} tabIndex={full === null ? undefined : -1}
-        onMouseMove={full === null ? undefined : showControls} class={`multiview-grid${full !== null ? " multiview-grid-full" : ""}`}>
+        onMouseMove={full === null ? undefined : () => {
+          if (Date.now() - fullscreenEntered.current >= 250) showControls();
+        }} class={`multiview-grid${full !== null ? " multiview-grid-full" : ""}`}>
         {tiles.map((item, index) => {
           const visible = full === null || full === index;
           return <button key={index} data-mv-tile={index} class="multiview-tile"
@@ -337,11 +348,14 @@ export function Multiview({ channels, categories, timeout, authorize, streamUrl,
               if (replaceFailed(index)) return;
               if (full !== null) { showControls(); return; }
               if (!item) openPicker(index);
-              else if (audible === index) { setControls(false); setFull(index); }
+              else if (audible === index) {
+                fullscreenEntered.current = Date.now();
+                flushSync(() => { setControls(false); setFull(index); });
+              }
               else setAudible(index);
             }}>
             <span class="multiview-picture">
-              {item ? (!singleStream || audible === index)
+              {item ? (!parked || visible) && (!singleStream || audible === index)
                 ? <StreamTile key={item.revision} item={item} index={index} audible={audible === index}
                     visible={visible && picker === null} expanded={full === index} fullscreen={full !== null}
                     nativeSamsung={nativeSamsung} timeout={timeout} t={t} />

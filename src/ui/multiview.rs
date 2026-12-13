@@ -1,6 +1,7 @@
 use crate::{
     app::App,
     platform::{multiview::TilePlayer, RemoteKey},
+    playback::LiveStall,
     types::{PlayItem, PlayKind},
 };
 use egui::{pos2, vec2, Align2, Color32, Context, FontId, Rect, Sense, Stroke, Vec2};
@@ -38,6 +39,8 @@ struct Tile {
     playing_since: Option<Instant>,
     retry_at: Option<Instant>,
     retries: u8,
+    stall: LiveStall,
+    parked: bool,
 }
 
 #[derive(Default)]
@@ -74,6 +77,10 @@ impl Multiview {
         } else if let Some(fullscreen) = self.fullscreen.take() {
             self.focused = fullscreen;
             self.controls_until = None;
+            for tile in self.tiles.iter_mut().flatten().filter(|tile| tile.parked) {
+                tile.parked = false;
+                tile.retry_at = Some(Instant::now());
+            }
         } else {
             return true;
         }
@@ -106,15 +113,20 @@ impl Multiview {
         {
             self.change_channel(slot);
         } else if self.audible == Some(slot) {
-            for (index, tile) in self.tiles.iter().enumerate() {
-                if index != slot {
-                    if let Some(player) = tile.as_ref().and_then(|tile| tile.player.as_ref()) {
-                        player.suspend();
-                    }
+            for (index, tile) in self.tiles.iter_mut().enumerate() {
+                let Some(tile) = tile else { continue };
+                if index == slot || (tile.player.is_none() && tile.retry_at.is_none()) {
+                    continue;
                 }
+                tile.player = None;
+                tile.retry_at = None;
+                tile.startup_deadline = None;
+                tile.playing_since = None;
+                tile.stall.reset();
+                tile.parked = true;
             }
             self.fullscreen = Some(slot);
-            self.show_controls();
+            self.controls_until = None;
         } else {
             self.audio(slot, app.volume);
         }
@@ -157,6 +169,8 @@ impl Multiview {
             playing_since: None,
             retry_at: None,
             retries: 0,
+            stall: LiveStall::default(),
+            parked: false,
         });
         self.picker = None;
         self.audio(slot, app.volume);
@@ -270,6 +284,9 @@ impl Multiview {
         let timeout = Duration::from_secs(app.settings.network_timeout_s.clamp(5, 120));
         for (index, tile) in self.tiles.iter_mut().enumerate() {
             let Some(tile) = tile else { continue };
+            if tile.parked {
+                continue;
+            }
             if tile.retry_at.is_some_and(|retry| now >= retry) {
                 tile.retry_at = None;
                 tile.player =
@@ -288,7 +305,10 @@ impl Multiview {
                     tile.startup_deadline = None;
                     tile.playing_since = Some(now);
                 }
-                if player.failed() || tile.startup_deadline.is_some_and(|end| now >= end) {
+                let stalled =
+                    tile.playing_since.is_some() && tile.stall.stalled(player.time(), now);
+                if player.failed() || stalled || tile.startup_deadline.is_some_and(|end| now >= end)
+                {
                     if tile
                         .playing_since
                         .take()
@@ -298,10 +318,11 @@ impl Multiview {
                     }
                     tile.player = None;
                     tile.startup_deadline = None;
+                    tile.stall.reset();
                     if tile.retries < 2 {
-                        tile.retries += 1;
                         tile.retry_at =
                             Some(now + Duration::from_millis(400 * u64::from(tile.retries)));
+                        tile.retries += 1;
                     }
                 }
             }

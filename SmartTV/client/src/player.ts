@@ -3,6 +3,7 @@ import { screensaver } from "./platform";
 import { licenseClient } from "./licensing";
 import { googleTv, GoogleTvPlayback, tvMediaUrl } from "./google-tv";
 import {languageKey} from './languages';
+import policy from "../../../shared/product-policy.json" with { type: "json" };
 export function resolvePackagedMedia(
   url: string,
   filesystem: any = (typeof window !== "undefined" ? (window as any).tizen : undefined)?.filesystem,
@@ -56,6 +57,7 @@ export class Player {
   private seekBusy = false;
   private seekTimer: ReturnType<typeof setTimeout> | null = null;
   private stallTimer: ReturnType<typeof setTimeout> | null = null;
+  private liveSample: (() => void) | null = null;
   private hiddenPlaying = false;
   private suspended = false;
   settings: Settings;
@@ -80,8 +82,9 @@ export class Player {
   private updateClock(): void {
     if (this.timer !== null) clearInterval(this.timer);
     this.timer = null;
-    if (this.current && this.current.kind !== "live" && this.status.state === "playing" && !document.hidden) {
-      this.timer = setInterval(() => this.tick(), 1000);
+    if (this.current && this.status.state === "playing" && !document.hidden) {
+      if (this.current.kind === "live") this.timer = setInterval(() => this.liveSample?.(), 250);
+      else this.timer = setInterval(() => this.tick(), 1000);
     }
   }
   private tick(): void {
@@ -218,15 +221,37 @@ export class Player {
         void this.open(item, Math.max(resume, this.status.time), true, retried);
       } else this.fail(message);
     };
+    let lastTime: number | undefined;
+    let advanced = false;
+    let lastProgressAt = Date.now();
+    let lastSampleAt = lastProgressAt;
+    const recover = () => {
+      this.clearStall();
+      if (gen !== this.generation || this.status.state !== "playing" || document.hidden) return;
+      if (!retried || Date.now() - openedAt >= 30_000) void this.open(item, 0, htmlFallback, true);
+      else this.fail("Live-Signal unterbrochen. Sender erneut öffnen.");
+    };
+    let openedAt = Date.now();
+    this.liveSample = () => {
+      if (gen !== this.generation || this.status.state !== "playing" || document.hidden || this.suspended) return;
+      let sample: number | undefined;
+      try { sample = this.av ? this.av.getCurrentTime() : this.video?.currentTime; }
+      catch { /* The buffering callback still detects a stalled stream. */ }
+      if (sample === undefined || !Number.isFinite(sample)) return;
+      const now = Date.now();
+      if (now - lastSampleAt > 1000) lastProgressAt = now;
+      lastSampleAt = now;
+      if (sample !== lastTime) {
+        advanced ||= lastTime !== undefined;
+        lastTime = sample;
+        lastProgressAt = now;
+        if (advanced) this.clearStall();
+      } else if (advanced && now - lastProgressAt >= policy.liveStallMs) recover();
+    };
     const waiting = () => {
       if (gen !== this.generation || item.kind !== "live" || this.status.state !== "playing" ||
           this.stallTimer !== null || document.hidden) return;
-      this.stallTimer = setTimeout(() => {
-        this.stallTimer = null;
-        if (gen !== this.generation || this.status.state !== "playing" || document.hidden) return;
-        if (!retried) void this.open(item, 0, htmlFallback, true);
-        else this.fail("Live-Signal unterbrochen. Sender erneut öffnen.");
-      }, this.settings.timeoutSeconds * 1000);
+      this.stallTimer = setTimeout(recover, policy.liveStallMs);
     };
     try {
       const native = useNative && googleTv() ? new GoogleTvPlayback(item.kind === "live") : (window as any).webapis?.avplay;
@@ -258,7 +283,6 @@ export class Player {
           },
           onbufferingcomplete: () => {
             if (gen === this.generation) {
-              this.clearStall();
               if (this.status.buffer !== 100) {
                 this.status.buffer = 100;
                 this.emit();
@@ -372,6 +396,7 @@ export class Player {
         this.status.buffer = 100;
         this.refreshTracks();
       }
+      openedAt = lastProgressAt = Date.now();
       screensaver(false);
       this.updateClock();
       this.tick();
@@ -388,6 +413,7 @@ export class Player {
   }
   private releaseDecoder(): void {
     this.clearStall();
+    this.liveSample = null;
     // Each cleanup is independent: stop can throw in a broken AVPlay state,
     // but close must still run so there is never an orphan audio decoder.
     const av = this.av, video = this.video;

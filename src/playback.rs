@@ -1,4 +1,38 @@
 use crate::mpv::Mpv;
+use std::time::{Duration, Instant};
+
+/// Detect a frozen playback clock only after the stream has started.
+#[derive(Default)]
+pub(crate) struct LiveStall {
+    last: Option<(f64, Instant)>,
+    observed_at: Option<Instant>,
+}
+
+impl LiveStall {
+    pub(crate) fn stalled(&mut self, position: f64, now: Instant) -> bool {
+        let resumed = self
+            .observed_at
+            .replace(now)
+            .is_none_or(|last| now.duration_since(last) > Duration::from_secs(1));
+        if !position.is_finite() || position <= 0.0 {
+            return false;
+        }
+        match self.last {
+            Some((previous, advanced)) if !resumed && previous == position => {
+                now.duration_since(advanced)
+                    >= Duration::from_millis(crate::release_info::LIVE_STALL_MS)
+            }
+            _ => {
+                self.last = Some((position, now));
+                false
+            }
+        }
+    }
+
+    pub(crate) fn reset(&mut self) {
+        *self = Self::default();
+    }
+}
 
 #[cfg(not(any(target_os = "android", target_os = "windows")))]
 pub(crate) type Playback = Mpv;

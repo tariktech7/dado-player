@@ -23,6 +23,7 @@ extern "C" {
     fn dado_host_multiview_volume(slot: i32, volume: i32);
     fn dado_host_multiview_failed(slot: i32) -> i32;
     fn dado_host_multiview_ready(slot: i32) -> i32;
+    fn dado_host_multiview_time(slot: i32) -> f64;
     fn dado_host_multiview_close(slot: i32);
     fn dado_host_multiview_camera_side() -> i32;
 }
@@ -92,24 +93,19 @@ impl TilePlayer {
         return unsafe { dado_host_multiview_ready(self.slot) != 0 };
     }
 
+    pub(crate) fn time(&self) -> f64 {
+        #[cfg(any(windows, target_os = "android"))]
+        return self.playback.position();
+        #[cfg(target_os = "ios")]
+        return unsafe { dado_host_multiview_time(self.slot) };
+    }
+
     pub(crate) fn volume(&self, value: i64) {
         #[cfg(any(windows, target_os = "android"))]
         self.playback.set_volume(value);
         #[cfg(target_os = "ios")]
         unsafe {
             dado_host_multiview_volume(self.slot, value.clamp(0, 100) as i32);
-        }
-    }
-
-    pub(crate) fn suspend(&self) {
-        self.volume(0);
-        #[cfg(windows)]
-        if self.output.take().is_some() {
-            self.surface.hide();
-        }
-        #[cfg(target_os = "ios")]
-        unsafe {
-            dado_host_multiview_position(self.slot, 0.0, 0.0, 0.0, 0.0);
         }
     }
 

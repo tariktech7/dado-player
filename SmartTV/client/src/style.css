@@ -359,11 +359,11 @@ hr {
   white-space: nowrap;
   padding: 12px 20px;
 }
-.channels:before {
+.channels::before {
   content: "";
   position: absolute;
-  top: -54px;
-  bottom: -54px;
+  top: 0;
+  bottom: 0;
   left: -10px;
   right: -10px;
   z-index: 0;
@@ -2119,7 +2119,6 @@ hr {
 }
 .classic-shell.live-shell .categories > h1,
 .classic-shell.live-shell .channels > h1 { flex-shrink: 0; }
-.classic-shell .channels::before { top: 0; bottom: 0; }
 .classic-header {
   grid-column: 1 / -1;
   display: flex;

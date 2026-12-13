@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { resolvePackagedMedia } from "./player";
 import type { Item } from "./types";
+import policy from "../../../shared/product-policy.json" with { type: "json" };
 
 interface Playback {
   open(url: string): void;
@@ -144,14 +145,14 @@ export function SamsungTile({ item, index, audible, visible, expanded, fullscree
       close();
       if (failures < 2) {
         setState("loading");
-        reconnect = setTimeout(open, 400 * ++failures);
+        reconnect = setTimeout(open, 400 * failures++);
       } else {
         setState("failed");
       }
     };
     const waiting = () => {
       clearTimeout(watchdog);
-      if (!document.hidden) watchdog = setTimeout(failed, timeout * 1000);
+      if (!document.hidden) watchdog = setTimeout(failed, openedAt ? policy.liveStallMs : timeout * 1000);
     };
     const progress = (time?: number) => {
       if (!openedAt || time === undefined || !Number.isFinite(time) || time === lastTime) return;
@@ -215,8 +216,8 @@ export function SamsungTile({ item, index, audible, visible, expanded, fullscree
     const progressWatch = setInterval(() => {
       if (!openedAt || document.hidden) return;
       try { progress(player?.getCurrentTime?.()); } catch { /* The callback still tracks the clock. */ }
-      if (Date.now() - lastProgressAt >= Math.max(12, timeout) * 1000) failed();
-    }, 2000);
+      if (Date.now() - lastProgressAt >= policy.liveStallMs) failed();
+    }, 250);
     const resize = () => queuePosition();
     const visibility = () => {
       if (!document.hidden) lastProgressAt = Date.now();

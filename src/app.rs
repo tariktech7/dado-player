@@ -6,6 +6,7 @@ use crate::types::*;
 use crate::ui;
 use egui::Context;
 use std::collections::{HashMap, HashSet, VecDeque};
+use std::time::{Duration, Instant};
 use tokio::runtime::Runtime;
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
 
@@ -159,6 +160,9 @@ pub struct Player {
     pub position: f64,
     pub duration: f64,
     pub paused: bool,
+    live_stall: crate::playback::LiveStall,
+    live_retries: u8,
+    live_last_retry: Option<Instant>,
     /// Live stream / video metadata shown in the corner overlay.
     pub stream: StreamInfo,
     /// Selectable audio tracks (movies / series).
@@ -1020,6 +1024,36 @@ impl App {
             let dur = pl.mpv.duration();
             let paused = pl.mpv.paused();
             let key = pl.current_key.clone();
+            if let Some(item) = self
+                .current_play
+                .as_ref()
+                .or(self.preview.as_ref())
+                .filter(|item| item.kind == PlayKind::Live && item.progress_key == key && !paused)
+            {
+                let now = Instant::now();
+                if pl
+                    .live_last_retry
+                    .is_some_and(|last| now.duration_since(last) >= Duration::from_secs(30))
+                {
+                    pl.live_retries = 0;
+                    pl.live_last_retry = None;
+                }
+                if pl.live_stall.stalled(pos, now) && pl.live_retries < 2 {
+                    pl.live_stall.reset();
+                    pl.live_last_retry = Some(now);
+                    pl.live_retries += 1;
+                    #[cfg(target_os = "ios")]
+                    pl.mpv.load_live(&item.url, self.current_play.is_none());
+                    #[cfg(target_os = "android")]
+                    pl.mpv.load_live(&item.url);
+                    #[cfg(windows)]
+                    pl.mpv.load_at(&item.url, 0.0);
+                    self.player_error = None;
+                }
+                ctx.request_repaint_after(Duration::from_millis(250));
+            } else {
+                pl.live_stall.reset();
+            }
             pl.position = pos;
             pl.duration = dur;
             if self.settings.watch_history
@@ -2482,6 +2516,9 @@ impl App {
                 pl.position = 0.0;
                 pl.duration = 0.0;
                 pl.paused = false;
+                pl.live_stall.reset();
+                pl.live_retries = 0;
+                pl.live_last_retry = None;
             }
             self.reset_track_state();
         }
@@ -2606,6 +2643,9 @@ impl App {
             pl.position = 0.0;
             pl.duration = 0.0;
             pl.paused = false;
+            pl.live_stall.reset();
+            pl.live_retries = 0;
+            pl.live_last_retry = None;
         }
         self.reset_track_state();
         self.record_history(&self.current_play.clone().unwrap());
@@ -2705,6 +2745,9 @@ impl App {
             pl.position = 0.0;
             pl.duration = 0.0;
             pl.paused = false;
+            pl.live_stall.reset();
+            pl.live_retries = 0;
+            pl.live_last_retry = None;
         }
         self.reset_track_state();
         self.record_history(&item);
@@ -3229,6 +3272,9 @@ impl App {
                         position: 0.0,
                         duration: 0.0,
                         paused: false,
+                        live_stall: Default::default(),
+                        live_retries: 0,
+                        live_last_retry: None,
                         stream: StreamInfo::default(),
                         audio_tracks: Vec::new(),
                         sub_tracks: Vec::new(),
@@ -3271,6 +3317,9 @@ impl App {
                         position: 0.0,
                         duration: 0.0,
                         paused: false,
+                        live_stall: Default::default(),
+                        live_retries: 0,
+                        live_last_retry: None,
                         stream: StreamInfo::default(),
                         audio_tracks: Vec::new(),
                         sub_tracks: Vec::new(),
@@ -3313,6 +3362,9 @@ impl App {
                         position: 0.0,
                         duration: 0.0,
                         paused: false,
+                        live_stall: Default::default(),
+                        live_retries: 0,
+                        live_last_retry: None,
                         stream: StreamInfo::default(),
                         audio_tracks: Vec::new(),
                         sub_tracks: Vec::new(),

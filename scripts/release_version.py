@@ -99,6 +99,7 @@ def updates():
         f'pub const CONTROLS_HIDE_SECONDS: f64 = {policy["controlsHideMs"] / 1000:.1f};\n'
         f'pub const EPISODE_PREVIEW_SECONDS: [f64; {len(preview)}] = [{preview_rust}];\n'
         f'pub const HISTORY_LIMIT: usize = {policy["historyLimit"]};\n'
+        f'pub const LIVE_STALL_MS: u64 = {policy["liveStallMs"]};\n'
         f'pub const AUTOPLAY_LAST: bool = {str(policy["autoplayLast"]).lower()};\n'
     )
     return result
