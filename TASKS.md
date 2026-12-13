@@ -8,7 +8,8 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 - [x] Tonwechsel: `multiview-samsung.tsx` gibt AVPlay nach einem Wechsel 8 s (`AUDIO_SWITCH_STALL_MS`), bevor eine stehende Uhr als Ausfall gilt. Vorher öffnete die App den Sender nach 2 s neu. Bei mitlaufender Playlist beginnt er dann am Startpunkt, das passt zu Tariks Befund. Codex: Test schlägt auf dem alten Code fehl und besteht mit dem Fix.
 - [x] Wachzustand: `platform.ts` wiederholt abgelehnte AppCommon-Anfragen bis zu dreimal. Der Schutz hängt an laufender Wiedergabe und wird nach jedem Neustart einer Kachel erneut gesendet.
-- [ ] Beide Fixes zusammengeführt testen, bauen, veröffentlichen.
+- [x] Zusammengeführt. `npm run check`, 110 UI-Tests und alle CI-Läufe zu `5f97c1c` bestanden. Sieben Pakete liegen in `Releases/Tests/V1.0.0-Beta-10`, Windows-Start geprüft. Windows 50, Android/Google TV 83, iOS 76, TV 55.
+- [ ] Veröffentlichen. Nächster Schritt: `python scripts/release_beta.py publish Releases/Tests/V1.0.0-Beta-10/Release-Notizen.md`, danach Release, TV-Updates und AltStore öffentlich prüfen.
 - [ ] Hardware (Tarik): Ton mehrfach zwischen zwei Sendern wechseln, danach Multiview ohne Eingabe laufen lassen. Springt der Ton-Fix weiterhin zurück, ohne dass „Lädt …“ erscheint, setzt AVPlay selbst zurück. Schaltet der TV trotz Fix ab, „Automatisch ausschalten“ in den TV-Einstellungen prüfen.
 
 ### Multiview-Tonwechsel und Gerätesync im Release · 13.12.2026 · Codex
@@ -40,6 +41,8 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 ### Claude und Codex · Direkte Übergabe
 
 - [x] Claude-CLI angemeldet und Multiview-Auftrag im separaten Worktree ausgeführt. Claude-Chat **GPT Work** im Arbeitsbereich **dado-player** mit Statusbericht angelegt und in der Desktop-App geprüft.
+- [x] Schnell-Übernahme bei leerem Kontingent: `scripts/takeover.py`, Regel oben in CLAUDE.md und AGENTS.md. Beide Richtungen mit echten Logs geprüft.
+- [x] `codex-handoff.ps1` übergibt jetzt den ganzen Auftrag statt nur der ersten Zeile und läuft ohne Rückfragen. Ein vollständiger Lauf steht aus, Codex war am 13.12. bis 21:39 Uhr am Limit.
 - [x] Eigenständige Codex-CLI und MXC geprüft. Lesender Codex-Aufruf über `scripts/codex-handoff.ps1` konnte den Arbeitszweig und die Aufgabenliste lesen. Rückweg ohne GUI im Projekthandbuch beschrieben.
 
 ### Website, DadoPay, Dado Connect und Verwaltung neu gestaltet · 13.12.2026 · Claude · `feature/web-refresh`
