@@ -3538,8 +3538,8 @@ test("multiview keeps the screen awake only while a tile plays and retries rejec
     HTMLMediaElement.prototype.load = function () {};
   });
   await page.goto("/");
-  const saver = () => page.evaluate(() => (window as any).__avLog
-    .filter((entry: unknown[]) => entry[0] === "screensaver").map((entry: unknown[]) => entry[1]));
+  const saver = () => page.evaluate((): number[] => (window as any).__avLog
+    .filter((entry: unknown[]) => entry[0] === "screensaver").map((entry: unknown[]) => entry[1] as number));
   await page.getByRole("button", { name: "Multiview" }).click();
   const tile = page.locator("[data-mv-tile]").first();
   await tile.click();
@@ -3592,7 +3592,7 @@ test("stale AppCommon callbacks do not drive screensaver retries", async ({ page
     HTMLMediaElement.prototype.load = function () {};
   });
   await page.goto("/");
-  const states = () => page.evaluate(() => (window as any).__saverCalls.map((call: any) => call.state));
+  const states = () => page.evaluate((): number[] => (window as any).__saverCalls.map((call: { state: number }) => call.state));
   await page.getByRole("button", { name: "Multiview" }).click();
   const tile = page.locator("[data-mv-tile]").first();
   await tile.click();
