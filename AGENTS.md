@@ -1,5 +1,16 @@
 # Arbeitsrichtlinien für Dado Player
 
+## Schnell-Übernahme, hat Vorrang vor allem anderen
+
+Schreibt Tarik sinngemäß „Claude-Kontingent ist fertig, übernimm“, dann sofort:
+
+1. `python scripts/takeover.py claude` ausführen. Die Ausgabe ersetzt das Lesen von TASKS.md, Handbuch und Sitzungslogs.
+2. In einem Satz sagen, was du fortsetzt, und im genannten Arbeitszweig direkt weiterarbeiten. Uncommittete Änderungen dort gehören zur Aufgabe. Keine Rückfrage, kein Plan, keine Zusammenfassung vorab.
+3. Für die Aufgabe gelten Tariks letzte Aufträge aus der Ausgabe, einschließlich Build und Veröffentlichung, wenn er sie dort verlangt hat. Nur Dateien lesen, die der nächste Schritt braucht.
+4. Nach jeder fertigen Teilaufgabe den Eintrag in TASKS.md auf einen Satz Stand und einen Satz nächster Schritt bringen und committen.
+
+## Sonst
+
 Lies zu Beginn [TASKS.md](TASKS.md) und das [Projekthandbuch](docs/PROJECT-HANDBOOK.md).
 Erfasse neue Aufträge in TASKS.md und aktualisiere den Eintrag bei Zwischenstand, Blockade oder
 Abschluss. Claude und Codex arbeiten mit derselben Liste. Bei paralleler Arbeit verschiedene

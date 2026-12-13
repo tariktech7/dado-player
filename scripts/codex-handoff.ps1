@@ -4,6 +4,9 @@ param(
     [switch]$ReadOnly
 )
 $ErrorActionPreference = 'Stop'
+if (!(Get-Command git -ErrorAction SilentlyContinue)) {
+    $env:Path = "$env:USERPROFILE\.cache\codex-runtimes\codex-primary-runtime\dependencies\native\git\cmd;$env:Path"
+}
 $root = git rev-parse --show-toplevel
 if ($LASTEXITCODE -ne 0) { throw 'Start the handoff from the task checkout.' }
 $branch = git branch --show-current
@@ -30,5 +33,9 @@ Bei Schreibzugriff den Stand in TASKS.md festhalten. Gib gepruefte Ergebnisse un
 Teilauftrag:
 $Task
 "@
-& $codex -c 'windows.sandbox="mxc"' -a never exec --ephemeral --sandbox $sandbox -C $root $prompt
+# A multi-line argument is cut at the first line break by codex.cmd, so use stdin.
+$OutputEncoding = New-Object System.Text.UTF8Encoding $false
+# Codex logs progress to stderr, which is no failure.
+$ErrorActionPreference = 'Continue'
+$prompt | & $codex -c 'windows.sandbox=mxc' -c 'approval_policy=never' exec --ephemeral --sandbox $sandbox -C $root -
 exit $LASTEXITCODE

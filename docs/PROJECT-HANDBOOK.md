@@ -93,6 +93,10 @@ flowchart TD
 - Wichtige Meilensteine waren gemeinsames TV-UI, stabile Gerätekennungen und Checkout, GitHub- und AltStore-Updates, Mobile-Gesten und PiP, Multiview und schnelle Wiederverbindung. Die Gerätesynchronisierung ist ab Beta 7 enthalten. Die plattformübergreifende Abnahme auf Hardware bleibt separat dokumentiert.
 - Memory Poker ist ein eigenständiges Tizen-Spiel und eine eigenständige Samsung-Partneranfrage. Den Kontext bei Partnerkommunikation am jeweiligen Auftrag ausrichten.
 
+## Wenn ein Kontingent leer ist
+
+Tarik schreibt dem anderen Assistenten „Codex-Kontingent ist fertig, übernimm“ oder „Claude-Kontingent ist fertig, übernimm“. Der Ablauf steht oben in [CLAUDE.md](../CLAUDE.md) und [AGENTS.md](../AGENTS.md). [takeover.py](../scripts/takeover.py) liest die lokalen Sitzungslogs beider Programme und zeigt die letzten Aufträge, Meldungen, Schritte, den Abbruchgrund, offene Punkte und uncommittete Arbeit. Das funktioniert auch, wenn der andere vor dem Limit nichts mehr notieren konnte. Zugangsdaten werden aus der Ausgabe gefiltert.
+
 ## Aufträge direkt an Claude übergeben
 
 Wenn Tarik sagt, dass Claude eine Teilaufgabe übernehmen soll, übernimmt Codex die Koordination. Den Titel, Repro und die Abnahmekriterien in TASKS.md festhalten. Claude bekommt dafür einen eigenen Git-Worktree mit dem eingetragenen Branch. Späteren Stand und Bericht in die gemeinsame Liste zurückschreiben.

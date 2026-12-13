@@ -3757,7 +3757,7 @@ test("multiview keeps the screen awake only while a tile plays and retries rejec
   await channel.click();
   await expect(tile.locator(".multiview-video-status")).toHaveCount(0);
   // The first OFF request is rejected by the TV; the retry must follow.
-  await expect.poll(async () => (await saver()).slice(before).filter(state => state === 0).length,
+  await expect.poll(async () => (await saver()).slice(before).filter((state: number) => state === 0).length,
     { timeout: 5000 }).toBe(2);
   expect((await saver()).slice(-1)[0]).toBe(0);
 
