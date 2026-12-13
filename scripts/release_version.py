@@ -46,19 +46,23 @@ def updates():
     readme = ROOT / "README.md"
     label = release_title(release)
     download_line = (
-        "Gemeinsamer Download für Windows, Android, iOS, Samsung Tizen, Google TV und LG webOS: "
+        "Aktuelle TV-Pakete für Samsung Tizen, Google TV und LG webOS: "
         f"[**{label}**](https://github.com/tariktech7/dado-player/releases/tag/{tag})."
     )
     result[readme], count = re.subn(
-        r"(?m)^Gemeinsamer Download für Windows, Android, iOS, Samsung Tizen(?: und Google TV|, Google TV und LG webOS):.*$",
+        r"(?m)^(?:Gemeinsamer Download für Windows, Android, iOS, Samsung Tizen(?: und Google TV|, Google TV und LG webOS)|Aktuelle TV-Pakete für Samsung Tizen, Google TV und LG webOS):.*$",
         download_line,
         readme.read_text(encoding="utf-8"),
     )
     if count != 1:
         raise ValueError("Expected exactly one shared download link in README.md")
-    # The download table links straight to the packages of the same release.
+    # TV-only betas leave the regular desktop and mobile downloads available.
     packages = "https://github.com/tariktech7/dado-player/releases/download/"
-    result[readme] = re.sub(rf"{re.escape(packages)}[^/]+/", f"{packages}{tag}/", result[readme])
+    tv_assets = r"Dado-Player-(?:Google-TV\.apk|LG-TV\.ipk|Tizen5?-[\d.]+-unsigned\.wgt)"
+    result[readme] = re.sub(rf"{re.escape(packages)}[^/]+/(?={tv_assets})", f"{packages}{tag}/", result[readme])
+    native_assets = r"Dado-Player(?:\.exe|-arm64-debug\.apk|-unsigned\.ipa)"
+    stable_packages = "https://github.com/tariktech7/dado-player/releases/latest/download/"
+    result[readme] = re.sub(rf"{re.escape(packages)}[^/]+/(?={native_assets})", stable_packages, result[readme])
     result[readme] = re.sub(
         r"(Dado-Player-Tizen5?-)[\d.]+(-unsigned\.wgt)", rf"\g<1>{number}\g<2>", result[readme]
     )
