@@ -126,7 +126,18 @@ npm run publish:update -- ../../Releases/Tizen-Updates
 ```
 
 `publish:update` prüft beide Signaturen, Profil und Buildnummer und veröffentlicht beide Varianten
-gemeinsam auf dem Branch `tizen-updates`. Bei geändertem Kompatibilitätswert zeigt die App
+gemeinsam auf `tizen-updates`. Stabile Veröffentlichungen aktualisieren zusätzlich
+`tizen-updates-stable`. Bei einem freigegebenen TV-Webupdate können diese Schritte direkt
+ausgeführt werden, auch wenn Desktop- oder Mobilpakete noch gebaut werden. Die App liest
+ihren Kanal aus den Raw-Dateien auf diesen Branches. Ein Quell-Push oder GitHub-Release allein
+stellt dort kein TV-Update bereit. Nach dem Push die beiden [Raw-Dateien für Beta modern](https://raw.githubusercontent.com/tariktech7/dado-player/tizen-updates/dado-tizen-modern.json)
+und [Beta legacy](https://raw.githubusercontent.com/tariktech7/dado-player/tizen-updates/dado-tizen-legacy.json)
+beziehungsweise den stabilen Branch abrufen. Buildnummer, Profil, Kanal und SHA-256 mit den
+publizierten Bundles vergleichen. Dabei denselben Cache-Parameter wie die App verwenden
+(`?minute=<Unix-Minute>`). Erst danach das Webupdate als veröffentlicht abhaken.
+
+Für den späteren vollständigen Release dieselben signierten Bundles behalten. Bei geändertem
+TV-Inhalt die Buildnummer erhöhen. Bei geändertem Kompatibilitätswert zeigt die App
 den Hinweis auf das neue WGT an. Der Ablauf orientiert sich am Web-Updater von
 [APL-TV](https://github.com/Knikt/APL-TV/blob/main/app/js/updater.js).
 

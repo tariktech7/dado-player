@@ -12,7 +12,8 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 - [x] Wunsch von Tarik: Klassisch zeigt „Jetzt“ und „Danach“ in der Senderliste wie Modern (TV und nativ).
 - [x] Tarik will das Update über die App bekommen. Der TV vergleicht die Buildnummer mit dem veröffentlichten Kanal (Beta 11, Build 56), auf dem TV liegt 57. Der Stand heißt deshalb 1.0.1 Beta 1 mit TV Build 60, Zweig `release/v1.0.1-beta.1`. Das stabile 1.0.1 wurde nicht veröffentlicht.
 - [x] Codex-CLI geprüft (0.177.4, angemeldet). Drei Befunde aus dem Review behoben: doppelte EPG-Abrufe, enge EPG-Texte auf Handys in Klassisch, abgeschnittene Postertitel. 116 UI-Tests und 122 Rust-Tests bestanden.
-- [ ] Tarik hat die Veröffentlichung freigegeben. `release_beta.py build` und `collect` abwarten, danach `python scripts/release_beta.py publish Releases/Tests/V1.0.1-Beta-1/Release-Notizen.md`. Tarik lädt das Update selbst über „App-Updates“.
+- [x] Codex hat die freigegebenen Samsung-Webupdates direkt aus `e1f8bd8` auf Build 60 gebaut und für modern und legacy auf `tizen-updates` veröffentlicht. Kanallinks und unveränderliche URLs per SHA-256 geprüft, Kompatibilität unverändert. Der vorherige Kanal lieferte Build 56, der TV lief bereits auf 57. [TV-Update](https://github.com/tariktech7/dado-player/commit/2b8b13ad6a217de940ae4cbfb877054343683642)
+- [ ] Vollständigen Beta-Release mit den übrigen Plattformpaketen separat abschließen. Für Samsung exakt die bereits öffentlich geprüften Bundles aus `Releases/Tizen-Updates/1.0.1-Beta-1-Build-60-e1f8bd8` verwenden. Tarik prüft den Download selbst mit aktivierter Beta-Option unter „App-Updates“.
 
 ### 1.0.1 · Standbilder im Samsung-Multiview · 13.12.2026 · Claude · `release/v1.0.1`
 

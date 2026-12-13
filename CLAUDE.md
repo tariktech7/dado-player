@@ -15,3 +15,5 @@ Lies zuerst [AGENTS.md](AGENTS.md), [TASKS.md](TASKS.md) und das [Projekthandbuc
 
 
 Nach einer Teilaufgabe den überprüften Stand und den nächsten Schritt in TASKS.md sichern. Anschließend den Kurzbericht im bestehenden Claude-Code-Chat **GPT Work** im Arbeitsbereich **dado-player** ergänzen. Wenn Codex übernehmen soll, den Übergabebefehl aus dem Projekthandbuch im zugehörigen Arbeitszweig ausführen. Beim nahenden Kontingentlimit zuerst den Stand speichern.
+
+Bei „TV erhält kein Update“ zuerst die öffentliche Buildnummer beider TV-Profile im gewählten Kanal mit der laufenden Version vergleichen. Für freigegebene TV-Webupdates die signierten Bundles direkt publizieren und die öffentlichen Raw-Dateien verifizieren. Der [Ablauf im TV-Client](SmartTV/client/README.md#web-updates-über-github) gilt auch, wenn die anderen Plattformpakete noch gebaut werden.
