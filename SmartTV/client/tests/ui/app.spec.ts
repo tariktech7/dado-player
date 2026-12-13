@@ -3515,6 +3515,125 @@ test("multiview opens channel selection from an unavailable tile and can retry t
   await expect(tile).toBeVisible();
 });
 
+test("multiview keeps the screen awake only while a tile plays and retries rejected AppCommon requests", async ({ page }) => {
+  await fixture(page, true, true);
+  await page.addInitScript(() => {
+    const host = window as any;
+    host.tizen.systeminfo = { getCapability: () => "5.0" };
+    host.webapis.avplaystore = { getPlayer: () => { throw Error("Tizen 5 uses HTML video tiles"); } };
+    host.__rejectScreensaver = 0;
+    host.webapis.appcommon.setScreenSaver = (state: number, ok: () => void, fail: () => void) => {
+      host.__avLog.push(["screensaver", state]);
+      if (state === 0 && host.__rejectScreensaver > 0) {
+        host.__rejectScreensaver--;
+        setTimeout(fail, 0);
+      } else setTimeout(ok, 0);
+    };
+    HTMLMediaElement.prototype.play = function () {
+      if (!host.__acceptStream) return Promise.reject(Error("Stream unavailable"));
+      this.dispatchEvent(new Event("playing"));
+      return Promise.resolve();
+    };
+    HTMLMediaElement.prototype.pause = function () {};
+    HTMLMediaElement.prototype.load = function () {};
+  });
+  await page.goto("/");
+  const saver = () => page.evaluate(() => (window as any).__avLog
+    .filter((entry: unknown[]) => entry[0] === "screensaver").map((entry: unknown[]) => entry[1]));
+  await page.getByRole("button", { name: "Multiview" }).click();
+  const tile = page.locator("[data-mv-tile]").first();
+  await tile.click();
+  await page.getByRole("button", { name: "Alle Sender" }).click();
+  const channel = page.locator("[data-mv-channel]").first();
+  await channel.click();
+  // A failed stream must not hold the display awake.
+  await expect(tile.getByText("Stream nicht verfügbar")).toBeVisible();
+  expect(await saver()).not.toContain(0);
+
+  await tile.focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Alle Sender" }).click();
+  await page.evaluate(() => { const host = window as any; host.__acceptStream = true; host.__rejectScreensaver = 1; });
+  const before = (await saver()).length;
+  await channel.click();
+  await expect(tile.locator(".multiview-video-status")).toHaveCount(0);
+  // The first OFF request is rejected by the TV; the retry must follow.
+  await expect.poll(async () => (await saver()).slice(before).filter(state => state === 0).length,
+    { timeout: 5000 }).toBe(2);
+  expect((await saver()).slice(-1)[0]).toBe(0);
+
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Multiview" })).toBeFocused();
+  await expect.poll(async () => (await saver()).slice(-1)[0]).toBe(1);
+});
+
+test("stale AppCommon callbacks do not drive screensaver retries", async ({ page }) => {
+  await fixture(page, true, true);
+  await page.addInitScript(() => {
+    const host = window as any;
+    host.tizen.systeminfo = { getCapability: () => "5.0" };
+    host.webapis.avplaystore = { getPlayer: () => { throw Error("Tizen 5 uses HTML video tiles"); } };
+    // Callbacks stay pending until the test settles them, in any order.
+    host.__saverCalls = [];
+    host.webapis.appcommon.setScreenSaver = (state: number, ok: () => void, fail: () => void) => {
+      host.__saverCalls.push({ state, ok, fail, done: false });
+    };
+    host.__settle = (index: number, success: boolean) => {
+      const call = host.__saverCalls[index];
+      if (call.done) return;
+      call.done = true;
+      (success ? call.ok : call.fail)();
+    };
+    HTMLMediaElement.prototype.play = function () {
+      this.dispatchEvent(new Event("playing"));
+      return Promise.resolve();
+    };
+    HTMLMediaElement.prototype.pause = function () {};
+    HTMLMediaElement.prototype.load = function () {};
+  });
+  await page.goto("/");
+  const states = () => page.evaluate(() => (window as any).__saverCalls.map((call: any) => call.state));
+  await page.getByRole("button", { name: "Multiview" }).click();
+  const tile = page.locator("[data-mv-tile]").first();
+  await tile.click();
+  await page.getByRole("button", { name: "Alle Sender" }).click();
+  await page.locator("[data-mv-channel]").first().click();
+  await expect(tile.locator(".multiview-video-status")).toHaveCount(0);
+  await expect.poll(async () => (await states()).slice(-1)[0]).toBe(0);
+
+  // OFF, then ON in the background, then OFF again after returning.
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { configurable: true, value: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect.poll(async () => (await states()).slice(-1)[0]).toBe(1);
+  await page.evaluate(() => {
+    Reflect.deleteProperty(document, "hidden");
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect.poll(async () => (await states()).slice(-1)[0]).toBe(0);
+
+  // Late rejections of all superseded requests (old OFF and ON) arrive now.
+  const latest = (await states()).length - 1;
+  await page.evaluate((latest) => {
+    for (let index = 0; index < latest; index++) (window as any).__settle(index, false);
+  }, latest);
+  await page.waitForTimeout(1500);
+  expect((await states()).length).toBe(latest + 1);
+
+  // The current request still owns the full retry budget: three retries, then stop.
+  for (let retry = 1; retry <= 4; retry++) {
+    await page.evaluate((index) => (window as any).__settle(index, false), latest + retry - 1);
+    if (retry <= 3) {
+      await expect.poll(async () => (await states()).length, { timeout: 3000 }).toBe(latest + retry + 1);
+      expect((await states()).slice(-1)[0]).toBe(0);
+    } else {
+      await page.waitForTimeout(1500);
+      expect((await states()).length).toBe(latest + 4);
+    }
+  }
+});
+
 test("LG multiview keeps channel assignments with one active video", async ({ page }) => {
   await fixture(page, true, false, "permanent", false, "lg");
   await page.addInitScript(() => {
