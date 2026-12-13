@@ -9,7 +9,8 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 - [x] Befund von Tarik mit Beta 10 auf dem S94C: Der Sender springt beim Tonwechsel weiter an den Startpunkt. iPhone, Windows, Android und Google TV ändern nur die Lautstärke laufender Player. AVPlay hat das nicht, `enableAudioStream` baut den Tonpfad um.
 - [x] `multiview-samsung.tsx` erkennt eine zurücklaufende Live-Uhr und springt per `seekTo` zur vorigen Stelle, begrenzt auf `GET_LIVE_DURATION`. Nach einem Neuöffnen geht es an die Live-Kante. Nur simuliert geprüft.
 - [x] Checkbox-Zeilen in den Einstellungen zeigen den Fokus über die ganze Zeile. Die Senderwahl im Multiview nutzt dieselbe Liste wie Live-TV (`virtual-channels.tsx`). Glasoptik aus statischen Verläufen ohne `backdrop-filter`.
-- [ ] Volle Tests, Pakete, Veröffentlichung.
+- [x] 112 UI-Tests bestanden, sieben Pakete in `Releases/Tests/V1.0.0-Beta-11`. Windows 51, Android/Google TV 84, iOS 77, TV 56.
+- [ ] Veröffentlichen, sobald Tarik zustimmt: `python scripts/release_beta.py publish Releases/Tests/V1.0.0-Beta-11/Release-Notizen.md`.
 - [ ] Hardware: Tonwechsel auf dem S94C. Springt er weiter zurück, per Web-Inspector `getCurrentTime` und `GET_LIVE_DURATION` vor und nach `enableAudioStream` messen.
 
 ### Beta 10 · Multiview-Ton und Wachzustand · 13.12.2026 · Claude (von Codex übernommen) · `release/v1.0.0-beta.10`
