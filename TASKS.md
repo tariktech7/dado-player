@@ -4,13 +4,6 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
-### Mobiles Gerätesync-Menü und neuer Build · 13.12.2026 · Codex
-
-- [x] Claude-Commits ab `abcf83d` geprüft. Der Cleanup bleibt im Build.
-- [ ] Einrichtung und Kopplung auf Android und iOS kompakt und bedienbar machen.
-- [ ] Kompakte Ansichten und alle sieben Pakete prüfen. Beta 8 veröffentlichen.
-- Stand `release/v1.0.0-beta.8`.
-
 ### Multiview-Tonwechsel und Gerätesync im Release · 13.12.2026 · Codex
 
 - [x] Samsung-Tonwechsel mit einmaliger Audioübergabe und kurzem Wiederholungsversuch im Browser geprüft. Beide Streams bleiben geöffnet.

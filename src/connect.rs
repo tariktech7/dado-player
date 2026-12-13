@@ -195,6 +195,12 @@ fn hardware_mac() -> Option<String> {
     None
 }
 impl DeviceClient {
+    #[cfg(test)]
+    pub(crate) fn set_sync_layout_fixture(&mut self) {
+        self.saved.device_id = "fixture".into();
+        self.saved.token = "fixture".into();
+    }
+
     pub(crate) fn sync_token(&self) -> Option<&str> {
         (!self.saved.device_id.is_empty() && !self.saved.token.is_empty())
             .then_some(self.saved.token.as_str())

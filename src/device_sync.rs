@@ -162,6 +162,20 @@ pub(crate) fn scope_key(profile: &crate::types::Profile) -> Option<String> {
 }
 
 impl DeviceSync {
+    #[cfg(test)]
+    pub(crate) fn set_sync_layout_fixture(&mut self) {
+        self.started = true;
+        self.device_name = "Test phone".into();
+        self.proof = "1A23BC4".into();
+        self.next_status = i64::MAX;
+        self.code = Some((
+            "1A23BC4".into(),
+            qrcodegen::QrCode::encode_text("dado-sync://pair/test", qrcodegen::QrCodeEcc::Medium)
+                .unwrap(),
+            i64::MAX,
+        ));
+    }
+
     pub fn enabled(&self) -> bool {
         self.saved.group.is_some()
     }
