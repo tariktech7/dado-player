@@ -4,6 +4,8 @@ Lies zu Beginn [TASKS.md](TASKS.md) und das [Projekthandbuch](docs/PROJECT-HANDB
 Erfasse neue Aufträge in TASKS.md und aktualisiere den Eintrag bei Zwischenstand, Blockade oder
 Abschluss. Claude und Codex arbeiten mit derselben Liste. Bei paralleler Arbeit verschiedene
 Dateien oder Worktrees verwenden und gleichzeitig laufende Veröffentlichungen vermeiden.
+Wenn Tarik einen Auftrag an Claude delegiert, den Abschnitt „Aufträge direkt an Claude
+übergeben“ im Projekthandbuch nutzen und den Rücklauf in TASKS.md eintragen.
 
 Produktversionen ausschließlich in release.json erhöhen, danach python scripts/release_version.py ausführen.
 python scripts/release_version.py --check gehört zu jedem Release. Gemeinsame Ablaufwerte stehen in

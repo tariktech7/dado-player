@@ -10,11 +10,9 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 - [ ] In der 2er-Ansicht zwei funktionierende Live-Sender bis zur laufenden Wiedergabe laden. Ohne Vollbild mit OK den Ton von Fenster 1 auf 2 und zurück schalten, auch mehrmals hintereinander. Tariks Beobachtung nach Beta 8: kurze bis mehrsekündige Hänger und ein Sender lädt neu. TV-Modell und Engine der Reproduktion festhalten.
 - [ ] Samsung Tizen als Erstes untersuchen. `SmartTV/client/src/multiview-samsung.tsx` und `multiview.tsx`: Audioübergabe und Player-Lebenszyklus voneinander trennen. Prüfen, ob AVPlay beim Audio-Wechsel selbst stockt oder der Stall-Watchdog bzw. Buffering-Callback einen Neustart auslöst. Den HTML-Pfad für ältere Tizen und die mobilen/nativen Pfade als Vergleich nutzen.
 - [ ] Regression prüfen. Bei zwei laufenden Sendern ändert OK nur die Tonquelle. Beide Bilder laufen weiter, der Stream wird nicht neu geöffnet, keine Ladeanzeige und keine längere Stille. Ein echter Streamausfall bleibt erkennbar. Simulation und Test auf einem echten Samsung getrennt ausweisen.
-- Stand `fix/claude-multiview-audio`. Beta 7 reduzierte den AVPlay-Wechsel auf einen Audio-Aufruf. Die Simulation war grün, der Fehler bleibt auf dem Gerät. Nächster Schritt: tatsächliche AVPlay-Ereignisse und Ursache des Reconnects erfassen. Release erst nach Rückmeldung und Codex-Review.
-
-### QR-Scanner · Kamerazoom für Android und iOS · Codex
-
-- [ ] Zoom im vorhandenen Scanner ergänzen und Builds prüfen.
+- [x] Kandidat `5e47beb` im separaten Branch. Codex reproduzierte zusätzliche Player-Starts mit dem alten Code und prüfte den Kandidaten dreimal gegen dieselbe 3,5-s-AVPlay-Pause. Der Code schützt vor einem vorschnellen Reconnect, ist noch kein Beleg für nahtlosen Ton.
+- [ ] Neuer Hardware-Befund von Tarik: Beim Wechsel der Tonquelle springt der gewählte Sender exakt zu der Stelle zurück, an der er ursprünglich gestartet wurde. Bei laufenden Streams müssen Bild und Ton ab der aktuellen Stelle weiterlaufen. Je Fenster Zeit und API-Ereignisse vor und nach dem OK vergleichen. Unterscheiden, ob die App `open` auslöst oder AVPlay intern zurückspringt. Keine selbst ausgelösten Seeks als Standard für Live-TV.
+- Stand `fix/claude-multiview-audio`. Die Kamera-Beta 9 enthält den Kandidaten nicht. Nächster Schritt: Zeitkontinuität ausdrücklich testen und Ursache des Sprungs auf Samsung-Hardware belegen.
 
 ### Multiview-Tonwechsel und Gerätesync im Release · 13.12.2026 · Codex
 
@@ -35,6 +33,17 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 - Wiedergabe-Abnahme für Beta 6 auf echten TVs und Handys steht aus. Für Installationen auf Nutzers Hardware gilt die aktuelle Anweisung im Auftrag.
 
 ## Erledigt
+
+### Beta 9 · QR-Kamerazoom · Codex
+
+- [x] Nativen Zoomregler im QR-Scanner unter Android und iOS ergänzt.
+- [x] Alle sieben Pakete, signierte TV-Updates und AltStore geprüft. Windows 49, Android/Google TV 82, iOS 75, TV 54. Quelle `d88a1e0`. [GitHub-Beta](https://github.com/tariktech7/dado-player/releases/tag/v1.0.0-beta.9)
+- [ ] QR-Erkennung und Zoombereich auf echten Android- und iOS-Geräten abnehmen.
+
+### Claude und Codex · Direkte Übergabe
+
+- [x] Claude-CLI angemeldet und Multiview-Auftrag im separaten Worktree ausgeführt. Claude-Chat **GPT Work** im Arbeitsbereich **dado-player** mit Statusbericht angelegt und in der Desktop-App geprüft.
+- [x] Eigenständige Codex-CLI und MXC geprüft. Lesender Codex-Aufruf über `scripts/codex-handoff.ps1` konnte den Arbeitszweig und die Aufgabenliste lesen. Rückweg ohne GUI im Projekthandbuch beschrieben.
 
 ### Website, DadoPay, Dado Connect und Verwaltung neu gestaltet · 13.12.2026 · Claude · `feature/web-refresh`
 

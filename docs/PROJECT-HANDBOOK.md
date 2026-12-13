@@ -93,6 +93,28 @@ flowchart TD
 - Wichtige Meilensteine waren gemeinsames TV-UI, stabile Gerätekennungen und Checkout, GitHub- und AltStore-Updates, Mobile-Gesten und PiP, Multiview und schnelle Wiederverbindung. Die Gerätesynchronisierung ist ab Beta 7 enthalten. Die plattformübergreifende Abnahme auf Hardware bleibt separat dokumentiert.
 - Memory Poker ist ein eigenständiges Tizen-Spiel und eine eigenständige Samsung-Partneranfrage. Den Kontext bei Partnerkommunikation am jeweiligen Auftrag ausrichten.
 
+## Aufträge direkt an Claude übergeben
+
+Wenn Tarik sagt, dass Claude eine Teilaufgabe übernehmen soll, übernimmt Codex die Koordination. Den Titel, Repro und die Abnahmekriterien in TASKS.md festhalten. Claude bekommt dafür einen eigenen Git-Worktree mit dem eingetragenen Branch. Späteren Stand und Bericht in die gemeinsame Liste zurückschreiben.
+
+Claude Code ist unter Windows installiert. Der einmalige CLI-Login läuft über `claude auth login`, sein Status über `claude auth status`. Die Desktop-Anmeldung ist davon getrennt. Aus dem Arbeitsordner des Auftrags starten:
+
+```powershell
+claude -p --no-session-persistence --restricted --permission-mode acceptEdits --permission-prompts none --tools "Read,Glob,Grep,Edit,Write" --allowedTools "Read,Glob,Grep,Edit,Write" "<konkreter Eintrag aus TASKS.md und erwartetes Ergebnis>"
+```
+
+Der Lauf braucht weder Desktop-Bedienung noch einen gespeicherten Chat. Codex prüft danach den Diff, führt die passenden Tests aus und übernimmt die Änderungen nach Bedarf. Claude bearbeitet nur den genannten Auftrag im Arbeitszweig. Zugangsdaten, private Profile, Produktionsdienste, Veröffentlichungen und Geräteinstallationen bleiben außerhalb des Auftrags. [Claude Code CLI](https://code.claude.com/docs/en/cli-reference)
+
+### Arbeitsjournal und Übergabe zurück an Codex
+
+**GPT Work** ist die feste Claude-Code-Sitzung unter **dado-player**. Neue Statusberichte im selben Chat ergänzen. Kurzformat je Aufgabe **Erledigt · Geprüft · Offen · Nächster Schritt**. Die Dateiliste, der Arbeitszweig und die Prüfbelege stehen in TASKS.md. Vom Projektstamm aus kann Claude Code einen Bericht direkt in die gespeicherte Sitzung schreiben:
+
+```powershell
+claude -p --resume "GPT Work" --restricted --tools "" --permission-prompts none "<Statusbericht aus TASKS.md>"
+```
+
+Wenn Claude eine Teilaufgabe an Codex übergeben soll, zuerst den Stand und nächsten konkreten Schritt in TASKS.md sichern. Aus dem Arbeitszweig das Skript [codex-handoff.ps1](../scripts/codex-handoff.ps1) aus dem Projektstamm aufrufen. Es nutzt die angemeldete Codex-CLI und die Windows-MXC-Sandbox. Codex darf im jeweiligen Arbeitszweig arbeiten und gibt seinen Stand an den Aufrufer zurück. `-ReadOnly` eignet sich für Diagnose und Review. Wenn das Claude-Kontingent bereits erschöpft ist, kann der laufende Codex-Aufruf anhand der letzten Notiz übernehmen, sobald der Claude-Lauf das Limit meldet. [Codex CLI](https://learn.chatgpt.com/docs/non-interactive-mode)
+
 ## Gemeinsame Arbeitsweise
 
 1. TASKS.md lesen, aktuellen Branch und Änderungen prüfen. Den Auftrag knapp aufteilen. Bei zwei gleichzeitig arbeitenden Assistenten den laufenden Eintrag mit Slot oder Branch kennzeichnen.
