@@ -13,7 +13,10 @@ from prepare_windows_vlc import prepare as prepare_vlc
 
 
 ROOT = Path(__file__).resolve().parents[1]
-VC_RUNTIME = (
+# Same app-local files as the portable build (packaging/build_portable.py FILES).
+# libmpv-2.dll is the player; without it the app stops at start with a startup error.
+RUNTIME = (
+    "libmpv-2.dll",
     "concrt140.dll", "msvcp140.dll", "msvcp140_1.dll", "msvcp140_2.dll",
     "VCRUNTIME140.dll", "VCRUNTIME140_1.dll", "vulkan-1.dll",
 )
@@ -29,7 +32,7 @@ def build(executable, makeappx, output):
         stage = Path(directory) / "payload"
         stage.mkdir()
         shutil.copy2(executable, stage / "Dado-Player.exe")
-        for name in VC_RUNTIME:
+        for name in RUNTIME:
             shutil.copy2(ROOT / "dist" / name, stage / name)
         prepare_vlc(stage)
 
@@ -41,6 +44,9 @@ def build(executable, makeappx, output):
         manifest = (ROOT / "windows/Store.appxmanifest").read_text(encoding="utf-8")
         (stage / "AppxManifest.xml").write_text(manifest.replace("@VERSION@", version), encoding="utf-8")
         package = stage.parent / target.name
+        missing = [name for name in ("Dado-Player.exe", *RUNTIME) if not (stage / name).is_file()]
+        if missing:
+            raise SystemExit(f"MSIX payload incomplete: {', '.join(missing)}")
         subprocess.run([makeappx, "pack", "/d", stage, "/p", package, "/o"], check=True)
         package.replace(target)
     print(target)
