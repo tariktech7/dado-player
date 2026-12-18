@@ -12,7 +12,8 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 - [x] Neues Store-Paket `Releases/Tests/Dado-Store/Dado-Player-1.0.54.0-x64.msix` aus `d773b84` (kostenlos, Spendenknopf, ohne Selbst-Update, nur VLC, keine mpv-Datei). SHA-256 `92c21914447899531f6a9773c2db6ba8471e07ef3f94927beaf0b6276f54f2eb`. Codex' älteres Paket mit Lizenzabfrage liegt daneben als `…-codex-mit-lizenz.msix` und darf nicht hochgeladen werden.
 - [ ] Angepasste Windows-Datenschutzseite auf Netlify veröffentlichen (live steht noch Testzeit/Lizenz), nach Tariks Ja.
 - [ ] Vor Upload korrespondierende Quellen der statisch eingebundenen Medienbibliotheken ergänzen oder einen eigenen nachvollziehbaren LGPL-Build verwenden. [Upstream-Build](https://github.com/mpv-player/mpv/actions/runs/41936479105/job/126946096816) · [Offene Upstream-Frage für genau dieses Archiv](https://github.com/mpv-player/mpv/discussions/18938)
-- [ ] [Windows-Datenschutzerklärung](docs/plans/WINDOWS-APP-PRIVACY.md) gegen Lizenzspeicherung, Löschung und Drittlandübermittlungen abgleichen und öffentlich bereitstellen. Installierten MSIX mit einer legalen Testbibliothek prüfen. Paket, Screenshots, Store-Einträge und Altersfreigabe vervollständigen und zur Zertifizierung absenden.
+- [x] 18.12. Claude: Partner Center vollständig ausgefüllt. Paket 1.0.54.0 validiert, Store-Einträge DE/EN mit Beschreibung („kostenlos, ohne Testzeit“), fünf Features, Kurzbeschreibung und je sechs 1920er-Screenshots mit erfundenen Demo-Sendern, Begründung für `runFullTrust` gespeichert. Alle Abschnitte zeigen „Vollständig“. Screenshots lokal unter `Releases/Tests/Dado-Store/Screenshots/`.
+- [ ] Zur Zertifizierung übermitteln, erst nach Tariks Ja und nach Datenschutz-Deploy und GPL-Entscheidung.
 
 ### 1.0.1 Beta 2 · TV und Store-Qualität · Claude und Codex
 

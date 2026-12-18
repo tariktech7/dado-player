@@ -30,18 +30,18 @@ pub fn library() -> Library {
         },
     ];
     let names = [
-        "Tagesschau 24",
-        "Welt Nachrichten",
+        "Dado News 24",
+        "Stadt Nachrichten",
         "Sport Eins",
-        "Bundesliga HD",
-        "Discovery Channel",
-        "National Geographic",
-        "KiKA",
-        "Nickelodeon",
-        "Arte Dokumentation",
-        "Phoenix",
-        "ZDF Info",
-        "RTL Aktuell",
+        "Arena Sport HD",
+        "Entdecker TV",
+        "Planet Doku",
+        "Kinderwelt",
+        "Kunterbunt TV",
+        "Kultur Doku",
+        "Forum Live",
+        "Hintergrund Info",
+        "Aktuell 24",
         // Non-Latin scripts: exercises the per-glyph fallback behind Source
         // Sans Pro (which has no Cyrillic or Greek) and proves the rows do not
         // tofu or clip on long names.
@@ -119,13 +119,13 @@ pub fn library() -> Library {
         },
     ];
     let shows = [
-        "Tatort Nord",
+        "Nordlicht",
         "Die Ermittler",
         "Space Colony",
         "Neon Nights",
-        "Hafenkante",
+        "Leuchtturm",
         "Deep Signal",
-        "Aktenzeichen 7",
+        "Akte 7",
         "Orbit",
     ];
     for (i, n) in shows.iter().enumerate() {
