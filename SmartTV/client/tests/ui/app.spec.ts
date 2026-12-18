@@ -1406,6 +1406,52 @@ test("Full HD and 4K keep aligned headings, ten rows, side-by-side EPG and conta
     });
   }
 });
+test('subtitles can be chosen, are shown without markup, turn off and come back automatically on the next channel', async ({page}) => {
+  await fixture(page, true, true);
+  await page.addInitScript(() => {
+    const av = (window as any).webapis.avplay, listener = av.setListener;
+    av.setListener = (value: any) => { (window as any).__nativeListener = value; listener(value); };
+  });
+  const textTracks = () => page.evaluate(() => (window as any).__avLog.filter((a: any[]) => a[0] === 'track' && a[1] === 'TEXT').length);
+  const cue = (text: string) => page.evaluate(text => (window as any).__nativeListener.onsubtitlechange(5000, text), text);
+  await page.goto('/');
+  await page.getByRole('button', {name: '▣ Live TV', exact: true}).click();
+  await page.locator('.channel').first().click();
+  await page.locator('.channel').first().click();
+  await expect(page.locator('.fullscreen')).toBeVisible();
+  expect(await textTracks()).toBe(0);
+  await cue('Nicht gewählt');
+  await expect(page.locator('.subtitles')).toHaveCount(0);
+
+  await page.evaluate(() => document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', {key: 'Info', bubbles: true})));
+  const dialog = page.getByRole('dialog', {name: 'Ton & Untertitel'});
+  await dialog.getByRole('button', {name: 'eng', exact: true}).click();
+  expect(await textTracks()).toBe(1);
+  await page.keyboard.press('Escape');
+  await cue('<i>Guten</i> <b>Abend</b>');
+  await expect(page.locator('.subtitles')).toHaveText('Guten Abend');
+
+  await page.evaluate(() => document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', {key: 'Info', bubbles: true})));
+  await dialog.getByRole('button', {name: 'Aus', exact: true}).click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.subtitles')).toHaveCount(0);
+  await cue('Bleibt aus');
+  await expect(page.locator('.subtitles')).toHaveCount(0);
+
+  await dialog.waitFor({state: 'detached'});
+  await page.evaluate(() => document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', {key: 'Info', bubbles: true})));
+  await dialog.getByRole('button', {name: 'eng', exact: true}).click();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.fullscreen')).toHaveCount(0);
+  const before = await textTracks();
+  await page.locator('.channel').nth(1).click();
+  await expect.poll(textTracks).toBe(before + 1);
+  await cue('Nächster Sender');
+  await page.locator('.channel').nth(1).click();
+  await expect(page.locator('.fullscreen .subtitles, .subtitles')).toHaveText('Nächster Sender');
+});
+
 test("Samsung player preserves stream across preview/fullscreen, exposes tracks and handles Back in order", async ({
   page,
 }, testInfo) => {
