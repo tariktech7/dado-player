@@ -2736,6 +2736,14 @@ test("turning off watch history hides continue and the saved progress prompts", 
   await expect(page.locator('.classic-actions').getByRole('button',{name:'Fortsetzen',exact:true})).toHaveCount(0);
   await page.locator('.classic-primary [data-focus-key="vod"]').click();
   await expect(page.locator('.category-list').getByRole('button',{name:/Fortsetzen/})).toHaveCount(0);
+  const stored = () => page.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem('dado.tv.v1')!).history ?? {}));
+  const before = await stored();
+  await page.locator('.classic-back').click();
+  await page.locator('.classic-primary [data-focus-key="live"]').click();
+  await page.locator('.channel').first().click();
+  await expect.poll(() => page.evaluate(() => (window as any).__avLog.filter((x: any[]) => x[0] === 'play').length)).toBeGreaterThan(0);
+  await page.waitForTimeout(500);
+  expect(await stored()).toBe(before);
 });
 
 test("device sync only requests data after opt-in and applies the latest progress on open",async ({page})=>{
