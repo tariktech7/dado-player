@@ -24,7 +24,9 @@ Lokal fehlt im Build-JDK `javac`; der Bundle-Build läuft deshalb in CI (`androi
 - App-Inhalte gespeichert: Datenschutzerklärung (`/en/android-privacy/`), keine Werbung, keine Werbe-ID, keine Behörden-, Finanz- oder Gesundheitsfunktionen, Zielgruppe nur 18+, Händlerstatus gilt für die App.
 - App-Zugriff: kein Login; Prüfanleitung mit 7-Tage-Test und Review-Playlist.
 - Datensicherheit: erhoben werden Geräte-ID (gehasht, erforderlich, Funktion und Betrugsschutz), bisherige Käufe (Funktion und Betrugsschutz) und andere Aktionen über die freiwillige Synchronisierung; nichts geteilt, alles verschlüsselt, Löschung per E-Mail.
-- Altersfreigabe (IARC): E-Mail und Kategorie eingetragen; Tarik muss die IARC-Bedingungen bestätigen, danach den Fragebogen ausfüllen.
+- Altersfreigabe (IARC) gespeichert: Online-Inhalte, Käufe möglich; Ergebnis PEGI 3, USK 0, Brasilien ab 14.
+- App-Signatur: Tarik hat sich am 19.12. für den von Google erzeugten Schlüssel entschieden. Die bisherigen APK-Installationen lassen sich daher nicht über Play aktualisieren. Upload-Schlüssel ist der bisherige Release-Schlüssel (Alias `upload`).
+- Interner Test: Release 87 (1.0.1) am 19.12. veröffentlicht. Der Track ist inaktiv, bis Tester eingetragen sind.
 - Store-Einstellungen: Kategorie „Videoplayer & -Editoren“, Kontakt dado7player@gmail.com, Website https://dadoplayer.netlify.app/.
 - Store-Eintrag als Entwurf: Kurz- und Langbeschreibung (EN), Symbol 512 und Vorstellungsgrafik 1024×500 (aus dem Website-Banner). Es fehlen mindestens zwei Handy-Screenshots und die deutsche Übersetzung.
 

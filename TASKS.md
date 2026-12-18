@@ -7,7 +7,7 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 ### DadoPay · öffentlicher Checkout · Codex
 
 - [x] [TV-Beta 4](https://github.com/tariktech7/dado-player/releases/tag/v1.0.1-beta.4) mit größerem DadoPay-Hinweis und verbleibenden Testtagen im Hauptmenü. Der Sperrbildschirm zeigt QR-Code und DadoPay-Link. Beide Zustände im modernen und im Tizen-5-Browserbuild geprüft. Vier TV-Pakete und beide öffentlichen Samsung-Updateprofile, Build 63, verifiziert.
-- [ ] Windows-Einstellungen „Unterstützen“ zeigen nur den PayPal-Button. Konto und URL werden im App-Menü und im Tooltip nicht angezeigt. Screenshot-Test und Quellcode-Push abgeschlossen, Store-Kandidat im Build.
+- [x] Windows-Einstellungen „Unterstützen“ zeigen nur den PayPal-Button. Konto und URL werden im App-Menü und im Tooltip nicht angezeigt. Screenshot-Test bestanden. Das lokale MSIX `Releases/Tests/Dado-Store/Dado-Player-1.0.58.0-x64.msix` wurde gebaut und auf Paketidentität, EXE und VLC-Inhalt geprüft. Eine neue Store-Einreichung steht aus.
 - [x] [1.0.1 Beta 3 für TV](https://github.com/tariktech7/dado-player/releases/tag/v1.0.1-beta.3) veröffentlicht. Hinweis auf der Startseite während aktiver Testzeit. QR-Code in den Lizenzeinstellungen füllt vorhandene MAC voraus, die Geräte-ID bestimmt die Zuordnung. Öffentliche DadoPay-Seite, vier TV-Pakete und beide Samsung-Kanäle (Build 62, `f5be208`) verifiziert. 119 UI-Tests bestanden, zwei lokale Codec-Fälle übersprungen. DadoPay-Browsertest zusätzlich mit Tizen-5-Paket bestanden.
 - [ ] Native Kandidaten lokal unter `Releases/Tests/V1.0.1-Beta-3`, Android Build 88 signiert, iOS Build 81 ohne Signatur, Windows Build 57. Windows und iOS haben keine DadoPay-Testphase. Öffentliche Android-/Windows-Portable-Pakete warten auf geklärte Verteilung der eingebauten Medienbibliotheken. [Paketbefund](docs/THIRD-PARTY-DOWNLOADS.md)
 - [x] Stripe-Live-Preis und unbezahlte Checkout-Sitzung geprüft, Gmail-Testmail angenommen, Vertragsinformationen einschließlich veröffentlichter Telefonnummer und Widerrufsformular bereitgestellt. [DadoPay](https://dadopay.pages.dev/) · [Vertragsinformationen](https://dadopay.pages.dev/vertragsinformationen.txt)
@@ -23,7 +23,7 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 - [x] 18.12. LG-Unterlagen vorbereitet: IPK 1.0.1 Beta 2, Icon 400×400, Screenshots 1280/1920, Startbild, Kachelfarbe, UX-Szenario-Entwurf und Risiken. [LG](docs/plans/STORE-LG.md)
 - [ ] LG: Stand: Am 18.12. zur QA eingereicht (Status „QA Request“), vorerst nur UHD (Paket 1920x1080). Nächster Schritt: QA-Ergebnis abwarten, danach FHD-Paket (1280x720) als Update. [LG](docs/plans/STORE-LG.md)
-- [ ] Google Play: Stand: App angelegt, App-Inhalte und Datensicherheit gespeichert, Store-Eintrag (EN) als Entwurf mit Symbol und Vorstellungsgrafik. Nächster Schritt: Tarik bestätigt die IARC-Bedingungen, Handy-Screenshots ergänzen, Signaturschlüssel wählen und Bundle in den internen Test laden. [Google Play](docs/plans/STORE-GOOGLE-PLAY.md)
+- [ ] Google Play: Stand: App-Inhalte, Altersfreigabe und Datensicherheit gespeichert, Release 87 im internen Test (Google-Signaturschlüssel), Store-Eintrag EN als Entwurf. Nächster Schritt: Tester-Liste anlegen, Handy-Screenshots ergänzen, Kaufprodukt anlegen, dann geschlossener Test mit 12 Testern. [Google Play](docs/plans/STORE-GOOGLE-PLAY.md)
 
 ### Dado Player · Microsoft Store · Codex
 
