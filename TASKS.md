@@ -12,7 +12,7 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 - [ ] 18.12. Bei Amazon eingereicht (Tarik bestätigte Export, Status „Submitted“, Build 87, nur Fire TV). Nächster Schritt: Prüfergebnis abwarten, bei Ablehnung wegen IAP/Updates die kostenlose Store-Variante bauen, danach LG Content Store vorbereiten; Kontolöschlink zeigt vorerst auf die deutsche Dado-Connect-Datenschutzseite, eine englische Seite zu App-Daten und Löschung wäre besser.
 
 - [x] 18.12. LG-Unterlagen vorbereitet: IPK 1.0.1 Beta 2, Icon 400×400, Screenshots 1280/1920, Startbild, Kachelfarbe, UX-Szenario-Entwurf und Risiken. [LG](docs/plans/STORE-LG.md)
-- [ ] LG: Stand: Seller-Lounge-Entwurf vollständig, Tarik hat am LG-Fernseher getestet, Self-Checklist eingetragen, „Submit“ aktiv. Nächster Schritt: Untertitel auf webOS und den Satz zur Prüflizenz klären, dann zur QA einreichen. [LG](docs/plans/STORE-LG.md)
+- [ ] LG: Stand: Einreichung bis zur Submit-Seite vorbereitet, vorerst nur UHD (Paket 1920x1080). Nächster Schritt: Tarik setzt die Zustimmungen und bestätigt; danach FHD-Paket (1280x720) als Update. [LG](docs/plans/STORE-LG.md)
 
 ### Dado Player · Microsoft Store · Codex
 
