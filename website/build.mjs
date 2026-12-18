@@ -10,6 +10,9 @@ const site = 'https://dadoplayer.netlify.app';
 const github = 'https://github.com/tariktech7/dado-player';
 const connect = 'https://dado-connect.dado-licensing.workers.dev/';
 const pay = 'https://dadopay.pages.dev/';
+const msStore = 'https://apps.microsoft.com/detail/9MTC7Z11S75B';
+const msLocale = {de: 'de-DE', en: 'en-US', es: 'es-ES', fr: 'fr-FR', it: 'it-IT', pt: 'pt-BR', ru: 'ru-RU', tr: 'tr-TR'};
+const msAlt = {de: 'Bei Microsoft herunterladen', en: 'Get it from Microsoft', es: 'Obtener de Microsoft', fr: 'Télécharger depuis Microsoft', it: 'Scarica da Microsoft', pt: 'Baixar da Microsoft', ru: 'Скачать из Microsoft', tr: "Microsoft'tan alın"};
 const mail = 'dado7player@gmail.com';
 const languages = ['de', 'en', 'tr', 'es', 'ru', 'fr', 'it', 'pt'];
 const copy = Object.fromEntries(await Promise.all(languages.map(async lang => [lang, JSON.parse(await readFile(here(`./copy/${lang}.json`), 'utf8'))])));
@@ -40,6 +43,12 @@ const packages = [
   {id: 'tizen5', type: 'WGT', pattern: '^Dado-Player-Tizen5-.+\\.wgt$', guide: guide('SmartTV/client/README.md#signierung-und-installation')},
   {id: 'webos', type: 'IPK', file: 'Dado-Player-LG-TV.ipk', guide: guide('SmartTV/webos/README.md')},
 ];
+// Offizielles Abzeichen aus dem Microsoft-Badge-Generator, lokal gespeichert, damit Besucher keine Anfrage an Microsoft senden.
+const msBadges = Object.fromEntries(await Promise.all(languages.map(async lang => {
+  const svg = await readFile(here(`./static/images/store/microsoft-${lang}.svg`), 'utf8');
+  return [lang, Number(svg.match(/width="(\d+)"/)[1])];
+})));
+const storeBadge = lang => `<a class="store-badge" href="${msStore}?hl=${msLocale[lang]}&amp;gl=DE" rel="noopener"><img src="/images/store/microsoft-${lang}.svg" width="${msBadges[lang]}" height="44" alt="${esc(msAlt[lang])}"></a>`;
 const literal = text => `^${text.replace(/[.]/g, '\\.')}$`;
 
 function layout({lang, page, title, description, body, root = false, robots = '', locales = languages}) {
@@ -115,6 +124,7 @@ function home(lang) {
 <a class="btn primary" id="mainDownload" href="${base}downloads/" data-label="${esc(t.hero.mainFor)}" ${packages.map(item => `data-${item.id}="${esc(t.downloads[`${item.id}Name`])}"`).join(' ')}><span>${esc(t.downloads.title)}</span></a>
 <a class="btn" href="${base}downloads/">${esc(t.hero.all)}</a>
 </div>
+${storeBadge(lang)}
 <p class="muted">${esc(t.hero.trial)}</p>
 </div>
 <div class="show">
@@ -189,6 +199,7 @@ function downloads(lang) {
     return `<article id="${item.id}">
 <span class="badge own-label" data-tone="ok" hidden>${esc(d.own)}</span>
 <h2>${name}</h2><p>${esc(d[item.id])}</p>
+${item.id === 'windows' ? storeBadge(lang) : ''}
 <div class="actions"><a class="btn primary" href="${href}" data-asset="${esc(item.pattern || literal(item.file))}"${item.file ? '' : ' data-resolve'} aria-label="${esc(d.button)}, ${name}, ${item.type}">${esc(d.button)} <span class="type">${item.type}</span></a>
 ${item.altstore ? `<a href="altstore://source?url=https://raw.githubusercontent.com/tariktech7/dado-player/altstore/altstore.json">${esc(d.altstore)}</a>` : ''}${item.guide ? `<a href="${item.guide}" hreflang="de">${esc(d.guide)}</a>` : ''}</div>
 </article>`;

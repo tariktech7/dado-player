@@ -85,3 +85,5 @@ a[aria-busy=true],button[aria-busy=true]{opacity:.65;pointer-events:none}
   .features{gap:26px}.hero .actions .btn{flex:1 1 100%}.tv p{min-height:6.4em}.screen{padding:6px;border-radius:13px}.unlock{grid-template-columns:minmax(0,1fr);border-radius:20px}.downloads article{padding:22px}
   .channels{flex-wrap:nowrap;overflow-x:auto;margin-inline:-16px;padding:5px 16px}.channels button{flex:none}
 }
+.store-badge{display:inline-block;line-height:0;border-radius:6px}.store-badge img{display:block;height:52px;width:auto}
+.store-badge:focus-visible{outline:2px solid #fff;outline-offset:3px}.downloads .store-badge{margin-top:18px}.hero-copy .store-badge{margin:0 0 14px}
