@@ -11,6 +11,9 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 - [x] 18.12. Amazon-Konsole ausgefüllt (Claude über Edge): App Setup vollständig (englische Texte für alle Marktplätze, Icons, Tablet- und Fire-TV-Bilder, kostenlos, alle Länder, Zielgruppe 16+, Altersfreigabe, Datenschutz-Fragebogen: Geräte-ID, Kaufstatus, App-Interaktionen, nichts an Dritte). APK Build 87 hochgeladen, nur Fire TV (102 Geräte), DRM aus, Prüfhinweise eingetragen. App-ID `amzn1.devportal.mobileapp.41f194f662704451836051681b505e02`.
 - [ ] 18.12. Bei Amazon eingereicht (Tarik bestätigte Export, Status „Submitted“, Build 87, nur Fire TV). Nächster Schritt: Prüfergebnis abwarten, bei Ablehnung wegen IAP/Updates die kostenlose Store-Variante bauen, danach LG Content Store vorbereiten; Kontolöschlink zeigt vorerst auf die deutsche Dado-Connect-Datenschutzseite, eine englische Seite zu App-Daten und Löschung wäre besser.
 
+- [x] 18.12. LG-Unterlagen vorbereitet: IPK 1.0.1 Beta 2, Icon 400×400, Screenshots 1280/1920, Startbild, Kachelfarbe, UX-Szenario-Entwurf und Risiken. [LG](docs/plans/STORE-LG.md)
+- [ ] LG: Stand: Back auf der Startseite zeigt auf webOS einen Beenden-Dialog statt des Home-Bildschirms, das ist ein wahrscheinlicher Ablehnungsgrund. Nächster Schritt: nach Tariks Ja auf webOS beheben, neuen TV-Build bauen; Tarik legt das Seller-Lounge-Konto an und testet am LG-Fernseher.
+
 ### Dado Player · Microsoft Store · Codex
 
 - [x] 18.12. Dado Player ist im Microsoft Store veröffentlicht (Tarik). Website zeigt auf Startseite und Download-Seite das offizielle Abzeichen „Bei Microsoft herunterladen“ in allen 8 Sprachen, lokal gespeichert, Link auf https://apps.microsoft.com/detail/9MTC7Z11S75B. Live geprüft.
