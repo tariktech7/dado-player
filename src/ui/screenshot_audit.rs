@@ -343,7 +343,11 @@ fn windows_support_evidence() {
                 for tick in 0..5 {
                     frame.append(draw_frame(&ctx, &mut app, size, tick, vec![]));
                 }
-                for label in ["7 Tage kostenlos testen", "Freischaltung abrufen"] {
+                for label in [
+                    "7 Tage kostenlos testen",
+                    "Freischaltung abrufen",
+                    "paypal.me/TarikCiftci · @TarikCiftci",
+                ] {
                     assert!(
                         !visible(&frame, label),
                         "{label} shown in {name} {file} at {size:?}"
