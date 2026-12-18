@@ -1505,6 +1505,21 @@ test("Samsung player preserves stream across preview/fullscreen, exposes tracks 
   expect(stay.width).toBe(leave.width);
   await page.screenshot({path: testInfo.outputPath('beenden.png'), animations: 'disabled'});
 });
+test("LG webOS Back on the start page goes to the Home screen without an exit dialog", async ({ page }) => {
+  await fixture(page, true, false, 'permanent', false, 'lg');
+  await page.addInitScript(() => {
+    (window as any).__home = 0;
+    (window as any).PalmSystem = {platformBack: () => { (window as any).__home++; }};
+  });
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "▣ Live TV", exact: true })).toBeVisible();
+  const home = () => page.evaluate(() => (window as any).__home as number);
+  for (let i = 0; i < 4 && !(await home()); i++) {
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name: "Dado Player beenden?" })).toHaveCount(0);
+  }
+  expect(await home()).toBe(1);
+});
 test("Live TV, movies and series use the same category column", async ({ page }) => {
   await fixture(page, true, true);
   await page.goto("/");

@@ -32,7 +32,7 @@ Kachelfarbe (Tile Color): `#12283f`, gleich dem Icon-Hintergrund. Die App-ID lä
 4. **Live TV:** Categories left, channels centre, preview right. OK on a channel opens full screen. Up/Down or CH+/CH− switch channels, OK shows the info bar, Back returns to the list.
 5. **Films / Series:** Grid of posters, OK opens details, OK on "Abspielen" starts playback. Play/Pause, seek with Left/Right. Back stops and returns; position is kept when history is on.
 6. **Settings:** General (language incl. English), Player, Parental control (PIN), Advanced ("Integriertes Testvideo abspielen" plays a built-in clip without any provider), License (QR code to the developer's website, optional).
-7. **Exit:** Back on the home screen (see risk 1).
+7. **Exit:** Back on the start page returns to the webOS Home screen without a dialog (`PalmSystem.platformBack`).
 
 ## Risiken vor der Einreichung
 
@@ -46,5 +46,6 @@ Kachelfarbe (Tile Color): `#12283f`, gleich dem Icon-Hintergrund. Die App-ID lä
 
 - [x] Paket, Icon, Screenshots, Startbild und Texte vorbereitet (18.12.).
 - [ ] Tarik: Seller-Lounge-Konto anlegen.
-- [ ] Risiko 1 beheben (Back auf webOS) und neuen TV-Build veröffentlichen.
+- [x] Risiko 1 behoben (18.12.): Auf webOS führt Zurück auf der Startseite ohne Dialog zum Home-Bildschirm (`askExit` in `app.tsx`, `webosHome` in `platform.ts`). Samsung und Fire TV zeigen weiter den Beenden-Dialog. UI-Test „LG webOS Back on the start page…“, volle TV-Suite 119 bestanden. Lokales Paket: `Releases/Tests/Dado-Store/LG/build-back-home/Dado-Player-LG-TV.ipk`.
+- [ ] Fix ist noch in keinem veröffentlichten Release. Für die Einreichung mit der nächsten Beta ein neues LG-Paket bauen.
 - [ ] Test auf echtem LG-Fernseher, Checkliste und UX-Szenario ausfüllen.

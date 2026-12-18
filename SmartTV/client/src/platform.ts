@@ -112,6 +112,13 @@ export function keepScreenAwake(): () => void {
     applyScreensaver();
   };
 }
+// LG verlangt ab webOS 23, dass Zurück auf der Einstiegsseite ohne Rückfrage zum Home-Bildschirm führt.
+// PalmSystem.platformBack ist der Aufruf, den auch webOSTV.js für webOS.platformBack() nutzt.
+export function webosHome(): void {
+  const palm = (window as any).PalmSystem;
+  if (typeof palm?.platformBack === "function") palm.platformBack();
+  else window.close();
+}
 export function exitApp(): void {
   if (webosTv()) {
     // The shared exit dialog has already confirmed this action.

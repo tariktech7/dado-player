@@ -52,6 +52,7 @@ const tvPlatformName = googleTv() ? "Google TV" : webosTv() ? "LG webOS" : "Tize
 const tvPlayerName = googleTv() ? "Android Media3" : "Samsung AVPlay";
 import {
   exitApp,
+  webosHome,
   rememberFocus,
   resetFocusMemory,
   focusables,
@@ -960,6 +961,16 @@ function App() {
     });
     return true;
   };
+  // Auf LG führt Zurück auf der Startseite direkt zum Home-Bildschirm (LG-Pflicht), sonst fragt die App nach.
+  const askExit = () => {
+    if (!webosTv()) {
+      setExit(true);
+      return;
+    }
+    record();
+    playerRef.current?.stop();
+    webosHome();
+  };
   const back = () => {
     if(parental.open){parental.close();return;}
     if (tracksRef.current) {
@@ -996,7 +1007,7 @@ function App() {
     if (view === "settings" && closeSettingsSection()) return;
     if (closeCatalogDetail()) return;
     if (classic) {
-      if (view === "home") setExit(true);
+      if (view === "home") askExit();
       else {
         const from = view;
         go("home");
@@ -1008,7 +1019,7 @@ function App() {
       focusNavigation();
       return;
     }
-    setExit(true);
+    askExit();
   };
   const goShortcut = (next: View) => {
     go(next);
