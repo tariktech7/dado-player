@@ -16,8 +16,8 @@ const copy = Object.fromEntries(await Promise.all(languages.map(async lang => [l
 const esc = text => String(text).replace(/[&<>"]/g, char => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[char]);
 
 // Die Anschrift liegt nur lokal und gehört nicht ins öffentliche Repository.
-let address;
-try { address = JSON.parse(await readFile(here('./.local/impressum.json'), 'utf8')).lines; }
+let address, vatId = '';
+try { const local = JSON.parse(await readFile(here('./.local/impressum.json'), 'utf8')); address = local.lines; vatId = local.vatId || ''; }
 catch {
   if (!process.argv.includes('--preview')) throw Error('website/.local/impressum.json fehlt. Siehe website/README.md. Für einen Entwurf --preview verwenden.');
   address = ['[Anschrift fehlt in der Vorschau]'];
@@ -203,7 +203,9 @@ function imprint(lang) {
 <p>${de ? 'Angaben gemäß § 5 DDG' : esc(l.basis)}</p>
 <h2>${de ? 'Anbieter' : esc(l.provider)}</h2>
 <address>Dado IT Solutions<br>Tarik Ciftci<br>${address.map(esc).join('<br>')}<br>${de ? 'Deutschland' : esc(l.country)}</address>
-<h2>${esc(t.nav.contact)}</h2>
+${vatId ? `<h2>${de ? 'Umsatzsteuer-ID' : 'VAT ID'}</h2>
+<p>${de ? 'Umsatzsteuer-Identifikationsnummer gemäß § 27a UStG' : 'VAT identification number under Section 27a of the German VAT Act'}: ${esc(vatId)}</p>
+` : ''}<h2>${esc(t.nav.contact)}</h2>
 <p>${de ? 'E-Mail' : esc(l.email)}: <a href="mailto:${mail}">${mail}</a><br><a href="/${lang}/#kontakt">${de ? 'Kontaktformular' : esc(l.form)}</a></p>
 ${de ? '' : `<p><a href="/de/impressum/" hreflang="de">${esc(l.original)}</a></p>`}</article>`;
 }
