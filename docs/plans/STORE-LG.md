@@ -48,4 +48,5 @@ Kachelfarbe (Tile Color): `#12283f`, gleich dem Icon-Hintergrund. Die App-ID lä
 - [ ] Tarik: Seller-Lounge-Konto anlegen.
 - [x] Risiko 1 behoben (18.12.): Auf webOS führt Zurück auf der Startseite ohne Dialog zum Home-Bildschirm (`askExit` in `app.tsx`, `webosHome` in `platform.ts`). Samsung und Fire TV zeigen weiter den Beenden-Dialog. UI-Test „LG webOS Back on the start page…“, volle TV-Suite 119 bestanden. Lokales Paket: `Releases/Tests/Dado-Store/LG/build-back-home/Dado-Player-LG-TV.ipk`.
 - [ ] Fix ist noch in keinem veröffentlichten Release. Für die Einreichung mit der nächsten Beta ein neues LG-Paket bauen.
-- [ ] Test auf echtem LG-Fernseher, Checkliste und UX-Szenario ausfüllen.
+- [x] Seller Lounge (18.12.): Entwurf angelegt und gespeichert. Paket mit Back-Fix, Bilder, Länder (Europa 40, Türkei, USA, Kanada), Sprachen DE/EN, Texte DE/EN, Kategorie Entertainment/Live, Freigabe 16+, Datenschutzangaben, Feature „None“, Prüfhinweise, Billing „3rd Party / Transaction“, keine Werbung, Player-Spezifikation. UX-Szenario lokal unter `Releases/Tests/Dado-Store/LG/ux/` und hochgeladen.
+- [ ] Tarik: Test auf echtem LG-Fernseher, Self-Checklist ausfüllen, die Zustimmungshäkchen setzen und selbst zur QA einreichen.
