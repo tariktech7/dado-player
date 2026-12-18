@@ -465,10 +465,8 @@ export class LicenseClient {
         });
         if (!registration.ok || (await registration.json()).registered !== true) return null;
         const destination = new URL(url);
-        const device = new URLSearchParams({ device: deviceCode(identity.subject) });
         const mac = identity.mac && normalizeMac(identity.mac);
-        if (mac) device.set("mac", mac);
-        destination.hash = device.toString();
+        destination.hash = `device=${encodeURIComponent(deviceCode(identity.subject))}${mac ? `&mac=${encodeURIComponent(mac)}` : ""}`;
         return destination.href;
       });
     } catch { return null; }
