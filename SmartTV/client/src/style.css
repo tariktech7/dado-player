@@ -2563,13 +2563,23 @@ hr {
 
 #app .checkout-footer, #app .checkout-footer:focus {
   position: absolute;
-  right: 24px;
-  bottom: 12px;
+  right: 36px;
+  bottom: 28px;
   z-index: 4;
-  padding: 6px 12px;
-  font-size: 19px;
-  color: var(--muted);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 12px 20px;
+  border: 1px solid #a9cceb;
+  border-radius: var(--control-radius, 18px);
+  background: #205481;
+  color: #fff;
+  line-height: 1.2;
+  text-decoration: none;
 }
+#app .checkout-footer:hover, #app .checkout-footer:focus { background: #2a6697; }
+.checkout-footer strong { font-size: 26px; }
+.checkout-footer span { margin-top: 4px; font-size: 22px; }
 .checkout-qr {
   display: flex;
   align-items: center;

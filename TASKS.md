@@ -6,6 +6,7 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ### DadoPay · öffentlicher Checkout · Codex
 
+- [ ] TV-Beta 4 mit größerem DadoPay-Hinweis und verbleibenden Testtagen im Hauptmenü. Sperrbildschirm zeigt QR-Code und DadoPay-Link nach Ablauf. Screenshot, Pakete und Updatekanal prüfen.
 - [x] [1.0.1 Beta 3 für TV](https://github.com/tariktech7/dado-player/releases/tag/v1.0.1-beta.3) veröffentlicht. Hinweis auf der Startseite während aktiver Testzeit. QR-Code in den Lizenzeinstellungen füllt vorhandene MAC voraus, die Geräte-ID bestimmt die Zuordnung. Öffentliche DadoPay-Seite, vier TV-Pakete und beide Samsung-Kanäle (Build 62, `f5be208`) verifiziert. 119 UI-Tests bestanden, zwei lokale Codec-Fälle übersprungen. DadoPay-Browsertest zusätzlich mit Tizen-5-Paket bestanden.
 - [ ] Native Kandidaten lokal unter `Releases/Tests/V1.0.1-Beta-3`, Android Build 88 signiert, iOS Build 81 ohne Signatur, Windows Build 57. Windows und iOS haben keine DadoPay-Testphase. Öffentliche Android-/Windows-Portable-Pakete warten auf geklärte Verteilung der eingebauten Medienbibliotheken. [Paketbefund](docs/THIRD-PARTY-DOWNLOADS.md)
 - [x] Stripe-Live-Preis und unbezahlte Checkout-Sitzung geprüft, Gmail-Testmail angenommen, Vertragsinformationen einschließlich veröffentlichter Telefonnummer und Widerrufsformular bereitgestellt. [DadoPay](https://dadopay.pages.dev/) · [Vertragsinformationen](https://dadopay.pages.dev/vertragsinformationen.txt)

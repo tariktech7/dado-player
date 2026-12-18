@@ -2153,7 +2153,7 @@ function App() {
         <p class="license-intro">{license.canSkip
           ? 'Der TV meldet weder eine Geräte-ID noch eine MAC-Adresse. Du kannst Dado Player für diese Sitzung nutzen.'
           : license.claims?.kind === 'trial'
-          ? 'Lass dein Gerät freischalten und rufe die Freigabe mit deiner Geräte-ID ab.'
+          ? 'Schalte dein Gerät bei DadoPay frei. Wähle anschließend „Freischaltung abrufen“.'
           : license.claims?.kind === 'revoked'
           ? 'Sobald die Sperre aufgehoben wurde, kannst du die Freischaltung erneut abrufen.'
           : license.claims?.kind === 'purchase'
@@ -2181,6 +2181,11 @@ function App() {
           <button onClick={exitApp}>App schließen</button>
         </div>
       </div>
+      {license.claims?.kind === "trial" && <a class="checkout-footer" tabIndex={0}
+        href={checkoutUrl ?? "https://dadopay.pages.dev/"} target="_blank" rel="noopener noreferrer">
+        <strong>{license.text}</strong>
+        <span>{t("Auf dadopay.pages.dev freischalten", "Unlock at dadopay.pages.dev")}</span>
+      </a>}
     </div>
   );
   return (
@@ -2745,7 +2750,10 @@ function App() {
             {checkoutUrl && license.claims?.kind === "trial" && license.allowed && view === "home" && !full && !busy && <button class="checkout-footer" data-focus-key="checkout" onClick={() => {
               goShortcut("settings");
               setSettingsSection("license");
-            }}>{t("Freischalten", "Unlock")}: dadopay.pages.dev</button>}
+            }}>
+              <strong>{license.text}</strong>
+              <span>{t("Auf dadopay.pages.dev freischalten", "Unlock at dadopay.pages.dev")}</span>
+            </button>}
           </div>
           {editing && modal(t("Profil hinzufügen", "Add profile"), profileForm(true))}
           {full && preview && (
