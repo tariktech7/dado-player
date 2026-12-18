@@ -18,6 +18,16 @@ Play-Console-Konto „Dado IT Solutions“ (Kontotyp persönlich, Händlerstatus
 
 Lokal fehlt im Build-JDK `javac`; der Bundle-Build läuft deshalb in CI (`android-apk.yml`, Artefakt `dado-player-google-play-aab`). Zum Signieren liegt ein vollständiges JDK 17 unter `%LOCALAPPDATA%\Temp\android-build\jdk-full`.
 
+## Stand in der Play Console (19.12.2026)
+
+- App angelegt: „Dado Player“, `com.tarik.dadoplayer`, Standardsprache en-US, kostenlos mit In-App-Kauf.
+- App-Inhalte gespeichert: Datenschutzerklärung (`/en/android-privacy/`), keine Werbung, keine Werbe-ID, keine Behörden-, Finanz- oder Gesundheitsfunktionen, Zielgruppe nur 18+, Händlerstatus gilt für die App.
+- App-Zugriff: kein Login; Prüfanleitung mit 7-Tage-Test und Review-Playlist.
+- Datensicherheit: erhoben werden Geräte-ID (gehasht, erforderlich, Funktion und Betrugsschutz), bisherige Käufe (Funktion und Betrugsschutz) und andere Aktionen über die freiwillige Synchronisierung; nichts geteilt, alles verschlüsselt, Löschung per E-Mail.
+- Altersfreigabe (IARC): E-Mail und Kategorie eingetragen; Tarik muss die IARC-Bedingungen bestätigen, danach den Fragebogen ausfüllen.
+- Store-Einstellungen: Kategorie „Videoplayer & -Editoren“, Kontakt dado7player@gmail.com, Website https://dadoplayer.netlify.app/.
+- Store-Eintrag als Entwurf: Kurz- und Langbeschreibung (EN), Symbol 512 und Vorstellungsgrafik 1024×500 (aus dem Website-Banner). Es fehlen mindestens zwei Handy-Screenshots und die deutsche Übersetzung.
+
 ## Nächste Schritte
 
 1. Nach den Bestätigungen die App `com.tarik.dadoplayer` anlegen, Play App Signing einrichten und das Bundle in den internen Test laden. Soll die Play-Version bestehende APK-Installationen aktualisieren können, muss der bisherige Release-Schlüssel als App-Signaturschlüssel hochgeladen werden (PEPK), sonst erzeugt Google einen neuen.
