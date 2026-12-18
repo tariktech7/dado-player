@@ -4,6 +4,15 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
+### Dado Player · Microsoft Store · Codex
+
+- [x] Namen reserviert, Produkt `9MTC7Z11S75B` und Übermittlung `1152921505702759904` angelegt. Hinweise zum Windows-Testvideo im Partner Center gespeichert und nach Neuladen geprüft. [Entwurf](https://partner.microsoft.com/de-DE/dashboard/products/9MTC7Z11S75B/overview)
+- [x] Windows-Release aus `ee1e191` kompiliert. Lokaler MSIX-Kandidat `Releases/Tests/Dado-Store/Dado-Player-1.0.54.0-x64.msix` entspricht App-Version `1.0.1 Beta 2`, Windows-Build 54. Paketidentität, ZIP-Integrität, EXE und Laden der libmpv-DLL geprüft. SHA-256 `b702b3fb99e72158c4f79e37af46b9fd7ff00a0eaed50e951b60eb5d958dcd56`.
+- [x] 18.12. Claude, Auftrag von Tarik: Windows ist kostenlos. `licensing::enabled()` ist auf Windows immer aus, keine Testzeit, kein Sperrbildschirm, keine Anfrage an den Lizenzdienst. Nur Windows zeigt „☕ Buy me a coffee“ (Navigation, Kopfleiste Klassisch, Einstellungskachel „Unterstützen“) mit Link auf `paypal.me/TarikCiftci`. Android, iOS und TV unverändert. Store-Variante (`--features windows-store`) blendet App-Updates aus und prüft nicht selbst auf Updates. Windows-Datenschutzseite DE/EN und Doku angepasst. 122 Rust-Tests und `windows_support_evidence` (12 Screenshots) bestanden.
+- [ ] Angepasste Windows-Datenschutzseite auf Netlify veröffentlichen (live steht noch Testzeit/Lizenz), nach Tariks Ja.
+- [ ] Vor Upload korrespondierende Quellen der statisch eingebundenen Medienbibliotheken ergänzen oder einen eigenen nachvollziehbaren LGPL-Build verwenden. [Upstream-Build](https://github.com/mpv-player/mpv/actions/runs/41936479105/job/126946096816) · [Offene Upstream-Frage für genau dieses Archiv](https://github.com/mpv-player/mpv/discussions/18938)
+- [ ] [Windows-Datenschutzerklärung](docs/plans/WINDOWS-APP-PRIVACY.md) gegen Lizenzspeicherung, Löschung und Drittlandübermittlungen abgleichen und öffentlich bereitstellen. Installierten MSIX mit einer legalen Testbibliothek prüfen. Paket, Screenshots, Store-Einträge und Altersfreigabe vervollständigen und zur Zertifizierung absenden.
+
 ### 1.0.1 Beta 2 · TV und Store-Qualität · Claude und Codex
 
 - [x] Altstand und aktuellen Samsung-Client verglichen. Der Standby-Fix steckt bereits im Quellstand. Claude hat den Reconnect-Regressionsfall ergänzt, Codex hat ihn gegen die aktuelle TV-Version ausgeführt.

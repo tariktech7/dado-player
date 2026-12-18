@@ -45,6 +45,10 @@ async fn stage(github: &GitHub, dir: &Path, update: &Update, automatic: bool) ->
 }
 
 pub(crate) fn at_startup(ctx: &egui::Context, idle: bool, enabled: bool, beta_updates: bool) {
+    // The Microsoft Store delivers updates for the Store package.
+    if cfg!(feature = "windows-store") {
+        return;
+    }
     let Some(dir) = std::env::var_os("DADO_UPDATE_DIR").map(std::path::PathBuf::from) else {
         return;
     };

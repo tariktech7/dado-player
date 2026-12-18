@@ -257,7 +257,7 @@ pub(super) fn show_header(app: &mut App, ui: &mut Ui, header: Rect, scale: f32, 
             if classic {
                 ui.heading("Dado Player");
                 #[cfg(windows)]
-                crate::licensing::trial_badge(ui, false);
+                super::support::button(ui, false);
             } else if !in_settings && !desktop::handheld() {
                 ui.add_space(10.0 * scale);
                 ui.label(egui::RichText::new(today(language)).color(theme::muted(ui)));

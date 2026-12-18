@@ -578,7 +578,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                         .enumerate()
                         .filter(|(_, section)| section_available(&section.id))
                         .filter(|(_, section)| {
-                            t(&section.de, &section.en)
+                            section_title(section, t)
                                 .to_lowercase()
                                 .contains(&app.settings_q.trim().to_lowercase())
                         })
@@ -599,7 +599,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing.x = gap;
                             for &(index, section) in row {
-                                let label = t(&section.de, &section.en);
+                                let label = section_title(section, t);
                                 let icon = match section.id.as_str() {
                                     "clock" => Icon::Clock,
                                     "updates" => Icon::Refresh,
@@ -759,6 +759,14 @@ pub(crate) fn section_index(id: &str) -> Option<usize> {
         .position(|section| section.id == id && section_available(id))
 }
 
+/// On Windows the license tile becomes the voluntary support tile.
+fn section_title<'a>(section: &'a Section, t: impl Fn(&'a str, &'a str) -> &'a str) -> &'a str {
+    if cfg!(target_os = "windows") && section.id == "license" {
+        return t("Unterstützen", "Support");
+    }
+    t(&section.de, &section.en)
+}
+
 fn section_available(id: &str) -> bool {
     #[cfg(target_os = "ios")]
     {
@@ -772,6 +780,9 @@ fn section_available(id: &str) -> bool {
     #[cfg(target_os = "android")]
     if id == "updates" {
         return !crate::platform::android::purchase::enabled();
+    }
+    if cfg!(feature = "windows-store") && id == "updates" {
+        return false;
     }
     id != "license" || cfg!(any(windows, target_os = "android"))
 }
@@ -1151,7 +1162,7 @@ fn panel(
             let title = if app.adding_profile {
                 t("Profil hinzufügen", "Add profile")
             } else {
-                t(&section.de, &section.en)
+                section_title(section, t)
             };
             let heading = ui.heading(egui::RichText::new(title).size(heading_size));
             if !app.adding_profile {
@@ -1216,7 +1227,10 @@ fn panel(
                         ui,
                         draft,
                         app.settings.effective_player_backend(),
-                        &crate::types::PlayerBackend::all().map(|player| (player, player.label())),
+                        &crate::types::PlayerBackend::all()
+                            .iter()
+                            .map(|&player| (player, player.label()))
+                            .collect::<Vec<_>>(),
                         save,
                         short_phone,
                     ) {
@@ -1417,7 +1431,9 @@ fn panel(
                 }
                 "device-sync" => app.device_sync_ui(ui),
                 "license" => {
-                    #[cfg(any(target_os = "windows", target_os = "android"))]
+                    #[cfg(target_os = "windows")]
+                    super::support::settings(ui, language);
+                    #[cfg(target_os = "android")]
                     crate::licensing::settings(ui);
                     #[cfg(target_os = "ios")]
                     crate::platform::ios::purchase::controls(ui);

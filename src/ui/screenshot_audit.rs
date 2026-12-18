@@ -300,7 +300,7 @@ fn windows_catalogue_evidence() {
 
 #[test]
 #[ignore = "writes screenshot evidence; run explicitly with DADO_UI_CAPTURE_DIR"]
-fn windows_license_evidence() {
+fn windows_support_evidence() {
     let directory = PathBuf::from(std::env::var_os("DADO_UI_CAPTURE_DIR").unwrap());
     std::fs::create_dir_all(&directory).unwrap();
     let runtime = tokio::runtime::Builder::new_current_thread()
@@ -308,84 +308,60 @@ fn windows_license_evidence() {
         .build()
         .unwrap();
     let capture = runtime.block_on(Capture::new());
+    assert!(
+        !crate::licensing::enabled(),
+        "Windows must never ask for a license"
+    );
+    let visible = |frame: &egui::FullOutput, label: &str| {
+        frame.shapes.iter().any(|clipped| {
+            let egui::Shape::Text(text) = &clipped.shape else {
+                return false;
+            };
+            text.galley.job.text == label
+                && clipped.clip_rect.contains_rect(text.visual_bounding_rect())
+        })
+    };
     for size in [[640, 320], [768, 384], [1280, 720]] {
-        let ctx = audit_context();
-        let screen =
-            egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(size[0] as f32, size[1] as f32));
-        let mut frame = egui::FullOutput::default();
-        for tick in 0..5 {
-            frame.append(ctx.run(
-                egui::RawInput {
-                    screen_rect: Some(screen),
-                    time: Some(f64::from(tick) * 0.1),
-                    ..Default::default()
-                },
-                crate::licensing::blocked_screen,
-            ));
-        }
-        let button_label = |frame: &egui::FullOutput, label: &str| {
-            frame.shapes.iter().find_map(|clipped| {
-                let egui::Shape::Text(text) = &clipped.shape else {
-                    return None;
-                };
-                let bounds = text.visual_bounding_rect();
-                (text.galley.job.text == label && clipped.clip_rect.contains_rect(bounds))
-                    .then_some(bounds)
-            })
-        };
-        let trial = button_label(&frame, "7 Tage kostenlos testen").expect("visible trial button");
-        let activation =
-            button_label(&frame, "Freischaltung abrufen").expect("visible activation button");
-        assert!((trial.center().y - activation.center().y).abs() < 1.0);
-        let panel = frame
-            .shapes
-            .iter()
-            .find_map(|clipped| match &clipped.shape {
-                egui::Shape::Rect(rect)
-                    if rect.rounding.nw == 24.0
-                        && rect.rect.contains_rect(trial)
-                        && rect.rect.contains_rect(activation) =>
-                {
-                    Some(rect.rect)
-                }
-                _ => None,
-            })
-            .expect("visible license card");
-        assert!(
-            (panel.center().y - screen.center().y).abs() <= 2.0,
-            "license card is off center at {size:?}: {panel:?}"
-        );
-        capture.save(
-            &ctx,
-            frame,
-            size,
-            &directory.join(format!("{}-lizenz-start.png", size[0])),
-        );
         for layout in [InterfaceLayout::Classic, InterfaceLayout::Modern] {
-            let mut app = fixture(layout);
-            app.view = View::Settings;
-            app.settings_section = super::settings::section_index("license");
-            let ctx = audit_context();
-            let mut frame = egui::FullOutput::default();
-            for tick in 0..5 {
-                frame.append(draw_frame(&ctx, &mut app, size, tick, vec![]));
-            }
             let name = match layout {
                 InterfaceLayout::Classic => "klassisch",
                 InterfaceLayout::Modern => "modern",
             };
-            for label in ["7 Tage kostenlos testen", "Freischaltung abrufen"] {
-                assert!(
-                    button_label(&frame, label).is_some(),
-                    "{label} is clipped in {name} at {size:?}"
+            for (view, section, file) in [
+                (View::Home, None, "start"),
+                (
+                    View::Settings,
+                    super::settings::section_index("license"),
+                    "unterstuetzen",
+                ),
+            ] {
+                let mut app = fixture(layout);
+                app.view = view;
+                app.settings_section = section;
+                let ctx = audit_context();
+                let mut frame = egui::FullOutput::default();
+                for tick in 0..5 {
+                    frame.append(draw_frame(&ctx, &mut app, size, tick, vec![]));
+                }
+                for label in ["7 Tage kostenlos testen", "Freischaltung abrufen"] {
+                    assert!(
+                        !visible(&frame, label),
+                        "{label} shown in {name} {file} at {size:?}"
+                    );
+                }
+                if section.is_some() || matches!(layout, InterfaceLayout::Classic) {
+                    assert!(
+                        visible(&frame, "☕ Buy me a coffee"),
+                        "support button missing in {name} {file} at {size:?}"
+                    );
+                }
+                capture.save(
+                    &ctx,
+                    frame,
+                    size,
+                    &directory.join(format!("{}-{}-{}.png", size[0], name, file)),
                 );
             }
-            capture.save(
-                &ctx,
-                frame,
-                size,
-                &directory.join(format!("{}-{}-lizenz-einstellungen.png", size[0], name)),
-            );
         }
     }
 }

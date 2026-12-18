@@ -20,6 +20,8 @@ pub mod search;
 pub mod series;
 pub mod settings;
 pub mod sidebar;
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+pub mod support;
 pub mod vod;
 
 use crate::app::App;

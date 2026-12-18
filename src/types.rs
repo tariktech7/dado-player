@@ -238,8 +238,12 @@ impl PlayerBackend {
             "Dado Player · MPV"
         }
     }
-    pub fn all() -> [PlayerBackend; 2] {
-        [PlayerBackend::Mpv, PlayerBackend::Vlc]
+    pub fn all() -> &'static [PlayerBackend] {
+        if cfg!(all(windows, feature = "windows-store")) {
+            &[PlayerBackend::Vlc]
+        } else {
+            &[PlayerBackend::Mpv, PlayerBackend::Vlc]
+        }
     }
 }
 
@@ -574,6 +578,9 @@ impl Settings {
     }
 
     pub fn effective_player_backend(&self) -> PlayerBackend {
+        if cfg!(all(windows, feature = "windows-store")) {
+            return PlayerBackend::Vlc;
+        }
         match self.player_backend {
             PlayerBackend::Vlc => PlayerBackend::Vlc,
             _ => PlayerBackend::Mpv,

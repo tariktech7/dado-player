@@ -42,7 +42,7 @@ Die Werte für Zeitgrenzen, Verlaufslimit und den Standard für automatischen St
 | Player | libmpv | AVPlayerLayer mit Dado-Overlay; Apple-Steuerung optional | AVPlay |
 | Eingabe | Maus/Tastatur bzw. Touch und Android-TV-Fernbedienung | Touch, native Inline-Tastatur | Fernbedienung, Tastatur erst nach Aktivierung |
 | Layout | Android ausschließlich Querformat. Gleiches Raster wie Windows, auf Android TV mit Fernbedienungsfokus. | Ausschließlich Querformat, mit sicheren Rändern und nativer Tastatur. | Gleiches Raster mit Tizen-Fokuszonen und virtuellen Listen. |
-| Lizenz | Windows und Android: 7 Tage Testzeit mit manueller Dauerfreigabe | Keine Kaufsperre bis IAP | 7 Tage Testzeit mit manueller Dauerfreigabe. Bereits freigeschaltete Geräte behalten ihre Bindung, wenn der Host seine Kennung vorübergehend nicht liefert. |
+| Lizenz | Windows: kostenlos, ohne Lizenzabfrage, mit freiwilligem „Buy me a coffee“. Android: 7 Tage Testzeit mit manueller Dauerfreigabe | Keine Kaufsperre bis IAP | 7 Tage Testzeit mit manueller Dauerfreigabe. Bereits freigeschaltete Geräte behalten ihre Bindung, wenn der Host seine Kennung vorübergehend nicht liefert. |
 | Updates | Portable ersetzt eigene EXE; Android öffnet den Systeminstaller | IPA herunterladen und mit eigener Apple-ID installieren | Signierte kompatible Oberflächenupdates aus GitHub. Änderungen am Startloader oder an Berechtigungen erfordern eine neue WGT mit passender Gerätesignatur. |
 | Puffer/Timeout | libmpv-Netzwerkoptionen | Automatisch AVPlayer für HLS / VLC für Dateien, begrenzter Fallback; Puffer und Lade-Watchdog | AVPlay-Optionen nach Geräteunterstützung |
 

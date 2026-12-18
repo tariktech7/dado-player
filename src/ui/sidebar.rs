@@ -100,7 +100,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         }
         ui::brand_mark(ui, 32.0);
         #[cfg(target_os = "windows")]
-        crate::licensing::trial_badge(ui, true);
+        super::support::button(ui, true);
         ui.add_space(18.0);
         for (label, view) in [
             ("Startseite", View::Home),
@@ -131,7 +131,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                     .weak(),
             ));
             #[cfg(target_os = "windows")]
-            crate::licensing::trial_badge(ui, false);
+            super::support::button(ui, false);
         });
     });
 

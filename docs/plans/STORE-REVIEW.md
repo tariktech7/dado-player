@@ -20,6 +20,28 @@ Watch live TV, films and series from your own sources. Organize favorites, brows
 
 Dado Player does not sell channel packages or include channels, films, or series. Bring a source you have permission to use.
 
+## Microsoft Store · Windows
+
+**Kurzbeschreibung**
+
+Spiele eigene M3U-Playlists und Xtream-Quellen auf Windows ab.
+
+**Beschreibung**
+
+Mit Dado Player spielst du Live-TV, Filme und Serien aus deinen eigenen Quellen ab. Lege Favoriten an und sieh im Programmführer, was gerade läuft, sofern dein Anbieter Programmdaten liefert. Mit aktiviertem Wiedergabeverlauf kannst du Filme und Folgen an der gespeicherten Stelle fortsetzen. Die Synchronisierung mit gekoppelten Geräten ist optional.
+
+Du brauchst eine eigene M3U-Playlist oder einen Xtream-Zugang, den du verwenden darfst. Dado Player enthält keine Senderpakete und verkauft keine Inhaltsabonnements. Auf dem Anmeldebildschirm kannst du die Videowiedergabe mit einem lokalen Testvideo ausprobieren.
+
+**Short description**
+
+Play your own M3U playlists and Xtream sources on Windows.
+
+**Description**
+
+Use Dado Player to watch live TV, films, and series from your own sources. Save favourites and check what is on when your provider supplies programme data. Enable watch history to pick up films and episodes where you left off. You can optionally sync with paired devices.
+
+Bring an M3U playlist or Xtream account you have permission to use. Dado Player does not include channel packages or sell content subscriptions. You can check playback with a local test video from the sign-in screen.
+
 ## Vorbereitung pro geprüfter Plattform
 
 1. Im Store-Text Features auf die tatsächlich eingereichte Plattform beschränken. Beispielsweise in LG-Beschreibung keinen gleichzeitigen Zweistreambetrieb zusagen.

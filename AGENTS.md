@@ -22,7 +22,7 @@ Produktversionen ausschließlich in release.json erhöhen, danach python scripts
 python scripts/release_version.py --check gehört zu jedem Release. Gemeinsame Ablaufwerte stehen in
 shared/product-policy.json; Sprachkürzel in shared/language-aliases.json. Plattformgrenzen und
 Abnahmeumfang stehen in docs/PLATFORM-PARITY.md. iOS behält bis zur IAP-Einführung
-die Ausnahme von der Gerätesperre. Android verwendet dieselbe siebentägige Testphase wie Windows.
+die Ausnahme von der Gerätesperre. Windows ist kostenlos ohne Lizenzabfrage und zeigt als einzige Plattform „Buy me a coffee“ (paypal.me/TarikCiftci). Android und die TV-Apps behalten die siebentägige Testphase.
 
 Jede neue Produktversion (zum Beispiel 0.8.1 oder 0.8.2) als reguläres GitHub-Release
 mit dem Tag v<VERSION> veröffentlichen. Dafür in release.json den Kanal auf stable setzen.

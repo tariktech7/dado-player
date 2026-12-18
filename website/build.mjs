@@ -42,7 +42,7 @@ const packages = [
 ];
 const literal = text => `^${text.replace(/[.]/g, '\\.')}$`;
 
-function layout({lang, page, title, description, body, root = false, robots = ''}) {
+function layout({lang, page, title, description, body, root = false, robots = '', locales = languages}) {
   const t = copy[lang], slug = page ? `${page}/` : '', base = `/${lang}/`;
   const link = (path, label) => `<a href="${base}${path}"${path === slug && page ? ' aria-current="page"' : ''}>${esc(label)}</a>`;
   return `<!doctype html>
@@ -54,8 +54,8 @@ ${root ? '<script src="/language.js"></script>\n' : ''}<title>${esc(title)}</tit
 <meta name="description" content="${esc(description)}">
 <meta name="theme-color" content="#19334e">
 ${robots ? `<meta name="robots" content="${robots}">` : `<link rel="canonical" href="${site}${base}${slug}">
-${languages.map(code => `<link rel="alternate" hreflang="${code}" href="${site}/${code}/${slug}">`).join('\n')}
-<link rel="alternate" hreflang="x-default" href="${site}/${page}">
+${locales.map(code => `<link rel="alternate" hreflang="${code}" href="${site}/${code}/${slug}">`).join('\n')}
+<link rel="alternate" hreflang="x-default" href="${site}/${locales === languages ? page : `${locales[0]}/${slug}`}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Dado Player">
 <meta property="og:title" content="${esc(title)}">
@@ -81,7 +81,7 @@ ${link('#freischalten', t.nav.unlock)}
 ${link('#kontakt', t.nav.contact)}
 </nav>
 <details class="language" id="language"><summary><span class="sr">${esc(t.nav.language)}: </span>${esc(t.name)}</summary>
-<ul>${languages.map(code => `<li><a href="/${code}/${slug}" lang="${code}" hreflang="${code}" data-lang="${code}"${code === lang ? ' aria-current="true"' : ''}>${esc(copy[code].name)}</a></li>`).join('')}</ul></details>
+<ul>${locales.map(code => `<li><a href="/${code}/${slug}" lang="${code}" hreflang="${code}" data-lang="${code}"${code === lang ? ' aria-current="true"' : ''}>${esc(copy[code].name)}</a></li>`).join('')}</ul></details>
 <button class="nav-toggle" id="navToggle" type="button" aria-controls="nav" aria-expanded="false"><span class="sr">${esc(t.nav.menuOpen)}</span><i></i></button>
 </div></header>
 <main id="inhalt">
@@ -214,6 +214,7 @@ async function privacy(lang) {
   const part = (title, ...texts) => `<h2>${esc(title)}</h2>${texts.map(text => `<p>${esc(text)}</p>`).join('')}`;
   return `<article class="wrap legal"><h1>${esc(l.privacyTitle)}</h1>
 <h2>${esc(l.controller)}</h2><p>Dado IT Solutions, Tarik Ciftci. <a href="/${lang}/impressum/">${esc(t.nav.imprint)}</a></p>
+<p><a href="/en/windows-privacy/" hreflang="en">Dado Player for Windows · Privacy</a></p>
 ${part(t.nav.language, l.storageText)}${part(l.hosting, l.hostingText)}${part(l.contact, l.contactText)}${part(l.downloads, l.downloadsText, l.beta)}${part(l.rights, l.rightsText)}
 <p><a href="https://www.netlify.com/privacy/">Netlify</a> · <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub</a> · <a href="https://www.ldi.nrw.de/">LDI Nordrhein-Westfalen</a></p>
 <p><a href="/de/datenschutz/" hreflang="de">${esc(l.original)}</a></p></article>`;
@@ -246,6 +247,14 @@ for (const lang of languages) {
     // Kurze Adressen wie /downloads bleiben gültig, weil Apps und Dokumente darauf verweisen.
     if (lang === 'de') await write(`${page || 'index'}.html`, layout({lang, page, root: page !== 'danke', ...value}));
   }
+}
+const windowsPrivacyLanguages = ['de', 'en'];
+for (const lang of windowsPrivacyLanguages) {
+  const title = lang === 'de' ? 'Datenschutz in Dado Player für Windows' : 'Privacy in Dado Player for Windows';
+  const body = await readFile(here(`./copy/windows-privacy.${lang}.html`), 'utf8');
+  await write(`${lang}/windows-privacy/index.html`, layout({lang, page: 'windows-privacy', title,
+    description: title, body: `<article class="wrap legal"><h1>${esc(title)}</h1>${body}</article>`,
+    locales: windowsPrivacyLanguages}));
 }
 await write('404.html', layout({lang: 'de', page: '', title: `${copy.de.missing.title} · Dado Player`, description: copy.de.missing.title, robots: 'noindex',
   body: message(copy.de.missing.title, `${copy.de.missing.text} This page does not exist.`, '/', copy.de.contact.back)}));

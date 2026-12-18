@@ -20,6 +20,8 @@ crate-type = ["cdylib", "rlib", "staticlib"]
 # nothing up: `cargo check --features ios-check` is the guard that keeps
 # `platform::ios` and the AVPlayer adapter from rotting on machines without an Apple SDK.
 ios-check = []
+# The Store package ships only the VideoLAN runtime for Windows playback.
+windows-store = []
 
 [target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
 ring = "0.17"

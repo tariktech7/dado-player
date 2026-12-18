@@ -36,8 +36,10 @@ const PLATFORM: &str = "windows";
 #[cfg(target_os = "android")]
 const PLATFORM: &str = "android";
 
+/// Windows is free and never asks for a license.
 pub fn enabled() -> bool {
-    config().enabled
+    !cfg!(target_os = "windows")
+        && config().enabled
         && !cfg!(test)
         && (!cfg!(target_os = "android") || std::env::var_os("IPTV_DEMO").is_none())
 }

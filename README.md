@@ -41,7 +41,7 @@ Aktuelle TV-Pakete für Samsung Tizen, Google TV und LG webOS: [**1.0.1 Beta 2**
 
 Lieber ohne Beta? Die letzte stabile Version steht unter [Latest Release](https://github.com/tariktech7/dado-player/releases/latest). Installierte Apps finden neue Versionen unter **Einstellungen → App-Updates**.
 
-Windows, Android und die TV-Apps lassen sich sieben Tage kostenlos testen. Danach wird das Gerät freigeschaltet. Die iOS-App läuft derzeit ohne Gerätesperre. Fragen zur Freischaltung beantwortet [dado7player@gmail.com](mailto:dado7player@gmail.com).
+Dado Player für Windows ist kostenlos. Android und die TV-Apps lassen sich sieben Tage kostenlos testen. Danach wird das Gerät freigeschaltet. Die iOS-App läuft derzeit ohne Gerätesperre. Fragen zur Freischaltung beantwortet [dado7player@gmail.com](mailto:dado7player@gmail.com).
 
 ## Funktionen
 
