@@ -1,0 +1,27 @@
+# Google Play
+
+Stand 18.12.2026.
+
+## Konto
+
+Play-Console-Konto „Dado IT Solutions“ (Kontotyp persönlich, Händlerstatus, ID 5111707132189413923). Weil es ein persönliches Konto ist, braucht die erste Veröffentlichung einen geschlossenen Test mit mindestens 12 Testern über 14 Tage.
+
+- [ ] Tarik: Zugriff auf ein echtes Android-Handy in der App „Google Play Console“ bestätigen. Ein chinesischer Android-Beamer ohne Google-Zertifizierung oder ein Cloud-/Emulatorgerät eignet sich voraussichtlich nicht.
+- [ ] Tarik: danach die Telefonnummer bestätigen.
+
+## Paket
+
+| Datei (lokal, nicht in Git) | Inhalt |
+| --- | --- |
+| `Releases/Tests/Play/Dado-Player-Play.aab` | Handy-App `com.tarik.dadoplayer`, Target API 36, Play-Abrechnung, aus CI-Lauf [50401799098](https://github.com/tariktech7/dado-player/actions/runs/50401799098) (`2394f48`). Mit dem bisherigen Release-Schlüssel als Upload-Schlüssel signiert, `jarsigner -verify` bestanden. Alle 13 nativen Bibliotheken sind 16-KB-ausgerichtet. |
+| `Releases/Tests/Play/signing/` | PKCS12-Upload-Schlüssel und Passwort, nur lokal. |
+
+Lokal fehlt im Build-JDK `javac`; der Bundle-Build läuft deshalb in CI (`android-apk.yml`, Artefakt `dado-player-google-play-aab`). Zum Signieren liegt ein vollständiges JDK 17 unter `%LOCALAPPDATA%\Temp\android-build\jdk-full`.
+
+## Nächste Schritte
+
+1. Nach den Bestätigungen die App `com.tarik.dadoplayer` anlegen, Play App Signing einrichten und das Bundle in den internen Test laden. Soll die Play-Version bestehende APK-Installationen aktualisieren können, muss der bisherige Release-Schlüssel als App-Signaturschlüssel hochgeladen werden (PEPK), sonst erzeugt Google einen neuen.
+2. Einmalprodukt `com.tarik.dadoplayer.unlock` anlegen und den Dienstaccount für die Kaufprüfung einrichten. [Store-Käufe](../STORE-PURCHASES.md)
+3. Geschlossenen Test mit 12 Testern starten, 14 Tage laufen lassen, dann Produktionszugang beantragen.
+4. Store-Eintrag, Datensicherheit und Altersfreigabe aus den gemeinsamen [Review-Unterlagen](STORE-REVIEW.md) und [Datenangaben](STORE-DATA.md) übernehmen.
+5. Offen: Lizenzfrage der mitgelieferten Medienbibliotheken (libmpv, FFmpeg, VLC) vor der öffentlichen Veröffentlichung klären. Google TV (`com.tarik.dadoplayer.tv`) hat noch keine Play-Abrechnung und folgt danach.
