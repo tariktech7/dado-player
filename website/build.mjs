@@ -228,6 +228,7 @@ async function privacy(lang) {
   return `<article class="wrap legal"><h1>${esc(l.privacyTitle)}</h1>
 <h2>${esc(l.controller)}</h2><p>Dado IT Solutions, Tarik Ciftci. <a href="/${lang}/impressum/">${esc(t.nav.imprint)}</a></p>
 <p><a href="/en/windows-privacy/" hreflang="en">Dado Player for Windows · Privacy</a></p>
+<p><a href="/en/android-privacy/" hreflang="en">Dado Player for Android · Privacy</a></p>
 ${part(t.nav.language, l.storageText)}${part(l.hosting, l.hostingText)}${part(l.contact, l.contactText)}${part(l.downloads, l.downloadsText, l.beta)}${part(l.rights, l.rightsText)}
 <p><a href="https://www.netlify.com/privacy/">Netlify</a> · <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub</a> · <a href="https://www.ldi.nrw.de/">LDI Nordrhein-Westfalen</a></p>
 <p><a href="/de/datenschutz/" hreflang="de">${esc(l.original)}</a></p></article>`;
@@ -266,6 +267,13 @@ for (const lang of windowsPrivacyLanguages) {
   const title = lang === 'de' ? 'Datenschutz in Dado Player für Windows' : 'Privacy in Dado Player for Windows';
   const body = await readFile(here(`./copy/windows-privacy.${lang}.html`), 'utf8');
   await write(`${lang}/windows-privacy/index.html`, layout({lang, page: 'windows-privacy', title,
+    description: title, body: `<article class="wrap legal"><h1>${esc(title)}</h1>${body}</article>`,
+    locales: windowsPrivacyLanguages}));
+}
+for (const lang of windowsPrivacyLanguages) {
+  const title = lang === 'de' ? 'Datenschutz in Dado Player für Android' : 'Privacy in Dado Player for Android';
+  const body = await readFile(here(`./copy/android-privacy.${lang}.html`), 'utf8');
+  await write(`${lang}/android-privacy/index.html`, layout({lang, page: 'android-privacy', title,
     description: title, body: `<article class="wrap legal"><h1>${esc(title)}</h1>${body}</article>`,
     locales: windowsPrivacyLanguages}));
 }
