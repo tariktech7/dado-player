@@ -428,6 +428,10 @@ fn shell(app: &mut App, ctx: &Context, l: &Layout) {
                 View::Player => {}
                 View::Login => {}
             });
+            #[cfg(target_os = "android")]
+            if app.view == View::Home && !app.mobile_more {
+                crate::licensing::checkout_footer(ui, ui.max_rect().shrink(8.0));
+            }
         });
 
     if app.mobile_more {

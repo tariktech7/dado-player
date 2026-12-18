@@ -10,6 +10,6 @@ export function CheckoutQr({ url }: { url: string }) {
   }, [url]);
   return <figure class="checkout-qr">
     <img src={image} alt="QR-Code zur Freischaltung für dieses Gerät" />
-    <figcaption>Am Handy scannen oder dadopay.pages.dev öffnen</figcaption>
+    <figcaption>Mit dem Handy scannen. Dein TV ist bei DadoPay schon ausgewählt.</figcaption>
   </figure>;
 }

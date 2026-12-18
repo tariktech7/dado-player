@@ -504,10 +504,19 @@ fn checkout_url() -> Option<String> {
 }
 
 pub fn checkout_footer(ui: &mut Ui, region: egui::Rect) {
+    let active_trial = {
+        let state = state().lock().unwrap();
+        state.claims.as_ref().is_some_and(|claims| {
+            claims.kind == "trial" && claims_allow_access(Some(claims), state.now())
+        })
+    };
+    if !active_trial {
+        return;
+    }
     let Some(url) = checkout_url() else { return };
     let size = egui::vec2(222.0, 29.0);
     let rect = egui::Rect::from_min_size(region.right_bottom() - size, size);
-    let response = ui.put(rect, egui::Link::new("Freischalten · dadopay.pages.dev"));
+    let response = ui.put(rect, egui::Link::new("Freischalten: dadopay.pages.dev"));
     if response.clicked() {
         ui.ctx().open_url(egui::OpenUrl::new_tab(url));
     }

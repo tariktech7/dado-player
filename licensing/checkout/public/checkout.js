@@ -45,8 +45,9 @@ function term(label, value) {
   byId("device").append(row);
 }
 
-function select(data) {
+function select(data, preselected = false) {
   selection = data;
+  const confirmed = Boolean(preselected && data.selection);
   byId("device-heading").textContent = "Gerät bestätigen";
   byId("device").replaceChildren();
   term("Plattform", data.platform);
@@ -63,10 +64,10 @@ function select(data) {
   } else {
     term("Testzeit", "Noch nicht gestartet");
   }
-  byId("confirm-device").checked = false;
-  byId("confirm-device").closest("label").hidden = !data.selection;
+  byId("confirm-device").checked = confirmed;
+  byId("confirm-device").closest("label").hidden = confirmed || !data.selection;
   byId("pay").hidden = !data.selection;
-  byId("pay").disabled = true;
+  byId("pay").disabled = !confirmed;
   byId("selected").hidden = false;
   byId("lookup").hidden = true;
   if (data.existing === "free-platform") message("Dado Player für Windows ist kostenlos. Lade die aktuelle Windows-Version von der Dado-Player-Website.");
@@ -77,7 +78,7 @@ function select(data) {
     if (!byId("recovery").hidden) byId("recovery").open = true;
   }
   else if (data.existing) message("Für dieses Gerät wird eine vorhandene Zahlung geprüft.");
-  (data.selection ? byId("confirm-device") : byId("reset")).focus();
+  (confirmed ? byId("pay") : data.selection ? byId("confirm-device") : byId("reset")).focus();
 }
 
 async function action(button, run) {
@@ -174,6 +175,7 @@ try {
   if (location.hash) history.replaceState(null, "", location.pathname + location.search);
   const pairing = fragment.get("p");
   const deviceCode = fragment.get("device");
+  const mac = fragment.get("mac");
   const recovery = fragment.get("restore");
   const order = new URLSearchParams(location.search).get("order");
   if (recovery && config.recoveryReady) {
@@ -189,9 +191,10 @@ try {
     confirm.focus();
   }
   else if (order) await showOrder(order);
-  else if (pairing) select(await api("/api/pair/resolve", { pairing }));
+  else if (pairing) select(await api("/api/pair/resolve", { pairing }), true);
   else if (config.checkoutReady && /^D7(?:-[0-9A-F]{4}){6}$/i.test(deviceCode || "")) {
-    byId("identifier").value = deviceCode.toUpperCase();
-    select(await api("/api/device", { identifier: deviceCode }));
+    byId("identifier").value = /^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$/i.test(mac || "") ? mac.toUpperCase() : deviceCode.toUpperCase();
+    // The device ID disambiguates addresses shared by more than one device.
+    select(await api("/api/device", { identifier: deviceCode }), true);
   }
 } catch (error) { message(error.message || "Der Dienst ist vorübergehend nicht erreichbar.", "bad"); }

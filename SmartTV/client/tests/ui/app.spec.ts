@@ -2,8 +2,9 @@ import { test, expect, Page } from "@playwright/test";
 import { fresh } from "../../src/store";
 import {readFileSync} from 'node:fs';
 import {createPrivateKey, sign} from 'node:crypto';
+import qrcode from 'qrcode-generator';
 import {page as connectPage,script as connectScript,css as connectCss} from '../../../../connect/web.mjs';
-import {fingerprint,signLicense} from '../../../../licensing/shared/protocol.mjs';
+import {deviceCode,fingerprint,signLicense} from '../../../../licensing/shared/protocol.mjs';
 import {withPin,emptyPolicy,lockKey} from '../../src/parental';
 import {accessStorage, signingContext, updateStorage} from '../../src/update-format';
 const profile = {
@@ -4566,14 +4567,38 @@ test("DadoPay shows the registered-device QR only until the TV is paid", async (
     : route.fulfill({status:404,json:{code:"NOT_APPROVED"}}));
   await page.goto("/");
   const gate = page.locator("[data-license-gate]");
+  const footer = page.getByRole("button", {name:/Freischalten: dadopay/});
+  await expect(footer).toHaveCount(0);
   await expect(gate.getByRole("img", {name:/QR-Code zur Freischaltung/})).toBeVisible();
   expect(registered).toBe(1);
   expect(trialRequests).toBe(0);
   await gate.getByRole("button", {name:"7 Tage kostenlos testen"}).click();
-  const footer = page.getByRole("button", {name:/Freischalten · dadopay/});
   await expect(footer).toBeVisible();
   await footer.click();
-  await expect(page.getByRole("img", {name:/QR-Code zur Freischaltung/})).toBeVisible();
+  await expect(footer).toHaveCount(0);
+  const activationUrl = `https://checkout-fixture.invalid/#device=${deviceCode(subject)}&mac=AA%3ABB%3ACC%3ADD%3AEE%3A10`;
+  const qr = qrcode(0, "M");
+  qr.addData(activationUrl);
+  qr.make();
+  await expect(page.getByRole("img", {name:/QR-Code zur Freischaltung/})).toHaveAttribute("src", qr.createDataURL(5, 20));
+  const phone = await page.context().newPage();
+  const pageFile = (name: string) => new URL(`../../../../licensing/checkout/public/${name}`, import.meta.url);
+  await phone.route("https://checkout-fixture.invalid/**", async route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/") return route.fulfill({ contentType: "text/html", body: readFileSync(pageFile("index.html"), "utf8") });
+    if (path === "/checkout.js") return route.fulfill({ contentType: "text/javascript", body: readFileSync(pageFile("checkout.js"), "utf8") });
+    if (path === "/api/config") return route.fulfill({ json: { checkoutReady: true } });
+    if (path === "/api/device") {
+      expect(route.request().postDataJSON()).toEqual({ identifier: deviceCode(subject) });
+      return route.fulfill({ json: { platform: "Samsung TV", maskedCode: "D7-…-0000-0001", selection: "fixture" } });
+    }
+    return route.fulfill({ status: 404 });
+  });
+  await phone.goto(activationUrl);
+  await expect(phone.locator("#identifier")).toHaveValue("AA:BB:CC:DD:EE:10");
+  await expect(phone.getByRole("button", {name: "Weiter zur Zahlung"})).toBeEnabled();
+  await expect(phone.getByText("Das ist mein Gerät")).toBeHidden();
+  await phone.close();
   approved = true;
   await page.getByRole("button", {name:"Freischaltung abrufen",exact:true}).click();
   await expect(footer).toHaveCount(0);

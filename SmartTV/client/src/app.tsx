@@ -257,8 +257,9 @@ function App() {
     return () => { canvas.classList.remove("multiview-active"); };
   }, [multiview]);
   const [license,setLicense]=useState(licenseClient.state);
-  const [checkoutLink, setCheckoutLink] = useState<string | null>(null);
-  const checkoutEligible = Boolean(license.subject && license.ready && license.claims?.kind !== "revoked" &&
+  const [checkoutLink, setCheckoutLink] = useState<{ device: string; url: string } | null>(null);
+  const checkoutDevice = `${license.subject}:${license.mac ?? ""}`;
+  const checkoutEligible = Boolean(license.subject && license.ready && !license.canSkip && license.claims?.kind !== "revoked" &&
     !(license.allowed && ["permanent", "purchase"].includes(license.claims?.kind || "")));
   useEffect(() => {
     setCheckoutLink(null);
@@ -266,13 +267,13 @@ function App() {
     let cancelled = false;
     const refresh = async () => {
       const url = await licenseClient.checkoutLink();
-      if (!cancelled) setCheckoutLink(url);
+      if (!cancelled) setCheckoutLink(url ? { device: checkoutDevice, url } : null);
     };
     void refresh();
     const timer = setInterval(() => { if (!document.hidden) void refresh(); }, 600000);
     return () => { cancelled = true; clearInterval(timer); };
-  }, [checkoutEligible, license.subject]);
-  const checkoutUrl = checkoutEligible ? checkoutLink : null;
+  }, [checkoutEligible, checkoutDevice]);
+  const checkoutUrl = checkoutEligible && checkoutLink?.device === checkoutDevice ? checkoutLink.url : null;
   useEffect(()=>{void prepareCloudDevice().catch(()=>{});},[]);
   useEffect(()=>{const unsubscribe=licenseClient.subscribe(()=>setLicense(licenseClient.state));void licenseClient.init();return unsubscribe;},[]);
   useEffect(() => {
@@ -2741,10 +2742,10 @@ function App() {
               episodeLoad={episodeLoad} reloadEpisodes={() => void openDetail(externalTitle, true, true)}
               marked={isFavorite(externalTitle)} toggle={toggleFavorite} play={playTitle} playDirect={playDirect}
               previews={allowEpisodePreviews(externalTitle)} />}
-            {checkoutUrl && !full && !busy && <button class="checkout-footer" data-focus-key="checkout" onClick={() => {
+            {checkoutUrl && license.claims?.kind === "trial" && license.allowed && view === "home" && !full && !busy && <button class="checkout-footer" data-focus-key="checkout" onClick={() => {
               goShortcut("settings");
               setSettingsSection("license");
-            }}>{t("Freischalten", "Unlock")} · dadopay.pages.dev</button>}
+            }}>{t("Freischalten", "Unlock")}: dadopay.pages.dev</button>}
           </div>
           {editing && modal(t("Profil hinzufügen", "Add profile"), profileForm(true))}
           {full && preview && (

@@ -452,7 +452,7 @@ export class LicenseClient {
   async checkoutLink(): Promise<string | null> {
     const identity = this.binding;
     const url = this.settings.checkoutUrl;
-    if (!identity || !url || this.state.claims?.kind === "revoked" ||
+    if (!identity || !url || this.state.canSkip || this.state.claims?.kind === "revoked" ||
         (this.state.allowed && ["permanent", "purchase"].includes(this.state.claims?.kind || ""))) return null;
     try {
       return await withDeadline(8000, async (signal) => {
@@ -464,7 +464,12 @@ export class LicenseClient {
             mac_hash: identity.mac ? await macAlias(identity.mac) : null }),
         });
         if (!registration.ok || (await registration.json()).registered !== true) return null;
-        return url + "#device=" + encodeURIComponent(deviceCode(identity.subject));
+        const destination = new URL(url);
+        const device = new URLSearchParams({ device: deviceCode(identity.subject) });
+        const mac = identity.mac && normalizeMac(identity.mac);
+        if (mac) device.set("mac", mac);
+        destination.hash = device.toString();
+        return destination.href;
       });
     } catch { return null; }
   }

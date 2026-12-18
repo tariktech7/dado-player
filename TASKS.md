@@ -6,6 +6,7 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ### DadoPay · öffentlicher Checkout · Codex
 
+- [ ] Nächste Beta für die Freischaltung. Hauptmenü-Hinweis nur während der Testzeit, TV-QR-Code mit MAC und abgesicherter Gerätezuordnung, DadoPay öffnet die passende Auswahl ohne erneute Eingabe. Pakete und veröffentlichte Kanäle prüfen.
 - [x] Stripe-Live-Preis und unbezahlte Checkout-Sitzung geprüft, Gmail-Testmail angenommen, Vertragsinformationen einschließlich veröffentlichter Telefonnummer und Widerrufsformular bereitgestellt. [DadoPay](https://dadopay.pages.dev/) · [Vertragsinformationen](https://dadopay.pages.dev/vertragsinformationen.txt)
 - [x] D1-Migration 0006, Lizenz-Worker und Live-Pages veröffentlicht. Aktive Schalter für Checkout, Widerruf und Wiederherstellung verifiziert. Produktionslauf mit synthetischer TV-Kennung prüfte signierte Testzeit, Grenze für alte Apps, App-Registrierung und Geräteauswahl ohne Bestellung. Synthetisches Gerät wieder entfernt. 25 Backend-Tests grün.
 - [ ] Ersten echten Kauf am Fernseher mit Kaufmail, Lizenzabruf und Abgleich in der Verwaltung nachvollziehen. Erst hier zählt physische Hardware als abgenommen.

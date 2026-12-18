@@ -2578,8 +2578,8 @@ hr {
   margin: 14px 0;
 }
 .checkout-qr img {
-  width: 156px;
-  height: 156px;
+  width: 200px;
+  height: 200px;
   image-rendering: pixelated;
   flex: none;
   border-radius: 6px;
