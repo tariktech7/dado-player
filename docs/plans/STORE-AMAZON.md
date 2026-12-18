@@ -73,11 +73,12 @@ Dado Player is a media player for the user's own M3U or Xtream sources. It ships
 5. After the trial, the app can be unlocked once via the developer's website (QR code in Settings → License). This is optional for review.
 6. The interface language can be switched to English in Settings → General.
 
-Review playlist: _offen, siehe unten_
+Review playlist (M3U profile, no login): https://dadoplayer.netlify.app/review/dado-review.m3u
+It contains four public HLS test streams: one live test stream, Apple's Bip-Bop test pattern, Big Buck Bunny and Tears of Steel (both CC BY 3.0).
 
 ## Offen
 
-- [ ] Entwicklerkonto anlegen (Tarik, kostenlos).
-- [ ] Prüf-Playlist mit frei nutzbaren Teststreams auf der Website bereitstellen, nach Tariks Ja.
+- [x] Entwicklerkonto angelegt (Tarik, 18.12.). Hinweis: Das Small Business Accelerator Program (80 % statt 70 % bei Amazon-Zahlungen) nimmt nur Apps auf, die bis 31.12.2026 veröffentlicht sind.
+- [x] Prüf-Playlist nach Tariks Ja live: https://dadoplayer.netlify.app/review/dado-review.m3u (vier öffentliche HLS-Teststreams, CORS offen).
 - [ ] Am echten Fire TV kurz prüfen: Start, Fernbedienung, Testvideo, Testzeit.
 - [ ] Risiko: Amazon verlangt für digitale Freischaltungen normalerweise Amazon IAP. Außerdem verweist die App bei neuen Versionen auf GitHub-Downloads und lädt signierte Web-Updates. Bei Ablehnung die kostenlose Store-Variante bauen: ohne Testzeit, ohne Freischaltung, ohne Selbst-Update.

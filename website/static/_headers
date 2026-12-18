@@ -8,3 +8,7 @@
   Cache-Control: public, max-age=31536000, immutable
 /images/*
   Cache-Control: public, max-age=86400
+/review/*
+  Access-Control-Allow-Origin: *
+  Content-Type: audio/x-mpegurl; charset=utf-8
+  Cache-Control: public, max-age=3600

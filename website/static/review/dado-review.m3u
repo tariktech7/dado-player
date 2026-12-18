@@ -1,0 +1,9 @@
+#EXTM3U
+#EXTINF:-1 tvg-id="review-live" group-title="Live-Test",Live-Teststream
+https://cph-p2p-msl.akamaized.net/hls/live/2000341/test/master.m3u8
+#EXTINF:-1 tvg-id="review-bipbop" group-title="Teststreams",Bip-Bop Testbild
+https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_16x9/bipbop_16x9_variant.m3u8
+#EXTINF:-1 tvg-id="review-bunny" group-title="Teststreams",Big Buck Bunny (CC BY 3.0)
+https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8
+#EXTINF:-1 tvg-id="review-steel" group-title="Teststreams",Tears of Steel (CC BY 3.0)
+https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8
