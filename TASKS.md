@@ -4,6 +4,12 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
+### Dado Player · weitere Stores · Claude
+
+- [x] 18.12. Reihenfolge festgelegt: Amazon Fire TV, LG, Google Play, Galaxy Store, Apple, Samsung TV. Zuerst überall die normale Version mit Testzeit; bei Ablehnung eine kostenlose Store-Variante (Tarik). [Plan](docs/plans/APP-STORES.md)
+- [x] Amazon-Unterlagen fertig: APK 1.0.1 Beta 2 (Build 87), Icons, Fire-TV-Symbol, Hintergrund, fünf TV-Screenshots mit erfundener Bibliothek, Texte DE/EN und Prüfhinweise. Screenshot-Skript `SmartTV/client/scripts/store-screenshots.mjs`. [Amazon](docs/plans/STORE-AMAZON.md)
+- [ ] Tarik legt das kostenlose Amazon-Entwicklerkonto an. Danach trägt Claude den Eintrag in der Konsole ein und lädt APK und Bilder hoch; Prüf-Playlist nach Tariks Ja auf der Website bereitstellen.
+
 ### Dado Player · Microsoft Store · Codex
 
 - [x] Namen reserviert, Produkt `9MTC7Z11S75B` und Übermittlung `1152921505702759904` angelegt. Hinweise zum Windows-Testvideo im Partner Center gespeichert und nach Neuladen geprüft. [Entwurf](https://partner.microsoft.com/de-DE/dashboard/products/9MTC7Z11S75B/overview)

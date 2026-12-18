@@ -4,6 +4,10 @@ Stand 6. Dezember 2026. Die Reihenfolge berücksichtigt die vorhandenen Dado-Pla
 
 Der gemeinsame [Qualitätsplan](STORE-QUALITY.md) und die [Review-Unterlagen](STORE-REVIEW.md) ergänzen die Store-Reihenfolge mit konkreten Zuständigkeiten und Prüfschritten.
 
+## Entscheidung 18.12.2026
+
+Reihenfolge vom einfachsten zum schwersten: **Microsoft Store** (eingereicht) → **Amazon Fire TV** ([Unterlagen](STORE-AMAZON.md)) → **LG Content Store** → **Google Play TV und Handy** (Tester-Pflicht 14 Tage) → **Galaxy Store** → **Apple App Store** → **Samsung TV Deutschland** (Partnervertrag). Jeder Store bekommt zuerst die normale Version mit Testzeit. Lehnt ein Store das ab, folgt dort eine kostenlose Variante; die Store-Bezahlung kommt später (Tarik).
+
 | Reihenfolge | Store | Einstieg | Kürzester Weg und offene Hürde |
 | --- | --- | --- | --- |
 | 1 | Amazon Appstore für Fire TV | Entwicklerkonto kostenlos | Fire-OS-APK als eigenes Store-Paket vorbereiten. Am vorhandenen Fire TV Fernbedienung, Start, Logo und Wiedergabe prüfen. Reviewer erhalten Demoquellen oder einen Testzugang. Beim ersten Store-Release einen transparenten kostenlosen Funktionsumfang anbieten oder Amazon IAP für den Einmalkauf anbinden. Vega OS ist ein eigenes Ziel mit VPKG. [Einreichung](https://developer.amazon.com/docs/app-submission/publish-app-login-and-add-app) · [Amazon IAP](https://developer.amazon.com/docs/in-app-purchasing/iap-overview.html) |
