@@ -152,8 +152,8 @@ ${storeBadge(lang)}
 </section>
 
 <section class="wrap" id="freischalten"><div class="unlock">
-<div><h2>${esc(t.unlock.title)}</h2><p>${esc(t.unlock.text)}</p><p class="notice">${esc(t.unlock.demo)}</p>
-<div class="actions"><a class="btn primary" href="${base}?thema=lizenz#kontakt">${esc(t.unlock.support)}</a><a class="btn" href="${pay}">${esc(t.unlock.pay)}</a></div></div>
+<div><h2>${esc(t.unlock.title)}</h2><p>${esc(t.unlock.text)}</p>
+<div class="actions"><a class="btn primary" href="${pay}">${esc(t.unlock.pay)}</a><a class="btn" href="${base}?thema=lizenz#kontakt">${esc(t.unlock.support)}</a></div></div>
 <p class="price"><strong>${esc(t.unlock.price)}</strong><span>${esc(t.unlock.priceNote)}</span></p>
 </div></section>
 

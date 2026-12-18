@@ -15,7 +15,7 @@ const iso = new URL("./schema.sql", import.meta.url);
 function database() {
   const sqlite = new DatabaseSync(":memory:");
   sqlite.exec(readFileSync(iso, "utf8"));
-  for (const migration of ["0001_licenses.sql","0002_device_links.sql","0003_device_link_exclusions.sql","0004_device_revocations.sql","0005_device_registration.sql"]) {
+  for (const migration of ["0001_licenses.sql","0002_device_links.sql","0003_device_link_exclusions.sql","0004_device_revocations.sql","0005_device_registration.sql","0006_checkout_registration.sql"]) {
     sqlite.exec(readFileSync(new URL(`../migrations/${migration}`,import.meta.url),"utf8"));
   }
   const prepare = (sql, args = []) => ({
@@ -228,16 +228,26 @@ test("registered devices can use the live path only when configured and linked M
   }});
   const post=(path,input)=>handler(new Request(origin+path,{method:"POST",
     headers:{Origin:origin,"Content-Type":"application/json"},body:JSON.stringify(input)}),env);
-  const subject=await fingerprint("windows","live-fixture"),another=await fingerprint("windows","new-fixture");
+  const subject=await fingerprint("android-tv","live-fixture"),another=await fingerprint("android-tv","new-fixture");
   const alias=await fingerprint("mac-alias","00:11:22:33:44:55");
   for(const candidate of [subject,another]){
-    await db.prepare("INSERT INTO devices(subject,code,platform,started_at,license_id) VALUES(?,?,'windows',?,?)")
+    await db.prepare("INSERT INTO devices(subject,code,platform,started_at,license_id) VALUES(?,?,'android-tv',?,?)")
       .bind(candidate,deviceCode(candidate),now,candidate).run();
     await db.prepare("INSERT INTO aliases VALUES(?,?)").bind(alias,candidate).run();
   }
   assert.equal((await post("/api/device",{identifier:deviceCode(subject)})).status,503);
   env.CHECKOUT_LIVE_APPROVED="true";
   const select=async candidate=>(await post("/api/device",{identifier:deviceCode(candidate)})).json();
+  const legacy=await select(subject);
+  assert.equal(legacy.existing,"update-app");
+  assert.equal(legacy.selection,undefined);
+  await db.prepare("UPDATE devices SET checkout_registered_at=? WHERE subject IN(?,?)").bind(now,subject,another).run();
+  const windows=await fingerprint("windows","free-fixture");
+  await db.prepare("INSERT INTO devices(subject,code,platform,started_at,license_id) VALUES(?,?,'windows',?,?)")
+    .bind(windows,deviceCode(windows),now,windows).run();
+  const free=await select(windows);
+  assert.equal(free.existing,"free-platform");
+  assert.equal(free.selection,undefined);
   const first=await select(subject), second=await select(another);
   const orders=await Promise.all([first,second].map(({selection})=>post("/api/checkout",{selection,confirmed:true})));
   assert.deepEqual(orders.map(r=>r.status).sort(),[200,409]);

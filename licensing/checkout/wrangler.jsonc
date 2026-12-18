@@ -3,7 +3,8 @@
   "pages_build_output_dir": "./dist",
   "compatibility_date": "2026-11-14",
   "vars": {
-    "CHECKOUT_MODE": "demo",
+    "CHECKOUT_MODE": "live",
+    "CHECKOUT_LIVE_APPROVED": "true",
     "DADO_MAIL_PROVIDER": "gmail",
     "PURCHASE_FROM": "dado7player@gmail.com",
     "RECOVERY_FROM": "dado7player@gmail.com",

@@ -69,7 +69,9 @@ function select(data) {
   byId("pay").disabled = true;
   byId("selected").hidden = false;
   byId("lookup").hidden = true;
-  if (data.existing === "paid") message("Dieses Gerät wurde bereits bezahlt. Rufe die Freischaltung in der App ab.");
+  if (data.existing === "free-platform") message("Dado Player für Windows ist kostenlos. Lade die aktuelle Windows-Version von der Dado-Player-Website.");
+  else if (data.existing === "update-app") message("Aktualisiere Dado Player und öffne „Lizenz & Gerät“ auf deinem Gerät. Verwende danach den dort angezeigten Freischaltlink oder QR-Code.");
+  else if (data.existing === "paid") message("Dieses Gerät ist bereits freigeschaltet. Rufe die Freischaltung in der App ab.");
   else if (data.existing === "recovery") {
     message("Zu dieser Geräteadresse gibt es bereits eine Bestellung oder Freischaltung.");
     if (!byId("recovery").hidden) byId("recovery").open = true;

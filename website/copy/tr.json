@@ -71,9 +71,8 @@
   "title": "Önce dene, sonra kilidi aç",
   "price": "10 €",
   "priceNote": "cihaz başına bir kez",
-  "text": "Uygulamayı yedi gün denersin. Ardından cihazının kilidini bir kez açarsın. iPhone ve iPad’de şu anda buna gerek yok.",
-  "demo": "DadoPay hâlâ test aşamasında ve ödeme almıyor. Cihazının kilidini açmak istiyorsan destek ekibine yaz.",
-  "pay": "DadoPay’e bak",
+  "text": "Dado Player’ı uyumlu TV’lerde ve doğrudan yüklenen Android sürümünde yedi gün deneyebilirsin. Ardından cihazı tek seferlik ödemeyle etkinleştirebilirsin. Windows sürümü ücretsizdir.",
+  "pay": "Cihazı etkinleştir",
   "support": "Kilit açma talebi gönder"
  },
  "faq": {

@@ -24,7 +24,7 @@
         <div class="price"><strong>10,00 €</strong><span>Einmalig pro Gerät</span></div>
       </div>
       <section class="card" aria-labelledby="device-heading">
-        <h2 id="device-heading">Gerät auswählen</h2>
+          <h2 id="device-heading">Gerät auswählen</h2>
         <p id="demo" class="notice" hidden><strong>Testbetrieb, Zahlungen sind noch nicht möglich.</strong> Du kannst den Ablauf mit einem Beispielgerät ansehen. Für eine echte Freischaltung <a href="https://dadoplayer.netlify.app/?thema=lizenz#kontakt">schreib dem Support</a>.</p>
         <form id="lookup">
           <label for="identifier">Geräte-ID oder MAC-Adresse</label>
@@ -36,6 +36,7 @@
         <section id="selected" hidden>
           <dl id="device" class="device"></dl>
           <label class="confirmation"><input id="confirm-device" type="checkbox"> Das ist mein Gerät</label>
+          <p>Einmalige Gerätefreischaltung. Der Endbetrag und die für dich verfügbaren Kartenzahlungen und Wallets stehen bei Stripe vor dem Bezahlen. <a href="/kaufinfo.html">Kauf- und Widerrufsinformationen</a></p>
           <button id="pay" type="button" class="primary wide" disabled>Weiter zur Zahlung</button>
           <button id="reset" type="button" class="wide">Anderes Gerät auswählen</button>
         </section>

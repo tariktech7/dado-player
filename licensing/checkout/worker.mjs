@@ -68,7 +68,10 @@ async function lookupRegistered(db, identifier, now) {
   const { results } = await db.prepare(`WITH matches AS (${match}), owners AS (
     SELECT DISTINCT COALESCE(link.primary_subject,matches.subject) AS subject
     FROM matches LEFT JOIN device_links link ON link.subject=matches.subject
-  ) SELECT devices.*, r.revoked_at FROM devices JOIN owners USING(subject)
+  ) SELECT devices.*, r.revoked_at, COALESCE(devices.checkout_registered_at, (
+    SELECT MAX(sibling.checkout_registered_at) FROM device_links link JOIN devices sibling ON sibling.subject=link.subject
+    WHERE link.primary_subject=devices.subject
+  )) AS purchase_registered_at FROM devices JOIN owners USING(subject)
     LEFT JOIN device_revocations r USING(subject) LIMIT 2`).bind(alias || code).all();
   if (results.length !== 1) return results;
   const [device] = results;
@@ -242,6 +245,12 @@ export function createCheckoutHandler({ stripe = stripeRequest, clock = () => Ma
       demo, live, checkoutReady: liveReady, withdrawalReady: Boolean(env.PAYMENTS_DB && withdrawalReady(env)), recoveryReady: recoveryReady(env),
     }, { headers: { "Access-Control-Allow-Origin": "*", "Cache-Control": "no-store",
       "X-Content-Type-Options": "nosniff" } });
+    if (pathname === "/vertragsinformationen.txt" && request.method === "GET") {
+      const contract = env.PURCHASE_CONTRACT_TEXT?.trim();
+      if (!contract) return fail(404, "Vertragsinformationen sind noch nicht verfügbar.");
+      return new Response(contract, { headers: { "Content-Type": "text/plain; charset=utf-8",
+        "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store" } });
+    }
     if (["/admin", "/admin.html", "/admin.markup"].includes(pathname)) {
       if (demo || !await admin(request, env)) return fail(403, "Nur für die Verwaltung.");
       const asset = await env.ASSETS.fetch(new Request(new URL("/admin.markup", origin), request));
@@ -359,6 +368,9 @@ export function createCheckoutHandler({ stripe = stripeRequest, clock = () => Ma
           : [await resolvePair(db, input.pairing, now, "qr")].filter(Boolean);
         if (matches.length !== 1) return fail(404, "Gerät nicht eindeutig zugeordnet. Gib die vollständige D7-Geräte-ID ein.");
         const [device] = matches;
+        if (live && device.platform === "windows") {
+          return json({ ...await deviceSummary(db, device, now), existing: "free-platform" });
+        }
         const existing = await db.prepare(`SELECT state,manual_hold FROM checkout_orders
           WHERE subject=? AND (state IN ('paid','disputed') OR (state='pending' AND manual_hold=1))`)
           .bind(device.subject).first();
@@ -367,6 +379,9 @@ export function createCheckoutHandler({ stripe = stripeRequest, clock = () => Ma
         if (device.approved_at != null) return json({ ...summary, existing: "paid" });
         if (existing) return json({ ...summary, existing: existing.manual_hold ? "held" : existing.state });
         if (live && await relatedPurchase(db,device.subject)) return json({ ...summary, existing: "recovery" });
+        if (live && device.purchase_registered_at == null) {
+          return json({ ...summary, existing: "update-app" });
+        }
         return json({ ...summary, selection: await createPair(db, device.subject, now, "checkout") });
       }
       if (pathname === "/api/checkout") {
@@ -374,6 +389,7 @@ export function createCheckoutHandler({ stripe = stripeRequest, clock = () => Ma
         const device = await resolvePair(db, input.selection, now, "checkout");
         if (!device) return fail(404, "Die Geräteauswahl ist abgelaufen. Bitte wähle das Gerät erneut.");
         if (live) {
+          if (device.platform === "windows") return fail(409, "Dado Player für Windows ist kostenlos.");
           const current = await db.prepare(`SELECT approved_at FROM devices WHERE subject=?
             AND NOT EXISTS (SELECT 1 FROM device_links WHERE subject=?)
             AND NOT EXISTS (SELECT 1 FROM device_revocations WHERE subject=devices.subject)`).bind(device.subject,device.subject).first();
@@ -382,6 +398,8 @@ export function createCheckoutHandler({ stripe = stripeRequest, clock = () => Ma
         }
         const openOrder = async () => {
           const registered = `EXISTS (SELECT 1 FROM devices WHERE subject=? AND approved_at IS NULL
+              AND (checkout_registered_at IS NOT NULL OR EXISTS (SELECT 1 FROM device_links l JOIN devices sibling ON sibling.subject=l.subject
+                WHERE l.primary_subject=devices.subject AND sibling.checkout_registered_at IS NOT NULL))
               AND NOT EXISTS (SELECT 1 FROM device_revocations WHERE subject=devices.subject))
             AND NOT EXISTS (SELECT 1 FROM device_links WHERE subject=?)`;
           const guard = live ? `WHERE ${registered} AND NOT EXISTS (${relatedPurchaseSQL})` : "";
@@ -421,6 +439,7 @@ export function createCheckoutHandler({ stripe = stripeRequest, clock = () => Ma
           "payment_intent_data[description]": `Dado Player – Gerätefreischaltung · ${device.code}`,
           success_url: `${origin}/?order=${order.id}`,
           cancel_url: origin + "/",
+          "custom_text[submit][message]": `Einmalige digitale Freischaltung für ein kompatibles Gerät. Kein Abo. Die Freischaltung erfolgt nach bestätigter Zahlung. [Kauf- und Widerrufsinformationen](${origin}/kaufinfo.html)`,
         };
         if (env.STRIPE_PAYMENT_METHOD_CONFIGURATION_ID) {
           params.payment_method_configuration = env.STRIPE_PAYMENT_METHOD_CONFIGURATION_ID;

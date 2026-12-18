@@ -264,7 +264,11 @@ export function createHandler({clock=()=>Math.floor(Date.now()/1000), authentica
     if(!/^[a-f0-9]{64}$/.test(input.mac_hash)) return json({error:'Ungültige MAC-Kennung'},400);
     await env.DB.prepare('INSERT INTO aliases(mac_hash,subject) VALUES(?,?) ON CONFLICT DO NOTHING').bind(input.mac_hash,input.subject).run();
    }
-   if(registration) return json({registered:true});
+   if(registration) {
+    await env.DB.prepare('UPDATE devices SET checkout_registered_at=COALESCE(checkout_registered_at,?) WHERE subject=?')
+     .bind(now,input.subject).run();
+    return json({registered:true});
+   }
    if(row.approved_at==null && input.purchase_version===2 && purchasesEnabled) {
     const order=await env.DB.prepare(`SELECT o.id,o.state,o.manual_hold,c.sent_at
      FROM checkout_orders o LEFT JOIN checkout_confirmations c ON c.order_id=o.id

@@ -71,9 +71,8 @@
   "title": "Try it first, unlock it later",
   "price": "€10",
   "priceNote": "once per device",
-  "text": "You can try the app for seven days. After that you unlock your device once. iPhone and iPad currently need no unlocking.",
-  "demo": "DadoPay is still in testing and does not accept payments. Contact support if you want to unlock your device.",
-  "pay": "View DadoPay",
+  "text": "Try Dado Player for seven days on supported TVs and on directly installed Android builds, then unlock the device with a one-time payment. Windows is free.",
+  "pay": "Unlock a device",
   "support": "Request an unlock"
  },
  "faq": {

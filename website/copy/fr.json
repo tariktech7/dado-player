@@ -71,9 +71,8 @@
   "title": "Essayez d’abord, activez ensuite",
   "price": "10 €",
   "priceNote": "une fois par appareil",
-  "text": "Vous essayez l’application pendant sept jours. Ensuite, vous activez votre appareil une seule fois. Aucune activation n’est requise pour le moment sur iPhone et iPad.",
-  "demo": "DadoPay est encore en test et n’accepte aucun paiement. Contactez l’assistance pour activer votre appareil.",
-  "pay": "Voir DadoPay",
+  "text": "Essayez Dado Player pendant sept jours sur les téléviseurs compatibles et sur Android en installation directe. Activez ensuite votre appareil par un paiement unique. La version Windows est gratuite.",
+  "pay": "Activer un appareil",
   "support": "Demander une activation"
  },
  "faq": {
