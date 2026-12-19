@@ -27,10 +27,11 @@ Lokal fehlt im Build-JDK `javac`; der Bundle-Build läuft deshalb in CI (`androi
 - Altersfreigabe (IARC) gespeichert: Online-Inhalte, Käufe möglich; Ergebnis PEGI 3, USK 0, Brasilien ab 14.
 - App-Signatur: Tarik hat sich am 19.12. für den von Google erzeugten Schlüssel entschieden. Die bisherigen APK-Installationen lassen sich daher nicht über Play aktualisieren. Upload-Schlüssel ist der bisherige Release-Schlüssel (Alias `upload`).
 - Interner Test: Release 87 (1.0.1) am 19.12. veröffentlicht. Tarik hat die Liste „Test1“ eingetragen; der Track ist aktiv (Opt-in: https://play.google.com/apps/internaltest/4701647620040259547).
-- Geschlossener Test „Alpha“: alle Länder, Liste „Test1“, Feedback an dado7player@gmail.com, Release 87 als Entwurf. Einreichen geht erst, wenn der Store-Eintrag vollständig ist (Handy-Screenshots fehlen).
+- Geschlossener Test „Alpha“: alle Länder, Liste „Test1“, Feedback an dado7player@gmail.com, Release 87 als Entwurf. Release gespeichert; „16 Änderungen zur Überprüfung einreichen“ ist freigeschaltet und wartet auf Tariks Freigabe.
+- Kontotyp: Tarik erwägt den Wechsel auf ein Organisationskonto (ohne 12-Tester-Regel). Dafür nötig: Website-Bestätigung, D-U-N-S-Nummer (nicht die USt-IdNr.), Zahlungsprofil als Organisation. Bis zur Entscheidung kein privates Zahlungsprofil anlegen.
 - Kaufprodukt: Die Play Console verlangt zuerst ein Google-Zahlungsprofil (Händlerkonto). Das richtet Tarik ein, danach `com.tarik.dadoplayer.unlock` anlegen.
 - Store-Einstellungen: Kategorie „Videoplayer & -Editoren“, Kontakt dado7player@gmail.com, Website https://dadoplayer.netlify.app/.
-- Store-Eintrag als Entwurf: Kurz- und Langbeschreibung (EN), Symbol 512 und Vorstellungsgrafik 1024×500 (aus dem Website-Banner). Es fehlen mindestens zwei Handy-Screenshots und die deutsche Übersetzung.
+- Store-Eintrag als Entwurf: Kurz- und Langbeschreibung (EN), Symbol 512 und Vorstellungsgrafik 1024×500 (aus dem Website-Banner). Am 19.12. drei Handy-Screenshots von Tarik ergänzt (auf 2:1 beschnitten) und den Eintrag vollständig gespeichert. Die deutsche Übersetzung fehlt noch.
 
 ## Nächste Schritte
 
