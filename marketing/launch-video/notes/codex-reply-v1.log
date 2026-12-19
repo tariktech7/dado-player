@@ -1,0 +1,581 @@
+Reading additional input from stdin...
+WARNING: This thread is configured to ask a human for approval. `codex exec` runs non-interactively and immediately rejects approval requests it receives.
+- To review requests yourself, run this turn from the TUI.
+- To change the thread's saved reviewer, pass `--config 'approvals_reviewer="auto_review"'` to `codex exec resume`.
+- To disable approval prompts for this and future turns, pass `--config 'approval_policy="never"'` to `codex exec resume`.
+OpenAI Codex v0.177.4
+--------
+workdir: C:\Users\Tarik\WorkBuddy AI\IPTV App\marketing\launch-video
+model: gpt-6.2-sol
+provider: openai
+approval: on-request
+sandbox: read-only
+reasoning effort: medium
+reasoning summaries: none
+session id: 01a2904c-1fa7-7c21-a1f6-6d9305480b6a
+--------
+user
+Lies notes/claude-review-v1.md (Claudes unabhängige Kritik an v1) und notes/critique-exchange-v1.md (Abgleich beider Kritiken und Entscheidungen). Antworte knapp auf Deutsch als Markdown: (1) Wo hat Claude etwas gesehen, das dir entgangen ist? (2) Sind die 'bewusst anders entschieden'-Punkte vertretbar? Wenn du widersprichst, mach einen konkreten besseren Vorschlag, der Tariks Wunsch 'Schneller, Effizienter wegen Rust, aber für die Masse' respektiert. (3) Für den Tempo-Block: schlage eine konkrete, ruhige Apple-artige Inszenierung für 5 s (150 Frames) vor, mit Frame-Timing und Texten, die ehrlich bleiben (Rust-Kern nur Windows/Android/iOS, keine Zahlen). Höchstens 400 Wörter. Keine Dateien schreiben.
+2026-12-19T21:54:01.358587Z  WARN codex_mcp_startup: MCP server unavailable server_name="stripe" reason="startup still pending; omitted from this turn"
+codex
+Ich lese beide Kritiken und gleiche die Entscheidungen mit Tariks Vorgabe ab.
+exec
+"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "Get-Content -Raw -LiteralPath 'notes/claude-review-v1.md','notes/critique-exchange-v1.md'" in C:\Users\Tarik\WorkBuddy AI\IPTV App\marketing\launch-video
+exec
+"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command 'git rev-parse --show-toplevel
+Get-Location
+rg --files -g TASKS.md -g PROJECT-HANDBOOK.md ../..' in C:\Users\Tarik\WorkBuddy AI\IPTV App\marketing\launch-video
+ succeeded in 645ms:
+# Claude-Kritik zu v1 (unabh��ngig von Codex)
+
+Gesamteindruck 6,5/10. Sauber, markentreu, lesbar. Wirkt aber noch wie eine Folienpr��sentation, nicht wie ein Apple-Film.
+
+## Hauptprobleme
+1. **Jeder Schnitt ist dieselbe Abblende ins Dunkle** (c201, c321, c441, c591, c711): 3�?"4 Frames fast leer, sechsmal hintereinander. Rhythmus wirkt z��h, Apple nutzt Match Cuts und Bewegung durch den Schnitt.
+2. **Erste Sekunde fast leer** (t=0�?"1 s nur ein dǬnner Bogen). FǬr Reels/TikTok muss in der ersten Sekunde etwas Klares stehen.
+3. **Startseite steht 3,5 s still.** Kein Fokus, keine Handlung. Besser: Fokus wandert Ǭber Live-TV ��' Filme ��' Serien wie mit der Fernbedienung, dann Push in die Live-TV-Kachel als �obergang zu Live-TV.
+4. **9:16 Ger��te-Szene gedr��ngt:** Laptop verdeckt TV, Handy verdeckt Laptop. Klarere Staffelung.
+5. **9:16 Multiview zu klein** fǬr den Raum, Kacheln vergr���Yern.
+
+## Kleinere Punkte
+- Live-TV im 16:9 startet zu weit und f��hrt sp��t heran; frǬher n��her dran beginnen.
+- Endkarte: Fu�Ynote 22 px im 16:9 grenzwertig klein; Pill gut.
+- Tempo-Abschnitt gelungen, W��rter k��nnten h��rter auf die Schl��ge sitzen.
+- Ton: Pegelkurve fast flach, wenig Aufbau. Intro leiser, Tempo-Abschnitt H��hepunkt, Endkarte offen.
+
+# Kritik-Austausch zu v1
+
+Claude: [claude-review-v1.md](claude-review-v1.md) (6,5/10). Codex: [codex-review-v1.md](codex-review-v1.md) (5/10).
+
+## Beide einig
+- Jeder Schnitt blendet gleich weich ins Dunkle ab. Stattdessen echte �oberblendungen mit zwei erkennbaren Bildern, ohne dunkles Loch.
+- Intro zu langsam, der Ring liest sich wie ein Ladeindikator. Marke und Zweck mǬssen vor 1 s stehen.
+- Startseite steht zu lange still.
+- 9:16-Kompositionen (Startseite, Multiview, Ger��te) unausgewogen.
+
+## Von Codex Ǭbernommen
+- **Sichere Zone 9:16:** Kernaussagen nur in x 90�?"990, y 300�?"1220. Untertitel, Rust-Zeile, Plattformen und Endkarte wandern nach oben.
+- **Ehrlichkeit:** �?zHandy und TV 7 Tage�?o stimmt fǬrs iPhone nicht ��' �?zAndroid und TV 7 Tage gratis testen�?o. Multiview �?zje nach Ger��t�?o. Rust gilt nur fǬr Windows, Android, iOS ��' Unterzeile �?zNativer Rust-Kern fǬr PC und Handy.�?o
+- �?zDeine Playlist�?o kann nach Musik klingen ��' Intro �?zDado Player�?o + �?zFǬr deine eigene TV-Playlist.�?o
+- Live-TV: Rahmen, Vorschau und Titel wechseln gemeinsam auf einem Frame, wie ein Tastendruck.
+- Multiview: Rahmen pro Kachel statt eines wandernden Rahmens, der zwischen zwei Sendern h��ngt.
+- Handy im Ger��te-Bild zeigt Filme statt schwarzer Vorschau. Plattformnamen gemeinsam einblenden.
+- Endkarte schneller: Logo ohne zweite Zeichnung, URL gr���Yer, Hinweis lesbar und in der sicheren Zone.
+- Ton: weniger Hall, kleinere Akzente an Nebenschnitten, kǬrzerer Ausklang.
+- 16:9-Untertitel 52 px.
+
+## Bewusst anders entschieden (Claude)
+- **Tempo-Block bleibt.** Codex will ihn durch eine Filme/Serien-Demo ersetzen. Tarik will ausdrǬcklich �?zschneller, effizienter�?o als Botschaft wegen Rust. Kompromiss: Block bleibt, wird ruhiger (keine Ab- und Wiederaufhellung, keine Skalierung, W��rter auf den Schlag) und die Rust-Zeile wird pr��zise (PC und Handy).
+- **Endkarten-Claim bleibt positiv.** �?zEigene Playlist erforderlich. Keine Sender enthalten.�?o als Hauptclaim wirkt abschreckend. Stattdessen positiver Claim plus deutlich lesbarer Hinweis darunter.
+- **�obergang Startseite ��' Live-TV als Push in die Live-TV-Kachel** (Match Cut) statt reiner �oberblendung.
+
+
+ exited 1 in 4317ms:
+C:/Users/Tarik/WorkBuddy AI/IPTV App
+
+Path                                                       
+----                                                       
+C:\Users\Tarik\WorkBuddy AI\IPTV App\marketing\launch-video
+rg : Die Benennung "rg" wurde nicht als Name eines Cmdlet, einer Funktion, einer Skriptdatei oder eines ausf�hrbaren 
+Programms erkannt. �berpr�fen Sie die Schreibweise des Namens, oder ob der Pfad korrekt ist (sofern enthalten), und 
+wiederholen Sie den Vorgang.
+In Zeile:4 Zeichen:1
++ rg --files -g TASKS.md -g PROJECT-HANDBOOK.md ../..
++ ~~
+    + CategoryInfo          : ObjectNotFound: (rg:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+ 
+
+
+
+exec
+"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+Get-Content -Raw -Encoding UTF8 -LiteralPath '../../TASKS.md','../../docs/PROJECT-HANDBOOK.md'" in C:\Users\Tarik\WorkBuddy AI\IPTV App\marketing\launch-video
+exec
+"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+Get-Content -Raw -Encoding UTF8 -LiteralPath 'notes/claude-review-v1.md','notes/critique-exchange-v1.md','notes/codex-review-v1.md'" in C:\Users\Tarik\WorkBuddy AI\IPTV App\marketing\launch-video
+ succeeded in 765ms:
+Die Eigenschaft kann nicht festgelegt werden. Das Festlegen der Eigenschaft wird in diesem Sprachmodus nur f�r 
+Kerntypen unterst�tzt.
+In Zeile:2 Zeichen:1
++ [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : PropertySetterNotSupportedInConstrainedLanguage
+ 
+# Gemeinsame Aufgaben
+
+Codex und Claude nutzen diese Datei als �bergabe. Zu Beginn den Auftrag und den aktuellen Git-Stand pr�fen. Pro Auftrag gen�gen Ziel, �berpr�fte Teilaufgaben und der n�chste konkrete Schritt. Datum, Branch und Beleg helfen beim Weiterarbeiten. Ein H�kchen steht f�r eine tats�chlich erledigte Teilaufgabe. Ver�ffentlichungen z�hlen erst nach Pr�fung der �ffentlichen Ausgabe.
+
+## In Arbeit
+
+### DadoPay � �ffentlicher Checkout � Codex
+
+- [x] [TV-Beta 4](https://github.com/tariktech7/dado-player/releases/tag/v1.0.1-beta.4) mit gr��erem DadoPay-Hinweis und verbleibenden Testtagen im Hauptmen�. Der Sperrbildschirm zeigt QR-Code und DadoPay-Link. Beide Zust�nde im modernen und im Tizen-5-Browserbuild gepr�ft. Vier TV-Pakete und beide �ffentlichen Samsung-Updateprofile, Build 63, verifiziert.
+- [x] Windows-Einstellungen "Unterst�tzen" zeigen nur den PayPal-Button. Konto und URL werden im App-Men� und im Tooltip nicht angezeigt. Screenshot-Test bestanden. Das lokale MSIX `Releases/Tests/Dado-Store/Dado-Player-1.0.58.0-x64.msix` wurde gebaut und auf Paketidentit�t, EXE und VLC-Inhalt gepr�ft. Eine neue Store-Einreichung steht aus.
+- [x] [1.0.1 Beta 3 f�r TV](https://github.com/tariktech7/dado-player/releases/tag/v1.0.1-beta.3) ver�ffentlicht. Hinweis auf der Startseite w�hrend aktiver Testzeit. QR-Code in den Lizenzeinstellungen f�llt vorhandene MAC voraus, die Ger�te-ID bestimmt die Zuordnung. �ffentliche DadoPay-Seite, vier TV-Pakete und beide Samsung-Kan�le (Build 62, `f5be208`) verifiziert. 119 UI-Tests bestanden, zwei lokale Codec-F�lle �bersprungen. DadoPay-Browsertest zus�tzlich mit Tizen-5-Paket bestanden.
+- [ ] Native Kandidaten lokal unter `Releases/Tests/V1.0.1-Beta-3`, Android Build 88 signiert, iOS Build 81 ohne Signatur, Windows Build 57. Windows und iOS haben keine DadoPay-Testphase. �ffentliche Android-/Windows-Portable-Pakete warten auf gekl�rte Verteilung der eingebauten Medienbibliotheken. [Paketbefund](docs/THIRD-PARTY-DOWNLOADS.md)
+- [x] Stripe-Live-Preis und unbezahlte Checkout-Sitzung gepr�ft, Gmail-Testmail angenommen, Vertragsinformationen einschlie�lich ver�ffentlichter Telefonnummer und Widerrufsformular bereitgestellt. [DadoPay](https://dadopay.pages.dev/) � [Vertragsinformationen](https://dadopay.pages.dev/vertragsinformationen.txt)
+- [x] D1-Migration 0006, Lizenz-Worker und Live-Pages ver�ffentlicht. Aktive Schalter f�r Checkout, Widerruf und Wiederherstellung verifiziert. Produktionslauf mit synthetischer TV-Kennung pr�fte signierte Testzeit, Grenze f�r alte Apps, App-Registrierung und Ger�teauswahl ohne Bestellung. Synthetisches Ger�t wieder entfernt. 25 Backend-Tests gr�n.
+- [ ] Ersten echten Kauf am Fernseher mit Kaufmail, Lizenzabruf und Abgleich in der Verwaltung nachvollziehen. Erst hier z�hlt physische Hardware als abgenommen.
+
+### Dado Player � weitere Stores � Claude
+
+- [x] 18.12. Reihenfolge festgelegt: Amazon Fire TV, LG, Google Play, Apple, Samsung TV (Galaxy Store am 19.12. gestrichen, Apple wegen der Jahresgeb�hr zur�ckgestellt; als N�chstes Samsung TV). Zuerst �berall die normale Version mit Testzeit; bei Ablehnung eine kostenlose Store-Variante (Tarik). [Plan](docs/plans/APP-STORES.md)
+- [x] Amazon-Unterlagen fertig: APK 1.0.1 Beta 2 (Build 87), Icons, Fire-TV-Symbol, Hintergrund, f�nf TV-Screenshots mit erfundener Bibliothek, Texte DE/EN und Pr�fhinweise. Screenshot-Skript `SmartTV/client/scripts/store-screenshots.mjs`. [Amazon](docs/plans/STORE-AMAZON.md)
+- [x] 18.12. Amazon-Konsole ausgef�llt (Claude �ber Edge): App Setup vollst�ndig (englische Texte f�r alle Marktpl�tze, Icons, Tablet- und Fire-TV-Bilder, kostenlos, alle L�nder, Zielgruppe 16+, Altersfreigabe, Datenschutz-Fragebogen: Ger�te-ID, Kaufstatus, App-Interaktionen, nichts an Dritte). APK Build 87 hochgeladen, nur Fire TV (102 Ger�te), DRM aus, Pr�fhinweise eingetragen. App-ID `amzn1.devportal.mobileapp.41f194f662704451836051681b505e02`.
+- [ ] 18.12. Bei Amazon eingereicht (Tarik best�tigte Export, Status "Submitted", Build 87, nur Fire TV). N�chster Schritt: Pr�fergebnis abwarten, bei Ablehnung wegen IAP/Updates die kostenlose Store-Variante bauen, danach LG Content Store vorbereiten; Kontol�schlink zeigt vorerst auf die deutsche Dado-Connect-Datenschutzseite, eine englische Seite zu App-Daten und L�schung w�re besser.
+
+- [x] 18.12. LG-Unterlagen vorbereitet: IPK 1.0.1 Beta 2, Icon 400�400, Screenshots 1280/1920, Startbild, Kachelfarbe, UX-Szenario-Entwurf und Risiken. [LG](docs/plans/STORE-LG.md)
+- [ ] LG: Stand: Am 18.12. zur QA eingereicht (Status "QA Request"), vorerst nur UHD (Paket 1920x1080). N�chster Schritt: QA-Ergebnis abwarten, danach FHD-Paket (1280x720) als Update. [LG](docs/plans/STORE-LG.md)
+- [ ] Google Play: Stand: geschlossener Test "Alpha" in Pr�fung, Website best�tigt, D-U-N-S-Nummer am 19.12. bei Dun & Bradstreet beantragt. N�chster Schritt: Nach Erhalt der Nummer Zahlungsprofil als Organisation anlegen, Kontotyp �ndern, dann Kaufprodukt anlegen. [Google Play](docs/plans/STORE-GOOGLE-PLAY.md)
+
+### Dado Player � Microsoft Store � Codex
+
+- [x] 18.12. Dado Player ist im Microsoft Store ver�ffentlicht (Tarik). Website zeigt auf Startseite und Download-Seite das offizielle Abzeichen "Bei Microsoft herunterladen" in allen 8 Sprachen, lokal gespeichert, Link auf https://apps.microsoft.com/detail/9MTC7Z11S75B. Live gepr�ft.
+- [ ] 18.12. Store-Fehler behoben: Die Store-Variante spielt nur �ber VLC, pr�fte beim Start aber trotzdem auf `libmpv-2.dll` und brach auf Windows 10 ab (Tariks Vater). `entry.rs` �berspringt die Pr�fung jetzt mit `windows-store`, das MSIX-Skript pr�ft die VLC-Dateien. Paket `Releases/Tests/Dado-Store/Dado-Player-1.0.56.0-x64.msix` (71 MB, ohne libmpv) startet entpackt ohne MPV. In Partner Center als �bermittlung 2 hochgeladen, Pflichtupdate ab 19.12., am 18.12. zur Zertifizierung �bermittelt. N�chster Schritt: Ergebnis abwarten, danach Start auf Windows 10 pr�fen.
+- [x] Namen reserviert, Produkt `9MTC7Z11S75B` und �bermittlung `1152921505702759904` angelegt. Hinweise zum Windows-Testvideo im Partner Center gespeichert und nach Neuladen gepr�ft. [Entwurf](https://partner.microsoft.com/de-DE/dashboard/products/9MTC7Z11S75B/overview)
+- [x] Windows-Release aus `ee1e191` kompiliert. Lokaler MSIX-Kandidat `Releases/Tests/Dado-Store/Dado-Player-1.0.54.0-x64.msix` entspricht App-Version `1.0.1 Beta 2`, Windows-Build 54. Paketidentit�t, ZIP-Integrit�t, EXE und Laden der libmpv-DLL gepr�ft. SHA-256 `b702b3fb99e72158c4f79e37af46b9fd7ff00a0eaed50e951b60eb5d958dcd56`.
+- [x] 18.12. Claude, Auftrag von Tarik: Windows ist kostenlos. `licensing::enabled()` ist auf Windows immer aus, keine Testzeit, kein Sperrbildschirm, keine Anfrage an den Lizenzdienst. Nur Windows zeigt "? Buy me a coffee" (Navigation, Kopfleiste Klassisch, Einstellungskachel "Unterst�tzen") mit Link auf `paypal.me/TarikCiftci`. Android, iOS und TV unver�ndert. Store-Variante (`--features windows-store`) blendet App-Updates aus und pr�ft nicht selbst auf Updates. Windows-Datenschutzseite DE/EN und Doku angepasst. 122 Rust-Tests und `windows_support_evidence` (12 Screenshots) bestanden.
+- [x] Neues Store-Paket `Releases/Tests/Dado-Store/Dado-Player-1.0.54.0-x64.msix` aus `d773b84` (kostenlos, Spendenknopf, ohne Selbst-Update, nur VLC, keine mpv-Datei). SHA-256 `92c21914447899531f6a9773c2db6ba8471e07ef3f94927beaf0b6276f54f2eb`. Codex' �lteres Paket mit Lizenzabfrage liegt daneben als `.-codex-mit-lizenz.msix` und darf nicht hochgeladen werden.
+- [x] 18.12. Angepasste Windows-Datenschutzseite nach Tariks Ja auf Netlify live geschaltet, DE und EN gepr�ft (HTTP 200, keine Testzeit mehr). [Seite](https://dadoplayer.netlify.app/de/windows-privacy/)
+- [ ] Vor Upload korrespondierende Quellen der statisch eingebundenen Medienbibliotheken erg�nzen oder einen eigenen nachvollziehbaren LGPL-Build verwenden. [Upstream-Build](https://github.com/mpv-player/mpv/actions/runs/41936479105/job/126946096816) � [Offene Upstream-Frage f�r genau dieses Archiv](https://github.com/mpv-player/mpv/discussions/18938)
+- [x] 18.12. Claude: Partner Center vollst�ndig ausgef�llt. Paket 1.0.54.0 validiert, Store-Eintr�ge DE/EN mit Beschreibung ("kostenlos, ohne Testzeit"), f�nf Features, Kurzbeschreibung und je sechs 1920er-Screenshots mit erfundenen Demo-Sendern, Begr�ndung f�r `runFullTrust` gespeichert. Alle Abschnitte zeigen "Vollst�ndig". Screenshots lokal unter `Releases/Tests/Dado-Store/Screenshots/`.
+- [x] 18.12. Nach Tariks Ja zur Zertifizierung �bermittelt. Status "Zertifizierung wird ausgef�hrt", dauert bis zu 3 Werktage, danach automatische Ver�ffentlichung.
+- [ ] Ergebnis der Zertifizierung im Partner Center pr�fen. Vor dem n�chsten Store-Update VLC-Lizenzhinweis und Quellenlink in der App erg�nzen.
+
+### 1.0.1 Beta 2 � TV und Store-Qualit�t � Claude und Codex
+
+- [x] Altstand und aktuellen Samsung-Client verglichen. Der Standby-Fix steckt bereits im Quellstand. Claude hat den Reconnect-Regressionsfall erg�nzt, Codex hat ihn gegen die aktuelle TV-Version ausgef�hrt.
+- [x] Das fr�here Google-TV-APK wurde korrekt gebaut. Zwei UI-Evidence-L�ufe verloren die ADB-Verbindung. Claude hat Ger�tewahl, asynchrones ADB und DevTools-Diagnose verbessert. Codex pr�ft den neuen Lauf und baut das �ffentliche TV-APK im Release-Modus.
+- [x] Aufgaben, Reihenfolge und Abnahme mit Claude besprochen. [Qualit�tsplan](docs/plans/STORE-QUALITY.md) � [Review-Unterlagen](docs/plans/STORE-REVIEW.md)
+- [x] [1.0.1 Beta 2](https://github.com/tariktech7/dado-player/releases/tag/v1.0.1-beta.2) ver�ffentlicht. Tizen und Tizen 5 liefern �ffentlich Build 61 aus `bbeb49f` aus. Die vier TV-Pakete und der Index stimmen mit GitHub �berein. Das Google-TV-Release-APK ist nicht debuggbar und nutzt den bisherigen Signaturschl�ssel. [Google-TV-CI](https://github.com/tariktech7/dado-player/actions/runs/49167825233)
+- [x] Samsung/LG-CI, 47 TV-Client-Tests und 117 TV-Browsertests bestanden, zwei lokale Codec-Tests im regul�ren Chromium �bersprungen und H.264 separat per CI best�tigt. Der neue Samsung-Test schl�gt ohne den Watchdog beim Vordergrundwechsel fehl. Google-TV-CI erzeugte 72 gepr�fte Screenshots. Lizenz, Checkout und Dado Connect bestehen 41 Backend-Tests mit simulierten Diensten.
+- [x] �ffentliche Website w�hlt f�r jede Plattform ihre passende Beta. Die App-Datenfl�sse sind f�r die sp�tere Store-Pr�fung in [STORE-DATA.md](docs/plans/STORE-DATA.md) erfasst.
+- [x] 18.12. Claude: Abnahmetabelle aus dem [Qualit�tsplan](docs/plans/STORE-QUALITY.md) gegen die TV-Tests abgeglichen. Untertitel hatten keinen Test. Neuer Test deckt Auswahl, Anzeige ohne Markup, Ausschalten und automatisches Einschalten beim n�chsten Sender ab und schl�gt bei beiden eingebauten Fehlern an. `cabf16d` in `main` �bernommen. `npm run check` und 118 UI-Tests bestanden.
+- [x] "Deaktivierter Verlauf unterbindet neue Eintr�ge": Schalter "Fortsetzen und Wiedergabeverlauf" (`watchHistory`) gibt es auf TV und nativ. Der TV-Test pr�ft jetzt auch, dass bei ausgeschaltetem Verlauf eine Wiedergabe nichts speichert, und schl�gt ohne die Sperre an. Nativ deckt das `disabling_watch_history_hides_progress_and_does_not_record_playback` ab.
+- [ ] F�r Windows und Android Mobile die Herkunft, Lizenzierung und korrespondierenden Quellen der ausgelieferten Medienbibliotheken entscheiden. [Paketbefund](docs/THIRD-PARTY-DOWNLOADS.md)
+- [ ] Hardware-Abnahme mit aktualisiertem Samsung und realem Google TV. Bei Samsung zwischen Bildschirmschoner, Ambient-Modus und echtem Ausschalten unterscheiden.
+
+### Multiview � Samsung-Bildschirmschoner � Claude und Codex
+
+- [x] Claude hat den Wachschutz an aktive Wiedergabe gekoppelt und Wiederholungen f�r abgelehnte AppCommon-Aufrufe erg�nzt. Codex hat 47 Client-Tests, sechs Multiview-Browsertests und beide unsignierten WGTs verifiziert. [Kandidat](https://github.com/tariktech7/dado-player/tree/fix/claude-multiview-standby)
+- [x] Vergleich mit `cabf16d` best�tigt, dass Build 60 die Standby-�nderungen bereits enth�lt. Die fr�here �bergabe hatte den separaten Kandidaten noch als fehlend behandelt.
+- [ ] Mit dem n�chsten Beta-Build am Samsung pr�fen, ob sich bei zwei laufenden Streams der Bildschirmschoner, Ambient-Modus oder echter Ger�te-Standby meldet.
+
+### Oberfl�che auffrischen, Klassisch und Modern � 13.12.2026 � Claude � `release/v1.0.1-beta.1`
+
+- [x] Auftrag von Tarik: Gr��en, Abst�nde und Platzverschwendung verbessern, kein neues Design, alles gro� und lesbar. Kopfleiste 80 statt 67 px mit 52er Kn�pfen (14 px Luft), Modern mit einheitlichem rechten Rand, Listen enden im Bild, 7 gro�e Poster pro Reihe mit zweizeiligen Titeln, gezeichnete Symbole in der Navigation.
+- [x] Windows nutzt dieselben Ma�e. Startseite und Poster in Modern wachsen mit dem Fenster. 115 UI-Tests, 47 Client-Tests und 122 Rust-Tests bestanden. Handy-Ma�e nicht auf einem Ger�t angesehen.
+- [x] Tarik: kommt in 1.0.1. In `release/v1.0.1` �bernommen, TV Build 59.
+- [x] Wunsch von Tarik: Klassisch zeigt "Jetzt" und "Danach" in der Senderliste wie Modern (TV und nativ).
+- [x] Tarik will das Update �ber die App bekommen. Der TV vergleicht die Buildnummer mit dem ver�ffentlichten Kanal (Beta 11, Build 56), auf dem TV liegt 57. Der Stand hei�t deshalb 1.0.1 Beta 1 mit TV Build 60, Zweig `release/v1.0.1-beta.1`. Das stabile 1.0.1 wurde nicht ver�ffentlicht.
+- [x] Codex-CLI gepr�ft (0.177.4, angemeldet). Drei Befunde aus dem Review behoben: doppelte EPG-Abrufe, enge EPG-Texte auf Handys in Klassisch, abgeschnittene Postertitel. 116 UI-Tests und 122 Rust-Tests bestanden.
+- [x] Codex hat die freigegebenen Samsung-Webupdates direkt aus `e1f8bd8` auf Build 60 gebaut und f�r modern und legacy auf `tizen-updates` ver�ffentlicht. Kanallinks und unver�nderliche URLs per SHA-256 gepr�ft, Kompatibilit�t unver�ndert. Der vorherige Kanal lieferte Build 56, der TV lief bereits auf 57. [TV-Update](https://github.com/tariktech7/dado-player/commit/2b8b13ad6a217de940ae4cbfb877054343683642)
+- [x] GitHub-Vorabrelease 1.0.1 Beta 1 auf Basis von `e1f8bd8` mit sieben Plattformpaketen und Downloadindex ver�ffentlicht und �ffentlich gepr�ft. Die vollst�ndige Ver�ffentlichung verwendete dieselben signierten Samsung-Bundles. [GitHub-Release](https://github.com/tariktech7/dado-player/releases/tag/v1.0.1-beta)
+- [ ] Tarik pr�ft am TV den Download mit aktivierter Beta-Option unter "App-Updates".
+
+### 1.0.1 � Standbilder im Samsung-Multiview � 13.12.2026 � Claude � `release/v1.0.1`
+
+- [x] Befund von Tarik mit Beta 11: Sender ruckeln und laden st�ndig neu. Ursache: Nach 2 s Stillstand �ffnete die App neu und sprang 6 s vor die Live-Kante. Dort fehlt Puffer, also wieder Stillstand.
+- [x] Nach dem Neu�ffnen kein Sprung mehr. Kacheln d�rfen 6 s nachladen. Zur�ckspringen nur einmal direkt nach einem Tonwechsel, erkannt nach etwa 0,2 statt 0,5 s. 113 UI-Tests bestanden, Schleife mit dem alten Code nachgestellt.
+- [x] Pakete in `Releases/Tests/V1.0.1`, alle f�nf CI-L�ufe gr�n. 1.0.1 signiert auf dem Haupt-TV installiert (Profil `DadoPlayer`), nicht gestartet.
+- [x] Auf dem S94C gemessen: Der Zugang erlaubt 1 Verbindung. Jede neue Senderanfrage sperrt die vorige mit HTTP 406, daher Standbilder und "nicht verf�gbar". Das ist keine Grenze der App. Tarik will das Neuverbinden so lassen.
+- [x] Gemessen: `enableAudioStream` auf einem laufenden Live-Sender startet ihn am �ltesten Segment, `seekTo` auf die alte Uhrzeit stellt ihn zur�ck. Beim Senderstart wird der Ton jetzt vor `prepareAsync` aktiviert, dann entf�llt der R�cksprung.
+- [x] Einmalige Multiview-Warnung zur Verbindungsgrenze im TV-Client und in der nativen App (LG ohne, dort l�uft nur ein Stream). 114 UI-Tests und 122 Rust-Tests bestanden. TV Build 58.
+- [x] Ersetzt durch 1.0.1 Beta 1 (Eintrag oben). Das stabile 1.0.1 nicht ver�ffentlichen.
+- [ ] Tariks Multiview-Test auf dem S94C mit 1.0.1 Beta 1.
+
+### Beta 11 � R�cksprung beim Tonwechsel, Fokus, Scrollen, Glasoptik � 13.12.2026 � Claude � `release/v1.0.0-beta.11`
+
+- [x] Befund von Tarik mit Beta 10 auf dem S94C: Der Sender springt beim Tonwechsel weiter an den Startpunkt. iPhone, Windows, Android und Google TV �ndern nur die Lautst�rke laufender Player. AVPlay hat das nicht, `enableAudioStream` baut den Tonpfad um.
+- [x] `multiview-samsung.tsx` erkennt eine zur�cklaufende Live-Uhr und springt per `seekTo` zur vorigen Stelle, begrenzt auf `GET_LIVE_DURATION`. Nach einem Neu�ffnen geht es an die Live-Kante. Nur simuliert gepr�ft.
+- [x] Checkbox-Zeilen in den Einstellungen zeigen den Fokus �ber die ganze Zeile. Die Senderwahl im Multiview nutzt dieselbe Liste wie Live-TV (`virtual-channels.tsx`). Glasoptik aus statischen Verl�ufen ohne `backdrop-filter`.
+- [x] 112 UI-Tests bestanden, sieben Pakete in `Releases/Tests/V1.0.0-Beta-11`. Windows 51, Android/Google TV 84, iOS 77, TV 56.
+- [x] [Beta 11](https://github.com/tariktech7/dado-player/releases/tag/v1.0.0-beta.11) ver�ffentlicht, Release und beide TV-Updates (Build 56) �ffentlich gepr�ft.
+- [x] Versionsregel von Tarik in `release_beta.py bump` eingebaut: nach Beta 9 die n�chste Version, dann deren Beta 1. Auf Beta 11 folgt 1.0.1.
+- [ ] Hardware: Tonwechsel auf dem S94C. Springt er weiter zur�ck, per Web-Inspector `getCurrentTime` und `GET_LIVE_DURATION` vor und nach `enableAudioStream` messen.
+
+### Beta 10 � Multiview-Ton und Wachzustand � 13.12.2026 � Claude (von Codex �bernommen) � `release/v1.0.0-beta.10`
+
+- [x] Tonwechsel: `multiview-samsung.tsx` gibt AVPlay nach einem Wechsel 8 s (`AUDIO_SWITCH_STALL_MS`), bevor eine stehende Uhr als Ausfall gilt. Vorher �ffnete die App den Sender nach 2 s neu. Bei mitlaufender Playlist beginnt er dann am Startpunkt, das passt zu Tariks Befund. Codex: Test schl�gt auf dem alten Code fehl und besteht mit dem Fix.
+- [x] Wachzustand: `platform.ts` wiederholt abgelehnte AppCommon-Anfragen bis zu dreimal. Der Schutz h�ngt an laufender Wiedergabe und wird nach jedem Neustart einer Kachel erneut gesendet.
+- [x] Zusammengef�hrt. `npm run check`, 110 UI-Tests und alle CI-L�ufe zu `5f97c1c` bestanden. Sieben Pakete liegen in `Releases/Tests/V1.0.0-Beta-10`, Windows-Start gepr�ft. Windows 50, Android/Google TV 83, iOS 76, TV 55.
+- [x] [Beta 10](https://github.com/tariktech7/dado-player/releases/tag/v1.0.0-beta.10) ver�ffentlicht. Release, beide TV-Updates (Build 55) und AltStore (Build 76) �ffentlich gepr�ft. N�chster Schritt: Hardware-Test unten.
+- [ ] Hardware (Tarik): Ton mehrfach zwischen zwei Sendern wechseln, danach Multiview ohne Eingabe laufen lassen. Springt der Ton-Fix weiterhin zur�ck, ohne dass "L�dt ." erscheint, setzt AVPlay selbst zur�ck. Schaltet der TV trotz Fix ab, "Automatisch ausschalten" in den TV-Einstellungen pr�fen.
+
+### Multiview-Tonwechsel und Ger�tesync im Release � 13.12.2026 � Codex
+
+- [x] Samsung-Tonwechsel mit einmaliger Audio�bergabe und kurzem Wiederholungsversuch im Browser gepr�ft. Beide Streams bleiben ge�ffnet.
+- [x] Ger�tesync in den Release-Branch �bernommen. Worker-Tests und UI-Test f�r Opt-in und Wiedergabefortschritt bestanden.
+- [x] Cloudflare-Migrationen und Worker ver�ffentlicht. Kopplung, Best�tigung und �bertragung eines Folgenfortschritts produktiv mit zwei synthetischen Ger�ten gepr�ft und Testger�te entfernt.
+- [x] Signierte TV-Webupdates f�r modern und legacy auf Build 52 ver�ffentlicht und �ffentlich gepr�ft.
+- [x] Beta 7 mit sieben gepr�ften GitHub-Paketen ver�ffentlicht.
+- Quelle `900ce79`, Builds 47/80/73/52. [Beta 7](https://github.com/tariktech7/dado-player/releases/tag/v1.0.0-beta.7)
+
+### Hardware-Abnahme f�r Beta 7
+
+- [ ] Tonwechsel auf Samsung und Kopplung zwischen zwei physischen Ger�ten pr�fen.
+
+## Zur�ckgestellt
+
+- Store-Ver�ffentlichungen, einschlie�lich der Pr�fung, welche Voraussetzungen und Kontobest�tigungen noch offen sind. GitHub-Verteilung bleibt der separate Releaseweg.
+- Wiedergabe-Abnahme f�r Beta 6 auf echten TVs und Handys steht aus. F�r Installationen auf Nutzers Hardware gilt die aktuelle Anweisung im Auftrag.
+
+## Erledigt
+
+### Beta 9 � QR-Kamerazoom � Codex
+
+- [x] Nativen Zoomregler im QR-Scanner unter Android und iOS erg�nzt.
+- [x] Alle sieben Pakete, signierte TV-Updates und AltStore gepr�ft. Windows 49, Android/Google TV 82, iOS 75, TV 54. Quelle `d88a1e0`. [GitHub-Beta](https://github.com/tariktech7/dado-player/releases/tag/v1.0.0-beta.9)
+- [ ] QR-Erkennung und Zoombereich auf echten Android- und iOS-Ger�ten abnehmen.
+
+### Claude und Codex � Direkte �bergabe
+
+- [x] Claude-CLI angemeldet und Multiview-Auftrag im separaten Worktree ausgef�hrt. Claude-Chat **GPT Work** im Arbeitsbereich **dado-player** mit Statusbericht angelegt und in der Desktop-App gepr�ft.
+- [x] Schnell-�bernahme bei leerem Kontingent: `scripts/takeover.py`, Regel oben in CLAUDE.md und AGENTS.md. Beide Richtungen mit echten Logs gepr�ft.
+- [x] `codex-handoff.ps1` �bergibt jetzt den ganzen Auftrag statt nur der ersten Zeile und l�uft ohne R�ckfragen. Ein vollst�ndiger Lauf steht aus, Codex war am 13.12. bis 21:39 Uhr am Limit.
+- [x] Eigenst�ndige Codex-CLI und MXC gepr�ft. Lesender Codex-Aufruf �ber `scripts/codex-handoff.ps1` konnte den Arbeitszweig und die Aufgabenliste lesen. R�ckweg ohne GUI im Projekthandbuch beschrieben.
+
+### Website, DadoPay, Dado Connect und Verwaltung neu gestaltet � 13.12.2026 � Claude � `feature/web-refresh`
+
+- [x] Website-Quelle erstmals im Repo unter `website/`. Startseite, Downloads mit Wahl zwischen Stabil und Beta sowie Rechtstexte in acht Sprachen. Die Anschrift bleibt lokal.
+- [x] Gemeinsame Gestaltung in `shared/brand.mjs` und `shared/admin-shell.mjs` f�r DadoPay, Dado Connect und die drei Verwaltungsseiten.
+- [x] Fehler behoben: unlesbare und au�erhalb des Bildes angezeigte Meldungen in Connect, Verbindungsfehler als Abmeldung gedeutet, abgebrochene Statusabfrage in DadoPay, Eingabe von Ger�te-IDs ohne Trennzeichen.
+- [x] Browserabl�ufe mit simulierten Diensten sowie Connect- und Lizenztests gepr�ft. Server-Logik und Datenbank unver�ndert.
+- [x] Netlify, DadoPay, Dado Connect und Verwaltung ver�ffentlicht und �ffentlich gepr�ft. DadoPay bleibt im Testbetrieb.
+
+### Beta 8 � Mobiles Ger�tesync-Men� � 13.12.2026 � Codex
+
+- [x] Claudes Cleanup aus `abcf83d` �bernommen und mitgebaut.
+- [x] Ger�teverwaltung und Kopplung an die verf�gbare Breite angepasst. Fokussierte Felder und neue QR-Karten werden ins Sichtfeld gescrollt.
+- [x] Vollst�ndige Classic- und Modern-Ansicht bei 640 � 300 und 740 � 360 Punkten gepr�ft. Die Kopplungsaktionen sind im sichtbaren Bereich oder per vertikalem Scrollen erreichbar.
+- [x] Sieben GitHub-Pakete, beide signierten TV-Updates und AltStore gepr�ft. Windows 48, Android/Google TV 81, iOS 74 und TV 53. Quellstand `45319f0`. [GitHub-Beta](https://github.com/tariktech7/dado-player/releases/tag/v1.0.0-beta.8)
+- [ ] QR-Kamera und Tastatur auf echten Android- und iOS-Ger�ten abnehmen.
+
+### GitHub-Auftritt und Aufr�umen � 13.12.2026 � Claude
+
+- [x] README mit Banner, neuen Screenshots der Oberfl�che und direkten Paketlinks neu gestaltet. `scripts/release_version.py` h�lt die Paketlinks mit der Version aktuell.
+- [x] Doku-�bersicht unter `docs/README.md`, Issue-Vorlagen und Sicherheitskontakt erg�nzt. Veraltete Angaben zu LG und Android TV korrigiert.
+- [x] Drei Clippy-Fehler in `device_sync.rs` und `settings.rs` behoben. Sie lie�en "Rust QA Gates" scheitern und blockierten die Windows-Men�pr�fung. Ein abgeschlossener Sync l�scht jetzt eine fr�here Fehlermeldung.
+- [x] Ungenutzten TV-Code und 14 CSS-Regeln entfernt. Gel�scht sind au�erdem alte QA-Skripte unter `probe/`, `windows/publish-portable.ps1`, `scripts/publish_beta.py`, `setup_env.bat` und der doppelte Samsung-Plan. Startdateien f�r Demo und Emulator liegen unter `scripts/dev/`.
+- [x] Gepr�ft: Rust-Format, Clippy, 120 Tests und Windows-Men�audit. TV-Client mit 47 Unit-Tests und Browsertests f�r modern und 2019. Dado Connect mit 16 Tests.
+- Die Code�nderungen sind noch in keinem Release und kommen mit der n�chsten Version.
+
+### Gemeinsame �bergaben f�r Claude und Codex � 13.12.2026
+
+- [x] Automatische Einstiegsdateien, Funktionskarte und gemeinsame Checkliste im Projekt eingerichtet und ihre lokalen Links gepr�ft.
+- [x] Den Projektordner in Claude Code ausgew�hlt. Relevante Projektentscheidungen aus dem Dado-Player-Verlauf in Claudes Ged�chtnis importiert und die gespeicherten Dado-Player-Eintr�ge gepr�ft.
+
+### Beta 6 � Live-TV und Multiview � 13.12.2026
+
+- [x] Hintergrund von "Alle Sender" unter die moderne Kopfzeile begrenzt.
+- [x] Wechsel ins Vollbild und sofortigen Neustart der verdeckten Streams beim Zur�ckgehen umgesetzt. Samsung �ffnet direkt zwei Fenster.
+- [x] Stillstanderkennung im laufenden Live-TV auf etwa zwei Sekunden gebracht und f�r Windows, Android, iOS und den gemeinsamen TV-Client eingebaut.
+- [x] Native Windows-Tests, Startpr�fung der Portable und gezielte TV-Browsertests f�r modern und legacy ausgef�hrt. TV-Paketparit�t gepr�ft.
+- [x] Sieben Installationspakete, beide signierten TV-Webupdates und die AltStore-Quelle �ffentlich verifiziert. Builds Windows 46, Android/Google TV 79, iOS 72, Samsung/LG 51. Quelle `4fb723e`. [GitHub-Beta](https://github.com/tariktech7/dado-player/releases/tag/v1.0.0-beta.6) � [Signierte TV-Pakete](https://github.com/tariktech7/dado-player/commit/2db9a4507835bcacbac1ef903fa357c021f7ab63)
+
+### Beta 5 und TV-Hotfix � 12.12.2026
+
+- [x] Direkter signierter Updatepfad, Multiview-Kopfleiste, Samsung-Zweierlimit, Bildschirmschoner und Senderauswahl bei Streamausfall. [Beta 5](https://github.com/tariktech7/dado-player/releases/tag/v1.0.0-beta.5) � [TV-Build 50](https://github.com/tariktech7/dado-player/commit/d2e443dc5b50a5860ab8367f3e40cca52e706349)
+
+## Vorlage f�r neue Auftr�ge
+
+```markdown
+### Kurzer Auftragstitel � Datum � Bearbeiter und Branch
+
+- [ ] Erster �berpr�fbarer Schritt.
+- [ ] Zweiter �berpr�fbarer Schritt.
+- Stand und n�chster Schritt in einer Zeile, bei Bedarf mit Commit oder Link.
+```
+
+# Dado Player � Projekthandbuch
+
+Einstieg f�r Codex und Claude. Der aktuelle Arbeitsstand steht in [TASKS.md](../TASKS.md). Regeln f�r �nderungen, Abnahme und Ablage stehen in [AGENTS.md](../AGENTS.md). `release.json` bezeichnet den Quellstand. Ein GitHub-Release, ein ver�ffentlichter TV-Updatebranch und ein Store-Stand sind eigene Pr�fobjekte.
+
+## Produkt und Entscheidungen
+
+Dado Player spielt vom Nutzer bereitgestellte Xtream- oder M3U-Quellen mit Live-TV, EPG, Filmen und Serien. Der Katalog, Anbieterzug�nge, Profile, Favoriten und Wiedergabeverlauf stammen aus der jeweiligen Verbindung. Klassische Ansicht nutzt Startkacheln. Moderne Ansicht nutzt eine Seitenleiste. TV-Fernbedienung und Tastatur teilen Fokus- und Zur�cklogik. Mobile Player nutzen Querformat und ber�cksichtigen Kamerar�nder und Systemleisten.
+
+- Lesbarkeit aus TV-Abstand, konzentrierte Men�s, gleich hohe Controls, erkennbare Fokusrahmen und sinnvolle Fl�chennutzung haben Priorit�t. Men�positionen, Schriften und Verhalten der TV-Plattformen �ber den gemeinsamen Client zusammenhalten.
+- "Fortsetzen und Wiedergabeverlauf" liegt unter Allgemein. Deaktivierung blendet Fortsetzen aus und unterbindet das Erfassen neuer Wiedergabedaten.
+- Multiview beginnt mit leeren Fenstern und nutzt die Senderkategorien samt Live-TV-Favoriten. Ton kommt vom aktiven Fenster. Auf Samsung f�hrt Multiview direkt zu zwei Fenstern. Auf anderen geeigneten Clients bleiben zwei oder vier Zuordnungen w�hlbar. LG h�lt die Zuordnungen und spielt den gew�hlten Sender. Tats�chliche Mehrfachwiedergabe h�ngt auch an Decoder und Quelle.
+- In GitHub verteilte Apps und Store-Apps haben getrennte Paket-, Kauf- und Updatewege. Releases nie allein anhand eines lokalen Versionslabels als ver�ffentlicht markieren.
+
+## Funktionskarte
+
+```mermaid
+flowchart TD
+    app[Dado Player] --> native[Rust-Client]
+    app --> tv[Gemeinsamer Web-TV-Client]
+    native --> win[Windows Portable]
+    native --> android[Android]
+    native --> ios[iOS]
+    tv --> samsung[Tizen und Tizen 5]
+    tv --> tvapk[Google TV und kompatible Android-TVs]
+    tv --> lg[LG webOS]
+    native --> source[Xtream und M3U]
+    tv --> source
+    native --> release[GitHub Releases]
+    tv --> signed[Signierter TV-Updatekanal]
+    ios --> altstore[AltStore-Quelle]
+    native --> license[Lizenzdienst]
+    tv --> license
+    pay[DadoPay und Stripe] --> license
+    connect[Dado Connect] --> native
+    connect --> tv
+```
+
+### Einstieg, UI und Wiedergabe
+
+| Bereich | Wo anfangen | Was dort passiert |
+|---|---|---|
+| Nativer App-Zustand | [src/app.rs](../src/app.rs), [src/types.rs](../src/types.rs) | Profile, Ansichten, Wiedergabe, parallele Aufgaben, Einstellungen, Zur�cklogik. |
+| Windows und geteilte UI | [src/ui/desktop.rs](../src/ui/desktop.rs), [src/ui/classic.rs](../src/ui/classic.rs), [src/ui/settings.rs](../src/ui/settings.rs) | Moderne Navigation, klassische Startseite, Einstellungsmen�s, Fokus und Dropdowns. |
+| Mobile Oberfl�che | [src/ui/mobile/mod.rs](../src/ui/mobile/mod.rs), [src/ui/mobile/player.rs](../src/ui/mobile/player.rs), [src/ui/player_gestures.rs](../src/ui/player_gestures.rs) | Mobile Einstellungen und Katalogseiten, Touchbedienung, Scrubbing, Spr�nge, Haltegesten. |
+| Live, Filme, Serien | [src/ui/live.rs](../src/ui/live.rs), [src/ui/library.rs](../src/ui/library.rs), [src/ui/series.rs](../src/ui/series.rs), [src/ui/vod.rs](../src/ui/vod.rs) | Listen, Vorschau, Titelansichten, Staffeln und Folgen. Mobil erg�nzend `src/ui/mobile/`. |
+| Nativer Multiview | [src/ui/multiview.rs](../src/ui/multiview.rs), [src/platform/multiview.rs](../src/platform/multiview.rs) | Auswahl, 16:9-Raster, aktiver Ton, Wiederanlauf, plattformspezifische Videooberfl�chen. |
+| Native Player | [src/playback.rs](../src/playback.rs), [src/mpv.rs](../src/mpv.rs), [src/platform/vlc.rs](../src/platform/vlc.rs), [src/platform/ios](../src/platform/ios) | mpv/VLC/AVPlayer, Audiotracks, Untertitel, Watchdog. iOS hat einen Swift-Host unter `ios/Sources/DadoPlayer`. |
+| Gemeinsamer TV-Client | [SmartTV/client/src/app.tsx](../SmartTV/client/src/app.tsx), [style.css](../SmartTV/client/src/style.css), [platform.ts](../SmartTV/client/src/platform.ts) | Gemeinsames Preact-UI f�r Samsung, Google TV und LG. Anpassungen f�r �ltere WebViews werden zentral gebaut. |
+| TV-Katalog und Navigation | [library.tsx](../SmartTV/client/src/library.tsx), [home.tsx](../SmartTV/client/src/home.tsx), [input.tsx](../SmartTV/client/src/input.tsx), [select.tsx](../SmartTV/client/src/select.tsx), [scroll-motion.ts](../SmartTV/client/src/scroll-motion.ts) | Katalog, Startkacheln, Fernbedienung, Dropdowns, Eingabemodus sowie sichtbarer Fokus beim Scrollen. |
+| TV-Wiedergabe und Multiview | [player.ts](../SmartTV/client/src/player.ts), [multiview.tsx](../SmartTV/client/src/multiview.tsx), [multiview-samsung.tsx](../SmartTV/client/src/multiview-samsung.tsx), [multiview.css](../SmartTV/client/src/multiview.css) | Web-, Samsung- und Media3-Br�cke, Audio, Vollbild, Wiederanlauf, Auswahl. AVPlay und HTML5-Video auf Samsung getrennt halten. |
+| Provider und Nutzerdaten | [src/client.rs](../src/client.rs), [src/store.rs](../src/store.rs), [TV api.ts](../SmartTV/client/src/api.ts), [TV store.ts](../SmartTV/client/src/store.ts) | Provider-Kataloge, M3U und Xtream, lokaler profilbezogener Speicher. Titel und Passw�rter nie aus privaten Testprofilen dokumentieren. |
+| Gemeinsame UI-Regeln | [shared](../shared), [PLATFORM-PARITY.md](PLATFORM-PARITY.md) | Produktwerte, Men�s, Sprachzuordnungen, Palette, Layout und Abnahmekriterien. |
+| Elternsperre | [src/parental.rs](../src/parental.rs), [TV parental.ts](../SmartTV/client/src/parental.ts), [PARENTAL-CONTROLS.md](PARENTAL-CONTROLS.md) | Schutz je Profil, PIN und gezielte Freigaben. |
+
+### Lizenz, Checkout und Dado Connect
+
+| Bereich | Wo anfangen | Was dort passiert |
+|---|---|---|
+| Ger�telizenz in der App | [src/licensing.rs](../src/licensing.rs), [TV licensing.ts](../SmartTV/client/src/licensing.ts), [licensing/public-config.json](../licensing/public-config.json) | Siebent�gige Testphase f�r die vorgesehenen Plattformen, signierte Lizenz lokal pr�fen, Wiederherstellung und Widerruf pr�fen. |
+| Lizenz-Autorit�t | [licensing/worker.mjs](../licensing/worker.mjs), [licensing/migrations](../licensing/migrations), [licensing/README.md](../licensing/README.md) | Cloudflare Worker und D1, Ger�te-ID, best�tigte MAC-Aliasse, manuelle Lizenz, Kaufstatus, Sperre. F�r �ltere Ger�te ohne beide Kennungen gilt die im Client implementierte Ausnahme. Eine MAC allein ist kein Geheimnis oder Kaufnachweis. |
+| Lizenzverwaltung | [licensing/admin.mjs](../licensing/admin.mjs), [licensing/overview.mjs](../licensing/overview.mjs) | Gesch�tzte Suche, Freischaltung, Widerruf und �bersicht. Doppelte Kennungen am Server nachvollziehen. Nur eindeutig zugeordnete Datens�tze automatisch verbinden. |
+| DadoPay | [licensing/checkout/worker.mjs](../licensing/checkout/worker.mjs), [stripe.mjs](../licensing/checkout/stripe.mjs), [checkout/public](../licensing/checkout/public), [Betriebsdoku](../licensing/checkout/README.md) | Einmalig 10 ? als Basispreis. Ger�t und Plattform vor Zahlung zeigen. Stripe-Best�tigung im Backend auswerten, bei Erstattung oder R�ckbuchung abgleichen. QR und Freischaltlink nur zeigen, solange relevant. |
+| Store-K�ufe | [STORE-PURCHASES.md](STORE-PURCHASES.md), [Android-Kaufbr�cke](../src/platform/android/purchase.rs), [iOS-Kaufbr�cke](../src/platform/ios/purchase.rs), [Google-Serverpr�fung](../licensing/google-play.mjs) | Nicht verbrauchbarer Kauf je Store, Zielpreis 12 ? in Deutschland. Store-Konfiguration, Test und Ver�ffentlichung separat nachweisen. |
+| Dado Connect | [connect/worker.mjs](../connect/worker.mjs), [connect/admin.mjs](../connect/admin.mjs), [src/connect.rs](../src/connect.rs), [TV connect.tsx](../SmartTV/client/src/connect.tsx), [connect/README.md](../connect/README.md) | Browserportal, genehmigte Sender, Ger�tetoken, verschl�sselter Profilversand, Abruf und Best�tigung nach dauerhaftem Speichern. Eigener D1-Bestand neben dem Lizenzsystem. |
+| Ger�tesync | [src/device_sync.rs](../src/device_sync.rs), [TV device-sync.ts](../SmartTV/client/src/device-sync.ts), [TV sync-settings.tsx](../SmartTV/client/src/sync-settings.tsx), [connect/device-sync.mjs](../connect/device-sync.mjs) | Ab Beta 7 unter "Synchronisierung zwischen Ger�ten". Opt-in per QR oder Kurzcode. Bis zu zw�lf benennbare Ger�te, f�nf automatische Zwischenst�nde pro UTC-Tag. Start und Handoff separat. Favoriten und Verlauf f�r dasselbe Anbieterprofil. Anbieterpassw�rter, PINs und Lizenzen bleiben getrennt. |
+
+## Ver�ffentlichung und Links
+
+| Link | Zweck |
+|---|---|
+| [Dado Player Website](https://dadoplayer.netlify.app/) | �ffentliche Produktseite, Downloads, Freischalt-Einstieg und Rechtstexte. Quelle und Ver�ffentlichung stehen in [website](../website/README.md). Gemeinsame Gestaltung aller Webseiten in [shared/brand.mjs](../shared/brand.mjs). |
+| [GitHub-Repository](https://github.com/tariktech7/dado-player) � [Releases](https://github.com/tariktech7/dado-player/releases) | Quellcode, Build-Workflows und nummerierte Downloads. Volle Produktversion als regul�res Release, Beta als Vorabrelease. |
+| [TV-Updates Beta](https://github.com/tariktech7/dado-player/tree/tizen-updates) � [TV-Updates stabil](https://github.com/tariktech7/dado-player/tree/tizen-updates-stable) | Zwei signierte JSON-B�ndel f�r moderne und �ltere TV-Profile. Der Raw-Download ist der normale Pfad. GitHub-REST dient als Ausweichweg. |
+| [AltStore-Quelle](https://raw.githubusercontent.com/tariktech7/dado-player/altstore/altstore.json) | Klassische AltStore-Quelle f�r die �ffentliche iOS-IPA. Workflow `.github/workflows/altstore.yml` aktualisiert sie. |
+| [DadoPay](https://dadopay.pages.dev/) � [Stripe-Vorschau](https://stripe-test.dadopay.pages.dev/) | �ffentlicher Checkout und getrennte Testumgebung. Live-Status am laufenden Dienst pr�fen. Historische README-Angaben k�nnen einen �lteren Bereitstellungsstand beschreiben. |
+| [Lizenz-API](https://dado-license.dado-licensing.workers.dev/) � [Lizenzverwaltung](https://dado-admin.dado-licensing.workers.dev/admin) | Ger�tepr�fung durch Apps und gesch�tzte Betreiberoberfl�che. |
+| [Dado Connect](https://dado-connect.dado-licensing.workers.dev/) � [Connect-Verwaltung](https://dado-admin.dado-licensing.workers.dev/admin/connect) | Anbieterprofile vom Browser ans Ger�t senden und freigegebene Konten verwalten. |
+
+### So kommt ein Build zu den Nutzern
+
+Jede Version l�uft auf einem sauberen Zweig `release/v.` �ber [release_beta.py](../scripts/release_beta.py). Nach Beta 9 kommt die n�chste Version als stabiles Release, danach deren Beta 1 (1.0.0 Beta 9, 1.0.1, 1.0.1 Beta 1):
+
+1. `python scripts/release_beta.py bump` setzt die n�chste Version, dann committen und pushen. Die CI baut Android, Google TV und iOS.
+2. In `SmartTV/client` `npm run check` und danach `npm run test:ui`. W�hrenddessen keinen weiteren Build im selben Ordner starten, sonst �berschreibt er den Test-Build.
+3. `python scripts/release_beta.py build` f�r Windows, Samsung, LG und die signierten TV-Updates.
+4. `python scripts/release_beta.py collect` wartet auf die CI, signiert die APKs und schreibt den Downloadindex.
+5. `python scripts/release_beta.py publish <Notizen.md>` pusht nach `main` und ver�ffentlicht GitHub-Release und TV-Updates.
+
+Auf den Haupt-TV kommt das Paket mit `./SmartTV/client/deploy.ps1 -SigningProfile DadoPlayer`. Ein unbekannter Profilname ergibt ein unsigniertes Paket und auf dem TV "Check certificate error".
+
+Die einzelnen Anforderungen dahinter:
+
+1. Version in [release.json](../release.json) setzen und `python scripts/release_version.py` ausf�hren. `--check` muss erfolgreich sein. Metadaten und native Buildnummern geh�ren zum Paket.
+2. Gemeinsamen Client und jedes Paket bauen. [BUILD.md](BUILD.md), [TV-Anleitung](../SmartTV/client/README.md), [Android](../android/README.md), [iOS](../ios/README.md) und [LG](../SmartTV/webos/README.md) enthalten die Einstiegspunkte. Google TV baut mit `android/build-tv.ps1`. Es ben�tigt denselben TV-Client wie das moderne WGT.
+3. �nderungen testen. Native Rust-Tests, TV-Typpr�fung und Browsertests f�r modern und 2019, Windows-Portable starten, Android-Paket und signierte APK pr�fen, iOS mit Apple-SDK bauen. UI-Simulation, Paketsignatur und Test auf einem echten Ger�t separat festhalten.
+4. �ffentliche Samsung-WGTs bleiben unsigniert. Signierte TV-Webupdates mit bestehendem P-256-Schl�ssel erzeugen, beide Varianten verifizieren und gemeinsam ver�ffentlichen. Eine ge�nderte Kompatibilit�tskennung kann eine Neuinstallation des WGT erfordern.
+5. Windows-Portable `Dado-Player.exe`, Android-APK, Google-TV-APK, LG-IPK, iOS-IPA, beide WGTs und Downloadindex pr�fen. Belege in TASKS.md eintragen. [Release-Skript](../scripts/publish_release.py) gleicht die Dateien, Versionslabels, Pr�fsummen, gemeinsamen TV-Inhalt und den Quellstand mit GitHub ab.
+6. Nach Ver�ffentlichung �ffentliche Dateien sowie gegebenenfalls AltStore abrufen und den erledigten Status eintragen. Tempor�re Build-Kopien anschlie�end gezielt aufr�umen. Vorhandene Releases, SDKs und tats�chliches Signiermaterial erhalten.
+
+## Wo Entscheidungen und Geschichte liegen
+
+- [Plattform-Parit�t](PLATFORM-PARITY.md) ist die l�ngere technische Entscheidungsliste.
+- Die lokale �bergabe `docs/handover/2026-12-05-0.8.7.5-TV-Kennung.md` (nicht in Git) dokumentiert den historischen Fix f�r wechselnde Kennungen. Zeitbezug beachten.
+- [History](history), [Reports](reports), [Plans](plans) und [GitHub-Releaseverlauf](https://github.com/tariktech7/dado-player/releases) enthalten fr�here Builds, Screenshots und Entscheidungen. Datierte Berichte erkl�ren damaliges Verhalten. Gegenw�rtiges Verhalten zuerst im Code und am ausgelieferten Build �berpr�fen.
+- Wichtige Meilensteine waren gemeinsames TV-UI, stabile Ger�tekennungen und Checkout, GitHub- und AltStore-Updates, Mobile-Gesten und PiP, Multiview und schnelle Wiederverbindung. Die Ger�tesynchronisierung ist ab Beta 7 enthalten. Die plattform�bergreifende Abnahme auf Hardware bleibt separat dokumentiert.
+- Memory Poker ist ein eigenst�ndiges Tizen-Spiel und eine eigenst�ndige Samsung-Partneranfrage. Den Kontext bei Partnerkommunikation am jeweiligen Auftrag ausrichten.
+
+## Wenn ein Kontingent leer ist
+
+Tarik schreibt dem anderen Assistenten "Codex-Kontingent ist fertig, �bernimm" oder "Claude-Kontingent ist fertig, �bernimm". Der Ablauf steht oben in [CLAUDE.md](../CLAUDE.md) und [AGENTS.md](../AGENTS.md). [takeover.py](../scripts/takeover.py) liest die lokalen Sitzungslogs beider Programme und zeigt die letzten Auftr�ge, Meldungen, Schritte, den Abbruchgrund, offene Punkte und uncommittete Arbeit. Das funktioniert auch, wenn der andere vor dem Limit nichts mehr notieren konnte. Zugangsdaten werden aus der Ausgabe gefiltert.
+
+## Auftr�ge direkt an Claude �bergeben
+
+Wenn Tarik sagt, dass Claude eine Teilaufgabe �bernehmen soll, �bernimmt Codex die Koordination. Den Titel, Repro und die Abnahmekriterien in TASKS.md festhalten. Claude bekommt daf�r einen eigenen Git-Worktree mit dem eingetragenen Branch. Sp�teren Stand und Bericht in die gemeinsame Liste zur�ckschreiben.
+
+Claude Code ist unter Windows installiert. Der einmalige CLI-Login l�uft �ber `claude auth login`, sein Status �ber `claude auth status`. Die Desktop-Anmeldung ist davon getrennt. Aus dem Arbeitsordner des Auftrags starten:
+
+```powershell
+claude -p --no-session-persistence --restricted --permission-mode acceptEdits --permission-prompts none --tools "Read,Glob,Grep,Edit,Write" --allowedTools "Read,Glob,Grep,Edit,Write" "<konkreter Eintrag aus TASKS.md und erwartetes Ergebnis>"
+```
+
+Der Lauf braucht weder Desktop-Bedienung noch einen gespeicherten Chat. Codex pr�ft danach den Diff, f�hrt die passenden Tests aus und �bernimmt die �nderungen nach Bedarf. Claude bearbeitet nur den genannten Auftrag im Arbeitszweig. Zugangsdaten, private Profile, Produktionsdienste, Ver�ffentlichungen und Ger�teinstallationen bleiben au�erhalb des Auftrags. [Claude Code CLI](https://code.claude.com/docs/en/cli-reference)
+
+### Arbeitsjournal und �bergabe zur�ck an Codex
+
+**GPT Work** ist die feste Claude-Code-Sitzung unter **dado-player**. Neue Statusberichte im selben Chat erg�nzen. Kurzformat je Aufgabe **Erledigt � Gepr�ft � Offen � N�chster Schritt**. Die Dateiliste, der Arbeitszweig und die Pr�fbelege stehen in TASKS.md. Vom Projektstamm aus kann Claude Code einen Bericht direkt in die gespeicherte Sitzung schreiben:
+
+```powershell
+claude -p --resume "GPT Work" --restricted --tools "" --permission-prompts none "<Statusbericht aus TASKS.md>"
+```
+
+Wenn Claude eine Teilaufgabe an Codex �bergeben soll, zuerst den Stand und n�chsten konkreten Schritt in TASKS.md sichern. Aus dem Arbeitszweig das Skript [codex-handoff.ps1](../scripts/codex-handoff.ps1) aus dem Projektstamm aufrufen. Es nutzt die angemeldete Codex-CLI und die Windows-MXC-Sandbox. Codex darf im jeweiligen Arbeitszweig arbeiten und gibt seinen Stand an den Aufrufer zur�ck. `-ReadOnly` eignet sich f�r Diagnose und Review. Wenn das Claude-Kontingent bereits ersch�pft ist, kann der laufende Codex-Aufruf anhand der letzten Notiz �bernehmen, sobald der Claude-Lauf das Limit meldet. [Codex CLI](https://learn.chatgpt.com/docs/non-interactive-mode)
+
+## Gemeinsame Arbeitsweise
+
+1. TASKS.md lesen, aktuellen Branch und �nderungen pr�fen. Den Auftrag knapp aufteilen. Bei zwei gleichzeitig arbeitenden Assistenten den laufenden Eintrag mit Slot oder Branch kennzeichnen.
+2. Nur die betroffenen Pfade lesen. Bei Plattform�bergreifendem zuerst den gemeinsamen Client bestimmen, dann plattformspezifische Grenzen pr�fen.
+3. In TASKS.md nach einem abgeschlossenen Teil oder vor einer Unterbrechung einen kurzen Stand schreiben. Ein falscher Versuch braucht nur dann eine Zeile, wenn er den n�chsten Schritt beeinflusst.
+4. Greifbare �bergabe in einer Zeile hinterlassen. Beispiel `Gepr�ft: Browser modern/legacy. Offen: iOS und Upload. N�chster Schritt: Actions-Artefakt der Commit-ID abrufen.`
+5. Keine API-Schl�ssel, Ausweisdaten, privaten Providerdaten, Zahlungsdaten, privaten Adressen, Hardware-IDs, Screenshots mit solchen Daten oder rohe Chat-Exporte in Git, Aufgabenlisten oder Assistenten�bergaben �bernehmen. Secrets verbleiben in den vorgesehenen lokalen Speichern und Betreiberkonten. �ffentliche Konfigurationsdateien zeigen die �ffentlichen Endpunkte und die f�r Pr�fschl�ssel vorgesehenen Felder.
+
+
+ succeeded in 739ms:
+Die Eigenschaft kann nicht festgelegt werden. Das Festlegen der Eigenschaft wird in diesem Sprachmodus nur f�r 
+Kerntypen unterst�tzt.
+In Zeile:2 Zeichen:1
++ [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException
+    + FullyQualifiedErrorId : PropertySetterNotSupportedInConstrainedLanguage
+ 
+# Claude-Kritik zu v1 (unabh�ngig von Codex)
+
+Gesamteindruck 6,5/10. Sauber, markentreu, lesbar. Wirkt aber noch wie eine Folienpr�sentation, nicht wie ein Apple-Film.
+
+## Hauptprobleme
+1. **Jeder Schnitt ist dieselbe Abblende ins Dunkle** (c201, c321, c441, c591, c711): 3-4 Frames fast leer, sechsmal hintereinander. Rhythmus wirkt z�h, Apple nutzt Match Cuts und Bewegung durch den Schnitt.
+2. **Erste Sekunde fast leer** (t=0-1 s nur ein d�nner Bogen). F�r Reels/TikTok muss in der ersten Sekunde etwas Klares stehen.
+3. **Startseite steht 3,5 s still.** Kein Fokus, keine Handlung. Besser: Fokus wandert �ber Live-TV  Filme  Serien wie mit der Fernbedienung, dann Push in die Live-TV-Kachel als �bergang zu Live-TV.
+4. **9:16 Ger�te-Szene gedr�ngt:** Laptop verdeckt TV, Handy verdeckt Laptop. Klarere Staffelung.
+5. **9:16 Multiview zu klein** f�r den Raum, Kacheln vergr��ern.
+
+## Kleinere Punkte
+- Live-TV im 16:9 startet zu weit und f�hrt sp�t heran; fr�her n�her dran beginnen.
+- Endkarte: Fu�note 22 px im 16:9 grenzwertig klein; Pill gut.
+- Tempo-Abschnitt gelungen, W�rter k�nnten h�rter auf die Schl�ge sitzen.
+- Ton: Pegelkurve fast flach, wenig Aufbau. Intro leiser, Tempo-Abschnitt H�hepunkt, Endkarte offen.
+
+# Kritik-Austausch zu v1
+
+Claude: [claude-review-v1.md](claude-review-v1.md) (6,5/10). Codex: [codex-review-v1.md](codex-review-v1.md) (5/10).
+
+## Beide einig
+- Jeder Schnitt blendet gleich weich ins Dunkle ab. Stattdessen echte �berblendungen mit zwei erkennbaren Bildern, ohne dunkles Loch.
+- Intro zu langsam, der Ring liest sich wie ein Ladeindikator. Marke und Zweck m�ssen vor 1 s stehen.
+- Startseite steht zu lange still.
+- 9:16-Kompositionen (Startseite, Multiview, Ger�te) unausgewogen.
+
+## Von Codex �bernommen
+- **Sichere Zone 9:16:** Kernaussagen nur in x 90-990, y 300-1220. Untertitel, Rust-Zeile, Plattformen und Endkarte wandern nach oben.
+- **Ehrlichkeit:** "Handy und TV 7 Tage" stimmt f�rs iPhone nicht  "Android und TV 7 Tage gratis testen". Multiview "je nach Ger�t". Rust gilt nur f�r Windows, Android, iOS  Unterzeile "Nativer Rust-Kern f�r PC und Handy."
+- "Deine Playlist" kann nach Musik klingen  Intro "Dado Player" + "F�r deine eigene TV-Playlist."
+- Live-TV: Rahmen, Vorschau und Titel wechseln gemeinsam auf einem Frame, wie ein Tastendruck.
+- Multiview: Rahmen pro Kachel statt eines wandernden Rahmens, der zwischen zwei Sendern h�ngt.
+- Handy im Ger�te-Bild zeigt Filme statt schwarzer Vorschau. Plattformnamen gemeinsam einblenden.
+- Endkarte schneller: Logo ohne zweite Zeichnung, URL gr��er, Hinweis lesbar und in der sicheren Zone.
+- Ton: weniger Hall, kleinere Akzente an Nebenschnitten, k�rzerer Ausklang.
+- 16:9-Untertitel 52 px.
+
+## Bewusst anders entschieden (Claude)
+- **Tempo-Block bleibt.** Codex will ihn durch eine Filme/Serien-Demo ersetzen. Tarik will ausdr�cklich "schneller, effizienter" als Botschaft wegen Rust. Kompromiss: Block bleibt, wird ruhiger (keine Ab- und Wiederaufhellung, keine Skalierung, W�rter auf den Schlag) und die Rust-Zeile wird pr�zise (PC und Handy).
+- **Endkarten-Claim bleibt positiv.** "Eigene Playlist erforderlich. Keine Sender enthalten." als Hauptclaim wirkt abschreckend. Stattdessen positiver Claim plus deutlich lesbarer Hinweis darunter.
+- **�bergang Startseite  Live-TV als Push in die Live-TV-Kachel** (Match Cut) statt reiner �berblendung.
+
+# Dado Player � Creative Review
+
+**5/10 insgesamt. 16:9: 6/10. 9:16 als Social-Video: 4/10.** Der Film hat eine konsistente Bildsprache und einen starken Moment, sobald vier Sender gleichzeitig zu sehen sind. F�r das Apple-Niveau fehlt vor allem Inszenierung am Produkt. Fast jede Szene bekommt dieselbe blaue B�hne, denselben weichen Abgang und einen weiteren Claim. Der Film wirkt dadurch wie eine animierte Feature-Pr�sentation. Die bessere Dramaturgie steckt bereits im Material: Ein Tastendruck �ndert sichtbar etwas. Vier Programme laufen gleichzeitig. Ein konkretes Ger�t zeigt einen konkreten Nutzen. Diese Momente verdienen die besten Bilder und die klarsten Schnitte.
+
+Die Zeitangaben unten beziehen sich auf die **MP4s bei 30 fps**. Beide haben 840 Videoframes und laufen 28,0 s. Stichproben zeigen, dass die beschriftete Zeitleiste auf den B�gen h�ufig rund 0,55 s vorgeht. Das Feld "7,5 s" zeigt beispielsweise ungef�hr 6,93 s im Film. Die Schnittmitten aus dem Code liegen bei **2,70 / 6,70 / 10,70 / 14,70 / 19,70 / 23,70 s**.
+
+## Bild und Bewegung je Szene
+
+| Zeit | 16:9 | 9:16 | Bewegung und Schnitt |
+|---|---|---|---|
+| **0-2,70 s � Intro** | Sauber zentriert, aber der gro�e dunkle Raum macht die kleine Ringanimation zum einzigen Ereignis. Der Produktname fehlt. | Die zweizeilige Typo funktioniert. Ober- und unterhalb des Blocks bleibt viel ungenutzte Fl�che. F�r einen Feed setzt der Einstieg zu sp�t ein. | Der angeschnittene Ring liest sich zun�chst wie ein Ladeindikator. Der zweite Claimteil startet erst bei **1,47 s**. Die Animation beansprucht einen Gro�teil des Intros. |
+| **2,70-6,70 s � Startseite** | Die drei Kacheln sind der st�rkste Farbkontrast. Das Bild ist ausgewogen, die Aussage steckt klein am unteren Rand. | Der Screen reicht fast bis an beide Au�enkanten. Die Kopfzeile wird seitlich angeschnitten, unter dem Screenshot sitzt eine dunkle Restfl�che. Claim, Screen und Erkl�rung wirken wie drei getrennte Bl�cke. | Kippen, Anheben, Nachzoomen und Lichtreflex konkurrieren um dieselbe Aufmerksamkeit. Danach steht fast vier Sekunden lang dieselbe Oberfl�che im Bild. Ein klarer Eintritt kann schneller zur Auswahl f�hren. |
+| **6,70-10,70 s � Live-TV** | Die Fahrt von der ganzen Oberfl�che zu Liste und Vorschau f�hrt den Blick sinnvoll. Die halb sichtbare Kategoriespalte bleibt als Rest am linken Rand h�ngen. | Die engere Ansicht ist richtig gedacht, schneidet aber links in "Alle Sender" hinein. Rechts sitzt die Vorschau dicht an der Bedienleiste des Feeds. | Um **6,9 s** kommt der Screen mit schwarzer Vorschau an. Um **8,4 s** stehen Rahmen, verdunkeltes Mischbild und alter Titel kurz in Konkurrenz. Der Fokus gleitet, der Titel springt per `Math.round(pos)` und die Vorschau blendet mit einer eigenen Kurve. Ein gemeinsamer Umschaltpunkt w�rde den Tastendruck lesbar machen. |
+| **10,70-14,70 s � Multiview** | Das 2�2-Raster ist das beste Motiv des Films. Farbe und Symmetrie erkl�ren den Nutzen sofort. Die vier �hnlichen Illustrationen zeigen allerdings wenig vom Gebrauchswert verschiedener Programme. | Das Raster ist klar, aber flach im Verh�ltnis zur hohen B�hne. Der Abstand zur Erkl�rung ist zu gro�. Die rechten Senderkacheln und das Lautsprechersymbol sitzen weit au�en. | Der gestaffelte Einflug funktioniert. Beim Wechsel um **13,4-13,6 s** h�ngt der leuchtende Rahmen zwischen zwei Reihen und umfasst Bildteile beider Sender. Die harte Helligkeitsumschaltung verst�rkt den Sprung. Ein Rahmen pro Kachel macht auch den Tonwechsel eindeutig. |
+| **14,70-19,70 s � Tempo** | Gro�e, gut lesbare Typo. Fast f�nf Sekunden f�r drei unbestimmte Vergleichsw�rter bremsen den Film genau dort, wo er Tempo verspricht. | Die W�rter sind gro�, die Rust-Zeile sitzt abseits und tief im Overlay-Bereich. Lichtstreifen f�llen die hohen Leerfl�chen, ohne eine Funktion zu zeigen. | Skalierung, Unsch�rfe, Abdunkeln, Wiederaufhellen und beschleunigte Streifen ergeben den unruhigsten Abschnitt. "Schneller." steht au�erdem bereits in der Live-TV-Szene. |
+| **19,70-23,70 s � Ger�te** | Die Staffelung ist klar, der TV tr�gt das Bild. Laptop und Handy liefern wenig neue Information. Auf dem Handy ist ein schwarzes Vorschaufenster ein prominenter Teil des Motivs. | Der Stack passt grunds�tzlich zum Format. Der Laptopfu� ragt links in den Rand, das Telefon sitzt rechts sehr knapp. Die Plattformliste beginnt bei `y=1500`. | Drei Einfl�ge, ein kontinuierlicher Push und sieben einzeln erscheinende Plattformnamen erzeugen zu viele Eins�tze. Die letzte Plattform ist im Hochformat erst um **22,5 s** voll da. |
+| **23,70-28,00 s � Endkarte** | Klarer Markenauftritt. Name, Claim, Preiszeile, URL und Herkunftshinweis konkurrieren um knapp zwei Sekunden gemeinsame Lesezeit. | Der Name tr�gt. Der lange Preis-Pill ist klein, die URL liegt ungef�hr an der unteren Safe-Zone-Grenze oder darunter, der Herkunftshinweis deutlich darunter. | Die zweite Logozeichnung verbraucht Zeit, die der Endkarte fehlt. Die URL beginnt bei **25,40 s** einzublenden und steht ab **26,00 s**. Der Herkunftshinweis erreicht erst bei **26,40 s** volle Deckkraft. |
+
+## Lesbarkeit und Botschaft
+
+- **Die Claims sind gro� genug.** `Caption` setzt in 9:16 **124 px** f�r die �berschrift und **52 px** f�r die Erkl�rung. Auf 360 px Darstellungsbreite entspricht das rund **41 bzw. 17 px**. In 16:9 stehen beide Teile in einer **46-px-Zeile**. Die drei Feature-Texte haben rechnerisch jeweils etwa **2,5 s** in voller Gr��e vor der Ausblendung. Bei den kurzen S�tzen reicht das grunds�tzlich. Wer zugleich die Senderliste oder die Vorschau entschl�sseln soll, braucht eine klarere visuelle F�hrung.
+- **Der Kontrast der Haupttexte funktioniert.** Fastwei� auf Navy und Hellblau f�r Akzente tragen gut. Schw�cher sind sekund�re Texte in den Screenshots, absichtlich abgedunkelte W�rter im Tempo-Block und der Herkunftshinweis. Dessen **26 px** im Hochformat werden bei 360 px Ausspielbreite zu knapp **9 px**. Der Preistext kommt auf **12 px**, die URL auf **16 px**. Mehr Deckkraft allein behebt die Gr��en- und Positionsprobleme nicht.
+- **9:16 braucht eine eigene Layoutfl�che.** F�r Reels-Anzeigen nennt Meta 14 % oben, 35 % unten und 6 % seitlich. Bei 1080 � 1920 ergibt das ungef�hr `x=65-1015`, `y=269-1248`. TikTok variiert die Schutzzone unter anderem nach Beschreibung und Zusatzformat. F�r diesen Film w�rde ich **`x=90-900`, `y=300-1220`** als konservative Arbeitsfl�che f�r Kernaussagen w�hlen. `Caption` bei `y=1470`, Rust bei `y=1480`, die Plattformen bei `y=1500` und die Schlussfu�note liegen au�erhalb. Das Rechteck ist eine Layoutvorgabe f�r diesen Schnitt. Die tats�chlich sichtbare Fl�che h�ngt von der jeweiligen Ausspielung ab. [Meta Reels Video Ads](https://en-gb.facebook.com/business/ads-guide/update/video/instagram-reels/outcome-engagement/post), [TikTok In-Feed Ads](https://ads.tiktok.com/resources/help/article/tiktok-auction-in-feed-ads?lang=en)
+- **F�r ein breites Publikum kommt die Produktkategorie zu sp�t.** "Deine Playlist" kann im ersten Moment auch Musik bedeuten. Nach den Kacheln ist "App f�r Live-TV, Filme und Serien" klar, der Bezug zur **eigenen Quelle** bleibt schwach. Gerade die Bibliothek und die fiktiven Sender k�nnen wie ein mitgeliefertes Angebot wirken. Die kleine Endfu�note muss diese Erwartung fast allein korrigieren.
+- **"Schneller" hat in der Live-Szene einen erkennbaren Bezug zur Navigation.** Als allgemeine Behauptung bleibt offen, ob Startzeit, Senderwechsel oder Bedienung gemeint sind. "Effizienter" l�sst offen, welche Ressource gespart wird. "Leichter" kann Dateigr��e oder Bedienung meinen. Rust liefert daf�r keinen sichtbaren Beleg und "Nativ gebaut" wirkt im Kontext der anschlie�enden Ger�teparade wie eine plattformweite Aussage. Das Briefing beschr�nkt den gemeinsamen Rust-Kern auf Windows, Android und iOS.
+- **Zwei Aussagen brauchen Pr�zision.** "Handy und TV 7 Tage gratis testen" schlie�t im normalen Sprachverst�ndnis das iPhone ein. Das Briefing nennt Android und TV, der Projektstand dokumentiert die iOS-Ausnahme. Die Kombination aus vier Streams und anschlie�ender Plattformliste kann zudem wie ein plattformweites Vierfachversprechen wirken. Laut Projekthandbuch unterscheiden sich die Multiview-F�higkeiten nach Ger�t und Quelle.
+
+## Ton aus dem Spektrogramm
+
+- **0-2,7 s:** Nach dem kurzen Anstieg bleibt der Pegel relativ gleichm��ig. Vor **2,7 s** steigt die breitbandige Energie sichtbar an, am �bergang folgt ein markanter Impuls.
+- **2,7-14,7 s:** Die Impulse um **6,7 und 10,7 s** liegen nahe an den Schnittmitten. Dazwischen wiederholen sich tiefe Energie und regelm��ige schmale Transienten. Die Pegelkurve bleibt �ber diese drei inhaltlich verschiedenen Szenen in einem �hnlichen Korridor.
+- **14,7-23,7 s:** Ab **14,7 s** ist die Folge kurzer Transienten am dichtesten. Der Tempo-Block erh�lt damit den klarsten rhythmischen Aufbau. Der Einschnitt bei **19,7 s** ist sichtbar, die Ger�tepassage bleibt danach �hnlich belebt. Bei **23,7 s** f�llt das repetitive Muster ab, horizontale B�nder klingen aus und der Pegel sinkt bis zum Ende.
+- **Bildpassung:** Die gro�en Audioakzente passen zeitlich zu den Schnitten. Das Bild ist an mehreren dieser Stellen gerade weich, dunkel oder fast leer. Dadurch kann der Akzent seine Wirkung erst entfalten, wenn auf seinem Impuls auch ein eindeutig neues Motiv erscheint. Das Spektrogramm zeigt einen Monomix und eine relative Pegelkurve. Klangqualit�t, Stereobild und die Durchsetzung einzelner Fokusklicks bleiben ohne Abh�ren offen.
+
+## Priorisierte �nderungen
+
+Alle Framewerte in Komponenten sind **lokal zur Szene**. `CUTS` und `CLICKS` in Python enthalten **absolute** Frames. Die Vorschl�ge behalten 840 Frames und die sechs Schnittmitten bei.
+
+| Prio | Ort | Neuer Wert |
+|---:|---|---|
+| **1** | `Film.tsx`  `Intro` | Erste Zeile **"Dado Player"**, zweite **"F�r deine eigene TV-Playlist"**. `Reveal at={2}` und `at={10}`, Schrift `portrait ? 100 : 100` und `portrait ? 56 : 54`. `draw = ease(f, 0, 14, .)`, `mark = ease(f, 3, 17, .)`. Damit stehen Marke und Zweck vor **1,0 s**. |
+| **2** | `Film.tsx`  `End` | Logo vollst�ndig ab lokalem `f=0`, Name und URL ab `f=0`, restlicher Text ab `f=8`. Claim **"Deine Playlist. Einfach abspielen."** durch **"Eigene Playlist erforderlich. Keine Sender enthalten."** ersetzen. Angebot **"Windows kostenlos"** und **"Android und TV: 7 Tage gratis testen"** auf zwei Zeilen. In 9:16 Logo, Name, URL, Angebot und Quellenhinweis bei `top: 350 / 530 / 680 / 820 / 1030`, Text innerhalb `left: 90, right: 180`. URL **60 px**, Angebot **40 px**, Quellenhinweis **42 px**. In 16:9 URL **54 px**, Quellenhinweis **36 px**. |
+| **3** | `Film.tsx`  `SceneFx` | Die bestehenden 6 �berlappungsframes als �bergang nutzen. Eingang `ease(f, 0, 6, ., SOFT)`, Ausgang `ease(f, dur - 6, dur, ., SOFT)`. `blur = 0`, Exit-Skalierung **1,00**. So stehen am akustischen Schnitt zwei erkennbare Bilder zur Verf�gung. |
+| **4** | `Film.tsx`  `Caption` | 9:16 auf `left: 90`, `right: 180`, `topY: 300`, `bottomY: 1110` setzen. Claim **112 px**, Erkl�rung **50 px**, `lineHeight: 1.12`, Farbe `#edf4ff`. 16:9 auf **52 px** und `bottom: 76`. Unterzeile in beiden Formaten ab lokal `at + 2` einblenden. |
+| **5** | `Film.tsx`  `Home` | 9:16 `w=810`, `h=456`, `imgW=810`, `focus=[0.5, 0.5]`, `marginTop=545`, B�hnenmitte `x=495`. In beiden Formaten `enter = ease(f, 0, 22, ., SOFT)`, vertikaler Weg **96 px**, Rotation **12�**, Nachzoom **0 %**, Lichtreflex `alpha=0.06`. Das vollst�ndige App-Bild soll vor dem Claim zur Ruhe kommen. |
+| **6** | `Film.tsx`  `Live` | Claim **"Zum Sender."**, Unterzeile **"Mit der Fernbedienung durch deine Sender."** In 9:16 `w=810`, `h=470`, `imgW=1280`, `focus=[0.672, 0.37]`, `marginTop=525`, Mitte `x=495`. Erste Vorschau ab lokal `f=0` mit Deckkraft **1**. Schritte `[30, 54, 78]` behalten, je **8 Frames** Rahmenbewegung. Titel, Vorschau und Auswahl wechseln gemeinsam bei `[34, 58, 82]`. |
+| **7** | `Film.tsx`  `Multi` | 9:16 `tw=395`, `gap=20`, `ox=90`, `oy=530`. Einflug je Kachel in **24 Frames** bei **3 Frames** Staffelung. Den wandernden Rahmen durch kachelgebundene Rahmen ersetzen. Deckkraft und Helligkeit �ber je **4 Frames** wechseln, Lautsprechersymbol genau auf dem Wechsel-Frame umsetzen. Unterzeile **"Bis zu vier Sender, je nach Ger�t."** |
+| **8** | `Film.tsx`  `Speed`, `WORDS`, `Streaks` | Den Abschnitt **14,70-19,70 s** als zweite Produktdemo schneiden. `03-modern-1920-movies.png` ab lokal `f=0` mit **"Filme wiederfinden."**, `04-modern-1920-series-detail.png` ab `f=75` mit **"Zur n�chsten Folge."**. Pro Shot ein ruhiger Push von **1,00 auf 1,03**, Streifenanzahl **0**, Rust-Unterzeile entfernen. In 9:16 Poster bzw. Folgenliste auf die zentrale **810-px-Fl�che** kadrieren. |
+| **9** | `Film.tsx`  `Devices`, `Phone` | In 9:16 `tv: [90, 490, 810]`, `lap: [125, 775, 460]`, `ph: [555, 890, 340]`, `platformY=1080`, Plattformtext **42 px**. In beiden Formaten Ger�te ab lokal `[0, 8, 16]` �ber jeweils **24 Frames** einsetzen, `push=1.00`. Plattformnamen gemeinsam �ber `f=35-45` einblenden. `Phone` auf `shots/03-modern-1920-movies.png` setzen, damit die schwarze Vorschau aus dem Ger�tebild verschwindet. |
+| **10** | `score.py`  `CLICKS`, Wortakzente | Live-Klicks auf `[232, 256, 280]` setzen, Multiview-Klicks auf `[380, 402, 422]` belassen und dort mit dem Wechsel des Lautsprechersymbols koppeln. Die drei Wortschl�ge durch **einen** Akzent beim Wechsel zur Serienseite ersetzen, absoluter Frame **513**, `kick(punch=0.9)`, Gain **0.26**. |
+| **11** | `score.py`  Schnittakzente und Mix | Schnitt-Riser-L�ngen **`[0.35, 0.0, 0.30, 0.0, 0.0, 0.35]` s**, `boom`-Gains **`[0.40, 0.14, 0.30, 0.14, 0.20, 0.34]`**. Im Abschnitt `T[3]` bis `T[4]` Arpeggio-Gain **0.07**, Kick-Gain **0.32**, zus�tzliche Viertelbeat-Hats **0.00**. Globaler Hallanteil `wet * 0.35`, Schlussfade **1,4 s**. Das gibt den sichtbaren Produktaktionen mehr Gewicht und der Endkarte einen klaren Ausklang. |
+
+Die vorgeschlagenen Werte sind Schnitt- und Layoutvorgaben f�r die n�chste Fassung. Sie wurden am vorliegenden Material hergeleitet. Es wurde keine Datei geschrieben.
+
+codex
+### 1. Was Claude zusätzlich gesehen hat
+
+Ich hatte den Stillstand der Startseite beschrieben. Claude machte daraus eine konkrete Handlung: Der Fokus wandert wie per Fernbedienung, und die Live-TV-Kachel führt direkt in die nächste Szene. Im Hochformat benannte er auch die konkrete Verdeckung: Der Laptop verdeckt den TV, das Handy den Laptop. Die grenzwertig kleine Endkarten-Fußnote in **16:9** hatte ich übersehen. Mein Lesbarkeitsbefund bezog sich vor allem auf 9:16.
+
+### 2. Sind die Entscheidungen vertretbar?
+
+- **Tempo-Block:** Ja. Ich würde ihn behalten und meinen Vorschlag für eine Filmdemo darin aufgreifen. „Auf Tempo und Effizienz ausgelegt“ vermittelt Tariks Botschaft als Entwicklungsziel. „Schneller“ und „effizienter“ würden einen Vergleich voraussetzen. Die Unterzeile sollte „Rust-Kern für Windows, Android und iOS“ lauten. „PC und Handy“ ist zu ungenau.
+- **Endkarte:** Ja. „Deine TV-Playlist. Einfach abspielen.“ funktioniert als positiver Claim. „Eigene Playlist erforderlich. Keine Sender enthalten.“ steht direkt darunter, gut lesbar und über die gesamte Standzeit sichtbar.
+- **Push in die Live-TV-Kachel:** Ja. Den Fokus vor der Auswahl kurz halten und im Push auf dieselbe Bildposition schneiden. So führt die Bedienhandlung in die nächste Szene.
+
+### 3. Tempo-Block · 5 Sekunden bei 30 fps
+
+| Lokale Frames | Bild und Text |
+|---|---|
+| **0–23** | Direkter Schnitt auf einen ruhigen Windows-App-Ausschnitt. Groß „Direkt zu deinen Filmen.“ Darunter „Rust-Kern für Windows, Android und iOS“. |
+| **24–65** | Ein Klick auf „Filme“ mit einem leisen Tonakzent. Die Bibliothek öffnet sich in einer durchgehenden Aufnahme bei Originaltempo. Beide Zeilen bleiben stehen. |
+| **66–149** | Die Hauptzeile wechselt auf einen weichen Musikakzent zu „Auf Tempo und Effizienz ausgelegt.“ Die Rust-Zeile bleibt an derselben Stelle. Die Bibliothek bleibt sichtbar, sodass der Text bis zum Schnitt in die Geräteszene gelesen werden kann. |
+
+Fester Bildausschnitt, gleichbleibende Helligkeit und Text in der sicheren Zone. Der Klick setzt den Akzent.
+2026-12-19T21:54:38.774774Z ERROR rmcp::transport::streamable_http_client: fail to delete session: unexpected server response: DELETE returned HTTP 404 session_id="3cbb8135-11cb-4321-bf25-9f2eb438fd5a"
+tokens used
+21.803
+### 1. Was Claude zusätzlich gesehen hat
+
+Ich hatte den Stillstand der Startseite beschrieben. Claude machte daraus eine konkrete Handlung: Der Fokus wandert wie per Fernbedienung, und die Live-TV-Kachel führt direkt in die nächste Szene. Im Hochformat benannte er auch die konkrete Verdeckung: Der Laptop verdeckt den TV, das Handy den Laptop. Die grenzwertig kleine Endkarten-Fußnote in **16:9** hatte ich übersehen. Mein Lesbarkeitsbefund bezog sich vor allem auf 9:16.
+
+### 2. Sind die Entscheidungen vertretbar?
+
+- **Tempo-Block:** Ja. Ich würde ihn behalten und meinen Vorschlag für eine Filmdemo darin aufgreifen. „Auf Tempo und Effizienz ausgelegt“ vermittelt Tariks Botschaft als Entwicklungsziel. „Schneller“ und „effizienter“ würden einen Vergleich voraussetzen. Die Unterzeile sollte „Rust-Kern für Windows, Android und iOS“ lauten. „PC und Handy“ ist zu ungenau.
+- **Endkarte:** Ja. „Deine TV-Playlist. Einfach abspielen.“ funktioniert als positiver Claim. „Eigene Playlist erforderlich. Keine Sender enthalten.“ steht direkt darunter, gut lesbar und über die gesamte Standzeit sichtbar.
+- **Push in die Live-TV-Kachel:** Ja. Den Fokus vor der Auswahl kurz halten und im Push auf dieselbe Bildposition schneiden. So führt die Bedienhandlung in die nächste Szene.
+
+### 3. Tempo-Block · 5 Sekunden bei 30 fps
+
+| Lokale Frames | Bild und Text |
+|---|---|
+| **0–23** | Direkter Schnitt auf einen ruhigen Windows-App-Ausschnitt. Groß „Direkt zu deinen Filmen.“ Darunter „Rust-Kern für Windows, Android und iOS“. |
+| **24–65** | Ein Klick auf „Filme“ mit einem leisen Tonakzent. Die Bibliothek öffnet sich in einer durchgehenden Aufnahme bei Originaltempo. Beide Zeilen bleiben stehen. |
+| **66–149** | Die Hauptzeile wechselt auf einen weichen Musikakzent zu „Auf Tempo und Effizienz ausgelegt.“ Die Rust-Zeile bleibt an derselben Stelle. Die Bibliothek bleibt sichtbar, sodass der Text bis zum Schnitt in die Geräteszene gelesen werden kann. |
+
+Fester Bildausschnitt, gleichbleibende Helligkeit und Text in der sicheren Zone. Der Klick setzt den Akzent.

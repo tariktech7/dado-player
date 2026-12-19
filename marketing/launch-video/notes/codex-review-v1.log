@@ -1,0 +1,3073 @@
+WARNING: This thread is configured to ask a human for approval. `codex exec` runs non-interactively and immediately rejects approval requests it receives.
+- To review requests yourself, run this turn from the TUI.
+- To change the thread's saved reviewer, pass `--config 'approvals_reviewer="auto_review"'` to `codex exec resume`.
+- To disable approval prompts for this and future turns, pass `--config 'approval_policy="never"'` to `codex exec resume`.
+OpenAI Codex v0.177.4
+--------
+workdir: C:\Users\Tarik\WorkBuddy AI\IPTV App\marketing\launch-video
+model: gpt-6.2-sol
+provider: openai
+approval: on-request
+sandbox: read-only
+reasoning effort: medium
+reasoning summaries: none
+session id: 01a29047-24da-74e3-abfc-44d1912cd014
+--------
+user
+Du bist ein strenger Creative Director (Apple-Produktfilme) und Motion Designer. Prüfe das Dado-Player-Video
+unabhängig und ohne Rücksicht. Kontext: notes/brief.md und notes/storyboard.md. Der Code liegt in src/Film.tsx
+(Remotion, 30 fps, 840 Frames), der Ton wird von scripts/score.py synthetisiert.
+
+Angehängt sind Kontaktbögen: Zeitleiste alle 0,5 s für 16:9 und 9:16, Bildfolgen um jeden Schnitt
+(jeder 2. Frame) und ein Spektrogramm mit Pegelkurve des Tons.
+
+Bewerte konkret und mit Zeitangabe:
+1. Gesamteindruck 1–10 und was fehlt, damit es wie ein Apple-Film wirkt.
+2. Lesbarkeit: Textgrößen, Kontrast, Zeit zum Lesen, sichere Zonen für Reels/TikTok im 9:16.
+3. Komposition je Szene in beiden Formaten (Leerraum, Ränder, abgeschnittene Inhalte, Gewicht).
+4. Bewegung und Übergänge (Rhythmus, Easing, Sprünge, Unruhe).
+5. Botschaft für die breite Masse: Verständlich? Schneller/Effizienter klar? Irreführendes?
+6. Ton: Dynamik, Aufbau, Passung zu den Schnitten (nur aus dem Spektrogramm ableitbar).
+7. Eine priorisierte Liste mit höchstens 12 konkreten Änderungen, jeweils mit Ort im Code
+   (Komponente/Wert in src/Film.tsx oder scripts/score.py) und dem neuen Wert.
+
+Antworte auf Deutsch als Markdown. Schreibe keine Dateien.
+
+2026-12-19T21:48:35.057141Z  WARN codex_mcp_startup: MCP server unavailable server_name="stripe" reason="startup still pending; omitted from this turn"
+codex
+Ich prüfe die Kontaktbögen gegen Briefing, Storyboard und Quellcode, damit die Kritik konkrete Zeitmarken und Einstellwerte bekommt.
+exec
+"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "Get-Content -LiteralPath 'scripts/score.py'" in C:\Users\Tarik\WorkBuddy AI\IPTV App\marketing\launch-video
+exec
+"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "Get-Content -LiteralPath 'src/Film.tsx'" in C:\Users\Tarik\WorkBuddy AI\IPTV App\marketing\launch-video
+exec
+"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "Get-Content -LiteralPath '../../TASKS.md','../../docs/PROJECT-HANDBOOK.md'" in C:\Users\Tarik\WorkBuddy AI\IPTV App\marketing\launch-video
+exec
+"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "Get-Content -LiteralPath 'notes/brief.md','notes/storyboard.md'" in C:\Users\Tarik\WorkBuddy AI\IPTV App\marketing\launch-video
+ succeeded in 1250ms:
+# Briefing: Dado Player Launch-Video
+
+## Auftrag
+Ein Vorstellungsvideo fǬr Dado Player, h��chstens 30 Sekunden, fǬr ein breites Publikum (nicht fǬr Entwickler).
+Zwei Fassungen mit demselben Konzept:
+- 16:9, 1920�-1080, fǬr Laptop, PC, YouTube, Website
+- 9:16, 1080�-1920, fǬr Reels, TikTok, Shorts, Status
+
+Stilvorbild: moderne Apple-Produktfilme. Ruhige, gro�Ye Typografie, viel Raum, pr��zise Bewegungen mit weichem Easing,
+dunkle BǬhne mit Lichtakzent, Ger��te bzw. Screens, die elegant schweben, kurze W��rter mit Punkt (�?zSchnell.�?o).
+Unten bzw. als Untertitel Botschaften wie �?zSchneller. Effizienter.�?o �?" der technische Grund ist der Rust-Kern,
+aber das Publikum soll den Nutzen spǬren, nicht die Technik. Rust h��chstens einmal dezent erw��hnen.
+
+## Produkt (Fakten, nichts erfinden)
+- IPTV-Player fǬr eigene M3U-Playlists und Xtream-Codes. Enth��lt KEINE Sender oder Inhalte (darf nicht so wirken, als ob).
+- Live-TV mit Vorschau und EPG (jetzt/danach), Filme mit Postern und Weiterschauen, Serien mit Staffeln/Folgen.
+- Multiview: 2 oder 4 Sender gleichzeitig, Ton folgt dem gew��hlten Fenster.
+- Zwei Oberfl��chen: Klassisch (gro�Ye Kacheln, sofa-tauglich) und Modern (Seitenleiste, Weiterschauen).
+- Ger��tesync per QR-Code, Elternsperre mit PIN, Profile, Ton- und Untertitelsprachen.
+- Plattformen: Windows, Android, iPhone/iPad, Google TV, Fire TV, Samsung (Tizen), LG (webOS).
+- Windows kostenlos; Android und TV 7 Tage kostenlos testen.
+- Technik: Windows/Android/iOS teilen einen Rust-Kern (nativ, kein Electron, kein Browser), Wiedergabe mit mpv/FFmpeg.
+- Website: dadoplayer.netlify.app
+- Markenfarben: Navy #12283f, Panel #1b3854, Akzent Hellblau #91c9ff, Text #edf4ff. Schrift: Source Sans 3.
+- Logo: runder Navy-Kreis, hellblauer Ring, Play-Dreieck mit �?z7�?o-Zug.
+
+VerfǬgbare Screenshots (erfundene Sender/Titel): Klassische Startseite (Kacheln Live-TV/Filme/Serien),
+Moderne Startseite, Live-TV mit Senderliste, Filmkatalog, Serienseite, Multiview mit 4 Illustrationen.
+
+Keine Leistungszahlen erfinden (keine �?z3�- schneller�?o). Qualitative Aussagen sind ok.
+Sprache: Deutsch.
+# Storyboard v1 (Claude + Codex zusammengefǬhrt)
+
+28 Sekunden, 30 fps, 840 Frames. Zwei Kompositionen aus demselben Code: `Landscape` 1920�-1080 und `Portrait` 1080�-1920.
+Grundlage: [brief.md](brief.md), Codex-Entwurf [codex-storyboard.md](codex-storyboard.md).
+
+| # | Frames | Bild | Text | 9:16 |
+|---|---|---|---|---|
+| 1 | 0�?"84 | Logo-Ring zeichnet sich, Play-Zeichen folgt | �?zDeine Playlist. Dein Player.�?o | zentriert, gr���Yer |
+| 2 | 78�?"200 | Klassische Startseite kippt aus der Tiefe nach vorn, Lichtkante | **Einfach.** Live-TV, Filme und Serien an einem Ort. | Claim oben, Ausschnitt der Kacheln |
+| 3 | 194�?"320 | Live-TV, Kamera f��hrt heran, Fokus springt Sender fǬr Sender, Vorschau wechselt | **Schneller.** Vom Sofa direkt zum richtigen Sender. | enger Ausschnitt Liste + Vorschau |
+| 4 | 314�?"440 | Vier Sender fliegen aus der Tiefe ins 2�-2-Raster, Fokusrahmen wandert, Ton folgt | **Mehr im Blick.** Bis zu vier Sender gleichzeitig. | Raster fǬllt die Breite |
+| 5 | 434�?"590 | Kinetische Typo mit Lichtstreifen: Schneller. Effizienter. Leichter. | Nativ gebaut. Mit einem Kern aus Rust. | W��rter untereinander |
+| 6 | 584�?"710 | TV, Laptop, Handy gleiten herein, Plattformnamen erscheinen | **�oberall.** Auf TV, PC, Tablet und Handy. | Ger��te als Diagonale |
+| 7 | 704�?"840 | Endkarte: Logo, Wortmarke, Claim, Angebot, Adresse | Deine Playlist. Einfach abspielen. | zentrierte Spalte |
+
+Ton: eigens erzeugtes Musikbett (120 BPM), tiefe Schl��ge an Szenenwechseln, Whooshes an Bewegungen.
+Ehrlichkeit: keine Zahlen, keine Sender im Lieferumfang; Fu�Ynote auf der Endkarte.
+
+ succeeded in 1300ms:
+"""Erzeugt den Soundtrack (120 BPM) synchron zum Schnittplan.
+
+python scripts/score.py public/audio/score.wav
+
+Alles wird hier synthetisiert, es gibt keine fremden Samples und damit keine Lizenzfragen.
+"""
+import sys
+import wave
+import numpy as np
+
+SR = 44100
+FPS = 30
+DUR = 28.0
+N = int(SR * DUR)
+BEAT = 0.5  # 120 BPM
+
+# Schnittpunkte (Mitte der �oberblendungen) in Frames, mǬssen zu Film.tsx passen.
+CUTS = [81, 201, 321, 441, 591, 711]
+T = [c / FPS for c in CUTS]
+GRID0 = T[0]
+# Fokuswechsel (Klicks): Live-TV und Multiview, in Frames absolut.
+CLICKS = [198 + 30, 198 + 54, 198 + 78, 318 + 62, 318 + 84, 318 + 104]
+
+rng = np.random.default_rng(7)
+t = np.arange(N) / SR
+
+
+def midi(n):
+    return 440.0 * 2 ** ((n - 69) / 12)
+
+
+def env_adsr(length, a, r, sustain=1.0):
+    n = int(length * SR)
+    e = np.ones(n) * sustain
+    na, nr = int(a * SR), int(r * SR)
+    e[:na] = np.linspace(0, sustain, na) if na else e[:na]
+    if nr:
+        e[-nr:] *= np.linspace(1, 0, nr) ** 2
+    return e
+
+
+def lowpass(x, cutoff):
+    # einpoliger Tiefpass, zweimal angewendet
+    a = np.exp(-2 * np.pi * cutoff / SR)
+    for _ in range(2):
+        y = np.empty_like(x)
+        acc = 0.0
+        b = 1 - a
+        # vektorisiert Ǭber lfilter-Ersatz: kumulative Rekursion in Bl��cken
+        y = _onepole(x, a, b)
+        x = y
+    return x
+
+
+def _onepole(x, a, b):
+    # y[n] = b*x[n] + a*y[n-1], exakt Ǭber Bl��cke mit Potenzen von a
+    out = np.empty_like(x)
+    block = 4096
+    state = 0.0
+    k = np.arange(1, block + 1)
+    pw = a ** k
+    for s in range(0, len(x), block):
+        xb = x[s : s + block] * b
+        m = len(xb)
+        # Faltung mit a^n innerhalb des Blocks
+        conv = np.convolve(xb, a ** np.arange(m))[:m]
+        yb = conv + state * pw[:m]
+        out[s : s + m] = yb
+        state = yb[-1]
+    return out
+
+
+def place(buf, sig, at, gain=1.0, pan=0.0):
+    i = int(at * SR)
+    if i >= N:
+        return
+    sig = sig[: N - i]
+    l = np.cos((pan + 1) * np.pi / 4)
+    r = np.sin((pan + 1) * np.pi / 4)
+    buf[0, i : i + len(sig)] += sig * gain * l * 1.414
+    buf[1, i : i + len(sig)] += sig * gain * r * 1.414
+
+
+def reverb_ir(seconds=2.8, seed=1):
+    n = int(seconds * SR)
+    r = np.random.default_rng(seed)
+    decay = np.exp(-np.arange(n) / SR * 6.9 / seconds)
+    ir = r.standard_normal((2, n)) * decay
+    ir[:, : int(0.012 * SR)] = 0
+    ir = np.stack([lowpass(ir[0], 6000), lowpass(ir[1], 5200)])
+    return ir / np.sqrt((ir ** 2).sum(axis=1, keepdims=True))
+
+
+def fft_conv(x, h):
+    n = len(x) + len(h) - 1
+    m = 1 << (n - 1).bit_length()
+    y = np.fft.irfft(np.fft.rfft(x, m) * np.fft.rfft(h, m), m)[:n]
+    return y[: len(x)]
+
+
+# ---------- Instrumente ----------
+def pad_note(f, length):
+    n = int(length * SR)
+    tt = np.arange(n) / SR
+    s = np.zeros(n)
+    for det in (-0.12, 0.0, 0.11):
+        ff = f * 2 ** (det / 12)
+        ph = rng.random() * 2 * np.pi
+        # weicher S��gezahn aus wenigen Obert��nen
+        for h, amp in ((1, 1.0), (2, 0.35), (3, 0.16), (4, 0.08), (5, 0.04)):
+            s += amp * np.sin(2 * np.pi * ff * h * tt + ph * h)
+    s *= env_adsr(length, 1.2, 1.6, 1.0)
+    s *= 1 + 0.08 * np.sin(2 * np.pi * 0.25 * tt)
+    return lowpass(s, 1400) / 6
+
+
+def pluck(f, length=0.6):
+    n = int(length * SR)
+    tt = np.arange(n) / SR
+    e = np.exp(-tt * 7) * np.minimum(1, tt / 0.004)
+    s = np.sin(2 * np.pi * f * tt) + 0.4 * np.sin(2 * np.pi * 2 * f * tt) * np.exp(-tt * 14) + 0.15 * np.sin(2 * np.pi * 3 * f * tt) * np.exp(-tt * 20)
+    return s * e
+
+
+def kick(length=0.5, punch=1.0):
+    n = int(length * SR)
+    tt = np.arange(n) / SR
+    f = 42 + 90 * np.exp(-tt * 28)
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    s = np.sin(ph) * np.exp(-tt * 7.5)
+    click = rng.standard_normal(n) * np.exp(-tt * 400) * 0.25
+    return np.tanh((s + click) * 1.6 * punch) * 0.9
+
+
+def boom(length=2.6):
+    n = int(length * SR)
+    tt = np.arange(n) / SR
+    f = 32 + 60 * np.exp(-tt * 9)
+    s = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-tt * 2.2)
+    noise = lowpass(rng.standard_normal(n), 900) * np.exp(-tt * 5) * 0.6
+    return np.tanh((s + noise) * 1.3)
+
+
+def hat(length=0.08, open_=False):
+    n = int(length * SR)
+    tt = np.arange(n) / SR
+    x = rng.standard_normal(n)
+    x = x - lowpass(x, 7000)
+    return x * np.exp(-tt * (25 if open_ else 70)) * 0.5
+
+
+def riser(length=0.9):
+    n = int(length * SR)
+    tt = np.arange(n) / SR
+    x = rng.standard_normal(n)
+    # Filter ��ffnet sich: zwei B��nder Ǭberblenden
+    lo = lowpass(x, 600)
+    hi = x - lowpass(x, 2500)
+    p = (tt / length) ** 2
+    s = lo * (1 - p) * 0.8 + hi * p
+    e = (tt / length) ** 2.2 * np.minimum(1, (length - tt) / 0.03)
+    return s * e * 0.55
+
+
+def whoosh(length=0.7):
+    n = int(length * SR)
+    tt = np.arange(n) / SR
+    x = rng.standard_normal(n)
+    bp = lowpass(x, 2200) - lowpass(x, 300)
+    e = np.sin(np.pi * np.clip(tt / length, 0, 1)) ** 2
+    return bp * e * 0.9
+
+
+def tick():
+    n = int(0.06 * SR)
+    tt = np.arange(n) / SR
+    s = np.sin(2 * np.pi * 2400 * tt) * np.exp(-tt * 140) + 0.5 * np.sin(2 * np.pi * 1200 * tt) * np.exp(-tt * 90)
+    return s * 0.35
+
+
+def bell(f, length=3.5):
+    n = int(length * SR)
+    tt = np.arange(n) / SR
+    s = (
+        np.sin(2 * np.pi * f * tt) * np.exp(-tt * 1.6)
+        + 0.5 * np.sin(2 * np.pi * f * 2.01 * tt) * np.exp(-tt * 2.5)
+        + 0.25 * np.sin(2 * np.pi * f * 3.98 * tt) * np.exp(-tt * 4)
+    )
+    return s * np.minimum(1, tt / 0.003) * 0.4
+
+
+# ---------- Arrangement ----------
+dry = np.zeros((2, N))
+wet_send = np.zeros((2, N))
+
+# Akkorde: D-Dur, warm und optimistisch. Jeder Abschnitt wechselt am Schnitt.
+CH = {
+    'Dmaj9': [50, 57, 61, 64, 66],
+    'Bm9': [47, 54, 57, 61, 62],
+    'Gmaj9': [43, 50, 54, 57, 62],
+    'Asus': [45, 52, 57, 59, 64],
+    'Dadd9': [50, 57, 62, 64, 66],
+}
+sections = [
+    (0.0, T[0], 'Dmaj9'),
+    (T[0], T[1], 'Bm9'),
+    (T[1], T[2], 'Gmaj9'),
+    (T[2], T[3], 'Asus'),
+    (T[3], T[4], 'Bm9'),
+    (T[4], T[5], 'Gmaj9'),
+    (T[5], DUR, 'Dadd9'),
+]
+for a, b, name in sections:
+    length = (b - a) + 1.6
+    for k, note in enumerate(CH[name]):
+        sig = pad_note(midi(note), length)
+        place(dry, sig, max(0, a - 0.25), 0.11, pan=(k - 2) * 0.25)
+        place(wet_send, sig, max(0, a - 0.25), 0.16, pan=(k - 2) * 0.25)
+    # Bass
+    root = CH[name][0] - 12
+    bl = pad_note(midi(root), length) * 1.2
+    place(dry, bl, max(0, a - 0.05), 0.22 if a > 0 else 0.1)
+
+# Arpeggio ab dem zweiten Abschnitt, Achtel
+for a, b, name in sections[1:6]:
+    notes = [n + 12 for n in CH[name][1:]]
+    pattern = [0, 2, 1, 3, 2, 1, 3, 0]
+    k = 0
+    tt = a
+    while tt < b - 0.05:
+        n = notes[pattern[k % 8] % len(notes)]
+        g = 0.09 if name != 'Bm9' or a < T[3] else 0.12
+        sig = pluck(midi(n))
+        pan = 0.35 if k % 2 else -0.35
+        place(dry, sig, tt, g, pan)
+        place(wet_send, sig, tt, g * 1.3, pan)
+        k += 1
+        tt += BEAT / 2
+
+# Kick auf dem Raster ab dem ersten Schnitt; dichter im Tempo-Abschnitt
+beat = GRID0
+i = 0
+while beat < T[5] - 0.01:
+    in_speed = T[3] <= beat < T[4]
+    if beat >= T[1] or i % 2 == 0:
+        place(dry, kick(punch=1.1 if in_speed else 0.85), beat, 0.55 if in_speed else 0.38)
+    if beat >= T[1]:
+        place(dry, hat(), beat + BEAT / 2, 0.12 if not in_speed else 0.18, 0.3)
+    if in_speed:
+        place(dry, hat(), beat + BEAT / 4, 0.07, -0.3)
+        place(dry, hat(), beat + 3 * BEAT / 4, 0.07, -0.3)
+    beat += BEAT
+    i += 1
+
+# Schnitt-Akzente
+for k, c in enumerate(T):
+    place(dry, riser(0.9 if k != 3 else 1.6), c - (0.9 if k != 3 else 1.6), 0.32)
+    place(wet_send, riser(0.9), c - 0.9, 0.12)
+    place(dry, boom(), c, 0.55 if k in (0, 3, 5) else 0.35)
+    place(wet_send, whoosh(), c - 0.1, 0.25)
+
+# Logo-Auftakt: Schimmer
+place(wet_send, bell(midi(74), 3.0), 0.15, 0.35, -0.2)
+place(dry, bell(midi(81), 2.5), 1.0, 0.12, 0.2)
+place(wet_send, whoosh(1.2), 0.0, 0.2)
+
+# W��rter im Tempo-Abschnitt: kleiner Schlag je Wort (Film.tsx: at = 6, 34, 62 ab 438)
+for w in (6, 34, 62):
+    tw = (438 + w) / FPS
+    place(dry, kick(punch=1.3), tw, 0.45)
+    place(wet_send, bell(midi(86), 1.4), tw, 0.12)
+
+# Fokus-Klicks
+for c in CLICKS:
+    place(dry, tick(), c / FPS, 0.5, 0.15)
+    place(wet_send, tick(), c / FPS, 0.3)
+
+# Schluss: heller Zweiklang
+place(dry, bell(midi(78), 4.0), T[5] + 0.45, 0.32, -0.15)
+place(dry, bell(midi(85), 4.0), T[5] + 0.95, 0.28, 0.15)
+place(wet_send, bell(midi(78), 4.0), T[5] + 0.45, 0.4)
+place(wet_send, bell(midi(85), 4.0), T[5] + 0.95, 0.35)
+
+# Hall
+ir = reverb_ir()
+wet = np.stack([fft_conv(wet_send[0], ir[0]), fft_conv(wet_send[1], ir[1])])
+mix = dry + wet * 0.55
+
+# Master: sanfter Ein- und Ausklang, weiche Begrenzung, Normalisierung
+fade_in = np.minimum(1, t / 0.05)
+fade_out = np.clip((DUR - t) / 2.2, 0, 1) ** 1.5
+mix *= fade_in * fade_out
+mix = np.tanh(mix * 1.1)
+peak = np.abs(mix).max()
+mix = mix / peak * 0.89  # etwa -1 dBFS
+
+out = sys.argv[1] if len(sys.argv) > 1 else 'public/audio/score.wav'
+pcm = (mix.T * 32767).astype('<i2')
+with wave.open(out, 'wb') as w:
+    w.setnchannels(2)
+    w.setsampwidth(2)
+    w.setframerate(SR)
+    w.writeframes(pcm.tobytes())
+rms = np.sqrt((mix ** 2).mean())
+print(out, f'{DUR}s', f'rms {20*np.log10(rms):.1f} dBFS')
+
+ succeeded in 1300ms:
+# Gemeinsame Aufgaben
+
+Codex und Claude nutzen diese Datei als �obergabe. Zu Beginn den Auftrag und den aktuellen Git-Stand prǬfen. Pro Auftrag genǬgen Ziel, ǬberprǬfte Teilaufgaben und der n��chste konkrete Schritt. Datum, Branch und Beleg helfen beim Weiterarbeiten. Ein H��kchen steht fǬr eine tats��chlich erledigte Teilaufgabe. Ver��ffentlichungen z��hlen erst nach PrǬfung der ��ffentlichen Ausgabe.
+
+## In Arbeit
+
+### DadoPay �� ��ffentlicher Checkout �� Codex
+
+- [x] [TV-Beta 4](https://github.com/tariktech7/dado-player/releases/tag/v1.0.1-beta.4) mit gr���Yerem DadoPay-Hinweis und verbleibenden Testtagen im HauptmenǬ. Der Sperrbildschirm zeigt QR-Code und DadoPay-Link. Beide Zust��nde im modernen und im Tizen-5-Browserbuild geprǬft. Vier TV-Pakete und beide ��ffentlichen Samsung-Updateprofile, Build 63, verifiziert.
+- [x] Windows-Einstellungen �?zUnterstǬtzen�?o zeigen nur den PayPal-Button. Konto und URL werden im App-MenǬ und im Tooltip nicht angezeigt. Screenshot-Test bestanden. Das lokale MSIX `Releases/Tests/Dado-Store/Dado-Player-1.0.58.0-x64.msix` wurde gebaut und auf Paketidentit��t, EXE und VLC-Inhalt geprǬft. Eine neue Store-Einreichung steht aus.
+- [x] [1.0.1 Beta 3 fǬr TV](https://github.com/tariktech7/dado-player/releases/tag/v1.0.1-beta.3) ver��ffentlicht. Hinweis auf der Startseite w��hrend aktiver Testzeit. QR-Code in den Lizenzeinstellungen fǬllt vorhandene MAC voraus, die Ger��te-ID bestimmt die Zuordnung. �-ffentliche DadoPay-Seite, vier TV-Pakete und beide Samsung-Kan��le (Build 62, `f5be208`) verifiziert. 119 UI-Tests bestanden, zwei lokale Codec-F��lle Ǭbersprungen. DadoPay-Browsertest zus��tzlich mit Tizen-5-Paket bestanden.
+- [ ] Native Kandidaten lokal unter `Releases/Tests/V1.0.1-Beta-3`, Android Build 88 signiert, iOS Build 81 ohne Signatur, Windows Build 57. Windows und iOS haben keine DadoPay-Testphase. �-ffentliche Android-/Windows-Portable-Pakete warten auf gekl��rte Verteilung der eingebauten Medienbibliotheken. [Paketbefund](docs/THIRD-PARTY-DOWNLOADS.md)
+- [x] Stripe-Live-Preis und unbezahlte Checkout-Sitzung geprǬft, Gmail-Testmail angenommen, Vertragsinformationen einschlie�Ylich ver��ffentlichter Telefonnummer und Widerrufsformular bereitgestellt. [DadoPay](https://dadopay.pages.dev/) �� [Vertragsinformationen](https://dadopay.pages.dev/vertragsinformationen.txt)
+- [x] D1-Migration 0006, Lizenz-Worker und Live-Pages ver��ffentlicht. Aktive Schalter fǬr Checkout, Widerruf und Wiederherstellung verifiziert. Produktionslauf mit synthetischer TV-Kennung prǬfte signierte Testzeit, Grenze fǬr alte Apps, App-Registrierung und Ger��teauswahl ohne Bestellung. Synthetisches Ger��t wieder entfernt. 25 Backend-Tests grǬn.
+- [ ] Ersten echten Kauf am Fernseher mit Kaufmail, Lizenzabruf und Abgleich in der Verwaltung nachvollziehen. Erst hier z��hlt physische Hardware als abgenommen.
+
+### Dado Player �� weitere Stores �� Claude
+
+- [x] 18.12. Reihenfolge festgelegt: Amazon Fire TV, LG, Google Play, Apple, Samsung TV (Galaxy Store am 19.12. gestrichen, Apple wegen der JahresgebǬhr zurǬckgestellt; als N��chstes Samsung TV). Zuerst Ǭberall die normale Version mit Testzeit; bei Ablehnung eine kostenlose Store-Variante (Tarik). [Plan](docs/plans/APP-STORES.md)
+- [x] Amazon-Unterlagen fertig: APK 1.0.1 Beta 2 (Build 87), Icons, Fire-TV-Symbol, Hintergrund, fǬnf TV-Screenshots mit erfundener Bibliothek, Texte DE/EN und PrǬfhinweise. Screenshot-Skript `SmartTV/client/scripts/store-screenshots.mjs`. [Amazon](docs/plans/STORE-AMAZON.md)
+- [x] 18.12. Amazon-Konsole ausgefǬllt (Claude Ǭber Edge): App Setup vollst��ndig (englische Texte fǬr alle Marktpl��tze, Icons, Tablet- und Fire-TV-Bilder, kostenlos, alle L��nder, Zielgruppe 16+, Altersfreigabe, Datenschutz-Fragebogen: Ger��te-ID, Kaufstatus, App-Interaktionen, nichts an Dritte). APK Build 87 hochgeladen, nur Fire TV (102 Ger��te), DRM aus, PrǬfhinweise eingetragen. App-ID `amzn1.devportal.mobileapp.41f194f662704451836051681b505e02`.
+- [ ] 18.12. Bei Amazon eingereicht (Tarik best��tigte Export, Status �?zSubmitted�?o, Build 87, nur Fire TV). N��chster Schritt: PrǬfergebnis abwarten, bei Ablehnung wegen IAP/Updates die kostenlose Store-Variante bauen, danach LG Content Store vorbereiten; Kontol��schlink zeigt vorerst auf die deutsche Dado-Connect-Datenschutzseite, eine englische Seite zu App-Daten und L��schung w��re besser.
+
+- [x] 18.12. LG-Unterlagen vorbereitet: IPK 1.0.1 Beta 2, Icon 400�-400, Screenshots 1280/1920, Startbild, Kachelfarbe, UX-Szenario-Entwurf und Risiken. [LG](docs/plans/STORE-LG.md)
+- [ ] LG: Stand: Am 18.12. zur QA eingereicht (Status �?zQA Request�?o), vorerst nur UHD (Paket 1920x1080). N��chster Schritt: QA-Ergebnis abwarten, danach FHD-Paket (1280x720) als Update. [LG](docs/plans/STORE-LG.md)
+- [ ] Google Play: Stand: geschlossener Test �?zAlpha�?o in PrǬfung, Website best��tigt, D-U-N-S-Nummer am 19.12. bei Dun & Bradstreet beantragt. N��chster Schritt: Nach Erhalt der Nummer Zahlungsprofil als Organisation anlegen, Kontotyp ��ndern, dann Kaufprodukt anlegen. [Google Play](docs/plans/STORE-GOOGLE-PLAY.md)
+
+### Dado Player �� Microsoft Store �� Codex
+
+- [x] 18.12. Dado Player ist im Microsoft Store ver��ffentlicht (Tarik). Website zeigt auf Startseite und Download-Seite das offizielle Abzeichen �?zBei Microsoft herunterladen�?o in allen 8 Sprachen, lokal gespeichert, Link auf https://apps.microsoft.com/detail/9MTC7Z11S75B. Live geprǬft.
+- [ ] 18.12. Store-Fehler behoben: Die Store-Variante spielt nur Ǭber VLC, prǬfte beim Start aber trotzdem auf `libmpv-2.dll` und brach auf Windows 10 ab (Tariks Vater). `entry.rs` Ǭberspringt die PrǬfung jetzt mit `windows-store`, das MSIX-Skript prǬft die VLC-Dateien. Paket `Releases/Tests/Dado-Store/Dado-Player-1.0.56.0-x64.msix` (71 MB, ohne libmpv) startet entpackt ohne MPV. In Partner Center als �obermittlung 2 hochgeladen, Pflichtupdate ab 19.12., am 18.12. zur Zertifizierung Ǭbermittelt. N��chster Schritt: Ergebnis abwarten, danach Start auf Windows 10 prǬfen.
+- [x] Namen reserviert, Produkt `9MTC7Z11S75B` und �obermittlung `1152921505702759904` angelegt. Hinweise zum Windows-Testvideo im Partner Center gespeichert und nach Neuladen geprǬft. [Entwurf](https://partner.microsoft.com/de-DE/dashboard/products/9MTC7Z11S75B/overview)
+- [x] Windows-Release aus `ee1e191` kompiliert. Lokaler MSIX-Kandidat `Releases/Tests/Dado-Store/Dado-Player-1.0.54.0-x64.msix` entspricht App-Version `1.0.1 Beta 2`, Windows-Build 54. Paketidentit��t, ZIP-Integrit��t, EXE und Laden der libmpv-DLL geprǬft. SHA-256 `b702b3fb99e72158c4f79e37af46b9fd7ff00a0eaed50e951b60eb5d958dcd56`.
+- [x] 18.12. Claude, Auftrag von Tarik: Windows ist kostenlos. `licensing::enabled()` ist auf Windows immer aus, keine Testzeit, kein Sperrbildschirm, keine Anfrage an den Lizenzdienst. Nur Windows zeigt �?z�~ Buy me a coffee�?o (Navigation, Kopfleiste Klassisch, Einstellungskachel �?zUnterstǬtzen�?o) mit Link auf `paypal.me/TarikCiftci`. Android, iOS und TV unver��ndert. Store-Variante (`--features windows-store`) blendet App-Updates aus und prǬft nicht selbst auf Updates. Windows-Datenschutzseite DE/EN und Doku angepasst. 122 Rust-Tests und `windows_support_evidence` (12 Screenshots) bestanden.
+- [x] Neues Store-Paket `Releases/Tests/Dado-Store/Dado-Player-1.0.54.0-x64.msix` aus `d773b84` (kostenlos, Spendenknopf, ohne Selbst-Update, nur VLC, keine mpv-Datei). SHA-256 `92c21914447899531f6a9773c2db6ba8471e07ef3f94927beaf0b6276f54f2eb`. Codex' ��lteres Paket mit Lizenzabfrage liegt daneben als `�?�-codex-mit-lizenz.msix` und darf nicht hochgeladen werden.
+- [x] 18.12. Angepasste Windows-Datenschutzseite nach Tariks Ja auf Netlify live geschaltet, DE und EN geprǬft (HTTP 200, keine Testzeit mehr). [Seite](https://dadoplayer.netlify.app/de/windows-privacy/)
+- [ ] Vor Upload korrespondierende Quellen der statisch eingebundenen Medienbibliotheken erg��nzen oder einen eigenen nachvollziehbaren LGPL-Build verwenden. [Upstream-Build](https://github.com/mpv-player/mpv/actions/runs/41936479105/job/126946096816) �� [Offene Upstream-Frage fǬr genau dieses Archiv](https://github.com/mpv-player/mpv/discussions/18938)
+- [x] 18.12. Claude: Partner Center vollst��ndig ausgefǬllt. Paket 1.0.54.0 validiert, Store-Eintr��ge DE/EN mit Beschreibung (�?zkostenlos, ohne Testzeit�?o), fǬnf Features, Kurzbeschreibung und je sechs 1920er-Screenshots mit erfundenen Demo-Sendern, BegrǬndung fǬr `runFullTrust` gespeichert. Alle Abschnitte zeigen �?zVollst��ndig�?o. Screenshots lokal unter `Releases/Tests/Dado-Store/Screenshots/`.
+- [x] 18.12. Nach Tariks Ja zur Zertifizierung Ǭbermittelt. Status �?zZertifizierung wird ausgefǬhrt�?o, dauert bis zu 3 Werktage, danach automatische Ver��ffentlichung.
+- [ ] Ergebnis der Zertifizierung im Partner Center prǬfen. Vor dem n��chsten Store-Update VLC-Lizenzhinweis und Quellenlink in der App erg��nzen.
+
+### 1.0.1 Beta 2 �� TV und Store-Qualit��t �� Claude und Codex
+
+- [x] Altstand und aktuellen Samsung-Client verglichen. Der Standby-Fix steckt bereits im Quellstand. Claude hat den Reconnect-Regressionsfall erg��nzt, Codex hat ihn gegen die aktuelle TV-Version ausgefǬhrt.
+- [x] Das frǬhere Google-TV-APK wurde korrekt gebaut. Zwei UI-Evidence-L��ufe verloren die ADB-Verbindung. Claude hat Ger��tewahl, asynchrones ADB und DevTools-Diagnose verbessert. Codex prǬft den neuen Lauf und baut das ��ffentliche TV-APK im Release-Modus.
+- [x] Aufgaben, Reihenfolge und Abnahme mit Claude besprochen. [Qualit��tsplan](docs/plans/STORE-QUALITY.md) �� [Review-Unterlagen](docs/plans/STORE-REVIEW.md)
+- [x] [1.0.1 Beta 2](https://github.com/tariktech7/dado-player/releases/tag/v1.0.1-beta.2) ver��ffentlicht. Tizen und Tizen 5 liefern ��ffentlich Build 61 aus `bbeb49f` aus. Die vier TV-Pakete und der Index stimmen mit GitHub Ǭberein. Das Google-TV-Release-APK ist nicht debuggbar und nutzt den bisherigen SignaturschlǬssel. [Google-TV-CI](https://github.com/tariktech7/dado-player/actions/runs/49167825233)
+- [x] Samsung/LG-CI, 47 TV-Client-Tests und 117 TV-Browsertests bestanden, zwei lokale Codec-Tests im regul��ren Chromium Ǭbersprungen und H.264 separat per CI best��tigt. Der neue Samsung-Test schl��gt ohne den Watchdog beim Vordergrundwechsel fehl. Google-TV-CI erzeugte 72 geprǬfte Screenshots. Lizenz, Checkout und Dado Connect bestehen 41 Backend-Tests mit simulierten Diensten.
+- [x] �-ffentliche Website w��hlt fǬr jede Plattform ihre passende Beta. Die App-DatenflǬsse sind fǬr die sp��tere Store-PrǬfung in [STORE-DATA.md](docs/plans/STORE-DATA.md) erfasst.
+- [x] 18.12. Claude: Abnahmetabelle aus dem [Qualit��tsplan](docs/plans/STORE-QUALITY.md) gegen die TV-Tests abgeglichen. Untertitel hatten keinen Test. Neuer Test deckt Auswahl, Anzeige ohne Markup, Ausschalten und automatisches Einschalten beim n��chsten Sender ab und schl��gt bei beiden eingebauten Fehlern an. `cabf16d` in `main` Ǭbernommen. `npm run check` und 118 UI-Tests bestanden.
+- [x] �?zDeaktivierter Verlauf unterbindet neue Eintr��ge�?o: Schalter �?zFortsetzen und Wiedergabeverlauf�?o (`watchHistory`) gibt es auf TV und nativ. Der TV-Test prǬft jetzt auch, dass bei ausgeschaltetem Verlauf eine Wiedergabe nichts speichert, und schl��gt ohne die Sperre an. Nativ deckt das `disabling_watch_history_hides_progress_and_does_not_record_playback` ab.
+- [ ] FǬr Windows und Android Mobile die Herkunft, Lizenzierung und korrespondierenden Quellen der ausgelieferten Medienbibliotheken entscheiden. [Paketbefund](docs/THIRD-PARTY-DOWNLOADS.md)
+- [ ] Hardware-Abnahme mit aktualisiertem Samsung und realem Google TV. Bei Samsung zwischen Bildschirmschoner, Ambient-Modus und echtem Ausschalten unterscheiden.
+
+### Multiview �� Samsung-Bildschirmschoner �� Claude und Codex
+
+- [x] Claude hat den Wachschutz an aktive Wiedergabe gekoppelt und Wiederholungen fǬr abgelehnte AppCommon-Aufrufe erg��nzt. Codex hat 47 Client-Tests, sechs Multiview-Browsertests und beide unsignierten WGTs verifiziert. [Kandidat](https://github.com/tariktech7/dado-player/tree/fix/claude-multiview-standby)
+- [x] Vergleich mit `cabf16d` best��tigt, dass Build 60 die Standby-�"nderungen bereits enth��lt. Die frǬhere �obergabe hatte den separaten Kandidaten noch als fehlend behandelt.
+- [ ] Mit dem n��chsten Beta-Build am Samsung prǬfen, ob sich bei zwei laufenden Streams der Bildschirmschoner, Ambient-Modus oder echter Ger��te-Standby meldet.
+
+### Oberfl��che auffrischen, Klassisch und Modern �� 13.12.2026 �� Claude �� `release/v1.0.1-beta.1`
+
+- [x] Auftrag von Tarik: Gr���Yen, Abst��nde und Platzverschwendung verbessern, kein neues Design, alles gro�Y und lesbar. Kopfleiste 80 statt 67 px mit 52er Kn��pfen (14 px Luft), Modern mit einheitlichem rechten Rand, Listen enden im Bild, 7 gro�Ye Poster pro Reihe mit zweizeiligen Titeln, gezeichnete Symbole in der Navigation.
+- [x] Windows nutzt dieselben Ma�Ye. Startseite und Poster in Modern wachsen mit dem Fenster. 115 UI-Tests, 47 Client-Tests und 122 Rust-Tests bestanden. Handy-Ma�Ye nicht auf einem Ger��t angesehen.
+- [x] Tarik: kommt in 1.0.1. In `release/v1.0.1` Ǭbernommen, TV Build 59.
+- [x] Wunsch von Tarik: Klassisch zeigt �?zJetzt�?o und �?zDanach�?o in der Senderliste wie Modern (TV und nativ).
+- [x] Tarik will das Update Ǭber die App bekommen. Der TV vergleicht die Buildnummer mit dem ver��ffentlichten Kanal (Beta 11, Build 56), auf dem TV liegt 57. Der Stand hei�Yt deshalb 1.0.1 Beta 1 mit TV Build 60, Zweig `release/v1.0.1-beta.1`. Das stabile 1.0.1 wurde nicht ver��ffentlicht.
+- [x] Codex-CLI geprǬft (0.177.4, angemeldet). Drei Befunde aus dem Review behoben: doppelte EPG-Abrufe, enge EPG-Texte auf Handys in Klassisch, abgeschnittene Postertitel. 116 UI-Tests und 122 Rust-Tests bestanden.
+- [x] Codex hat die freigegebenen Samsung-Webupdates direkt aus `e1f8bd8` auf Build 60 gebaut und fǬr modern und legacy auf `tizen-updates` ver��ffentlicht. Kanallinks und unver��nderliche URLs per SHA-256 geprǬft, Kompatibilit��t unver��ndert. Der vorherige Kanal lieferte Build 56, der TV lief bereits auf 57. [TV-Update](https://github.com/tariktech7/dado-player/commit/2b8b13ad6a217de940ae4cbfb877054343683642)
+- [x] GitHub-Vorabrelease 1.0.1 Beta 1 auf Basis von `e1f8bd8` mit sieben Plattformpaketen und Downloadindex ver��ffentlicht und ��ffentlich geprǬft. Die vollst��ndige Ver��ffentlichung verwendete dieselben signierten Samsung-Bundles. [GitHub-Release](https://github.com/tariktech7/dado-player/releases/tag/v1.0.1-beta)
+- [ ] Tarik prǬft am TV den Download mit aktivierter Beta-Option unter �?zApp-Updates�?o.
+
+### 1.0.1 �� Standbilder im Samsung-Multiview �� 13.12.2026 �� Claude �� `release/v1.0.1`
+
+- [x] Befund von Tarik mit Beta 11: Sender ruckeln und laden st��ndig neu. Ursache: Nach 2 s Stillstand ��ffnete die App neu und sprang 6 s vor die Live-Kante. Dort fehlt Puffer, also wieder Stillstand.
+- [x] Nach dem Neu��ffnen kein Sprung mehr. Kacheln dǬrfen 6 s nachladen. ZurǬckspringen nur einmal direkt nach einem Tonwechsel, erkannt nach etwa 0,2 statt 0,5 s. 113 UI-Tests bestanden, Schleife mit dem alten Code nachgestellt.
+- [x] Pakete in `Releases/Tests/V1.0.1`, alle fǬnf CI-L��ufe grǬn. 1.0.1 signiert auf dem Haupt-TV installiert (Profil `DadoPlayer`), nicht gestartet.
+- [x] Auf dem S94C gemessen: Der Zugang erlaubt 1 Verbindung. Jede neue Senderanfrage sperrt die vorige mit HTTP 406, daher Standbilder und �?znicht verfǬgbar�?o. Das ist keine Grenze der App. Tarik will das Neuverbinden so lassen.
+- [x] Gemessen: `enableAudioStream` auf einem laufenden Live-Sender startet ihn am ��ltesten Segment, `seekTo` auf die alte Uhrzeit stellt ihn zurǬck. Beim Senderstart wird der Ton jetzt vor `prepareAsync` aktiviert, dann entf��llt der RǬcksprung.
+- [x] Einmalige Multiview-Warnung zur Verbindungsgrenze im TV-Client und in der nativen App (LG ohne, dort l��uft nur ein Stream). 114 UI-Tests und 122 Rust-Tests bestanden. TV Build 58.
+- [x] Ersetzt durch 1.0.1 Beta 1 (Eintrag oben). Das stabile 1.0.1 nicht ver��ffentlichen.
+- [ ] Tariks Multiview-Test auf dem S94C mit 1.0.1 Beta 1.
+
+### Beta 11 �� RǬcksprung beim Tonwechsel, Fokus, Scrollen, Glasoptik �� 13.12.2026 �� Claude �� `release/v1.0.0-beta.11`
+
+- [x] Befund von Tarik mit Beta 10 auf dem S94C: Der Sender springt beim Tonwechsel weiter an den Startpunkt. iPhone, Windows, Android und Google TV ��ndern nur die Lautst��rke laufender Player. AVPlay hat das nicht, `enableAudioStream` baut den Tonpfad um.
+- [x] `multiview-samsung.tsx` erkennt eine zurǬcklaufende Live-Uhr und springt per `seekTo` zur vorigen Stelle, begrenzt auf `GET_LIVE_DURATION`. Nach einem Neu��ffnen geht es an die Live-Kante. Nur simuliert geprǬft.
+- [x] Checkbox-Zeilen in den Einstellungen zeigen den Fokus Ǭber die ganze Zeile. Die Senderwahl im Multiview nutzt dieselbe Liste wie Live-TV (`virtual-channels.tsx`). Glasoptik aus statischen Verl��ufen ohne `backdrop-filter`.
+- [x] 112 UI-Tests bestanden, sieben Pakete in `Releases/Tests/V1.0.0-Beta-11`. Windows 51, Android/Google TV 84, iOS 77, TV 56.
+- [x] [Beta 11](https://github.com/tariktech7/dado-player/releases/tag/v1.0.0-beta.11) ver��ffentlicht, Release und beide TV-Updates (Build 56) ��ffentlich geprǬft.
+- [x] Versionsregel von Tarik in `release_beta.py bump` eingebaut: nach Beta 9 die n��chste Version, dann deren Beta 1. Auf Beta 11 folgt 1.0.1.
+- [ ] Hardware: Tonwechsel auf dem S94C. Springt er weiter zurǬck, per Web-Inspector `getCurrentTime` und `GET_LIVE_DURATION` vor und nach `enableAudioStream` messen.
+
+### Beta 10 �� Multiview-Ton und Wachzustand �� 13.12.2026 �� Claude (von Codex Ǭbernommen) �� `release/v1.0.0-beta.10`
+
+- [x] Tonwechsel: `multiview-samsung.tsx` gibt AVPlay nach einem Wechsel 8 s (`AUDIO_SWITCH_STALL_MS`), bevor eine stehende Uhr als Ausfall gilt. Vorher ��ffnete die App den Sender nach 2 s neu. Bei mitlaufender Playlist beginnt er dann am Startpunkt, das passt zu Tariks Befund. Codex: Test schl��gt auf dem alten Code fehl und besteht mit dem Fix.
+- [x] Wachzustand: `platform.ts` wiederholt abgelehnte AppCommon-Anfragen bis zu dreimal. Der Schutz h��ngt an laufender Wiedergabe und wird nach jedem Neustart einer Kachel erneut gesendet.
+- [x] ZusammengefǬhrt. `npm run check`, 110 UI-Tests und alle CI-L��ufe zu `5f97c1c` bestanden. Sieben Pakete liegen in `Releases/Tests/V1.0.0-Beta-10`, Windows-Start geprǬft. Windows 50, Android/Google TV 83, iOS 76, TV 55.
+- [x] [Beta 10](https://github.com/tariktech7/dado-player/releases/tag/v1.0.0-beta.10) ver��ffentlicht. Release, beide TV-Updates (Build 55) und AltStore (Build 76) ��ffentlich geprǬft. N��chster Schritt: Hardware-Test unten.
+- [ ] Hardware (Tarik): Ton mehrfach zwischen zwei Sendern wechseln, danach Multiview ohne Eingabe laufen lassen. Springt der Ton-Fix weiterhin zurǬck, ohne dass �?zL��dt �?݃?o erscheint, setzt AVPlay selbst zurǬck. Schaltet der TV trotz Fix ab, �?zAutomatisch ausschalten�?o in den TV-Einstellungen prǬfen.
+
+### Multiview-Tonwechsel und Ger��tesync im Release �� 13.12.2026 �� Codex
+
+- [x] Samsung-Tonwechsel mit einmaliger AudioǬbergabe und kurzem Wiederholungsversuch im Browser geprǬft. Beide Streams bleiben ge��ffnet.
+- [x] Ger��tesync in den Release-Branch Ǭbernommen. Worker-Tests und UI-Test fǬr Opt-in und Wiedergabefortschritt bestanden.
+- [x] Cloudflare-Migrationen und Worker ver��ffentlicht. Kopplung, Best��tigung und �obertragung eines Folgenfortschritts produktiv mit zwei synthetischen Ger��ten geprǬft und Testger��te entfernt.
+- [x] Signierte TV-Webupdates fǬr modern und legacy auf Build 52 ver��ffentlicht und ��ffentlich geprǬft.
+- [x] Beta 7 mit sieben geprǬften GitHub-Paketen ver��ffentlicht.
+- Quelle `900ce79`, Builds 47/80/73/52. [Beta 7](https://github.com/tariktech7/dado-player/releases/tag/v1.0.0-beta.7)
+
+### Hardware-Abnahme fǬr Beta 7
+
+- [ ] Tonwechsel auf Samsung und Kopplung zwischen zwei physischen Ger��ten prǬfen.
+
+## ZurǬckgestellt
+
+- Store-Ver��ffentlichungen, einschlie�Ylich der PrǬfung, welche Voraussetzungen und Kontobest��tigungen noch offen sind. GitHub-Verteilung bleibt der separate Releaseweg.
+- Wiedergabe-Abnahme fǬr Beta 6 auf echten TVs und Handys steht aus. FǬr Installationen auf Nutzers Hardware gilt die aktuelle Anweisung im Auftrag.
+
+## Erledigt
+
+### Beta 9 �� QR-Kamerazoom �� Codex
+
+- [x] Nativen Zoomregler im QR-Scanner unter Android und iOS erg��nzt.
+- [x] Alle sieben Pakete, signierte TV-Updates und AltStore geprǬft. Windows 49, Android/Google TV 82, iOS 75, TV 54. Quelle `d88a1e0`. [GitHub-Beta](https://github.com/tariktech7/dado-player/releases/tag/v1.0.0-beta.9)
+- [ ] QR-Erkennung und Zoombereich auf echten Android- und iOS-Ger��ten abnehmen.
+
+### Claude und Codex �� Direkte �obergabe
+
+- [x] Claude-CLI angemeldet und Multiview-Auftrag im separaten Worktree ausgefǬhrt. Claude-Chat **GPT Work** im Arbeitsbereich **dado-player** mit Statusbericht angelegt und in der Desktop-App geprǬft.
+- [x] Schnell-�obernahme bei leerem Kontingent: `scripts/takeover.py`, Regel oben in CLAUDE.md und AGENTS.md. Beide Richtungen mit echten Logs geprǬft.
+- [x] `codex-handoff.ps1` Ǭbergibt jetzt den ganzen Auftrag statt nur der ersten Zeile und l��uft ohne RǬckfragen. Ein vollst��ndiger Lauf steht aus, Codex war am 13.12. bis 21:39 Uhr am Limit.
+- [x] Eigenst��ndige Codex-CLI und MXC geprǬft. Lesender Codex-Aufruf Ǭber `scripts/codex-handoff.ps1` konnte den Arbeitszweig und die Aufgabenliste lesen. RǬckweg ohne GUI im Projekthandbuch beschrieben.
+
+### Website, DadoPay, Dado Connect und Verwaltung neu gestaltet �� 13.12.2026 �� Claude �� `feature/web-refresh`
+
+- [x] Website-Quelle erstmals im Repo unter `website/`. Startseite, Downloads mit Wahl zwischen Stabil und Beta sowie Rechtstexte in acht Sprachen. Die Anschrift bleibt lokal.
+- [x] Gemeinsame Gestaltung in `shared/brand.mjs` und `shared/admin-shell.mjs` fǬr DadoPay, Dado Connect und die drei Verwaltungsseiten.
+- [x] Fehler behoben: unlesbare und au�Yerhalb des Bildes angezeigte Meldungen in Connect, Verbindungsfehler als Abmeldung gedeutet, abgebrochene Statusabfrage in DadoPay, Eingabe von Ger��te-IDs ohne Trennzeichen.
+- [x] Browserabl��ufe mit simulierten Diensten sowie Connect- und Lizenztests geprǬft. Server-Logik und Datenbank unver��ndert.
+- [x] Netlify, DadoPay, Dado Connect und Verwaltung ver��ffentlicht und ��ffentlich geprǬft. DadoPay bleibt im Testbetrieb.
+
+### Beta 8 �� Mobiles Ger��tesync-MenǬ �� 13.12.2026 �� Codex
+
+- [x] Claudes Cleanup aus `abcf83d` Ǭbernommen und mitgebaut.
+- [x] Ger��teverwaltung und Kopplung an die verfǬgbare Breite angepasst. Fokussierte Felder und neue QR-Karten werden ins Sichtfeld gescrollt.
+- [x] Vollst��ndige Classic- und Modern-Ansicht bei 640 �- 300 und 740 �- 360 Punkten geprǬft. Die Kopplungsaktionen sind im sichtbaren Bereich oder per vertikalem Scrollen erreichbar.
+- [x] Sieben GitHub-Pakete, beide signierten TV-Updates und AltStore geprǬft. Windows 48, Android/Google TV 81, iOS 74 und TV 53. Quellstand `45319f0`. [GitHub-Beta](https://github.com/tariktech7/dado-player/releases/tag/v1.0.0-beta.8)
+- [ ] QR-Kamera und Tastatur auf echten Android- und iOS-Ger��ten abnehmen.
+
+### GitHub-Auftritt und Aufr��umen �� 13.12.2026 �� Claude
+
+- [x] README mit Banner, neuen Screenshots der Oberfl��che und direkten Paketlinks neu gestaltet. `scripts/release_version.py` h��lt die Paketlinks mit der Version aktuell.
+- [x] Doku-�obersicht unter `docs/README.md`, Issue-Vorlagen und Sicherheitskontakt erg��nzt. Veraltete Angaben zu LG und Android TV korrigiert.
+- [x] Drei Clippy-Fehler in `device_sync.rs` und `settings.rs` behoben. Sie lie�Yen �?zRust QA Gates�?o scheitern und blockierten die Windows-MenǬprǬfung. Ein abgeschlossener Sync l��scht jetzt eine frǬhere Fehlermeldung.
+- [x] Ungenutzten TV-Code und 14 CSS-Regeln entfernt. Gel��scht sind au�Yerdem alte QA-Skripte unter `probe/`, `windows/publish-portable.ps1`, `scripts/publish_beta.py`, `setup_env.bat` und der doppelte Samsung-Plan. Startdateien fǬr Demo und Emulator liegen unter `scripts/dev/`.
+- [x] GeprǬft: Rust-Format, Clippy, 120 Tests und Windows-MenǬaudit. TV-Client mit 47 Unit-Tests und Browsertests fǬr modern und 2019. Dado Connect mit 16 Tests.
+- Die Code��nderungen sind noch in keinem Release und kommen mit der n��chsten Version.
+
+### Gemeinsame �obergaben fǬr Claude und Codex �� 13.12.2026
+
+- [x] Automatische Einstiegsdateien, Funktionskarte und gemeinsame Checkliste im Projekt eingerichtet und ihre lokalen Links geprǬft.
+- [x] Den Projektordner in Claude Code ausgew��hlt. Relevante Projektentscheidungen aus dem Dado-Player-Verlauf in Claudes Ged��chtnis importiert und die gespeicherten Dado-Player-Eintr��ge geprǬft.
+
+### Beta 6 �� Live-TV und Multiview �� 13.12.2026
+
+- [x] Hintergrund von �?zAlle Sender�?o unter die moderne Kopfzeile begrenzt.
+- [x] Wechsel ins Vollbild und sofortigen Neustart der verdeckten Streams beim ZurǬckgehen umgesetzt. Samsung ��ffnet direkt zwei Fenster.
+- [x] Stillstanderkennung im laufenden Live-TV auf etwa zwei Sekunden gebracht und fǬr Windows, Android, iOS und den gemeinsamen TV-Client eingebaut.
+- [x] Native Windows-Tests, StartprǬfung der Portable und gezielte TV-Browsertests fǬr modern und legacy ausgefǬhrt. TV-Paketparit��t geprǬft.
+- [x] Sieben Installationspakete, beide signierten TV-Webupdates und die AltStore-Quelle ��ffentlich verifiziert. Builds Windows 46, Android/Google TV 79, iOS 72, Samsung/LG 51. Quelle `4fb723e`. [GitHub-Beta](https://github.com/tariktech7/dado-player/releases/tag/v1.0.0-beta.6) �� [Signierte TV-Pakete](https://github.com/tariktech7/dado-player/commit/2db9a4507835bcacbac1ef903fa357c021f7ab63)
+
+### Beta 5 und TV-Hotfix �� 12.12.2026
+
+- [x] Direkter signierter Updatepfad, Multiview-Kopfleiste, Samsung-Zweierlimit, Bildschirmschoner und Senderauswahl bei Streamausfall. [Beta 5](https://github.com/tariktech7/dado-player/releases/tag/v1.0.0-beta.5) �� [TV-Build 50](https://github.com/tariktech7/dado-player/commit/d2e443dc5b50a5860ab8367f3e40cca52e706349)
+
+## Vorlage fǬr neue Auftr��ge
+
+```markdown
+### Kurzer Auftragstitel �� Datum �� Bearbeiter und Branch
+
+- [ ] Erster ǬberprǬfbarer Schritt.
+- [ ] Zweiter ǬberprǬfbarer Schritt.
+- Stand und n��chster Schritt in einer Zeile, bei Bedarf mit Commit oder Link.
+```
+# Dado Player �� Projekthandbuch
+
+Einstieg fǬr Codex und Claude. Der aktuelle Arbeitsstand steht in [TASKS.md](../TASKS.md). Regeln fǬr �"nderungen, Abnahme und Ablage stehen in [AGENTS.md](../AGENTS.md). `release.json` bezeichnet den Quellstand. Ein GitHub-Release, ein ver��ffentlichter TV-Updatebranch und ein Store-Stand sind eigene PrǬfobjekte.
+
+## Produkt und Entscheidungen
+
+Dado Player spielt vom Nutzer bereitgestellte Xtream- oder M3U-Quellen mit Live-TV, EPG, Filmen und Serien. Der Katalog, Anbieterzug��nge, Profile, Favoriten und Wiedergabeverlauf stammen aus der jeweiligen Verbindung. Klassische Ansicht nutzt Startkacheln. Moderne Ansicht nutzt eine Seitenleiste. TV-Fernbedienung und Tastatur teilen Fokus- und ZurǬcklogik. Mobile Player nutzen Querformat und berǬcksichtigen Kamerar��nder und Systemleisten.
+
+- Lesbarkeit aus TV-Abstand, konzentrierte MenǬs, gleich hohe Controls, erkennbare Fokusrahmen und sinnvolle Fl��chennutzung haben Priorit��t. MenǬpositionen, Schriften und Verhalten der TV-Plattformen Ǭber den gemeinsamen Client zusammenhalten.
+- �?zFortsetzen und Wiedergabeverlauf�?o liegt unter Allgemein. Deaktivierung blendet Fortsetzen aus und unterbindet das Erfassen neuer Wiedergabedaten.
+- Multiview beginnt mit leeren Fenstern und nutzt die Senderkategorien samt Live-TV-Favoriten. Ton kommt vom aktiven Fenster. Auf Samsung fǬhrt Multiview direkt zu zwei Fenstern. Auf anderen geeigneten Clients bleiben zwei oder vier Zuordnungen w��hlbar. LG h��lt die Zuordnungen und spielt den gew��hlten Sender. Tats��chliche Mehrfachwiedergabe h��ngt auch an Decoder und Quelle.
+- In GitHub verteilte Apps und Store-Apps haben getrennte Paket-, Kauf- und Updatewege. Releases nie allein anhand eines lokalen Versionslabels als ver��ffentlicht markieren.
+
+## Funktionskarte
+
+```mermaid
+flowchart TD
+    app[Dado Player] --> native[Rust-Client]
+    app --> tv[Gemeinsamer Web-TV-Client]
+    native --> win[Windows Portable]
+    native --> android[Android]
+    native --> ios[iOS]
+    tv --> samsung[Tizen und Tizen 5]
+    tv --> tvapk[Google TV und kompatible Android-TVs]
+    tv --> lg[LG webOS]
+    native --> source[Xtream und M3U]
+    tv --> source
+    native --> release[GitHub Releases]
+    tv --> signed[Signierter TV-Updatekanal]
+    ios --> altstore[AltStore-Quelle]
+    native --> license[Lizenzdienst]
+    tv --> license
+    pay[DadoPay und Stripe] --> license
+    connect[Dado Connect] --> native
+    connect --> tv
+```
+
+### Einstieg, UI und Wiedergabe
+
+| Bereich | Wo anfangen | Was dort passiert |
+|---|---|---|
+| Nativer App-Zustand | [src/app.rs](../src/app.rs), [src/types.rs](../src/types.rs) | Profile, Ansichten, Wiedergabe, parallele Aufgaben, Einstellungen, ZurǬcklogik. |
+| Windows und geteilte UI | [src/ui/desktop.rs](../src/ui/desktop.rs), [src/ui/classic.rs](../src/ui/classic.rs), [src/ui/settings.rs](../src/ui/settings.rs) | Moderne Navigation, klassische Startseite, EinstellungsmenǬs, Fokus und Dropdowns. |
+| Mobile Oberfl��che | [src/ui/mobile/mod.rs](../src/ui/mobile/mod.rs), [src/ui/mobile/player.rs](../src/ui/mobile/player.rs), [src/ui/player_gestures.rs](../src/ui/player_gestures.rs) | Mobile Einstellungen und Katalogseiten, Touchbedienung, Scrubbing, SprǬnge, Haltegesten. |
+| Live, Filme, Serien | [src/ui/live.rs](../src/ui/live.rs), [src/ui/library.rs](../src/ui/library.rs), [src/ui/series.rs](../src/ui/series.rs), [src/ui/vod.rs](../src/ui/vod.rs) | Listen, Vorschau, Titelansichten, Staffeln und Folgen. Mobil erg��nzend `src/ui/mobile/`. |
+| Nativer Multiview | [src/ui/multiview.rs](../src/ui/multiview.rs), [src/platform/multiview.rs](../src/platform/multiview.rs) | Auswahl, 16:9-Raster, aktiver Ton, Wiederanlauf, plattformspezifische Videooberfl��chen. |
+| Native Player | [src/playback.rs](../src/playback.rs), [src/mpv.rs](../src/mpv.rs), [src/platform/vlc.rs](../src/platform/vlc.rs), [src/platform/ios](../src/platform/ios) | mpv/VLC/AVPlayer, Audiotracks, Untertitel, Watchdog. iOS hat einen Swift-Host unter `ios/Sources/DadoPlayer`. |
+| Gemeinsamer TV-Client | [SmartTV/client/src/app.tsx](../SmartTV/client/src/app.tsx), [style.css](../SmartTV/client/src/style.css), [platform.ts](../SmartTV/client/src/platform.ts) | Gemeinsames Preact-UI fǬr Samsung, Google TV und LG. Anpassungen fǬr ��ltere WebViews werden zentral gebaut. |
+| TV-Katalog und Navigation | [library.tsx](../SmartTV/client/src/library.tsx), [home.tsx](../SmartTV/client/src/home.tsx), [input.tsx](../SmartTV/client/src/input.tsx), [select.tsx](../SmartTV/client/src/select.tsx), [scroll-motion.ts](../SmartTV/client/src/scroll-motion.ts) | Katalog, Startkacheln, Fernbedienung, Dropdowns, Eingabemodus sowie sichtbarer Fokus beim Scrollen. |
+| TV-Wiedergabe und Multiview | [player.ts](../SmartTV/client/src/player.ts), [multiview.tsx](../SmartTV/client/src/multiview.tsx), [multiview-samsung.tsx](../SmartTV/client/src/multiview-samsung.tsx), [multiview.css](../SmartTV/client/src/multiview.css) | Web-, Samsung- und Media3-BrǬcke, Audio, Vollbild, Wiederanlauf, Auswahl. AVPlay und HTML5-Video auf Samsung getrennt halten. |
+| Provider und Nutzerdaten | [src/client.rs](../src/client.rs), [src/store.rs](../src/store.rs), [TV api.ts](../SmartTV/client/src/api.ts), [TV store.ts](../SmartTV/client/src/store.ts) | Provider-Kataloge, M3U und Xtream, lokaler profilbezogener Speicher. Titel und Passw��rter nie aus privaten Testprofilen dokumentieren. |
+| Gemeinsame UI-Regeln | [shared](../shared), [PLATFORM-PARITY.md](PLATFORM-PARITY.md) | Produktwerte, MenǬs, Sprachzuordnungen, Palette, Layout und Abnahmekriterien. |
+| Elternsperre | [src/parental.rs](../src/parental.rs), [TV parental.ts](../SmartTV/client/src/parental.ts), [PARENTAL-CONTROLS.md](PARENTAL-CONTROLS.md) | Schutz je Profil, PIN und gezielte Freigaben. |
+
+### Lizenz, Checkout und Dado Connect
+
+| Bereich | Wo anfangen | Was dort passiert |
+|---|---|---|
+| Ger��telizenz in der App | [src/licensing.rs](../src/licensing.rs), [TV licensing.ts](../SmartTV/client/src/licensing.ts), [licensing/public-config.json](../licensing/public-config.json) | Siebent��gige Testphase fǬr die vorgesehenen Plattformen, signierte Lizenz lokal prǬfen, Wiederherstellung und Widerruf prǬfen. |
+| Lizenz-Autorit��t | [licensing/worker.mjs](../licensing/worker.mjs), [licensing/migrations](../licensing/migrations), [licensing/README.md](../licensing/README.md) | Cloudflare Worker und D1, Ger��te-ID, best��tigte MAC-Aliasse, manuelle Lizenz, Kaufstatus, Sperre. FǬr ��ltere Ger��te ohne beide Kennungen gilt die im Client implementierte Ausnahme. Eine MAC allein ist kein Geheimnis oder Kaufnachweis. |
+| Lizenzverwaltung | [licensing/admin.mjs](../licensing/admin.mjs), [licensing/overview.mjs](../licensing/overview.mjs) | GeschǬtzte Suche, Freischaltung, Widerruf und �obersicht. Doppelte Kennungen am Server nachvollziehen. Nur eindeutig zugeordnete Datens��tze automatisch verbinden. |
+| DadoPay | [licensing/checkout/worker.mjs](../licensing/checkout/worker.mjs), [stripe.mjs](../licensing/checkout/stripe.mjs), [checkout/public](../licensing/checkout/public), [Betriebsdoku](../licensing/checkout/README.md) | Einmalig 10 �'� als Basispreis. Ger��t und Plattform vor Zahlung zeigen. Stripe-Best��tigung im Backend auswerten, bei Erstattung oder RǬckbuchung abgleichen. QR und Freischaltlink nur zeigen, solange relevant. |
+| Store-K��ufe | [STORE-PURCHASES.md](STORE-PURCHASES.md), [Android-KaufbrǬcke](../src/platform/android/purchase.rs), [iOS-KaufbrǬcke](../src/platform/ios/purchase.rs), [Google-ServerprǬfung](../licensing/google-play.mjs) | Nicht verbrauchbarer Kauf je Store, Zielpreis 12 �'� in Deutschland. Store-Konfiguration, Test und Ver��ffentlichung separat nachweisen. |
+| Dado Connect | [connect/worker.mjs](../connect/worker.mjs), [connect/admin.mjs](../connect/admin.mjs), [src/connect.rs](../src/connect.rs), [TV connect.tsx](../SmartTV/client/src/connect.tsx), [connect/README.md](../connect/README.md) | Browserportal, genehmigte Sender, Ger��tetoken, verschlǬsselter Profilversand, Abruf und Best��tigung nach dauerhaftem Speichern. Eigener D1-Bestand neben dem Lizenzsystem. |
+| Ger��tesync | [src/device_sync.rs](../src/device_sync.rs), [TV device-sync.ts](../SmartTV/client/src/device-sync.ts), [TV sync-settings.tsx](../SmartTV/client/src/sync-settings.tsx), [connect/device-sync.mjs](../connect/device-sync.mjs) | Ab Beta 7 unter �?zSynchronisierung zwischen Ger��ten�?o. Opt-in per QR oder Kurzcode. Bis zu zw��lf benennbare Ger��te, fǬnf automatische Zwischenst��nde pro UTC-Tag. Start und Handoff separat. Favoriten und Verlauf fǬr dasselbe Anbieterprofil. Anbieterpassw��rter, PINs und Lizenzen bleiben getrennt. |
+
+## Ver��ffentlichung und Links
+
+| Link | Zweck |
+|---|---|
+| [Dado Player Website](https://dadoplayer.netlify.app/) | �-ffentliche Produktseite, Downloads, Freischalt-Einstieg und Rechtstexte. Quelle und Ver��ffentlichung stehen in [website](../website/README.md). Gemeinsame Gestaltung aller Webseiten in [shared/brand.mjs](../shared/brand.mjs). |
+| [GitHub-Repository](https://github.com/tariktech7/dado-player) �� [Releases](https://github.com/tariktech7/dado-player/releases) | Quellcode, Build-Workflows und nummerierte Downloads. Volle Produktversion als regul��res Release, Beta als Vorabrelease. |
+| [TV-Updates Beta](https://github.com/tariktech7/dado-player/tree/tizen-updates) �� [TV-Updates stabil](https://github.com/tariktech7/dado-player/tree/tizen-updates-stable) | Zwei signierte JSON-BǬndel fǬr moderne und ��ltere TV-Profile. Der Raw-Download ist der normale Pfad. GitHub-REST dient als Ausweichweg. |
+| [AltStore-Quelle](https://raw.githubusercontent.com/tariktech7/dado-player/altstore/altstore.json) | Klassische AltStore-Quelle fǬr die ��ffentliche iOS-IPA. Workflow `.github/workflows/altstore.yml` aktualisiert sie. |
+| [DadoPay](https://dadopay.pages.dev/) �� [Stripe-Vorschau](https://stripe-test.dadopay.pages.dev/) | �-ffentlicher Checkout und getrennte Testumgebung. Live-Status am laufenden Dienst prǬfen. Historische README-Angaben k��nnen einen ��lteren Bereitstellungsstand beschreiben. |
+| [Lizenz-API](https://dado-license.dado-licensing.workers.dev/) �� [Lizenzverwaltung](https://dado-admin.dado-licensing.workers.dev/admin) | Ger��teprǬfung durch Apps und geschǬtzte Betreiberoberfl��che. |
+| [Dado Connect](https://dado-connect.dado-licensing.workers.dev/) �� [Connect-Verwaltung](https://dado-admin.dado-licensing.workers.dev/admin/connect) | Anbieterprofile vom Browser ans Ger��t senden und freigegebene Konten verwalten. |
+
+### So kommt ein Build zu den Nutzern
+
+Jede Version l��uft auf einem sauberen Zweig `release/v�?�` Ǭber [release_beta.py](../scripts/release_beta.py). Nach Beta 9 kommt die n��chste Version als stabiles Release, danach deren Beta 1 (1.0.0 Beta 9, 1.0.1, 1.0.1 Beta 1):
+
+1. `python scripts/release_beta.py bump` setzt die n��chste Version, dann committen und pushen. Die CI baut Android, Google TV und iOS.
+2. In `SmartTV/client` `npm run check` und danach `npm run test:ui`. W��hrenddessen keinen weiteren Build im selben Ordner starten, sonst Ǭberschreibt er den Test-Build.
+3. `python scripts/release_beta.py build` fǬr Windows, Samsung, LG und die signierten TV-Updates.
+4. `python scripts/release_beta.py collect` wartet auf die CI, signiert die APKs und schreibt den Downloadindex.
+5. `python scripts/release_beta.py publish <Notizen.md>` pusht nach `main` und ver��ffentlicht GitHub-Release und TV-Updates.
+
+Auf den Haupt-TV kommt das Paket mit `./SmartTV/client/deploy.ps1 -SigningProfile DadoPlayer`. Ein unbekannter Profilname ergibt ein unsigniertes Paket und auf dem TV �?zCheck certificate error�?o.
+
+Die einzelnen Anforderungen dahinter:
+
+1. Version in [release.json](../release.json) setzen und `python scripts/release_version.py` ausfǬhren. `--check` muss erfolgreich sein. Metadaten und native Buildnummern geh��ren zum Paket.
+2. Gemeinsamen Client und jedes Paket bauen. [BUILD.md](BUILD.md), [TV-Anleitung](../SmartTV/client/README.md), [Android](../android/README.md), [iOS](../ios/README.md) und [LG](../SmartTV/webos/README.md) enthalten die Einstiegspunkte. Google TV baut mit `android/build-tv.ps1`. Es ben��tigt denselben TV-Client wie das moderne WGT.
+3. �"nderungen testen. Native Rust-Tests, TV-TypprǬfung und Browsertests fǬr modern und 2019, Windows-Portable starten, Android-Paket und signierte APK prǬfen, iOS mit Apple-SDK bauen. UI-Simulation, Paketsignatur und Test auf einem echten Ger��t separat festhalten.
+4. �-ffentliche Samsung-WGTs bleiben unsigniert. Signierte TV-Webupdates mit bestehendem P-256-SchlǬssel erzeugen, beide Varianten verifizieren und gemeinsam ver��ffentlichen. Eine ge��nderte Kompatibilit��tskennung kann eine Neuinstallation des WGT erfordern.
+5. Windows-Portable `Dado-Player.exe`, Android-APK, Google-TV-APK, LG-IPK, iOS-IPA, beide WGTs und Downloadindex prǬfen. Belege in TASKS.md eintragen. [Release-Skript](../scripts/publish_release.py) gleicht die Dateien, Versionslabels, PrǬfsummen, gemeinsamen TV-Inhalt und den Quellstand mit GitHub ab.
+6. Nach Ver��ffentlichung ��ffentliche Dateien sowie gegebenenfalls AltStore abrufen und den erledigten Status eintragen. Tempor��re Build-Kopien anschlie�Yend gezielt aufr��umen. Vorhandene Releases, SDKs und tats��chliches Signiermaterial erhalten.
+
+## Wo Entscheidungen und Geschichte liegen
+
+- [Plattform-Parit��t](PLATFORM-PARITY.md) ist die l��ngere technische Entscheidungsliste.
+- Die lokale �obergabe `docs/handover/2026-12-05-0.8.7.5-TV-Kennung.md` (nicht in Git) dokumentiert den historischen Fix fǬr wechselnde Kennungen. Zeitbezug beachten.
+- [History](history), [Reports](reports), [Plans](plans) und [GitHub-Releaseverlauf](https://github.com/tariktech7/dado-player/releases) enthalten frǬhere Builds, Screenshots und Entscheidungen. Datierte Berichte erkl��ren damaliges Verhalten. Gegenw��rtiges Verhalten zuerst im Code und am ausgelieferten Build ǬberprǬfen.
+- Wichtige Meilensteine waren gemeinsames TV-UI, stabile Ger��tekennungen und Checkout, GitHub- und AltStore-Updates, Mobile-Gesten und PiP, Multiview und schnelle Wiederverbindung. Die Ger��tesynchronisierung ist ab Beta 7 enthalten. Die plattformǬbergreifende Abnahme auf Hardware bleibt separat dokumentiert.
+- Memory Poker ist ein eigenst��ndiges Tizen-Spiel und eine eigenst��ndige Samsung-Partneranfrage. Den Kontext bei Partnerkommunikation am jeweiligen Auftrag ausrichten.
+
+## Wenn ein Kontingent leer ist
+
+Tarik schreibt dem anderen Assistenten �?zCodex-Kontingent ist fertig, Ǭbernimm�?o oder �?zClaude-Kontingent ist fertig, Ǭbernimm�?o. Der Ablauf steht oben in [CLAUDE.md](../CLAUDE.md) und [AGENTS.md](../AGENTS.md). [takeover.py](../scripts/takeover.py) liest die lokalen Sitzungslogs beider Programme und zeigt die letzten Auftr��ge, Meldungen, Schritte, den Abbruchgrund, offene Punkte und uncommittete Arbeit. Das funktioniert auch, wenn der andere vor dem Limit nichts mehr notieren konnte. Zugangsdaten werden aus der Ausgabe gefiltert.
+
+## Auftr��ge direkt an Claude Ǭbergeben
+
+Wenn Tarik sagt, dass Claude eine Teilaufgabe Ǭbernehmen soll, Ǭbernimmt Codex die Koordination. Den Titel, Repro und die Abnahmekriterien in TASKS.md festhalten. Claude bekommt dafǬr einen eigenen Git-Worktree mit dem eingetragenen Branch. Sp��teren Stand und Bericht in die gemeinsame Liste zurǬckschreiben.
+
+Claude Code ist unter Windows installiert. Der einmalige CLI-Login l��uft Ǭber `claude auth login`, sein Status Ǭber `claude auth status`. Die Desktop-Anmeldung ist davon getrennt. Aus dem Arbeitsordner des Auftrags starten:
+
+```powershell
+claude -p --no-session-persistence --restricted --permission-mode acceptEdits --permission-prompts none --tools "Read,Glob,Grep,Edit,Write" --allowedTools "Read,Glob,Grep,Edit,Write" "<konkreter Eintrag aus TASKS.md und erwartetes Ergebnis>"
+```
+
+Der Lauf braucht weder Desktop-Bedienung noch einen gespeicherten Chat. Codex prǬft danach den Diff, fǬhrt die passenden Tests aus und Ǭbernimmt die �"nderungen nach Bedarf. Claude bearbeitet nur den genannten Auftrag im Arbeitszweig. Zugangsdaten, private Profile, Produktionsdienste, Ver��ffentlichungen und Ger��teinstallationen bleiben au�Yerhalb des Auftrags. [Claude Code CLI](https://code.claude.com/docs/en/cli-reference)
+
+### Arbeitsjournal und �obergabe zurǬck an Codex
+
+**GPT Work** ist die feste Claude-Code-Sitzung unter **dado-player**. Neue Statusberichte im selben Chat erg��nzen. Kurzformat je Aufgabe **Erledigt �� GeprǬft �� Offen �� N��chster Schritt**. Die Dateiliste, der Arbeitszweig und die PrǬfbelege stehen in TASKS.md. Vom Projektstamm aus kann Claude Code einen Bericht direkt in die gespeicherte Sitzung schreiben:
+
+```powershell
+claude -p --resume "GPT Work" --restricted --tools "" --permission-prompts none "<Statusbericht aus TASKS.md>"
+```
+
+Wenn Claude eine Teilaufgabe an Codex Ǭbergeben soll, zuerst den Stand und n��chsten konkreten Schritt in TASKS.md sichern. Aus dem Arbeitszweig das Skript [codex-handoff.ps1](../scripts/codex-handoff.ps1) aus dem Projektstamm aufrufen. Es nutzt die angemeldete Codex-CLI und die Windows-MXC-Sandbox. Codex darf im jeweiligen Arbeitszweig arbeiten und gibt seinen Stand an den Aufrufer zurǬck. `-ReadOnly` eignet sich fǬr Diagnose und Review. Wenn das Claude-Kontingent bereits ersch��pft ist, kann der laufende Codex-Aufruf anhand der letzten Notiz Ǭbernehmen, sobald der Claude-Lauf das Limit meldet. [Codex CLI](https://learn.chatgpt.com/docs/non-interactive-mode)
+
+## Gemeinsame Arbeitsweise
+
+1. TASKS.md lesen, aktuellen Branch und �"nderungen prǬfen. Den Auftrag knapp aufteilen. Bei zwei gleichzeitig arbeitenden Assistenten den laufenden Eintrag mit Slot oder Branch kennzeichnen.
+2. Nur die betroffenen Pfade lesen. Bei PlattformǬbergreifendem zuerst den gemeinsamen Client bestimmen, dann plattformspezifische Grenzen prǬfen.
+3. In TASKS.md nach einem abgeschlossenen Teil oder vor einer Unterbrechung einen kurzen Stand schreiben. Ein falscher Versuch braucht nur dann eine Zeile, wenn er den n��chsten Schritt beeinflusst.
+4. Greifbare �obergabe in einer Zeile hinterlassen. Beispiel `GeprǬft: Browser modern/legacy. Offen: iOS und Upload. N��chster Schritt: Actions-Artefakt der Commit-ID abrufen.`
+5. Keine API-SchlǬssel, Ausweisdaten, privaten Providerdaten, Zahlungsdaten, privaten Adressen, Hardware-IDs, Screenshots mit solchen Daten oder rohe Chat-Exporte in Git, Aufgabenlisten oder AssistentenǬbergaben Ǭbernehmen. Secrets verbleiben in den vorgesehenen lokalen Speichern und Betreiberkonten. �-ffentliche Konfigurationsdateien zeigen die ��ffentlichen Endpunkte und die fǬr PrǬfschlǬssel vorgesehenen Felder.
+
+ succeeded in 1369ms:
+import React from 'react';
+import {
+  AbsoluteFill,
+  Audio,
+  Easing,
+  Img,
+  Sequence,
+  continueRender,
+  delayRender,
+  interpolate,
+  random,
+  staticFile,
+  useCurrentFrame,
+} from 'remotion';
+
+export const FPS = 30;
+export const TOTAL = 840;
+
+// ---------- Marke ----------
+const C = {
+  ink: '#07111d',
+  navy: '#12283f',
+  panel: '#1b3854',
+  accent: '#91c9ff',
+  text: '#edf4ff',
+  muted: '#8fa7bf',
+};
+const FONT = "'Source Sans 3', 'Segoe UI', sans-serif";
+
+// Schriften laden, bevor ein Frame gerendert wird.
+const fontHandle = delayRender('fonts');
+Promise.all(
+  [
+    ['SourceSans3-Regular.ttf', '400'],
+    ['SourceSans3-Semibold.ttf', '600'],
+    ['SourceSans3-Bold.ttf', '700'],
+  ].map(([file, weight]) =>
+    new FontFace('Source Sans 3', `url(${staticFile(`fonts/${file}`)})`, { weight })
+      .load()
+      .then((f) => (document.fonts as unknown as { add: (x: FontFace) => void }).add(f)),
+  ),
+).then(() => continueRender(fontHandle));
+
+// ---------- Bewegung ----------
+const EXPO = Easing.bezier(0.16, 1, 0.3, 1);
+const INOUT = Easing.bezier(0.65, 0, 0.35, 1);
+const SOFT = Easing.bezier(0.33, 0, 0.2, 1);
+
+const ease = (f: number, a: number, b: number, from = 0, to = 1, e = EXPO) =>
+  interpolate(f, [a, b], [from, to], { easing: e, extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
+
+type P = { portrait: boolean };
+
+// ---------- Szenenplan ----------
+const S = {
+  intro: [0, 84],
+  home: [78, 126],
+  live: [198, 126],
+  multi: [318, 126],
+  speed: [438, 156],
+  devices: [588, 126],
+  end: [708, 132],
+} as const;
+
+// ---------- Bausteine ----------
+const Backdrop: React.FC<P> = ({ portrait }) => {
+  const f = useCurrentFrame();
+  const t = f / FPS;
+  const g1x = 30 + Math.sin(t * 0.35) * 12;
+  const g1y = 35 + Math.cos(t * 0.28) * 10;
+  const g2x = 72 + Math.cos(t * 0.31) * 10;
+  const g2y = 70 + Math.sin(t * 0.25) * 12;
+  return (
+    <AbsoluteFill style={{ background: C.ink, overflow: 'hidden' }}>
+      <AbsoluteFill
+        style={{
+          background: `radial-gradient(${portrait ? '90% 60%' : '60% 80%'} at ${g1x}% ${g1y}%, rgba(40,96,150,0.55), transparent 70%),
+            radial-gradient(${portrait ? '80% 50%' : '50% 70%'} at ${g2x}% ${g2y}%, rgba(145,201,255,0.16), transparent 70%),
+            linear-gradient(180deg, #0b1a2b 0%, #07111d 100%)`,
+        }}
+      />
+      <AbsoluteFill
+        style={{ background: 'radial-gradient(120% 90% at 50% 45%, transparent 55%, rgba(0,0,0,0.55) 100%)' }}
+      />
+    </AbsoluteFill>
+  );
+};
+
+// Szene mit weicher Ein- und Ausblendung.
+const Scene: React.FC<{ from: number; dur: number; children: React.ReactNode; exitZoom?: boolean; hold?: boolean }> = ({
+  from,
+  dur,
+  children,
+  exitZoom = true,
+  hold = false,
+}) => (
+  <Sequence from={from} durationInFrames={dur}>
+    <SceneFx dur={dur} exitZoom={exitZoom} hold={hold}>
+      {children}
+    </SceneFx>
+  </Sequence>
+);
+
+const SceneFx: React.FC<{ dur: number; exitZoom: boolean; hold: boolean; children: React.ReactNode }> = ({
+  dur,
+  exitZoom,
+  hold,
+  children,
+}) => {
+  const f = useCurrentFrame();
+  const inn = ease(f, 0, 12, 0, 1, SOFT);
+  const out = hold ? 0 : ease(f, dur - 12, dur, 0, 1, INOUT);
+  const blur = out * 14;
+  return (
+    <AbsoluteFill
+      style={{
+        opacity: Math.min(inn, 1 - out),
+        transform: exitZoom ? `scale(${1 + out * 0.05})` : undefined,
+        filter: blur > 0.1 ? `blur(${blur}px)` : undefined,
+      }}
+    >
+      {children}
+    </AbsoluteFill>
+  );
+};
+
+// Text, der hinter einer Zeilenmaske hochf��hrt.
+const Reveal: React.FC<{ at: number; children: React.ReactNode; style?: React.CSSProperties; dist?: number }> = ({
+  at,
+  children,
+  style,
+  dist = 1.1,
+}) => {
+  const f = useCurrentFrame();
+  const p = ease(f, at, at + 18);
+  return (
+    <span style={{ display: 'inline-block', overflow: 'hidden', verticalAlign: 'bottom', paddingBottom: '0.08em', ...style }}>
+      <span
+        style={{
+          display: 'inline-block',
+          transform: `translateY(${(1 - p) * dist * 100}%)`,
+          opacity: interpolate(p, [0, 0.4, 1], [0, 1, 1]),
+        }}
+      >
+        {children}
+      </span>
+    </span>
+  );
+};
+
+// Untertitel: im Querformat eine Zeile unten, im Hochformat gro�Yer Claim oben und Erkl��rung unten.
+const Caption: React.FC<P & { word: string; text: string; at?: number; topY?: number; bottomY?: number }> = ({
+  portrait,
+  word,
+  text,
+  at = 14,
+  topY = 300,
+  bottomY = 1470,
+}) => {
+  if (portrait) {
+    return (
+      <AbsoluteFill style={{ fontFamily: FONT, color: C.text, textAlign: 'center' }}>
+        <div style={{ position: 'absolute', top: topY, width: '100%', fontSize: 124, fontWeight: 700, letterSpacing: '-0.035em' }}>
+          <Reveal at={at}>{word}</Reveal>
+        </div>
+        <div
+          style={{
+            position: 'absolute',
+            top: bottomY,
+            left: 90,
+            right: 90,
+            fontSize: 52,
+            lineHeight: 1.18,
+            fontWeight: 400,
+            color: '#c4d4e4',
+          }}
+        >
+          <Reveal at={at + 6}>{text}</Reveal>
+        </div>
+      </AbsoluteFill>
+    );
+  }
+  return (
+    <AbsoluteFill style={{ fontFamily: FONT, color: C.text, textAlign: 'center' }}>
+      <div style={{ position: 'absolute', bottom: 70, width: '100%', fontSize: 46, letterSpacing: '-0.01em' }}>
+        <Reveal at={at} style={{ fontWeight: 700, marginRight: 14 }}>
+          {word}
+        </Reveal>
+        <Reveal at={at + 5} style={{ fontWeight: 400, color: '#c4d4e4' }}>
+          {text}
+        </Reveal>
+      </div>
+    </AbsoluteFill>
+  );
+};
+
+// Ein Bildschirm, der einen Ausschnitt eines 1920�-1080-Screenshots zeigt.
+const Screen: React.FC<{
+  src: string;
+  w: number;
+  h: number;
+  imgW: number; // Breite, in der der Screenshot gezeichnet wird
+  focus: [number, number];
+  radius?: number;
+  glare?: number; // 0..1 Position des Lichtreflexes
+  children?: React.ReactNode;
+  style?: React.CSSProperties;
+}> = ({ src, w, h, imgW, focus, radius = 26, glare, children, style }) => {
+  const s = imgW / 1920;
+  const iw = 1920 * s;
+  const ih = 1080 * s;
+  const x = Math.min(0, Math.max(w - iw, w / 2 - focus[0] * iw));
+  const y = Math.min(0, Math.max(h - ih, h / 2 - focus[1] * ih));
+  return (
+    <div
+      style={{
+        position: 'relative',
+        width: w,
+        height: h,
+        borderRadius: radius,
+        overflow: 'hidden',
+        background: C.navy,
+        boxShadow: '0 70px 140px rgba(0,0,0,0.6), 0 0 0 1.5px rgba(145,201,255,0.28), 0 0 120px rgba(80,150,220,0.18)',
+        ...style,
+      }}
+    >
+      <div
+        style={{
+          position: 'absolute',
+          left: x,
+          top: y,
+          width: 1920,
+          height: 1080,
+          transform: `scale(${s})`,
+          transformOrigin: '0 0',
+        }}
+      >
+        <Img src={staticFile(src)} style={{ width: 1920, height: 1080, display: 'block' }} />
+        {children}
+      </div>
+      {glare !== undefined && (
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            background: `linear-gradient(115deg, transparent ${glare * 160 - 40}%, rgba(255,255,255,0.13) ${glare * 160 - 22}%, transparent ${glare * 160 - 4}%)`,
+            pointerEvents: 'none',
+          }}
+        />
+      )}
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          borderRadius: radius,
+          boxShadow: 'inset 0 1.5px 0 rgba(255,255,255,0.18)',
+          pointerEvents: 'none',
+        }}
+      />
+    </div>
+  );
+};
+
+const Logo: React.FC<{ size: number; draw: number; mark: number }> = ({ size, draw, mark }) => (
+  <svg width={size} height={size} viewBox="0 0 128 128">
+    <defs>
+      <radialGradient id="lg" cx="50%" cy="40%" r="60%">
+        <stop offset="0%" stopColor="#1d3d5e" />
+        <stop offset="100%" stopColor="#0f2236" />
+      </radialGradient>
+    </defs>
+    <circle cx="64" cy="64" r="62" fill="url(#lg)" opacity={ease(draw, 0.2, 1)} />
+    <circle
+      cx="64"
+      cy="64"
+      r="53"
+      fill="none"
+      stroke={C.accent}
+      strokeWidth="4"
+      pathLength={1}
+      strokeDasharray="1"
+      strokeDashoffset={1 - draw}
+      transform="rotate(-90 64 64)"
+      strokeLinecap="round"
+    />
+    <path
+      d="M44 39 Q44 35 48 37 L83 57 Q95 64 83 71 L48 91 Q44 93 44 88 Z"
+      fill="none"
+      stroke={C.text}
+      strokeWidth="8"
+      strokeLinejoin="round"
+      pathLength={1}
+      strokeDasharray="1"
+      strokeDashoffset={1 - mark}
+    />
+    <path
+      d="M51 55 H72 L54 78"
+      fill="none"
+      stroke={C.accent}
+      strokeWidth="7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      pathLength={1}
+      strokeDasharray="1"
+      strokeDashoffset={1 - ease(mark, 0.5, 1, 0, 1, SOFT)}
+    />
+  </svg>
+);
+
+// ---------- Szenen ----------
+const Intro: React.FC<P> = ({ portrait }) => {
+  const f = useCurrentFrame();
+  const draw = ease(f, 2, 34, 0, 1, INOUT);
+  const mark = ease(f, 18, 44, 0, 1, INOUT);
+  const size = portrait ? 250 : 210;
+  const lift = ease(f, 0, 84, 0, 1, SOFT);
+  const glow = ease(f, 20, 60);
+  return (
+    <AbsoluteFill style={{ alignItems: 'center', justifyContent: 'center', fontFamily: FONT }}>
+      <div style={{ transform: `scale(${0.94 + lift * 0.06})`, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+        <div style={{ filter: `drop-shadow(0 0 ${40 * glow}px rgba(145,201,255,${0.45 * glow}))` }}>
+          <Logo size={size} draw={draw} mark={mark} />
+        </div>
+        <div
+          style={{
+            marginTop: portrait ? 70 : 56,
+            fontSize: portrait ? 108 : 100,
+            fontWeight: 700,
+            letterSpacing: '-0.035em',
+            lineHeight: 1.04,
+            color: C.text,
+            textAlign: 'center',
+            display: 'flex',
+            flexDirection: portrait ? 'column' : 'row',
+            gap: portrait ? 0 : 28,
+          }}
+        >
+          <Reveal at={30}>Deine Playlist.</Reveal>
+          <Reveal at={44}>
+            <span style={{ color: C.accent }}>Dein Player.</span>
+          </Reveal>
+        </div>
+      </div>
+    </AbsoluteFill>
+  );
+};
+
+const Home: React.FC<P> = ({ portrait }) => {
+  const f = useCurrentFrame();
+  const enter = ease(f, 0, 50);
+  const drift = ease(f, 20, 122, 0, 1, SOFT);
+  const w = portrait ? 980 : 1400;
+  const h = portrait ? 720 : 788;
+  return (
+    <AbsoluteFill>
+      <AbsoluteFill style={{ perspective: 2200, alignItems: 'center', justifyContent: portrait ? 'flex-start' : 'center' }}>
+        <div
+          style={{
+            marginTop: portrait ? 600 : -70,
+            transform: `translateY(${(1 - enter) * 320}px) rotateX(${(1 - enter) * 34}deg) scale(${(0.8 + enter * 0.2) * (1 + drift * 0.04)})`,
+            opacity: ease(f, 0, 14),
+          }}
+        >
+          <Screen
+            src="shots/05-classic-1920-home.png"
+            w={w}
+            h={h}
+            imgW={portrait ? 1090 : 1400}
+            focus={portrait ? [0.5, 0.6] : [0.5, 0.5]}
+            glare={ease(f, 14, 70, 0, 1, INOUT)}
+          />
+        </div>
+      </AbsoluteFill>
+      <Caption portrait={portrait} word="Einfach." text="Live-TV, Filme und Serien an einem Ort." at={16} />
+    </AbsoluteFill>
+  );
+};
+
+const ROW_Y = [182, 260, 338, 416];
+const PREVIEW = ['shots/mv2.png', 'shots/mv3.png', 'shots/mv1.png', 'shots/mv4.png'];
+const CHANNELS = ['Dado News 24', 'Stadt Nachrichten', 'Sport Eins', 'Arena Sport HD'];
+
+const Live: React.FC<P> = ({ portrait }) => {
+  const f = useCurrentFrame();
+  const cam = ease(f, 0, 70, 0, 1, INOUT);
+  const steps = [30, 54, 78];
+  let pos = 0;
+  steps.forEach((s) => (pos += ease(f, s, s + 12, 0, 1, EXPO)));
+  const idx = Math.min(3, Math.round(pos));
+  const rowY = interpolate(pos, [0, 1, 2, 3], ROW_Y);
+  const w = portrait ? 1000 : 1400;
+  const h = portrait ? 860 : 788;
+  const imgW = portrait ? 1640 + cam * 120 : 1400 + cam * 640;
+  const focus: [number, number] = portrait ? [0.685, 0.3] : [0.5 + cam * 0.16, 0.5 - cam * 0.08];
+  return (
+    <AbsoluteFill>
+      <AbsoluteFill style={{ alignItems: 'center', justifyContent: portrait ? 'flex-start' : 'center' }}>
+        <div style={{ marginTop: portrait ? 540 : -70 }}>
+          <Screen src="shots/02-modern-1920-live.png" w={w} h={h} imgW={imgW} focus={focus}>
+            {/* Fokusrahmen in der Senderliste */}
+            <div
+              style={{
+                position: 'absolute',
+                left: 736,
+                top: rowY - 2,
+                width: 410,
+                height: 72,
+                borderRadius: 12,
+                border: '3px solid #ffffff',
+                boxShadow: '0 0 30px rgba(145,201,255,0.75), inset 0 0 0 999px rgba(145,201,255,0.10)',
+                opacity: ease(f, 10, 22),
+              }}
+            />
+            {/* Vorschau wechselt mit dem Sender */}
+            <div style={{ position: 'absolute', left: 1176, top: 180, width: 712, height: 400, borderRadius: 10, overflow: 'hidden', background: '#000' }}>
+              {PREVIEW.map((src, i) => {
+                const vis = 1 - Math.min(1, Math.abs(pos - i) * 1.6);
+                return (
+                  <Img
+                    key={src}
+                    src={staticFile(src)}
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      width: '100%',
+                      height: '100%',
+                      objectFit: 'cover',
+                      opacity: Math.max(0, vis) * ease(f, 8, 22),
+                      transform: `scale(${1.04 + (f % 400) * 0.0004})`,
+                    }}
+                  />
+                );
+              })}
+              <div
+                style={{
+                  position: 'absolute',
+                  left: 18,
+                  top: 16,
+                  padding: '4px 12px',
+                  borderRadius: 8,
+                  background: 'rgba(220,40,60,0.92)',
+                  color: '#fff',
+                  fontFamily: FONT,
+                  fontWeight: 700,
+                  fontSize: 20,
+                  letterSpacing: '0.06em',
+                  opacity: ease(f, 14, 24),
+                }}
+              >
+                LIVE
+              </div>
+            </div>
+            {/* Programmzeile unter der Vorschau */}
+            <div
+              style={{
+                position: 'absolute',
+                left: 1166,
+                top: 596,
+                width: 740,
+                height: 110,
+                background: 'linear-gradient(90deg, #1f3854, #203853)',
+                fontFamily: FONT,
+                color: C.text,
+                paddingLeft: 10,
+              }}
+            >
+              <div style={{ fontSize: 34, fontWeight: 700, marginTop: 14 }}>{CHANNELS[idx]}</div>
+              <div style={{ fontSize: 22, color: '#c4d4e4', marginTop: 6 }}>
+                <span style={{ color: C.accent, fontWeight: 600 }}>Jetzt</span> Demo-Sendung �� <span style={{ color: C.muted }}>Danach</span> Demo-Magazin
+              </div>
+            </div>
+          </Screen>
+        </div>
+      </AbsoluteFill>
+      <Caption portrait={portrait} word="Schneller." text="Vom Sofa direkt zum richtigen Sender." at={14} />
+    </AbsoluteFill>
+  );
+};
+
+const TILE_NAMES = ['Kanal Nord', 'Kanal Aktuell', 'Kanal Sport', 'Kanal Natur'];
+
+const Multi: React.FC<P> = ({ portrait }) => {
+  const f = useCurrentFrame();
+  const tw = portrait ? 470 : 640;
+  const th = Math.round(tw * 0.554);
+  const gap = portrait ? 22 : 26;
+  const gw = tw * 2 + gap;
+  const gh = th * 2 + gap;
+  const W = portrait ? 1080 : 1920;
+  const ox = (W - gw) / 2;
+  const oy = portrait ? 660 : (1080 - gh) / 2 - 50;
+  const cell = (i: number) => [ox + (i % 2) * (tw + gap), oy + Math.floor(i / 2) * (th + gap)];
+  const from = [
+    [-700, -420, -14],
+    [720, -380, 12],
+    [-640, 460, 10],
+    [700, 440, -12],
+  ];
+  const order = [0, 1, 3, 2];
+  const steps = [62, 84, 104];
+  let pos = 0;
+  steps.forEach((s) => (pos += ease(f, s, s + 12)));
+  const a = order[Math.floor(pos)] ?? 2;
+  const b = order[Math.min(3, Math.floor(pos) + 1)] ?? 2;
+  const fr = pos - Math.floor(pos);
+  const [ax, ay] = cell(a);
+  const [bx, by] = cell(b);
+  const fx = ax + (bx - ax) * fr;
+  const fy = ay + (by - ay) * fr;
+  const focusOn = ease(f, 48, 60);
+  const focused = order[Math.round(pos)];
+  return (
+    <AbsoluteFill>
+      <AbsoluteFill style={{ perspective: 2000 }}>
+        {[0, 1, 2, 3].map((i) => {
+          const p = ease(f, 4 + i * 5, 50 + i * 5);
+          const [x, y] = cell(i);
+          const [dx, dy, rot] = from[i];
+          const k = portrait ? 0.6 : 1;
+          return (
+            <div
+              key={i}
+              style={{
+                position: 'absolute',
+                left: x,
+                top: y,
+                width: tw,
+                height: th,
+                borderRadius: 18,
+                overflow: 'hidden',
+                transform: `translate(${(1 - p) * dx * k}px, ${(1 - p) * dy * k}px) translateZ(${(1 - p) * -900}px) rotateZ(${(1 - p) * rot}deg)`,
+                opacity: ease(f, 4 + i * 5, 22 + i * 5),
+                filter: `blur(${(1 - p) * 10}px) brightness(${focused === i || f < 50 ? 1 : 0.72})`,
+                boxShadow: '0 40px 90px rgba(0,0,0,0.55), 0 0 0 1px rgba(145,201,255,0.2)',
+              }}
+            >
+              <Img src={staticFile(`shots/mv${i + 1}.png`)} style={{ width: '100%', height: '100%', objectFit: 'cover', transform: `scale(${1.06 - p * 0.06 + f * 0.0003})` }} />
+              <div
+                style={{
+                  position: 'absolute',
+                  left: 16,
+                  bottom: 14,
+                  fontFamily: FONT,
+                  fontSize: portrait ? 24 : 26,
+                  fontWeight: 600,
+                  color: '#fff',
+                  textShadow: '0 2px 10px rgba(0,0,0,0.6)',
+                  opacity: ease(f, 40, 56),
+                }}
+              >
+                {TILE_NAMES[i]}
+              </div>
+            </div>
+          );
+        })}
+        {/* Fokusrahmen mit Lautsprecher: der Ton folgt dem gew��hlten Fenster */}
+        <div
+          style={{
+            position: 'absolute',
+            left: fx - 6,
+            top: fy - 6,
+            width: tw + 12,
+            height: th + 12,
+            borderRadius: 22,
+            border: '4px solid #ffffff',
+            boxShadow: '0 0 40px rgba(145,201,255,0.8)',
+            opacity: focusOn,
+          }}
+        >
+          <div
+            style={{
+              position: 'absolute',
+              right: 16,
+              top: 14,
+              width: 52,
+              height: 52,
+              borderRadius: 26,
+              background: 'rgba(7,17,29,0.75)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M11 5 6 9H2v6h4l5 4V5z" fill="#fff" />
+              <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+              <path d="M18.5 5.5a9 9 0 0 1 0 13" />
+            </svg>
+          </div>
+        </div>
+      </AbsoluteFill>
+      <Caption portrait={portrait} word="Mehr im Blick." text="Bis zu vier Sender gleichzeitig." at={16} />
+    </AbsoluteFill>
+  );
+};
+
+const Streaks: React.FC<{ W: number; H: number; speed: number }> = ({ W, H, speed }) => {
+  const f = useCurrentFrame();
+  return (
+    <AbsoluteFill style={{ overflow: 'hidden' }}>
+      {new Array(34).fill(0).map((_, i) => {
+        const y = random(`y${i}`) * H;
+        const len = 180 + random(`l${i}`) * 520;
+        const v = (14 + random(`v${i}`) * 30) * speed;
+        const x = ((random(`x${i}`) * (W + len) + f * v) % (W + len)) - len;
+        const th = random(`t${i}`) > 0.8 ? 3 : 1.5;
+        return (
+          <div
+            key={i}
+            style={{
+              position: 'absolute',
+              left: x,
+              top: y,
+              width: len,
+              height: th,
+              borderRadius: th,
+              background: `linear-gradient(90deg, transparent, rgba(145,201,255,${0.25 + random(`o${i}`) * 0.45}), transparent)`,
+            }}
+          />
+        );
+      })}
+    </AbsoluteFill>
+  );
+};
+
+const WORDS = ['Schneller.', 'Effizienter.', 'Leichter.'];
+
+const Speed: React.FC<P> = ({ portrait }) => {
+  const f = useCurrentFrame();
+  const W = portrait ? 1080 : 1920;
+  const H = portrait ? 1920 : 1080;
+  const at = [6, 34, 62];
+  const size = portrait ? 150 : 176;
+  const lineH = size * 1.02;
+  const speed = 0.6 + ease(f, 0, 90, 0, 1.4, SOFT);
+  return (
+    <AbsoluteFill>
+      <Streaks W={W} H={H} speed={speed} />
+      <AbsoluteFill style={{ alignItems: 'center', justifyContent: 'center', fontFamily: FONT }}>
+        <div style={{ marginTop: portrait ? -60 : -90 }}>
+          {WORDS.map((w, i) => {
+            const p = ease(f, at[i], at[i] + 22);
+            const next = i < 2 ? ease(f, at[i + 1], at[i + 1] + 16) : 0;
+            const settle = ease(f, 96, 118);
+            const dim = i < 2 ? 1 - next * 0.6 + settle * 0.6 : 1;
+            return (
+              <div
+                key={w}
+                style={{
+                  height: lineH,
+                  fontSize: size,
+                  fontWeight: 700,
+                  letterSpacing: `${-0.045 + (1 - p) * 0.06}em`,
+                  lineHeight: 1,
+                  textAlign: 'center',
+                  opacity: p * dim,
+                  filter: `blur(${(1 - p) * 16}px)`,
+                  transform: `scale(${1.12 - p * 0.12})`,
+                  background: 'linear-gradient(180deg, #ffffff 20%, #91c9ff 120%)',
+                  WebkitBackgroundClip: 'text',
+                  backgroundClip: 'text',
+                  color: 'transparent',
+                }}
+              >
+                {w}
+              </div>
+            );
+          })}
+        </div>
+      </AbsoluteFill>
+      <AbsoluteFill style={{ fontFamily: FONT, textAlign: 'center' }}>
+        <div
+          style={{
+            position: 'absolute',
+            width: '100%',
+            ...(portrait ? { top: 1480, fontSize: 50, padding: '0 90px' } : { bottom: 70, fontSize: 46 }),
+            color: '#c4d4e4',
+          }}
+        >
+          <Reveal at={100} style={{ fontWeight: 700, color: C.text, marginRight: portrait ? 0 : 14 }}>
+            Nativ gebaut.
+          </Reveal>
+          {portrait ? <br /> : null}
+          <Reveal at={106}>
+            Mit einem Kern aus <span style={{ color: C.accent, fontWeight: 600 }}>Rust</span>.
+          </Reveal>
+        </div>
+      </AbsoluteFill>
+    </AbsoluteFill>
+  );
+};
+
+// Ger��te
+const Bezel: React.FC<{ w: number; h: number; r: number; pad: number; children: React.ReactNode }> = ({ w, h, r, pad, children }) => (
+  <div
+    style={{
+      width: w,
+      height: h,
+      borderRadius: r,
+      padding: pad,
+      background: 'linear-gradient(160deg, #2a3646, #0b1118 60%)',
+      boxShadow: '0 50px 110px rgba(0,0,0,0.65), inset 0 1px 0 rgba(255,255,255,0.2), 0 0 0 1px rgba(255,255,255,0.06)',
+      boxSizing: 'border-box',
+    }}
+  >
+    <div style={{ width: '100%', height: '100%', borderRadius: Math.max(4, r - pad), overflow: 'hidden', position: 'relative' }}>{children}</div>
+  </div>
+);
+
+const Fill: React.FC<{ src: string; pos?: string }> = ({ src, pos = 'center' }) => (
+  <Img src={staticFile(src)} style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: pos, display: 'block' }} />
+);
+
+const TV: React.FC<{ w: number }> = ({ w }) => (
+  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+    <Bezel w={w} h={w * 0.5625 + 16} r={14} pad={8}>
+      <Fill src="shots/05-classic-1920-home.png" />
+    </Bezel>
+    <div style={{ width: w * 0.06, height: w * 0.04, background: 'linear-gradient(#1a222d,#0c1117)' }} />
+    <div style={{ width: w * 0.34, height: 10, borderRadius: 6, background: 'linear-gradient(#2b3644,#0c1117)', boxShadow: '0 20px 40px rgba(0,0,0,0.6)' }} />
+  </div>
+);
+
+const Laptop: React.FC<{ w: number }> = ({ w }) => (
+  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+    <Bezel w={w} h={w * 0.64} r={18} pad={14}>
+      <Fill src="shots/01-modern-1920-home.png" />
+    </Bezel>
+    <div
+      style={{
+        width: w * 1.16,
+        height: w * 0.035,
+        borderRadius: `4px 4px ${w * 0.03}px ${w * 0.03}px`,
+        background: 'linear-gradient(180deg, #8d99a8 0%, #4a5563 40%, #1b222c 100%)',
+        boxShadow: '0 30px 60px rgba(0,0,0,0.6)',
+      }}
+    />
+  </div>
+);
+
+const Phone: React.FC<{ w: number }> = ({ w }) => (
+  <Bezel w={w} h={w * 0.48} r={w * 0.09} pad={w * 0.025}>
+    <Fill src="shots/02-modern-1920-live.png" pos="70% 30%" />
+  </Bezel>
+);
+
+const PLATFORMS = ['Windows', 'Android', 'iPhone & iPad', 'Google TV', 'Fire TV', 'Samsung', 'LG'];
+
+const Devices: React.FC<P> = ({ portrait }) => {
+  const f = useCurrentFrame();
+  const tv = ease(f, 0, 40);
+  const lap = ease(f, 12, 52);
+  const ph = ease(f, 24, 64);
+  const push = ease(f, 0, 126, 1.04, 1, SOFT);
+  const L = portrait
+    ? { tv: [60, 520, 960], lap: [30, 930, 620], ph: [500, 1150, 540] }
+    : { tv: [470, 110, 980], lap: [150, 450, 660], ph: [1250, 560, 520] };
+  const platformY = portrait ? 1500 : 0;
+  return (
+    <AbsoluteFill style={{ transform: `scale(${push})` }}>
+      <div style={{ position: 'absolute', left: L.tv[0], top: L.tv[1], opacity: tv, transform: `translateY(${(1 - tv) * 80}px) scale(${0.92 + tv * 0.08})` }}>
+        <TV w={L.tv[2]} />
+      </div>
+      <div style={{ position: 'absolute', left: L.lap[0], top: L.lap[1], opacity: lap, transform: `translateX(${(1 - lap) * -260}px)` }}>
+        <Laptop w={L.lap[2]} />
+      </div>
+      <div style={{ position: 'absolute', left: L.ph[0], top: L.ph[1], opacity: ph, transform: `translateX(${(1 - ph) * 260}px) rotate(${(1 - ph) * 6 - 3}deg)` }}>
+        <Phone w={L.ph[2]} />
+      </div>
+      {portrait ? (
+        <AbsoluteFill style={{ fontFamily: FONT, color: C.text, textAlign: 'center' }}>
+          <div style={{ position: 'absolute', top: 300, width: '100%', fontSize: 124, fontWeight: 700, letterSpacing: '-0.035em' }}>
+            <Reveal at={14}>�oberall.</Reveal>
+          </div>
+          <div
+            style={{
+              position: 'absolute',
+              top: platformY,
+              left: 70,
+              right: 70,
+              display: 'flex',
+              flexWrap: 'wrap',
+              justifyContent: 'center',
+              gap: '14px 30px',
+              fontSize: 46,
+              fontWeight: 600,
+              color: '#c4d4e4',
+            }}
+          >
+            {PLATFORMS.map((p, i) => (
+              <span key={p} style={{ opacity: ease(f, 40 + i * 5, 56 + i * 5), transform: `translateY(${(1 - ease(f, 40 + i * 5, 60 + i * 5)) * 20}px)` }}>
+                {p}
+              </span>
+            ))}
+          </div>
+        </AbsoluteFill>
+      ) : (
+        <AbsoluteFill style={{ fontFamily: FONT, textAlign: 'center' }}>
+          <div style={{ position: 'absolute', bottom: 70, width: '100%', fontSize: 46, color: '#c4d4e4', display: 'flex', justifyContent: 'center', gap: 0 }}>
+            <Reveal at={14} style={{ fontWeight: 700, color: C.text, marginRight: 22 }}>
+              �oberall.
+            </Reveal>
+            {PLATFORMS.map((p, i) => (
+              <span key={p} style={{ opacity: ease(f, 30 + i * 5, 46 + i * 5), whiteSpace: 'pre' }}>
+                {p}
+                {i < PLATFORMS.length - 1 ? <span style={{ color: '#4f6b86' }}>{'  ��  '}</span> : null}
+              </span>
+            ))}
+          </div>
+        </AbsoluteFill>
+      )}
+    </AbsoluteFill>
+  );
+};
+
+const End: React.FC<P> = ({ portrait }) => {
+  const f = useCurrentFrame();
+  const draw = ease(f, 0, 26, 0, 1, INOUT);
+  const mark = ease(f, 10, 34, 0, 1, INOUT);
+  const glow = ease(f, 20, 70);
+  return (
+    <AbsoluteFill style={{ alignItems: 'center', justifyContent: 'center', fontFamily: FONT, color: C.text, textAlign: 'center' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: portrait ? -120 : -40 }}>
+        <div style={{ filter: `drop-shadow(0 0 ${50 * glow}px rgba(145,201,255,${0.5 * glow}))` }}>
+          <Logo size={portrait ? 220 : 170} draw={draw} mark={mark} />
+        </div>
+        <div style={{ marginTop: 40, fontSize: portrait ? 132 : 120, fontWeight: 700, letterSpacing: '-0.04em', lineHeight: 1 }}>
+          <Reveal at={16}>Dado Player</Reveal>
+        </div>
+        <div style={{ marginTop: 22, fontSize: portrait ? 56 : 50, color: '#c4d4e4', lineHeight: 1.15 }}>
+          <Reveal at={26}>Deine Playlist.</Reveal>
+          {portrait ? <br /> : ' '}
+          <Reveal at={32}>Einfach abspielen.</Reveal>
+        </div>
+        <div
+          style={{
+            marginTop: portrait ? 70 : 48,
+            padding: portrait ? '18px 34px' : '14px 30px',
+            borderRadius: 999,
+            background: 'rgba(145,201,255,0.12)',
+            border: '1px solid rgba(145,201,255,0.35)',
+            fontSize: portrait ? 36 : 30,
+            fontWeight: 600,
+            opacity: ease(f, 44, 60),
+            transform: `translateY(${(1 - ease(f, 44, 64)) * 20}px)`,
+          }}
+        >
+          Windows kostenlos �� Handy und TV 7 Tage gratis testen
+        </div>
+        <div style={{ marginTop: portrait ? 44 : 34, fontSize: portrait ? 48 : 40, fontWeight: 600, color: C.accent, letterSpacing: '0.01em' }}>
+          <Reveal at={54}>dadoplayer.netlify.app</Reveal>
+        </div>
+      </div>
+      <div
+        style={{
+          position: 'absolute',
+          bottom: portrait ? 330 : 44,
+          width: '100%',
+          fontSize: portrait ? 26 : 22,
+          color: C.muted,
+          opacity: ease(f, 64, 84),
+        }}
+      >
+        Enth��lt keine Sender. FǬr deine eigene M3U-Playlist oder deinen Xtream-Zugang.
+      </div>
+    </AbsoluteFill>
+  );
+};
+
+// ---------- Film ----------
+export const DadoFilm: React.FC<P> = ({ portrait }) => {
+  return (
+    <AbsoluteFill style={{ background: C.ink }}>
+      <Backdrop portrait={portrait} />
+      <Scene from={S.intro[0]} dur={S.intro[1]}>
+        <Intro portrait={portrait} />
+      </Scene>
+      <Scene from={S.home[0]} dur={S.home[1]}>
+        <Home portrait={portrait} />
+      </Scene>
+      <Scene from={S.live[0]} dur={S.live[1]}>
+        <Live portrait={portrait} />
+      </Scene>
+      <Scene from={S.multi[0]} dur={S.multi[1]}>
+        <Multi portrait={portrait} />
+      </Scene>
+      <Scene from={S.speed[0]} dur={S.speed[1]}>
+        <Speed portrait={portrait} />
+      </Scene>
+      <Scene from={S.devices[0]} dur={S.devices[1]}>
+        <Devices portrait={portrait} />
+      </Scene>
+      <Scene from={S.end[0]} dur={S.end[1]} exitZoom={false} hold>
+        <End portrait={portrait} />
+      </Scene>
+      <AudioTrack />
+    </AbsoluteFill>
+  );
+};
+
+const AudioTrack: React.FC = () => {
+  if (!HAS_AUDIO) return null;
+  return <Audio src={staticFile('audio/score.wav')} />;
+};
+
+export const HAS_AUDIO = true;
+
+web search: 
+web search: site:ads.tiktok.com TikTok safe zone vertical video download safe zone captions 9:16 ...
+exec
+"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command '$n=0; Get-Content -Encoding UTF8 -LiteralPath '"'src/Film.tsx' | ForEach-Object { "'$n++; if ($n -le 430) { '"'{0}: {1}' -f "'$n,$_ } }' in C:\Users\Tarik\WorkBuddy AI\IPTV App\marketing\launch-video
+exec
+"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "rg -n 'Launch.Video|launch-video|Handy|iOS.*Test|Test.*iOS' ../../TASKS.md ../../docs/PROJECT-HANDBOOK.md ../../shared/product-policy.json; git status --short --branch" in C:\Users\Tarik\WorkBuddy AI\IPTV App\marketing\launch-video
+ succeeded in 771ms:
+1: import React from 'react';
+2: import {
+3:   AbsoluteFill,
+4:   Audio,
+5:   Easing,
+6:   Img,
+7:   Sequence,
+8:   continueRender,
+9:   delayRender,
+10:   interpolate,
+11:   random,
+12:   staticFile,
+13:   useCurrentFrame,
+14: } from 'remotion';
+15: 
+16: export const FPS = 30;
+17: export const TOTAL = 840;
+18: 
+19: // ---------- Marke ----------
+20: const C = {
+21:   ink: '#07111d',
+22:   navy: '#12283f',
+23:   panel: '#1b3854',
+24:   accent: '#91c9ff',
+25:   text: '#edf4ff',
+26:   muted: '#8fa7bf',
+27: };
+28: const FONT = "'Source Sans 3', 'Segoe UI', sans-serif";
+29: 
+30: // Schriften laden, bevor ein Frame gerendert wird.
+31: const fontHandle = delayRender('fonts');
+32: Promise.all(
+33:   [
+34:     ['SourceSans3-Regular.ttf', '400'],
+35:     ['SourceSans3-Semibold.ttf', '600'],
+36:     ['SourceSans3-Bold.ttf', '700'],
+37:   ].map(([file, weight]) =>
+38:     new FontFace('Source Sans 3', `url(${staticFile(`fonts/${file}`)})`, { weight })
+39:       .load()
+40:       .then((f) => (document.fonts as unknown as { add: (x: FontFace) => void }).add(f)),
+41:   ),
+42: ).then(() => continueRender(fontHandle));
+43: 
+44: // ---------- Bewegung ----------
+45: const EXPO = Easing.bezier(0.16, 1, 0.3, 1);
+46: const INOUT = Easing.bezier(0.65, 0, 0.35, 1);
+47: const SOFT = Easing.bezier(0.33, 0, 0.2, 1);
+48: 
+49: const ease = (f: number, a: number, b: number, from = 0, to = 1, e = EXPO) =>
+50:   interpolate(f, [a, b], [from, to], { easing: e, extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
+51: 
+52: type P = { portrait: boolean };
+53: 
+54: // ---------- Szenenplan ----------
+55: const S = {
+56:   intro: [0, 84],
+57:   home: [78, 126],
+58:   live: [198, 126],
+59:   multi: [318, 126],
+60:   speed: [438, 156],
+61:   devices: [588, 126],
+62:   end: [708, 132],
+63: } as const;
+64: 
+65: // ---------- Bausteine ----------
+66: const Backdrop: React.FC<P> = ({ portrait }) => {
+67:   const f = useCurrentFrame();
+68:   const t = f / FPS;
+69:   const g1x = 30 + Math.sin(t * 0.35) * 12;
+70:   const g1y = 35 + Math.cos(t * 0.28) * 10;
+71:   const g2x = 72 + Math.cos(t * 0.31) * 10;
+72:   const g2y = 70 + Math.sin(t * 0.25) * 12;
+73:   return (
+74:     <AbsoluteFill style={{ background: C.ink, overflow: 'hidden' }}>
+75:       <AbsoluteFill
+76:         style={{
+77:           background: `radial-gradient(${portrait ? '90% 60%' : '60% 80%'} at ${g1x}% ${g1y}%, rgba(40,96,150,0.55), transparent 70%),
+78:             radial-gradient(${portrait ? '80% 50%' : '50% 70%'} at ${g2x}% ${g2y}%, rgba(145,201,255,0.16), transparent 70%),
+79:             linear-gradient(180deg, #0b1a2b 0%, #07111d 100%)`,
+80:         }}
+81:       />
+82:       <AbsoluteFill
+83:         style={{ background: 'radial-gradient(120% 90% at 50% 45%, transparent 55%, rgba(0,0,0,0.55) 100%)' }}
+84:       />
+85:     </AbsoluteFill>
+86:   );
+87: };
+88: 
+89: // Szene mit weicher Ein- und Ausblendung.
+90: const Scene: React.FC<{ from: number; dur: number; children: React.ReactNode; exitZoom?: boolean; hold?: boolean }> = ({
+91:   from,
+92:   dur,
+93:   children,
+94:   exitZoom = true,
+95:   hold = false,
+96: }) => (
+97:   <Sequence from={from} durationInFrames={dur}>
+98:     <SceneFx dur={dur} exitZoom={exitZoom} hold={hold}>
+99:       {children}
+100:     </SceneFx>
+101:   </Sequence>
+102: );
+103: 
+104: const SceneFx: React.FC<{ dur: number; exitZoom: boolean; hold: boolean; children: React.ReactNode }> = ({
+105:   dur,
+106:   exitZoom,
+107:   hold,
+108:   children,
+109: }) => {
+110:   const f = useCurrentFrame();
+111:   const inn = ease(f, 0, 12, 0, 1, SOFT);
+112:   const out = hold ? 0 : ease(f, dur - 12, dur, 0, 1, INOUT);
+113:   const blur = out * 14;
+114:   return (
+115:     <AbsoluteFill
+116:       style={{
+117:         opacity: Math.min(inn, 1 - out),
+118:         transform: exitZoom ? `scale(${1 + out * 0.05})` : undefined,
+119:         filter: blur > 0.1 ? `blur(${blur}px)` : undefined,
+120:       }}
+121:     >
+122:       {children}
+123:     </AbsoluteFill>
+124:   );
+125: };
+126: 
+127: // Text, der hinter einer Zeilenmaske hochf�hrt.
+128: const Reveal: React.FC<{ at: number; children: React.ReactNode; style?: React.CSSProperties; dist?: number }> = ({
+129:   at,
+130:   children,
+131:   style,
+132:   dist = 1.1,
+133: }) => {
+134:   const f = useCurrentFrame();
+135:   const p = ease(f, at, at + 18);
+136:   return (
+137:     <span style={{ display: 'inline-block', overflow: 'hidden', verticalAlign: 'bottom', paddingBottom: '0.08em', ...style }}>
+138:       <span
+139:         style={{
+140:           display: 'inline-block',
+141:           transform: `translateY(${(1 - p) * dist * 100}%)`,
+142:           opacity: interpolate(p, [0, 0.4, 1], [0, 1, 1]),
+143:         }}
+144:       >
+145:         {children}
+146:       </span>
+147:     </span>
+148:   );
+149: };
+150: 
+151: // Untertitel: im Querformat eine Zeile unten, im Hochformat gro�er Claim oben und Erkl�rung unten.
+152: const Caption: React.FC<P & { word: string; text: string; at?: number; topY?: number; bottomY?: number }> = ({
+153:   portrait,
+154:   word,
+155:   text,
+156:   at = 14,
+157:   topY = 300,
+158:   bottomY = 1470,
+159: }) => {
+160:   if (portrait) {
+161:     return (
+162:       <AbsoluteFill style={{ fontFamily: FONT, color: C.text, textAlign: 'center' }}>
+163:         <div style={{ position: 'absolute', top: topY, width: '100%', fontSize: 124, fontWeight: 700, letterSpacing: '-0.035em' }}>
+164:           <Reveal at={at}>{word}</Reveal>
+165:         </div>
+166:         <div
+167:           style={{
+168:             position: 'absolute',
+169:             top: bottomY,
+170:             left: 90,
+171:             right: 90,
+172:             fontSize: 52,
+173:             lineHeight: 1.18,
+174:             fontWeight: 400,
+175:             color: '#c4d4e4',
+176:           }}
+177:         >
+178:           <Reveal at={at + 6}>{text}</Reveal>
+179:         </div>
+180:       </AbsoluteFill>
+181:     );
+182:   }
+183:   return (
+184:     <AbsoluteFill style={{ fontFamily: FONT, color: C.text, textAlign: 'center' }}>
+185:       <div style={{ position: 'absolute', bottom: 70, width: '100%', fontSize: 46, letterSpacing: '-0.01em' }}>
+186:         <Reveal at={at} style={{ fontWeight: 700, marginRight: 14 }}>
+187:           {word}
+188:         </Reveal>
+189:         <Reveal at={at + 5} style={{ fontWeight: 400, color: '#c4d4e4' }}>
+190:           {text}
+191:         </Reveal>
+192:       </div>
+193:     </AbsoluteFill>
+194:   );
+195: };
+196: 
+197: // Ein Bildschirm, der einen Ausschnitt eines 1920�1080-Screenshots zeigt.
+198: const Screen: React.FC<{
+199:   src: string;
+200:   w: number;
+201:   h: number;
+202:   imgW: number; // Breite, in der der Screenshot gezeichnet wird
+203:   focus: [number, number];
+204:   radius?: number;
+205:   glare?: number; // 0..1 Position des Lichtreflexes
+206:   children?: React.ReactNode;
+207:   style?: React.CSSProperties;
+208: }> = ({ src, w, h, imgW, focus, radius = 26, glare, children, style }) => {
+209:   const s = imgW / 1920;
+210:   const iw = 1920 * s;
+211:   const ih = 1080 * s;
+212:   const x = Math.min(0, Math.max(w - iw, w / 2 - focus[0] * iw));
+213:   const y = Math.min(0, Math.max(h - ih, h / 2 - focus[1] * ih));
+214:   return (
+215:     <div
+216:       style={{
+217:         position: 'relative',
+218:         width: w,
+219:         height: h,
+220:         borderRadius: radius,
+221:         overflow: 'hidden',
+222:         background: C.navy,
+223:         boxShadow: '0 70px 140px rgba(0,0,0,0.6), 0 0 0 1.5px rgba(145,201,255,0.28), 0 0 120px rgba(80,150,220,0.18)',
+224:         ...style,
+225:       }}
+226:     >
+227:       <div
+228:         style={{
+229:           position: 'absolute',
+230:           left: x,
+231:           top: y,
+232:           width: 1920,
+233:           height: 1080,
+234:           transform: `scale(${s})`,
+235:           transformOrigin: '0 0',
+236:         }}
+237:       >
+238:         <Img src={staticFile(src)} style={{ width: 1920, height: 1080, display: 'block' }} />
+239:         {children}
+240:       </div>
+241:       {glare !== undefined && (
+242:         <div
+243:           style={{
+244:             position: 'absolute',
+245:             inset: 0,
+246:             background: `linear-gradient(115deg, transparent ${glare * 160 - 40}%, rgba(255,255,255,0.13) ${glare * 160 - 22}%, transparent ${glare * 160 - 4}%)`,
+247:             pointerEvents: 'none',
+248:           }}
+249:         />
+250:       )}
+251:       <div
+252:         style={{
+253:           position: 'absolute',
+254:           inset: 0,
+255:           borderRadius: radius,
+256:           boxShadow: 'inset 0 1.5px 0 rgba(255,255,255,0.18)',
+257:           pointerEvents: 'none',
+258:         }}
+259:       />
+260:     </div>
+261:   );
+262: };
+263: 
+264: const Logo: React.FC<{ size: number; draw: number; mark: number }> = ({ size, draw, mark }) => (
+265:   <svg width={size} height={size} viewBox="0 0 128 128">
+266:     <defs>
+267:       <radialGradient id="lg" cx="50%" cy="40%" r="60%">
+268:         <stop offset="0%" stopColor="#1d3d5e" />
+269:         <stop offset="100%" stopColor="#0f2236" />
+270:       </radialGradient>
+271:     </defs>
+272:     <circle cx="64" cy="64" r="62" fill="url(#lg)" opacity={ease(draw, 0.2, 1)} />
+273:     <circle
+274:       cx="64"
+275:       cy="64"
+276:       r="53"
+277:       fill="none"
+278:       stroke={C.accent}
+279:       strokeWidth="4"
+280:       pathLength={1}
+281:       strokeDasharray="1"
+282:       strokeDashoffset={1 - draw}
+283:       transform="rotate(-90 64 64)"
+284:       strokeLinecap="round"
+285:     />
+286:     <path
+287:       d="M44 39 Q44 35 48 37 L83 57 Q95 64 83 71 L48 91 Q44 93 44 88 Z"
+288:       fill="none"
+289:       stroke={C.text}
+290:       strokeWidth="8"
+291:       strokeLinejoin="round"
+292:       pathLength={1}
+293:       strokeDasharray="1"
+294:       strokeDashoffset={1 - mark}
+295:     />
+296:     <path
+297:       d="M51 55 H72 L54 78"
+298:       fill="none"
+299:       stroke={C.accent}
+300:       strokeWidth="7"
+301:       strokeLinecap="round"
+302:       strokeLinejoin="round"
+303:       pathLength={1}
+304:       strokeDasharray="1"
+305:       strokeDashoffset={1 - ease(mark, 0.5, 1, 0, 1, SOFT)}
+306:     />
+307:   </svg>
+308: );
+309: 
+310: // ---------- Szenen ----------
+311: const Intro: React.FC<P> = ({ portrait }) => {
+312:   const f = useCurrentFrame();
+313:   const draw = ease(f, 2, 34, 0, 1, INOUT);
+314:   const mark = ease(f, 18, 44, 0, 1, INOUT);
+315:   const size = portrait ? 250 : 210;
+316:   const lift = ease(f, 0, 84, 0, 1, SOFT);
+317:   const glow = ease(f, 20, 60);
+318:   return (
+319:     <AbsoluteFill style={{ alignItems: 'center', justifyContent: 'center', fontFamily: FONT }}>
+320:       <div style={{ transform: `scale(${0.94 + lift * 0.06})`, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+321:         <div style={{ filter: `drop-shadow(0 0 ${40 * glow}px rgba(145,201,255,${0.45 * glow}))` }}>
+322:           <Logo size={size} draw={draw} mark={mark} />
+323:         </div>
+324:         <div
+325:           style={{
+326:             marginTop: portrait ? 70 : 56,
+327:             fontSize: portrait ? 108 : 100,
+328:             fontWeight: 700,
+329:             letterSpacing: '-0.035em',
+330:             lineHeight: 1.04,
+331:             color: C.text,
+332:             textAlign: 'center',
+333:             display: 'flex',
+334:             flexDirection: portrait ? 'column' : 'row',
+335:             gap: portrait ? 0 : 28,
+336:           }}
+337:         >
+338:           <Reveal at={30}>Deine Playlist.</Reveal>
+339:           <Reveal at={44}>
+340:             <span style={{ color: C.accent }}>Dein Player.</span>
+341:           </Reveal>
+342:         </div>
+343:       </div>
+344:     </AbsoluteFill>
+345:   );
+346: };
+347: 
+348: const Home: React.FC<P> = ({ portrait }) => {
+349:   const f = useCurrentFrame();
+350:   const enter = ease(f, 0, 50);
+351:   const drift = ease(f, 20, 122, 0, 1, SOFT);
+352:   const w = portrait ? 980 : 1400;
+353:   const h = portrait ? 720 : 788;
+354:   return (
+355:     <AbsoluteFill>
+356:       <AbsoluteFill style={{ perspective: 2200, alignItems: 'center', justifyContent: portrait ? 'flex-start' : 'center' }}>
+357:         <div
+358:           style={{
+359:             marginTop: portrait ? 600 : -70,
+360:             transform: `translateY(${(1 - enter) * 320}px) rotateX(${(1 - enter) * 34}deg) scale(${(0.8 + enter * 0.2) * (1 + drift * 0.04)})`,
+361:             opacity: ease(f, 0, 14),
+362:           }}
+363:         >
+364:           <Screen
+365:             src="shots/05-classic-1920-home.png"
+366:             w={w}
+367:             h={h}
+368:             imgW={portrait ? 1090 : 1400}
+369:             focus={portrait ? [0.5, 0.6] : [0.5, 0.5]}
+370:             glare={ease(f, 14, 70, 0, 1, INOUT)}
+371:           />
+372:         </div>
+373:       </AbsoluteFill>
+374:       <Caption portrait={portrait} word="Einfach." text="Live-TV, Filme und Serien an einem Ort." at={16} />
+375:     </AbsoluteFill>
+376:   );
+377: };
+378: 
+379: const ROW_Y = [182, 260, 338, 416];
+380: const PREVIEW = ['shots/mv2.png', 'shots/mv3.png', 'shots/mv1.png', 'shots/mv4.png'];
+381: const CHANNELS = ['Dado News 24', 'Stadt Nachrichten', 'Sport Eins', 'Arena Sport HD'];
+382: 
+383: const Live: React.FC<P> = ({ portrait }) => {
+384:   const f = useCurrentFrame();
+385:   const cam = ease(f, 0, 70, 0, 1, INOUT);
+386:   const steps = [30, 54, 78];
+387:   let pos = 0;
+388:   steps.forEach((s) => (pos += ease(f, s, s + 12, 0, 1, EXPO)));
+389:   const idx = Math.min(3, Math.round(pos));
+390:   const rowY = interpolate(pos, [0, 1, 2, 3], ROW_Y);
+391:   const w = portrait ? 1000 : 1400;
+392:   const h = portrait ? 860 : 788;
+393:   const imgW = portrait ? 1640 + cam * 120 : 1400 + cam * 640;
+394:   const focus: [number, number] = portrait ? [0.685, 0.3] : [0.5 + cam * 0.16, 0.5 - cam * 0.08];
+395:   return (
+396:     <AbsoluteFill>
+397:       <AbsoluteFill style={{ alignItems: 'center', justifyContent: portrait ? 'flex-start' : 'center' }}>
+398:         <div style={{ marginTop: portrait ? 540 : -70 }}>
+399:           <Screen src="shots/02-modern-1920-live.png" w={w} h={h} imgW={imgW} focus={focus}>
+400:             {/* Fokusrahmen in der Senderliste */}
+401:             <div
+402:               style={{
+403:                 position: 'absolute',
+404:                 left: 736,
+405:                 top: rowY - 2,
+406:                 width: 410,
+407:                 height: 72,
+408:                 borderRadius: 12,
+409:                 border: '3px solid #ffffff',
+410:                 boxShadow: '0 0 30px rgba(145,201,255,0.75), inset 0 0 0 999px rgba(145,201,255,0.10)',
+411:                 opacity: ease(f, 10, 22),
+412:               }}
+413:             />
+414:             {/* Vorschau wechselt mit dem Sender */}
+415:             <div style={{ position: 'absolute', left: 1176, top: 180, width: 712, height: 400, borderRadius: 10, overflow: 'hidden', background: '#000' }}>
+416:               {PREVIEW.map((src, i) => {
+417:                 const vis = 1 - Math.min(1, Math.abs(pos - i) * 1.6);
+418:                 return (
+419:                   <Img
+420:                     key={src}
+421:                     src={staticFile(src)}
+422:                     style={{
+423:                       position: 'absolute',
+424:                       inset: 0,
+425:                       width: '100%',
+426:                       height: '100%',
+427:                       objectFit: 'cover',
+428:                       opacity: Math.max(0, vis) * ease(f, 8, 22),
+429:                       transform: `scale(${1.04 + (f % 400) * 0.0004})`,
+430:                     }}
+
+ succeeded in 8288ms:
+rg : Die Benennung "rg" wurde nicht als Name eines Cmdlet, einer Funktion, einer Skriptdatei oder eines ausf�hrbaren 
+Programms erkannt. �berpr�fen Sie die Schreibweise des Namens, oder ob der Pfad korrekt ist (sofern enthalten), und 
+wiederholen Sie den Vorgang.
+In Zeile:2 Zeichen:1
++ rg -n 'Launch.Video|launch-video|Handy|iOS.*Test|Test.*iOS' ../../TAS ...
++ ~~
+    + CategoryInfo          : ObjectNotFound: (rg:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+ 
+## main...origin/main
+?? ../
+?? ../../website/.netlify/
+
+exec
+"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command '$n=0; Get-Content -Encoding UTF8 -LiteralPath '"'src/Film.tsx' | ForEach-Object { "'$n++; if ($n -ge 430 -and $n -le 640) { '"'{0}: {1}' -f "'$n,$_ } }' in C:\Users\Tarik\WorkBuddy AI\IPTV App\marketing\launch-video
+exec
+"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "Get-ChildItem -Name; Get-ChildItem -Recurse -File -Include *.mp4,*.wav | Select-Object -First 30 FullName,Length; Select-String -Path '../../TASKS.md','../../docs/PROJECT-HANDBOOK.md','../../shared/product-policy.json' -Pattern 'Launch.Video|launch-video|iOS.*Test|Test.*iOS' | Select-Object -First 25" in C:\Users\Tarik\WorkBuddy AI\IPTV App\marketing\launch-video
+ succeeded in 779ms:
+430:                     }}
+431:                   />
+432:                 );
+433:               })}
+434:               <div
+435:                 style={{
+436:                   position: 'absolute',
+437:                   left: 18,
+438:                   top: 16,
+439:                   padding: '4px 12px',
+440:                   borderRadius: 8,
+441:                   background: 'rgba(220,40,60,0.92)',
+442:                   color: '#fff',
+443:                   fontFamily: FONT,
+444:                   fontWeight: 700,
+445:                   fontSize: 20,
+446:                   letterSpacing: '0.06em',
+447:                   opacity: ease(f, 14, 24),
+448:                 }}
+449:               >
+450:                 LIVE
+451:               </div>
+452:             </div>
+453:             {/* Programmzeile unter der Vorschau */}
+454:             <div
+455:               style={{
+456:                 position: 'absolute',
+457:                 left: 1166,
+458:                 top: 596,
+459:                 width: 740,
+460:                 height: 110,
+461:                 background: 'linear-gradient(90deg, #1f3854, #203853)',
+462:                 fontFamily: FONT,
+463:                 color: C.text,
+464:                 paddingLeft: 10,
+465:               }}
+466:             >
+467:               <div style={{ fontSize: 34, fontWeight: 700, marginTop: 14 }}>{CHANNELS[idx]}</div>
+468:               <div style={{ fontSize: 22, color: '#c4d4e4', marginTop: 6 }}>
+469:                 <span style={{ color: C.accent, fontWeight: 600 }}>Jetzt</span> Demo-Sendung � <span style={{ color: C.muted }}>Danach</span> Demo-Magazin
+470:               </div>
+471:             </div>
+472:           </Screen>
+473:         </div>
+474:       </AbsoluteFill>
+475:       <Caption portrait={portrait} word="Schneller." text="Vom Sofa direkt zum richtigen Sender." at={14} />
+476:     </AbsoluteFill>
+477:   );
+478: };
+479: 
+480: const TILE_NAMES = ['Kanal Nord', 'Kanal Aktuell', 'Kanal Sport', 'Kanal Natur'];
+481: 
+482: const Multi: React.FC<P> = ({ portrait }) => {
+483:   const f = useCurrentFrame();
+484:   const tw = portrait ? 470 : 640;
+485:   const th = Math.round(tw * 0.554);
+486:   const gap = portrait ? 22 : 26;
+487:   const gw = tw * 2 + gap;
+488:   const gh = th * 2 + gap;
+489:   const W = portrait ? 1080 : 1920;
+490:   const ox = (W - gw) / 2;
+491:   const oy = portrait ? 660 : (1080 - gh) / 2 - 50;
+492:   const cell = (i: number) => [ox + (i % 2) * (tw + gap), oy + Math.floor(i / 2) * (th + gap)];
+493:   const from = [
+494:     [-700, -420, -14],
+495:     [720, -380, 12],
+496:     [-640, 460, 10],
+497:     [700, 440, -12],
+498:   ];
+499:   const order = [0, 1, 3, 2];
+500:   const steps = [62, 84, 104];
+501:   let pos = 0;
+502:   steps.forEach((s) => (pos += ease(f, s, s + 12)));
+503:   const a = order[Math.floor(pos)] ?? 2;
+504:   const b = order[Math.min(3, Math.floor(pos) + 1)] ?? 2;
+505:   const fr = pos - Math.floor(pos);
+506:   const [ax, ay] = cell(a);
+507:   const [bx, by] = cell(b);
+508:   const fx = ax + (bx - ax) * fr;
+509:   const fy = ay + (by - ay) * fr;
+510:   const focusOn = ease(f, 48, 60);
+511:   const focused = order[Math.round(pos)];
+512:   return (
+513:     <AbsoluteFill>
+514:       <AbsoluteFill style={{ perspective: 2000 }}>
+515:         {[0, 1, 2, 3].map((i) => {
+516:           const p = ease(f, 4 + i * 5, 50 + i * 5);
+517:           const [x, y] = cell(i);
+518:           const [dx, dy, rot] = from[i];
+519:           const k = portrait ? 0.6 : 1;
+520:           return (
+521:             <div
+522:               key={i}
+523:               style={{
+524:                 position: 'absolute',
+525:                 left: x,
+526:                 top: y,
+527:                 width: tw,
+528:                 height: th,
+529:                 borderRadius: 18,
+530:                 overflow: 'hidden',
+531:                 transform: `translate(${(1 - p) * dx * k}px, ${(1 - p) * dy * k}px) translateZ(${(1 - p) * -900}px) rotateZ(${(1 - p) * rot}deg)`,
+532:                 opacity: ease(f, 4 + i * 5, 22 + i * 5),
+533:                 filter: `blur(${(1 - p) * 10}px) brightness(${focused === i || f < 50 ? 1 : 0.72})`,
+534:                 boxShadow: '0 40px 90px rgba(0,0,0,0.55), 0 0 0 1px rgba(145,201,255,0.2)',
+535:               }}
+536:             >
+537:               <Img src={staticFile(`shots/mv${i + 1}.png`)} style={{ width: '100%', height: '100%', objectFit: 'cover', transform: `scale(${1.06 - p * 0.06 + f * 0.0003})` }} />
+538:               <div
+539:                 style={{
+540:                   position: 'absolute',
+541:                   left: 16,
+542:                   bottom: 14,
+543:                   fontFamily: FONT,
+544:                   fontSize: portrait ? 24 : 26,
+545:                   fontWeight: 600,
+546:                   color: '#fff',
+547:                   textShadow: '0 2px 10px rgba(0,0,0,0.6)',
+548:                   opacity: ease(f, 40, 56),
+549:                 }}
+550:               >
+551:                 {TILE_NAMES[i]}
+552:               </div>
+553:             </div>
+554:           );
+555:         })}
+556:         {/* Fokusrahmen mit Lautsprecher: der Ton folgt dem gew�hlten Fenster */}
+557:         <div
+558:           style={{
+559:             position: 'absolute',
+560:             left: fx - 6,
+561:             top: fy - 6,
+562:             width: tw + 12,
+563:             height: th + 12,
+564:             borderRadius: 22,
+565:             border: '4px solid #ffffff',
+566:             boxShadow: '0 0 40px rgba(145,201,255,0.8)',
+567:             opacity: focusOn,
+568:           }}
+569:         >
+570:           <div
+571:             style={{
+572:               position: 'absolute',
+573:               right: 16,
+574:               top: 14,
+575:               width: 52,
+576:               height: 52,
+577:               borderRadius: 26,
+578:               background: 'rgba(7,17,29,0.75)',
+579:               display: 'flex',
+580:               alignItems: 'center',
+581:               justifyContent: 'center',
+582:             }}
+583:           >
+584:             <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+585:               <path d="M11 5 6 9H2v6h4l5 4V5z" fill="#fff" />
+586:               <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+587:               <path d="M18.5 5.5a9 9 0 0 1 0 13" />
+588:             </svg>
+589:           </div>
+590:         </div>
+591:       </AbsoluteFill>
+592:       <Caption portrait={portrait} word="Mehr im Blick." text="Bis zu vier Sender gleichzeitig." at={16} />
+593:     </AbsoluteFill>
+594:   );
+595: };
+596: 
+597: const Streaks: React.FC<{ W: number; H: number; speed: number }> = ({ W, H, speed }) => {
+598:   const f = useCurrentFrame();
+599:   return (
+600:     <AbsoluteFill style={{ overflow: 'hidden' }}>
+601:       {new Array(34).fill(0).map((_, i) => {
+602:         const y = random(`y${i}`) * H;
+603:         const len = 180 + random(`l${i}`) * 520;
+604:         const v = (14 + random(`v${i}`) * 30) * speed;
+605:         const x = ((random(`x${i}`) * (W + len) + f * v) % (W + len)) - len;
+606:         const th = random(`t${i}`) > 0.8 ? 3 : 1.5;
+607:         return (
+608:           <div
+609:             key={i}
+610:             style={{
+611:               position: 'absolute',
+612:               left: x,
+613:               top: y,
+614:               width: len,
+615:               height: th,
+616:               borderRadius: th,
+617:               background: `linear-gradient(90deg, transparent, rgba(145,201,255,${0.25 + random(`o${i}`) * 0.45}), transparent)`,
+618:             }}
+619:           />
+620:         );
+621:       })}
+622:     </AbsoluteFill>
+623:   );
+624: };
+625: 
+626: const WORDS = ['Schneller.', 'Effizienter.', 'Leichter.'];
+627: 
+628: const Speed: React.FC<P> = ({ portrait }) => {
+629:   const f = useCurrentFrame();
+630:   const W = portrait ? 1080 : 1920;
+631:   const H = portrait ? 1920 : 1080;
+632:   const at = [6, 34, 62];
+633:   const size = portrait ? 150 : 176;
+634:   const lineH = size * 1.02;
+635:   const speed = 0.6 + ease(f, 0, 90, 0, 1.4, SOFT);
+636:   return (
+637:     <AbsoluteFill>
+638:       <Streaks W={W} H={H} speed={speed} />
+639:       <AbsoluteFill style={{ alignItems: 'center', justifyContent: 'center', fontFamily: FONT }}>
+640:         <div style={{ marginTop: portrait ? -60 : -90 }}>
+
+ succeeded in 6638ms:
+frames
+node_modules
+notes
+out
+public
+scripts
+src
+.gitignore
+package-lock.json
+package.json
+tsconfig.json
+
+FullName                                                                                                        Length
+--------                                                                                                        ------
+C:\Users\Tarik\WorkBuddy AI\IPTV App\marketing\launch-video\node_modules\@remotion\studio-server\web\beep.wav    58638
+C:\Users\Tarik\WorkBuddy AI\IPTV App\marketing\launch-video\out\v1-16x9.mp4                                   15156825
+C:\Users\Tarik\WorkBuddy AI\IPTV App\marketing\launch-video\out\v1-9x16.mp4                                   13153213
+C:\Users\Tarik\WorkBuddy AI\IPTV App\marketing\launch-video\public\audio\score.wav                             4939244
+                                                                                                                      
+                                                                                                                      
+                                                                                                                      
+                                                                                                                      
+                                                                                                                      
+                                                                                                                      
+                                                                                                                      
+
+
+
+codex
+Die Kontaktbögen laufen sichtbar länger als der 840-Frame-Schnitt im Quellcode. Ich prüfe die MP4-Metadaten, damit Bildbefunde und Code-Zeitmarken eindeutig zugeordnet sind.
+exec
+"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "Get-Content -Encoding UTF8 -LiteralPath '../../docs/PROJECT-HANDBOOK.md' -TotalCount 125" in C:\Users\Tarik\WorkBuddy AI\IPTV App\marketing\launch-video
+exec
+"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "Get-Command ffprobe,ffmpeg -ErrorAction SilentlyContinue | Select-Object Name,Source; Get-ChildItem -Name scripts; Get-ChildItem -Name notes; Get-ChildItem -Name out; Get-ChildItem -Name frames; Get-Content -Encoding UTF8 -LiteralPath 'src/Film.tsx' | Select-Object -Skip 639 -First 55" in C:\Users\Tarik\WorkBuddy AI\IPTV App\marketing\launch-video
+exec
+"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "Select-String -Path '../../TASKS.md','../../docs/PROJECT-HANDBOOK.md','../../shared/product-policy.json' -Pattern 'Launch.Video|launch-video|iOS.*Test|Test.*iOS' | ForEach-Object { '{0}:{1} {2}' -f "'$_.Filename,$_.LineNumber,$_.Line }' in C:\Users\Tarik\WorkBuddy AI\IPTV App\marketing\launch-video
+ succeeded in 710ms:
+# Dado Player � Projekthandbuch
+
+Einstieg f�r Codex und Claude. Der aktuelle Arbeitsstand steht in [TASKS.md](../TASKS.md). Regeln f�r �nderungen, Abnahme und Ablage stehen in [AGENTS.md](../AGENTS.md). `release.json` bezeichnet den Quellstand. Ein GitHub-Release, ein ver�ffentlichter TV-Updatebranch und ein Store-Stand sind eigene Pr�fobjekte.
+
+## Produkt und Entscheidungen
+
+Dado Player spielt vom Nutzer bereitgestellte Xtream- oder M3U-Quellen mit Live-TV, EPG, Filmen und Serien. Der Katalog, Anbieterzug�nge, Profile, Favoriten und Wiedergabeverlauf stammen aus der jeweiligen Verbindung. Klassische Ansicht nutzt Startkacheln. Moderne Ansicht nutzt eine Seitenleiste. TV-Fernbedienung und Tastatur teilen Fokus- und Zur�cklogik. Mobile Player nutzen Querformat und ber�cksichtigen Kamerar�nder und Systemleisten.
+
+- Lesbarkeit aus TV-Abstand, konzentrierte Men�s, gleich hohe Controls, erkennbare Fokusrahmen und sinnvolle Fl�chennutzung haben Priorit�t. Men�positionen, Schriften und Verhalten der TV-Plattformen �ber den gemeinsamen Client zusammenhalten.
+- "Fortsetzen und Wiedergabeverlauf" liegt unter Allgemein. Deaktivierung blendet Fortsetzen aus und unterbindet das Erfassen neuer Wiedergabedaten.
+- Multiview beginnt mit leeren Fenstern und nutzt die Senderkategorien samt Live-TV-Favoriten. Ton kommt vom aktiven Fenster. Auf Samsung f�hrt Multiview direkt zu zwei Fenstern. Auf anderen geeigneten Clients bleiben zwei oder vier Zuordnungen w�hlbar. LG h�lt die Zuordnungen und spielt den gew�hlten Sender. Tats�chliche Mehrfachwiedergabe h�ngt auch an Decoder und Quelle.
+- In GitHub verteilte Apps und Store-Apps haben getrennte Paket-, Kauf- und Updatewege. Releases nie allein anhand eines lokalen Versionslabels als ver�ffentlicht markieren.
+
+## Funktionskarte
+
+```mermaid
+flowchart TD
+    app[Dado Player] --> native[Rust-Client]
+    app --> tv[Gemeinsamer Web-TV-Client]
+    native --> win[Windows Portable]
+    native --> android[Android]
+    native --> ios[iOS]
+    tv --> samsung[Tizen und Tizen 5]
+    tv --> tvapk[Google TV und kompatible Android-TVs]
+    tv --> lg[LG webOS]
+    native --> source[Xtream und M3U]
+    tv --> source
+    native --> release[GitHub Releases]
+    tv --> signed[Signierter TV-Updatekanal]
+    ios --> altstore[AltStore-Quelle]
+    native --> license[Lizenzdienst]
+    tv --> license
+    pay[DadoPay und Stripe] --> license
+    connect[Dado Connect] --> native
+    connect --> tv
+```
+
+### Einstieg, UI und Wiedergabe
+
+| Bereich | Wo anfangen | Was dort passiert |
+|---|---|---|
+| Nativer App-Zustand | [src/app.rs](../src/app.rs), [src/types.rs](../src/types.rs) | Profile, Ansichten, Wiedergabe, parallele Aufgaben, Einstellungen, Zur�cklogik. |
+| Windows und geteilte UI | [src/ui/desktop.rs](../src/ui/desktop.rs), [src/ui/classic.rs](../src/ui/classic.rs), [src/ui/settings.rs](../src/ui/settings.rs) | Moderne Navigation, klassische Startseite, Einstellungsmen�s, Fokus und Dropdowns. |
+| Mobile Oberfl�che | [src/ui/mobile/mod.rs](../src/ui/mobile/mod.rs), [src/ui/mobile/player.rs](../src/ui/mobile/player.rs), [src/ui/player_gestures.rs](../src/ui/player_gestures.rs) | Mobile Einstellungen und Katalogseiten, Touchbedienung, Scrubbing, Spr�nge, Haltegesten. |
+| Live, Filme, Serien | [src/ui/live.rs](../src/ui/live.rs), [src/ui/library.rs](../src/ui/library.rs), [src/ui/series.rs](../src/ui/series.rs), [src/ui/vod.rs](../src/ui/vod.rs) | Listen, Vorschau, Titelansichten, Staffeln und Folgen. Mobil erg�nzend `src/ui/mobile/`. |
+| Nativer Multiview | [src/ui/multiview.rs](../src/ui/multiview.rs), [src/platform/multiview.rs](../src/platform/multiview.rs) | Auswahl, 16:9-Raster, aktiver Ton, Wiederanlauf, plattformspezifische Videooberfl�chen. |
+| Native Player | [src/playback.rs](../src/playback.rs), [src/mpv.rs](../src/mpv.rs), [src/platform/vlc.rs](../src/platform/vlc.rs), [src/platform/ios](../src/platform/ios) | mpv/VLC/AVPlayer, Audiotracks, Untertitel, Watchdog. iOS hat einen Swift-Host unter `ios/Sources/DadoPlayer`. |
+| Gemeinsamer TV-Client | [SmartTV/client/src/app.tsx](../SmartTV/client/src/app.tsx), [style.css](../SmartTV/client/src/style.css), [platform.ts](../SmartTV/client/src/platform.ts) | Gemeinsames Preact-UI f�r Samsung, Google TV und LG. Anpassungen f�r �ltere WebViews werden zentral gebaut. |
+| TV-Katalog und Navigation | [library.tsx](../SmartTV/client/src/library.tsx), [home.tsx](../SmartTV/client/src/home.tsx), [input.tsx](../SmartTV/client/src/input.tsx), [select.tsx](../SmartTV/client/src/select.tsx), [scroll-motion.ts](../SmartTV/client/src/scroll-motion.ts) | Katalog, Startkacheln, Fernbedienung, Dropdowns, Eingabemodus sowie sichtbarer Fokus beim Scrollen. |
+| TV-Wiedergabe und Multiview | [player.ts](../SmartTV/client/src/player.ts), [multiview.tsx](../SmartTV/client/src/multiview.tsx), [multiview-samsung.tsx](../SmartTV/client/src/multiview-samsung.tsx), [multiview.css](../SmartTV/client/src/multiview.css) | Web-, Samsung- und Media3-Br�cke, Audio, Vollbild, Wiederanlauf, Auswahl. AVPlay und HTML5-Video auf Samsung getrennt halten. |
+| Provider und Nutzerdaten | [src/client.rs](../src/client.rs), [src/store.rs](../src/store.rs), [TV api.ts](../SmartTV/client/src/api.ts), [TV store.ts](../SmartTV/client/src/store.ts) | Provider-Kataloge, M3U und Xtream, lokaler profilbezogener Speicher. Titel und Passw�rter nie aus privaten Testprofilen dokumentieren. |
+| Gemeinsame UI-Regeln | [shared](../shared), [PLATFORM-PARITY.md](PLATFORM-PARITY.md) | Produktwerte, Men�s, Sprachzuordnungen, Palette, Layout und Abnahmekriterien. |
+| Elternsperre | [src/parental.rs](../src/parental.rs), [TV parental.ts](../SmartTV/client/src/parental.ts), [PARENTAL-CONTROLS.md](PARENTAL-CONTROLS.md) | Schutz je Profil, PIN und gezielte Freigaben. |
+
+### Lizenz, Checkout und Dado Connect
+
+| Bereich | Wo anfangen | Was dort passiert |
+|---|---|---|
+| Ger�telizenz in der App | [src/licensing.rs](../src/licensing.rs), [TV licensing.ts](../SmartTV/client/src/licensing.ts), [licensing/public-config.json](../licensing/public-config.json) | Siebent�gige Testphase f�r die vorgesehenen Plattformen, signierte Lizenz lokal pr�fen, Wiederherstellung und Widerruf pr�fen. |
+| Lizenz-Autorit�t | [licensing/worker.mjs](../licensing/worker.mjs), [licensing/migrations](../licensing/migrations), [licensing/README.md](../licensing/README.md) | Cloudflare Worker und D1, Ger�te-ID, best�tigte MAC-Aliasse, manuelle Lizenz, Kaufstatus, Sperre. F�r �ltere Ger�te ohne beide Kennungen gilt die im Client implementierte Ausnahme. Eine MAC allein ist kein Geheimnis oder Kaufnachweis. |
+| Lizenzverwaltung | [licensing/admin.mjs](../licensing/admin.mjs), [licensing/overview.mjs](../licensing/overview.mjs) | Gesch�tzte Suche, Freischaltung, Widerruf und �bersicht. Doppelte Kennungen am Server nachvollziehen. Nur eindeutig zugeordnete Datens�tze automatisch verbinden. |
+| DadoPay | [licensing/checkout/worker.mjs](../licensing/checkout/worker.mjs), [stripe.mjs](../licensing/checkout/stripe.mjs), [checkout/public](../licensing/checkout/public), [Betriebsdoku](../licensing/checkout/README.md) | Einmalig 10 ? als Basispreis. Ger�t und Plattform vor Zahlung zeigen. Stripe-Best�tigung im Backend auswerten, bei Erstattung oder R�ckbuchung abgleichen. QR und Freischaltlink nur zeigen, solange relevant. |
+| Store-K�ufe | [STORE-PURCHASES.md](STORE-PURCHASES.md), [Android-Kaufbr�cke](../src/platform/android/purchase.rs), [iOS-Kaufbr�cke](../src/platform/ios/purchase.rs), [Google-Serverpr�fung](../licensing/google-play.mjs) | Nicht verbrauchbarer Kauf je Store, Zielpreis 12 ? in Deutschland. Store-Konfiguration, Test und Ver�ffentlichung separat nachweisen. |
+| Dado Connect | [connect/worker.mjs](../connect/worker.mjs), [connect/admin.mjs](../connect/admin.mjs), [src/connect.rs](../src/connect.rs), [TV connect.tsx](../SmartTV/client/src/connect.tsx), [connect/README.md](../connect/README.md) | Browserportal, genehmigte Sender, Ger�tetoken, verschl�sselter Profilversand, Abruf und Best�tigung nach dauerhaftem Speichern. Eigener D1-Bestand neben dem Lizenzsystem. |
+| Ger�tesync | [src/device_sync.rs](../src/device_sync.rs), [TV device-sync.ts](../SmartTV/client/src/device-sync.ts), [TV sync-settings.tsx](../SmartTV/client/src/sync-settings.tsx), [connect/device-sync.mjs](../connect/device-sync.mjs) | Ab Beta 7 unter "Synchronisierung zwischen Ger�ten". Opt-in per QR oder Kurzcode. Bis zu zw�lf benennbare Ger�te, f�nf automatische Zwischenst�nde pro UTC-Tag. Start und Handoff separat. Favoriten und Verlauf f�r dasselbe Anbieterprofil. Anbieterpassw�rter, PINs und Lizenzen bleiben getrennt. |
+
+## Ver�ffentlichung und Links
+
+| Link | Zweck |
+|---|---|
+| [Dado Player Website](https://dadoplayer.netlify.app/) | �ffentliche Produktseite, Downloads, Freischalt-Einstieg und Rechtstexte. Quelle und Ver�ffentlichung stehen in [website](../website/README.md). Gemeinsame Gestaltung aller Webseiten in [shared/brand.mjs](../shared/brand.mjs). |
+| [GitHub-Repository](https://github.com/tariktech7/dado-player) � [Releases](https://github.com/tariktech7/dado-player/releases) | Quellcode, Build-Workflows und nummerierte Downloads. Volle Produktversion als regul�res Release, Beta als Vorabrelease. |
+| [TV-Updates Beta](https://github.com/tariktech7/dado-player/tree/tizen-updates) � [TV-Updates stabil](https://github.com/tariktech7/dado-player/tree/tizen-updates-stable) | Zwei signierte JSON-B�ndel f�r moderne und �ltere TV-Profile. Der Raw-Download ist der normale Pfad. GitHub-REST dient als Ausweichweg. |
+| [AltStore-Quelle](https://raw.githubusercontent.com/tariktech7/dado-player/altstore/altstore.json) | Klassische AltStore-Quelle f�r die �ffentliche iOS-IPA. Workflow `.github/workflows/altstore.yml` aktualisiert sie. |
+| [DadoPay](https://dadopay.pages.dev/) � [Stripe-Vorschau](https://stripe-test.dadopay.pages.dev/) | �ffentlicher Checkout und getrennte Testumgebung. Live-Status am laufenden Dienst pr�fen. Historische README-Angaben k�nnen einen �lteren Bereitstellungsstand beschreiben. |
+| [Lizenz-API](https://dado-license.dado-licensing.workers.dev/) � [Lizenzverwaltung](https://dado-admin.dado-licensing.workers.dev/admin) | Ger�tepr�fung durch Apps und gesch�tzte Betreiberoberfl�che. |
+| [Dado Connect](https://dado-connect.dado-licensing.workers.dev/) � [Connect-Verwaltung](https://dado-admin.dado-licensing.workers.dev/admin/connect) | Anbieterprofile vom Browser ans Ger�t senden und freigegebene Konten verwalten. |
+
+### So kommt ein Build zu den Nutzern
+
+Jede Version l�uft auf einem sauberen Zweig `release/v.` �ber [release_beta.py](../scripts/release_beta.py). Nach Beta 9 kommt die n�chste Version als stabiles Release, danach deren Beta 1 (1.0.0 Beta 9, 1.0.1, 1.0.1 Beta 1):
+
+1. `python scripts/release_beta.py bump` setzt die n�chste Version, dann committen und pushen. Die CI baut Android, Google TV und iOS.
+2. In `SmartTV/client` `npm run check` und danach `npm run test:ui`. W�hrenddessen keinen weiteren Build im selben Ordner starten, sonst �berschreibt er den Test-Build.
+3. `python scripts/release_beta.py build` f�r Windows, Samsung, LG und die signierten TV-Updates.
+4. `python scripts/release_beta.py collect` wartet auf die CI, signiert die APKs und schreibt den Downloadindex.
+5. `python scripts/release_beta.py publish <Notizen.md>` pusht nach `main` und ver�ffentlicht GitHub-Release und TV-Updates.
+
+Auf den Haupt-TV kommt das Paket mit `./SmartTV/client/deploy.ps1 -SigningProfile DadoPlayer`. Ein unbekannter Profilname ergibt ein unsigniertes Paket und auf dem TV "Check certificate error".
+
+Die einzelnen Anforderungen dahinter:
+
+1. Version in [release.json](../release.json) setzen und `python scripts/release_version.py` ausf�hren. `--check` muss erfolgreich sein. Metadaten und native Buildnummern geh�ren zum Paket.
+2. Gemeinsamen Client und jedes Paket bauen. [BUILD.md](BUILD.md), [TV-Anleitung](../SmartTV/client/README.md), [Android](../android/README.md), [iOS](../ios/README.md) und [LG](../SmartTV/webos/README.md) enthalten die Einstiegspunkte. Google TV baut mit `android/build-tv.ps1`. Es ben�tigt denselben TV-Client wie das moderne WGT.
+3. �nderungen testen. Native Rust-Tests, TV-Typpr�fung und Browsertests f�r modern und 2019, Windows-Portable starten, Android-Paket und signierte APK pr�fen, iOS mit Apple-SDK bauen. UI-Simulation, Paketsignatur und Test auf einem echten Ger�t separat festhalten.
+4. �ffentliche Samsung-WGTs bleiben unsigniert. Signierte TV-Webupdates mit bestehendem P-256-Schl�ssel erzeugen, beide Varianten verifizieren und gemeinsam ver�ffentlichen. Eine ge�nderte Kompatibilit�tskennung kann eine Neuinstallation des WGT erfordern.
+5. Windows-Portable `Dado-Player.exe`, Android-APK, Google-TV-APK, LG-IPK, iOS-IPA, beide WGTs und Downloadindex pr�fen. Belege in TASKS.md eintragen. [Release-Skript](../scripts/publish_release.py) gleicht die Dateien, Versionslabels, Pr�fsummen, gemeinsamen TV-Inhalt und den Quellstand mit GitHub ab.
+6. Nach Ver�ffentlichung �ffentliche Dateien sowie gegebenenfalls AltStore abrufen und den erledigten Status eintragen. Tempor�re Build-Kopien anschlie�end gezielt aufr�umen. Vorhandene Releases, SDKs und tats�chliches Signiermaterial erhalten.
+
+## Wo Entscheidungen und Geschichte liegen
+
+- [Plattform-Parit�t](PLATFORM-PARITY.md) ist die l�ngere technische Entscheidungsliste.
+- Die lokale �bergabe `docs/handover/2026-12-05-0.8.7.5-TV-Kennung.md` (nicht in Git) dokumentiert den historischen Fix f�r wechselnde Kennungen. Zeitbezug beachten.
+- [History](history), [Reports](reports), [Plans](plans) und [GitHub-Releaseverlauf](https://github.com/tariktech7/dado-player/releases) enthalten fr�here Builds, Screenshots und Entscheidungen. Datierte Berichte erkl�ren damaliges Verhalten. Gegenw�rtiges Verhalten zuerst im Code und am ausgelieferten Build �berpr�fen.
+- Wichtige Meilensteine waren gemeinsames TV-UI, stabile Ger�tekennungen und Checkout, GitHub- und AltStore-Updates, Mobile-Gesten und PiP, Multiview und schnelle Wiederverbindung. Die Ger�tesynchronisierung ist ab Beta 7 enthalten. Die plattform�bergreifende Abnahme auf Hardware bleibt separat dokumentiert.
+- Memory Poker ist ein eigenst�ndiges Tizen-Spiel und eine eigenst�ndige Samsung-Partneranfrage. Den Kontext bei Partnerkommunikation am jeweiligen Auftrag ausrichten.
+
+## Wenn ein Kontingent leer ist
+
+Tarik schreibt dem anderen Assistenten "Codex-Kontingent ist fertig, �bernimm" oder "Claude-Kontingent ist fertig, �bernimm". Der Ablauf steht oben in [CLAUDE.md](../CLAUDE.md) und [AGENTS.md](../AGENTS.md). [takeover.py](../scripts/takeover.py) liest die lokalen Sitzungslogs beider Programme und zeigt die letzten Auftr�ge, Meldungen, Schritte, den Abbruchgrund, offene Punkte und uncommittete Arbeit. Das funktioniert auch, wenn der andere vor dem Limit nichts mehr notieren konnte. Zugangsdaten werden aus der Ausgabe gefiltert.
+
+## Auftr�ge direkt an Claude �bergeben
+
+Wenn Tarik sagt, dass Claude eine Teilaufgabe �bernehmen soll, �bernimmt Codex die Koordination. Den Titel, Repro und die Abnahmekriterien in TASKS.md festhalten. Claude bekommt daf�r einen eigenen Git-Worktree mit dem eingetragenen Branch. Sp�teren Stand und Bericht in die gemeinsame Liste zur�ckschreiben.
+
+Claude Code ist unter Windows installiert. Der einmalige CLI-Login l�uft �ber `claude auth login`, sein Status �ber `claude auth status`. Die Desktop-Anmeldung ist davon getrennt. Aus dem Arbeitsordner des Auftrags starten:
+
+```powershell
+claude -p --no-session-persistence --restricted --permission-mode acceptEdits --permission-prompts none --tools "Read,Glob,Grep,Edit,Write" --allowedTools "Read,Glob,Grep,Edit,Write" "<konkreter Eintrag aus TASKS.md und erwartetes Ergebnis>"
+```
+
+Der Lauf braucht weder Desktop-Bedienung noch einen gespeicherten Chat. Codex pr�ft danach den Diff, f�hrt die passenden Tests aus und �bernimmt die �nderungen nach Bedarf. Claude bearbeitet nur den genannten Auftrag im Arbeitszweig. Zugangsdaten, private Profile, Produktionsdienste, Ver�ffentlichungen und Ger�teinstallationen bleiben au�erhalb des Auftrags. [Claude Code CLI](https://code.claude.com/docs/en/cli-reference)
+
+### Arbeitsjournal und �bergabe zur�ck an Codex
+
+
+ succeeded in 757ms:
+TASKS.md:12 - [ ] Native Kandidaten lokal unter `Releases/Tests/V1.0.1-Beta-3`, Android Build 88 signiert, iOS Build 81 ohne Signatur, Windows Build 57. Windows und iOS haben keine DadoPay-Testphase. �ffentliche Android-/Windows-Portable-Pakete warten auf gekl�rte Verteilung der eingebauten Medienbibliotheken. [Paketbefund](docs/THIRD-PARTY-DOWNLOADS.md)
+TASKS.md:34 - [x] 18.12. Claude, Auftrag von Tarik: Windows ist kostenlos. `licensing::enabled()` ist auf Windows immer aus, keine Testzeit, kein Sperrbildschirm, keine Anfrage an den Lizenzdienst. Nur Windows zeigt "? Buy me a coffee" (Navigation, Kopfleiste Klassisch, Einstellungskachel "Unterst�tzen") mit Link auf `paypal.me/TarikCiftci`. Android, iOS und TV unver�ndert. Store-Variante (`--features windows-store`) blendet App-Updates aus und pr�ft nicht selbst auf Updates. Windows-Datenschutzseite DE/EN und Doku angepasst. 122 Rust-Tests und `windows_support_evidence` (12 Screenshots) bestanden.
+TASKS.md:79 - [x] Gemessen: `enableAudioStream` auf einem laufenden Live-Sender startet ihn am �ltesten Segment, `seekTo` auf die alte Uhrzeit stellt ihn zur�ck. Beim Senderstart wird der Ton jetzt vor `prepareAsync` aktiviert, dann entf�llt der R�cksprung.
+TASKS.md:89 - [x] 112 UI-Tests bestanden, sieben Pakete in `Releases/Tests/V1.0.0-Beta-11`. Windows 51, Android/Google TV 84, iOS 77, TV 56.
+TASKS.md:98 - [x] Zusammengef�hrt. `npm run check`, 110 UI-Tests und alle CI-L�ufe zu `5f97c1c` bestanden. Sieben Pakete liegen in `Releases/Tests/V1.0.0-Beta-10`, Windows-Start gepr�ft. Windows 50, Android/Google TV 83, iOS 76, TV 55.
+PROJECT-HANDBOOK.md:63 | Store-K�ufe | [STORE-PURCHASES.md](STORE-PURCHASES.md), [Android-Kaufbr�cke](../src/platform/android/purchase.rs), [iOS-Kaufbr�cke](../src/platform/ios/purchase.rs), [Google-Serverpr�fung](../licensing/google-play.mjs) | Nicht verbrauchbarer Kauf je Store, Zielpreis 12 ? in Deutschland. Store-Konfiguration, Test und Ver�ffentlichung separat nachweisen. |
+PROJECT-HANDBOOK.md:95 3. �nderungen testen. Native Rust-Tests, TV-Typpr�fung und Browsertests f�r modern und 2019, Windows-Portable starten, Android-Paket und signierte APK pr�fen, iOS mit Apple-SDK bauen. UI-Simulation, Paketsignatur und Test auf einem echten Ger�t separat festhalten.
+
+ succeeded in 4374ms:
+review_frames.sh
+score.py
+sheet.py
+spectro.py
+stills.mjs
+brief.md
+claude-review-v1.md
+codex-review-v1.log
+codex-review-v1.md
+codex-storyboard.log
+codex-storyboard.md
+review-prompt.md
+storyboard.md
+v1-16x9.mp4
+v1-9x16.mp4
+v1
+v1p
+L-040.png
+L-120.png
+L-150.png
+L-170.png
+L-260.png
+L-300.png
+L-380.png
+L-420.png
+L-470.png
+L-540.png
+L-580.png
+L-650.png
+L-700.png
+L-780.png
+L-835.png
+P-040.png
+P-120.png
+P-170.png
+P-260.png
+P-300.png
+P-380.png
+P-420.png
+P-470.png
+P-540.png
+P-580.png
+P-650.png
+P-700.png
+P-780.png
+P-835.png
+        <div style={{ marginTop: portrait ? -60 : -90 }}>
+          {WORDS.map((w, i) => {
+            const p = ease(f, at[i], at[i] + 22);
+            const next = i < 2 ? ease(f, at[i + 1], at[i + 1] + 16) : 0;
+            const settle = ease(f, 96, 118);
+            const dim = i < 2 ? 1 - next * 0.6 + settle * 0.6 : 1;
+            return (
+              <div
+                key={w}
+                style={{
+                  height: lineH,
+                  fontSize: size,
+                  fontWeight: 700,
+                  letterSpacing: `${-0.045 + (1 - p) * 0.06}em`,
+                  lineHeight: 1,
+                  textAlign: 'center',
+                  opacity: p * dim,
+                  filter: `blur(${(1 - p) * 16}px)`,
+                  transform: `scale(${1.12 - p * 0.12})`,
+                  background: 'linear-gradient(180deg, #ffffff 20%, #91c9ff 120%)',
+                  WebkitBackgroundClip: 'text',
+                  backgroundClip: 'text',
+                  color: 'transparent',
+                }}
+              >
+                {w}
+              </div>
+            );
+          })}
+        </div>
+      </AbsoluteFill>
+      <AbsoluteFill style={{ fontFamily: FONT, textAlign: 'center' }}>
+        <div
+          style={{
+            position: 'absolute',
+            width: '100%',
+            ...(portrait ? { top: 1480, fontSize: 50, padding: '0 90px' } : { bottom: 70, fontSize: 46 }),
+            color: '#c4d4e4',
+          }}
+        >
+          <Reveal at={100} style={{ fontWeight: 700, color: C.text, marginRight: portrait ? 0 : 14 }}>
+            Nativ gebaut.
+          </Reveal>
+          {portrait ? <br /> : null}
+          <Reveal at={106}>
+            Mit einem Kern aus <span style={{ color: C.accent, fontWeight: 600 }}>Rust</span>.
+          </Reveal>
+        </div>
+      </AbsoluteFill>
+    </AbsoluteFill>
+  );
+};
+
+// Ger�te
+const Bezel: React.FC<{ w: number; h: number; r: number; pad: number; children: React.ReactNode }> = ({ w, h, r, pad, children }) => (
+
+exec
+"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "@'
+import struct
+from pathlib import Path
+def boxes(f,start,end):
+    f.seek(start)
+    while f.tell()+8<=end:
+        pos=f.tell()
+        size,typ=struct.unpack('>I4s',f.read(8))
+        if size==1: size=struct.unpack('>Q',f.read(8))[0]
+        if size==0: size=end-pos
+        if size<8 or pos+size>end: break
+        yield typ,f.tell(),pos+size
+        f.seek(pos+size)
+def walk(f,start,end,trail=()):
+    for typ,lo,hi in boxes(f,start,end):
+        if typ in (b'moov',b'trak',b'mdia',b'minf',b'stbl'):
+            walk(f,lo,hi,trail+(typ,))
+        elif typ in (b'mvhd',b'mdhd'):
+            f.seek(lo)
+            version=f.read(1)[0]
+            f.seek(lo+(20 if version else 12))
+            scale,dur=struct.unpack('>IQ' if version else '>II',f.read(12 if version else 8))
+            print(typ,scale,dur,dur/scale)
+        elif typ==b'hdlr':
+            f.seek(lo+8)
+            print('handler',f.read(4))
+        elif typ==b'stts':
+            f.seek(lo+4)
+            count=struct.unpack('>I',f.read(4))[0]
+            values=[struct.unpack('>II',f.read(8)) for _ in range(count)]
+            print('samples',sum(n for n,d in values),'ticks',sum(n*d for n,d in values))
+for path in Path('out').glob('*.mp4'):
+    print(path)
+    with path.open('rb') as f: walk(f,0,path.stat().st_size)
+'@ | python -B -" in C:\Users\Tarik\WorkBuddy AI\IPTV App\marketing\launch-video
+exec
+"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "Get-Content -Encoding UTF8 -LiteralPath 'scripts/review_frames.sh','scripts/sheet.py' | Select-Object -First 165" in C:\Users\Tarik\WorkBuddy AI\IPTV App\marketing\launch-video
+ succeeded in 789ms:
+out\v1-16x9.mp4
+b'mvhd' 1000 28011 28.011
+b'mdhd' 90000 2520000 28.0
+handler b'vide'
+samples 840 ticks 2520000
+b'mdhd' 48000 1346576 28.05366666666667
+handler b'soun'
+samples 1315 ticks 1346576
+out\v1-9x16.mp4
+b'mvhd' 1000 28011 28.011
+b'mdhd' 90000 2520000 28.0
+handler b'vide'
+samples 840 ticks 2520000
+b'mdhd' 48000 1346576 28.05366666666667
+handler b'soun'
+samples 1315 ticks 1346576
+
+ succeeded in 790ms:
+#!/usr/bin/env bash
+# Zieht Pr�fbilder aus einem gerenderten Video und legt Kontaktb�gen an.
+# review_frames.sh <video.mp4> <ausgabeordner> <L|P>
+set -euo pipefail
+video="$1"; out="$2"; kind="$3"
+here="$(cd "$(dirname "$0")/.." && pwd)"
+rm -rf "$out"; mkdir -p "$out/raw" "$out/cuts"
+cd "$here"
+# alle 0,5 s ein Bild
+"$here/node_modules/@remotion/compositor-win32-x64-msvc/ffmpeg.exe" -loglevel error -i "$video" -r 2 "$out/raw/$kind-%03d.png"
+# Bildfolgen um die Schnitte (je 8 Frames, jeder 2. Frame) f�r Bewegung und �berg�nge
+for c in 81 201 321 441 591 711; do
+  s=$(python -c "print(($c-8)/30)")
+  "$here/node_modules/@remotion/compositor-win32-x64-msvc/ffmpeg.exe" -loglevel error -ss "$s" -i "$video" -r 15 -frames:v 8 "$out/cuts/$kind-c$c-%02d.png"
+done
+if [ "$kind" = L ]; then cols=4; w=480; else cols=7; w=270; fi
+python - "$out" "$kind" "$cols" "$w" <<'EOF'
+import sys, glob, os
+from PIL import Image, ImageDraw
+out, kind, cols, w = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
+def sheet(files, path, cols, w, label):
+    ims = [Image.open(f).convert('RGB') for f in files]
+    h = int(ims[0].size[1] * w / ims[0].size[0])
+    rows = (len(ims) + cols - 1) // cols
+    s = Image.new('RGB', (cols * (w + 6), rows * (h + 24)), (45, 45, 45))
+    d = ImageDraw.Draw(s)
+    for i, (f, im) in enumerate(zip(files, ims)):
+        x, y = (i % cols) * (w + 6), (i // cols) * (h + 24)
+        s.paste(im.resize((w, h)), (x, y + 22)); d.text((x + 4, y + 5), label(f), fill=(255, 230, 0))
+    s.save(path, quality=88)
+raw = sorted(glob.glob(f'{out}/raw/{kind}-*.png'))
+per = cols * (4 if kind == 'L' else 2)
+for k in range(0, len(raw), per):
+    sheet(raw[k:k+per], f'{out}/{kind}-timeline-{k//per+1}.jpg', cols, w,
+          lambda f: f"t={(int(os.path.basename(f)[2:5])-1)/2:.1f}s")
+cuts = sorted(glob.glob(f'{out}/cuts/{kind}-c*.png'))
+sheet(cuts, f'{out}/{kind}-cuts.jpg', 8, 300 if kind == 'L' else 170,
+      lambda f: os.path.basename(f)[2:-4])
+print('\n'.join(sorted(glob.glob(f'{out}/*.jpg'))))
+EOF
+"""Kontaktbogen aus Kontrollbildern: python scripts/sheet.py <ordner> <prefix> <spalten> <ausgabe>"""
+import sys, glob, os
+from PIL import Image, ImageDraw
+d, prefix, cols, out = sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4]
+files = sorted(glob.glob(os.path.join(d, prefix + '-*.png')))
+ims = [Image.open(f).convert('RGB') for f in files]
+w, h = ims[0].size
+tw = int(sys.argv[5]) if len(sys.argv) > 5 else w
+th = int(h * tw / w)
+rows = (len(ims) + cols - 1) // cols
+sheet = Image.new('RGB', (cols * (tw + 8), rows * (th + 30)), (40, 40, 40))
+dr = ImageDraw.Draw(sheet)
+for i, (f, im) in enumerate(zip(files, ims)):
+    x, y = (i % cols) * (tw + 8), (i // cols) * (th + 30)
+    sheet.paste(im.resize((tw, th)), (x, y + 26))
+    dr.text((x + 4, y + 6), os.path.basename(f), fill=(255, 255, 0))
+sheet.save(out, quality=85)
+print(out, sheet.size)
+
+exec
+"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "@'
+import subprocess
+from pathlib import Path
+from PIL import Image,ImageChops,ImageStat
+from io import BytesIO
+ff=next(Path('node_modules/@remotion').glob('compositor-win*/ffmpeg.exe'))
+width,height=480,270
+raw=subprocess.check_output([str(ff),'-v','error','-i','out/v1-16x9.mp4','-vf','scale=120:68','-f','rawvideo','-pix_fmt','rgb24','-'],stderr=subprocess.DEVNULL)
+n=120*68*3
+ims=[Image.frombytes('RGB',(120,68),raw[i:i+n]) for i in range(0,len(raw),n)]
+for sheetnum, inds in [(1,[3,4,5,7,9,14,15]),(2,[0,3,6,7,10,14,15]),(3,[2,6,8,9,12,15]),(4,[0,1,2,4,5,8,9])]:
+ sheet=Image.open(f'frames/v1/L-timeline-{sheetnum}.jpg').convert('RGB')
+ for i in inds:
+  x=i%4*486;y=i//4*294+22
+  a=sheet.crop((x,y,x+width,y+height)).resize((120,68))
+  def err(im): return sum(ImageStat.Stat(ImageChops.difference(a,im)).mean)/3
+  v=min((err(im),j) for j,im in enumerate(ims))
+  print(f'{((sheetnum-1)*16+i)/2:4.1f} -> {v[1]/30:5.2f}; diff {v[0]:.2f}')
+'@ | python -B -" in C:\Users\Tarik\WorkBuddy AI\IPTV App\marketing\launch-video
+ exited 1 in 850ms:
+Traceback (most recent call last):
+  File "<stdin>", line 3, in <module>
+ModuleNotFoundError: No module named 'PIL'
+
+exec
+"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "@'
+import subprocess
+from pathlib import Path
+ff=next(Path('node_modules/@remotion').glob('compositor-win*/ffmpeg.exe'))
+def decode(path, vf):
+ return subprocess.check_output([str(ff),'-v','error','-i',path,'-vf',vf,'-f','rawvideo','-pix_fmt','gray','-'],stderr=subprocess.DEVNULL)
+n=48*28
+raw=decode('out/v1-16x9.mp4','scale=48:28')
+ims=[raw[i:i+n] for i in range(0,len(raw),n)]
+for sheetnum, inds in [(1,[3,4,5,7,9,14,15]),(2,[0,3,6,7,10,14,15]),(3,[2,6,8,9,12,15]),(4,[0,1,2,4,5,8,9])]:
+ for i in inds:
+  x=i%4*486;y=i//4*294+22
+  a=decode(f'frames/v1/L-timeline-{sheetnum}.jpg',f'crop=480:270:{x}:{y},scale=48:28')
+  def err(im): return sum(abs(x-y) for x,y in zip(a,im))/n
+  v=min((err(im),j) for j,im in enumerate(ims))
+  print(f'{((sheetnum-1)*16+i)/2:4.1f} -> {v[1]/30:5.2f}; diff {v[0]:.2f}')
+'@ | python -B -" in C:\Users\Tarik\WorkBuddy AI\IPTV App\marketing\launch-video
+ exited 1 in 835ms:
+Traceback (most recent call last):
+  File "<stdin>", line 7, in <module>
+  File "<stdin>", line 5, in decode
+  File "C:\Python315\Lib\subprocess.py", line 587, in check_output
+    return run(*popenargs, stdout=PIPE, timeout=timeout, check=True,
+           ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+               **kwargs).stdout
+               ^^^^^^^^^
+  File "C:\Python315\Lib\subprocess.py", line 692, in run
+    raise CalledProcessError(retcode, process.args,
+                             output=stdout, stderr=stderr)
+subprocess.CalledProcessError: Command '['node_modules\\@remotion\\compositor-win32-x64-msvc\\ffmpeg.exe', '-v', 'error', '-i', 'out/v1-16x9.mp4', '-vf', 'scale=48:28', '-f', 'rawvideo', '-pix_fmt', 'gray', '-']' returned non-zero exit status 4294967274.
+
+exec
+"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "& './node_modules/@remotion/compositor-win32-x64-msvc/ffmpeg.exe' -hide_banner -i 'out/v1-16x9.mp4' -vf scale=48:28 -pix_fmt gray -frames:v 1 -f null NUL" in C:\Users\Tarik\WorkBuddy AI\IPTV App\marketing\launch-video
+ exited 1 in 312ms:
+Input #0, mov,mp4,m4a,3gp,3g2,mj2, from 'out/v1-16x9.mp4':
+  Metadata:
+    major_brand     : isom
+    minor_version   : 512
+    compatible_brands: isomiso2avc1mp41
+    encoder         : Lavf61.7.100
+    comment         : Made with Remotion 4.0.550
+  Duration: 00:00:28.01, start: 0.000000, bitrate: 4328 kb/s
+  Stream #0:0[0x1](und): Video: h264 (avc1 / 0x31637661), yuvj420p(pc, bt470bg/unknown/unknown, progressive), 1920x1080 [SAR 1:1 DAR 16:9], 4003 kb/s, 30 fps, 30 tbr, 90k tbn (default)
+      Metadata:
+        handler_name    : VideoHandler
+        vendor_id       : [0][0][0][0]
+      Side data:
+        ICC Profile
+  Stream #0:1[0x2](und): Audio: aac (mp4a / 0x6134706D), 48000 Hz, stereo, fltp, 317 kb/s (default)
+      Metadata:
+        handler_name    : SoundHandler
+        vendor_id       : [0][0][0][0]
+[vost#0:0 @ 0000018e71675040] Automatic encoder selection failed Default encoder for format null (codec wrapped_avframe) is probably disabled. Please choose an encoder manually.
+[vost#0:0 @ 0000018e71675040] Error selecting an encoder
+Error opening output file NUL.
+Error opening output files: Encoder not found
+
+exec
+"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "& './node_modules/@remotion/compositor-win32-x64-msvc/ffmpeg.exe' -hide_banner -encoders | Select-String 'rawvideo|png|bmp|mjpeg|ppm'; Get-ChildItem 'frames/v1/raw' -ErrorAction SilentlyContinue | Measure-Object" in C:\Users\Tarik\WorkBuddy AI\IPTV App\marketing\launch-video
+ succeeded in 836ms:
+
+ VFS... mjpeg                
+ VF...D png                  
+ VF...D rawvideo             
+ A....D libmp3lame            (codec mp3)
+
+Count    : 58
+Average  : 
+Sum      : 
+Maximum  : 
+Minimum  : 
+Property : 
+
+
+
+
+exec
+"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "@'
+import subprocess
+from pathlib import Path
+ff=next(Path('node_modules/@remotion').glob('compositor-win*/ffmpeg.exe'))
+def decode(path):
+ p=subprocess.run([str(ff),'-v','error','-i',path,'-an','-vf','scale=48:28','-pix_fmt','gray','-c:v','rawvideo','-threads','1','-f','rawvideo','pipe:1'],capture_output=True)
+ if p.returncode: print(p.stderr.decode()); raise SystemExit(1)
+ return p.stdout
+for kind,fmt in [('L','16x9'),('P','9x16')]:
+ n=48*28
+ raw=decode(f'out/v1-{fmt}.mp4')
+ ims=[raw[i:i+n] for i in range(0,len(raw),n)]
+ print(kind)
+ for j in [2,3,4,5,7,9,14,15,16,19,23,26,30,31,34,38,40,41,44,47,49,50,53,55,57]:
+  a=decode(f'frames/{\"v1\" if kind==\"L\" else \"v1p\"}/raw/{kind}-{j+1:03}.png')
+  v=min((sum(abs(x-y) for x,y in zip(a,im))/n,k) for k,im in enumerate(ims))
+  print(f'{j/2:4.1f} -> {v[1]/30:5.2f}; diff {v[0]:.2f}')
+'@ | python -B -" in C:\Users\Tarik\WorkBuddy AI\IPTV App\marketing\launch-video
+ exited 1 in 832ms:
+[AVFormatContext @ 000002ad5ec955c0] Requested output format 'rawvideo' is not known.
+[out#0 @ 000002ad5ec9a380] Error initializing the muxer for pipe:1: Invalid argument
+Error opening output file pipe:1.
+Error opening output files: Invalid argument
+
+
+exec
+"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "& './node_modules/@remotion/compositor-win32-x64-msvc/ffmpeg.exe' -hide_banner -muxers | Select-String 'pipe|raw|nut|frame|image'" in C:\Users\Tarik\WorkBuddy AI\IPTV App\marketing\launch-video
+ succeeded in 766ms:
+
+  E  image2           
+  E  image2pipe       
+
+
+
+exec
+"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "@'
+import subprocess
+from pathlib import Path
+ff=next(Path('node_modules/@remotion').glob('compositor-win*/ffmpeg.exe'))
+def decode(path):
+ p=subprocess.run([str(ff),'-v','error','-i',path,'-an','-vf','scale=48:28','-pix_fmt','gray','-c:v','rawvideo','-threads','1','-f','image2pipe','pipe:1'],capture_output=True)
+ if p.returncode: print(p.stderr.decode()); raise SystemExit(1)
+ return p.stdout
+for kind,fmt in [('L','16x9'),('P','9x16')]:
+ n=48*28
+ raw=decode(f'out/v1-{fmt}.mp4')
+ ims=[raw[i:i+n] for i in range(0,len(raw),n)]
+ print(kind,len(ims))
+ for j in [2,3,4,5,7,9,14,15,16,19,23,26,30,31,34,38,40,41,44,47,49,50,53,55,57]:
+  a=decode(f'frames/{\"v1\" if kind==\"L\" else \"v1p\"}/raw/{kind}-{j+1:03}.png')
+  v=min((sum(abs(x-y) for x,y in zip(a,im))/n,k) for k,im in enumerate(ims))
+  print(f'{j/2:4.1f} -> {v[1]/30:5.2f}; diff {v[0]:.2f}')
+'@ | python -B -" in C:\Users\Tarik\WorkBuddy AI\IPTV App\marketing\launch-video
+ succeeded in 13525ms:
+L 840
+ 1.0 ->  0.43; diff 0.86
+ 1.5 ->  0.93; diff 0.88
+ 2.0 ->  1.47; diff 0.89
+ 2.5 ->  1.93; diff 0.87
+ 3.5 ->  2.93; diff 0.89
+ 4.5 ->  3.93; diff 0.93
+ 7.0 ->  6.47; diff 0.83
+ 7.5 ->  6.93; diff 0.98
+ 8.0 ->  7.43; diff 0.92
+ 9.5 ->  8.83; diff 0.94
+11.5 -> 10.93; diff 0.97
+13.0 -> 12.43; diff 0.90
+15.0 -> 14.47; diff 0.84
+15.5 -> 14.93; diff 0.91
+17.0 -> 16.43; diff 0.89
+19.0 -> 18.43; diff 0.90
+20.0 -> 19.43; diff 0.91
+20.5 -> 19.93; diff 0.88
+22.0 -> 21.40; diff 0.84
+23.5 -> 23.43; diff 0.75
+24.5 -> 23.77; diff 0.91
+25.0 -> 24.43; diff 0.90
+26.5 -> 26.10; diff 0.91
+27.5 -> 27.13; diff 0.86
+28.5 -> 27.97; diff 0.88
+P 840
+ 1.0 ->  0.13; diff 0.91
+ 1.5 ->  0.93; diff 0.93
+ 2.0 ->  1.40; diff 0.92
+ 2.5 ->  1.90; diff 0.94
+ 3.5 ->  2.93; diff 0.94
+ 4.5 ->  3.93; diff 0.96
+ 7.0 ->  6.47; diff 0.93
+ 7.5 ->  6.93; diff 0.99
+ 8.0 ->  7.43; diff 1.03
+ 9.5 ->  8.70; diff 1.00
+11.5 -> 10.93; diff 0.96
+13.0 -> 12.67; diff 0.86
+15.0 -> 14.47; diff 0.89
+15.5 -> 14.93; diff 0.94
+17.0 -> 16.43; diff 0.91
+19.0 -> 18.47; diff 0.89
+20.0 -> 19.47; diff 0.89
+20.5 -> 19.93; diff 0.90
+22.0 -> 21.40; diff 0.84
+23.5 -> 23.43; diff 0.82
+24.5 -> 23.93; diff 0.90
+25.0 -> 24.43; diff 0.94
+26.5 -> 25.87; diff 0.95
+27.5 -> 27.07; diff 0.98
+28.5 -> 27.97; diff 0.96
+
+exec
+"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -Command "Get-ChildItem -Name 'public/shots'; Get-Content -Encoding UTF8 -LiteralPath 'scripts/spectro.py'; Select-String -Path 'src/Film.tsx','scripts/score.py' -Pattern '"'^const (Intro|Home|Live|Multi|Speed|Devices|Phone|End|WORDS|PLATFORMS)|''^CLICKS|''^for k, c|''^for w |''^mix = dry|''^fade_out'"' | ForEach-Object { '{0}:{1} {2}' -f "'$_.Filename,$_.LineNumber,$_.Line }' in C:\Users\Tarik\WorkBuddy AI\IPTV App\marketing\launch-video
+ succeeded in 723ms:
+01-modern-1920-home.png
+02-modern-1920-live.png
+03-modern-1920-movies.png
+04-modern-1920-series-detail.png
+05-classic-1920-home.png
+multiview.png
+mv1.png
+mv2.png
+mv3.png
+mv4.png
+"""Spektrogramm und Pegelverlauf einer WAV-Datei: python scripts/spectro.py in.wav out.png"""
+import sys, wave
+import numpy as np
+from PIL import Image, ImageDraw
+w = wave.open(sys.argv[1]); sr = w.getframerate(); ch = w.getnchannels()
+x = np.frombuffer(w.readframes(w.getnframes()), '<i2').reshape(-1, ch).mean(1) / 32768
+hop, nfft = 512, 2048
+frames = np.lib.stride_tricks.sliding_window_view(x, nfft)[::hop] * np.hanning(nfft)
+S = 20 * np.log10(np.abs(np.fft.rfft(frames, axis=1)) + 1e-9)
+# log-Frequenzachse 30 Hz..16 kHz auf 300 Zeilen
+freqs = np.fft.rfftfreq(nfft, 1 / sr)
+rows = np.geomspace(30, 16000, 300)
+idx = np.searchsorted(freqs, rows)
+img = S[:, idx].T[::-1]
+img = np.clip((img - img.max() + 80) / 80, 0, 1)
+im = Image.fromarray((img * 255).astype(np.uint8)).resize((1400, 300))
+canvas = Image.new('RGB', (1400, 420), 'black'); canvas.paste(im.convert('RGB'), (0, 0))
+d = ImageDraw.Draw(canvas)
+rms = np.sqrt((np.lib.stride_tricks.sliding_window_view(x, 4410)[::2205] ** 2).mean(1))
+db = 20 * np.log10(rms + 1e-9)
+pts = [(i * 1400 / len(db), 410 - (max(-60, v) + 60) * 100 / 60) for i, v in enumerate(db)]
+d.line(pts, fill='yellow')
+for s in range(0, 29):
+    X = s * 1400 / (len(x) / sr); d.line([(X, 300), (X, 310)], fill='white'); d.text((X + 2, 300), str(s), fill='white')
+canvas.save(sys.argv[2]); print('peak', np.abs(x).max(), 'clip%', (np.abs(x) > 0.99).mean() * 100)
+Film.tsx:311 const Intro: React.FC<P> = ({ portrait }) => {
+Film.tsx:348 const Home: React.FC<P> = ({ portrait }) => {
+Film.tsx:383 const Live: React.FC<P> = ({ portrait }) => {
+Film.tsx:482 const Multi: React.FC<P> = ({ portrait }) => {
+Film.tsx:626 const WORDS = ['Schneller.', 'Effizienter.', 'Leichter.'];
+Film.tsx:628 const Speed: React.FC<P> = ({ portrait }) => {
+Film.tsx:741 const Phone: React.FC<{ w: number }> = ({ w }) => (
+Film.tsx:747 const PLATFORMS = ['Windows', 'Android', 'iPhone & iPad', 'Google TV', 'Fire TV', 'Samsung', 'LG'];
+Film.tsx:749 const Devices: React.FC<P> = ({ portrait }) => {
+Film.tsx:816 const End: React.FC<P> = ({ portrait }) => {
+score.py:22 CLICKS = [198 + 30, 198 + 54, 198 + 78, 318 + 62, 318 + 84, 318 + 104]
+score.py:256 for k, c in enumerate(T):
+score.py:268 for w in (6, 34, 62):
+score.py:287 mix = dry + wet * 0.55
+score.py:291 fade_out = np.clip((DUR - t) / 2.2, 0, 1) ** 1.5
+
+codex
+# Dado Player · Creative Review
+
+**5/10 insgesamt. 16:9: 6/10. 9:16 als Social-Video: 4/10.** Der Film hat eine konsistente Bildsprache und einen starken Moment, sobald vier Sender gleichzeitig zu sehen sind. Für das Apple-Niveau fehlt vor allem Inszenierung am Produkt. Fast jede Szene bekommt dieselbe blaue Bühne, denselben weichen Abgang und einen weiteren Claim. Der Film wirkt dadurch wie eine animierte Feature-Präsentation. Die bessere Dramaturgie steckt bereits im Material: Ein Tastendruck ändert sichtbar etwas. Vier Programme laufen gleichzeitig. Ein konkretes Gerät zeigt einen konkreten Nutzen. Diese Momente verdienen die besten Bilder und die klarsten Schnitte.
+
+Die Zeitangaben unten beziehen sich auf die **MP4s bei 30 fps**. Beide haben 840 Videoframes und laufen 28,0 s. Stichproben zeigen, dass die beschriftete Zeitleiste auf den Bögen häufig rund 0,55 s vorgeht. Das Feld „7,5 s“ zeigt beispielsweise ungefähr 6,93 s im Film. Die Schnittmitten aus dem Code liegen bei **2,70 / 6,70 / 10,70 / 14,70 / 19,70 / 23,70 s**.
+
+## Bild und Bewegung je Szene
+
+| Zeit | 16:9 | 9:16 | Bewegung und Schnitt |
+|---|---|---|---|
+| **0–2,70 s · Intro** | Sauber zentriert, aber der große dunkle Raum macht die kleine Ringanimation zum einzigen Ereignis. Der Produktname fehlt. | Die zweizeilige Typo funktioniert. Ober- und unterhalb des Blocks bleibt viel ungenutzte Fläche. Für einen Feed setzt der Einstieg zu spät ein. | Der angeschnittene Ring liest sich zunächst wie ein Ladeindikator. Der zweite Claimteil startet erst bei **1,47 s**. Die Animation beansprucht einen Großteil des Intros. |
+| **2,70–6,70 s · Startseite** | Die drei Kacheln sind der stärkste Farbkontrast. Das Bild ist ausgewogen, die Aussage steckt klein am unteren Rand. | Der Screen reicht fast bis an beide Außenkanten. Die Kopfzeile wird seitlich angeschnitten, unter dem Screenshot sitzt eine dunkle Restfläche. Claim, Screen und Erklärung wirken wie drei getrennte Blöcke. | Kippen, Anheben, Nachzoomen und Lichtreflex konkurrieren um dieselbe Aufmerksamkeit. Danach steht fast vier Sekunden lang dieselbe Oberfläche im Bild. Ein klarer Eintritt kann schneller zur Auswahl führen. |
+| **6,70–10,70 s · Live-TV** | Die Fahrt von der ganzen Oberfläche zu Liste und Vorschau führt den Blick sinnvoll. Die halb sichtbare Kategoriespalte bleibt als Rest am linken Rand hängen. | Die engere Ansicht ist richtig gedacht, schneidet aber links in „Alle Sender“ hinein. Rechts sitzt die Vorschau dicht an der Bedienleiste des Feeds. | Um **6,9 s** kommt der Screen mit schwarzer Vorschau an. Um **8,4 s** stehen Rahmen, verdunkeltes Mischbild und alter Titel kurz in Konkurrenz. Der Fokus gleitet, der Titel springt per `Math.round(pos)` und die Vorschau blendet mit einer eigenen Kurve. Ein gemeinsamer Umschaltpunkt würde den Tastendruck lesbar machen. |
+| **10,70–14,70 s · Multiview** | Das 2×2-Raster ist das beste Motiv des Films. Farbe und Symmetrie erklären den Nutzen sofort. Die vier ähnlichen Illustrationen zeigen allerdings wenig vom Gebrauchswert verschiedener Programme. | Das Raster ist klar, aber flach im Verhältnis zur hohen Bühne. Der Abstand zur Erklärung ist zu groß. Die rechten Senderkacheln und das Lautsprechersymbol sitzen weit außen. | Der gestaffelte Einflug funktioniert. Beim Wechsel um **13,4–13,6 s** hängt der leuchtende Rahmen zwischen zwei Reihen und umfasst Bildteile beider Sender. Die harte Helligkeitsumschaltung verstärkt den Sprung. Ein Rahmen pro Kachel macht auch den Tonwechsel eindeutig. |
+| **14,70–19,70 s · Tempo** | Große, gut lesbare Typo. Fast fünf Sekunden für drei unbestimmte Vergleichswörter bremsen den Film genau dort, wo er Tempo verspricht. | Die Wörter sind groß, die Rust-Zeile sitzt abseits und tief im Overlay-Bereich. Lichtstreifen füllen die hohen Leerflächen, ohne eine Funktion zu zeigen. | Skalierung, Unschärfe, Abdunkeln, Wiederaufhellen und beschleunigte Streifen ergeben den unruhigsten Abschnitt. „Schneller.“ steht außerdem bereits in der Live-TV-Szene. |
+| **19,70–23,70 s · Geräte** | Die Staffelung ist klar, der TV trägt das Bild. Laptop und Handy liefern wenig neue Information. Auf dem Handy ist ein schwarzes Vorschaufenster ein prominenter Teil des Motivs. | Der Stack passt grundsätzlich zum Format. Der Laptopfuß ragt links in den Rand, das Telefon sitzt rechts sehr knapp. Die Plattformliste beginnt bei `y=1500`. | Drei Einflüge, ein kontinuierlicher Push und sieben einzeln erscheinende Plattformnamen erzeugen zu viele Einsätze. Die letzte Plattform ist im Hochformat erst um **22,5 s** voll da. |
+| **23,70–28,00 s · Endkarte** | Klarer Markenauftritt. Name, Claim, Preiszeile, URL und Herkunftshinweis konkurrieren um knapp zwei Sekunden gemeinsame Lesezeit. | Der Name trägt. Der lange Preis-Pill ist klein, die URL liegt ungefähr an der unteren Safe-Zone-Grenze oder darunter, der Herkunftshinweis deutlich darunter. | Die zweite Logozeichnung verbraucht Zeit, die der Endkarte fehlt. Die URL beginnt bei **25,40 s** einzublenden und steht ab **26,00 s**. Der Herkunftshinweis erreicht erst bei **26,40 s** volle Deckkraft. |
+
+## Lesbarkeit und Botschaft
+
+- **Die Claims sind groß genug.** `Caption` setzt in 9:16 **124 px** für die Überschrift und **52 px** für die Erklärung. Auf 360 px Darstellungsbreite entspricht das rund **41 bzw. 17 px**. In 16:9 stehen beide Teile in einer **46-px-Zeile**. Die drei Feature-Texte haben rechnerisch jeweils etwa **2,5 s** in voller Größe vor der Ausblendung. Bei den kurzen Sätzen reicht das grundsätzlich. Wer zugleich die Senderliste oder die Vorschau entschlüsseln soll, braucht eine klarere visuelle Führung.
+- **Der Kontrast der Haupttexte funktioniert.** Fastweiß auf Navy und Hellblau für Akzente tragen gut. Schwächer sind sekundäre Texte in den Screenshots, absichtlich abgedunkelte Wörter im Tempo-Block und der Herkunftshinweis. Dessen **26 px** im Hochformat werden bei 360 px Ausspielbreite zu knapp **9 px**. Der Preistext kommt auf **12 px**, die URL auf **16 px**. Mehr Deckkraft allein behebt die Größen- und Positionsprobleme nicht.
+- **9:16 braucht eine eigene Layoutfläche.** Für Reels-Anzeigen nennt Meta 14 % oben, 35 % unten und 6 % seitlich. Bei 1080 × 1920 ergibt das ungefähr `x=65–1015`, `y=269–1248`. TikTok variiert die Schutzzone unter anderem nach Beschreibung und Zusatzformat. Für diesen Film würde ich **`x=90–900`, `y=300–1220`** als konservative Arbeitsfläche für Kernaussagen wählen. `Caption` bei `y=1470`, Rust bei `y=1480`, die Plattformen bei `y=1500` und die Schlussfußnote liegen außerhalb. Das Rechteck ist eine Layoutvorgabe für diesen Schnitt. Die tatsächlich sichtbare Fläche hängt von der jeweiligen Ausspielung ab. [Meta Reels Video Ads](https://en-gb.facebook.com/business/ads-guide/update/video/instagram-reels/outcome-engagement/post), [TikTok In-Feed Ads](https://ads.tiktok.com/resources/help/article/tiktok-auction-in-feed-ads?lang=en)
+- **Für ein breites Publikum kommt die Produktkategorie zu spät.** „Deine Playlist“ kann im ersten Moment auch Musik bedeuten. Nach den Kacheln ist „App für Live-TV, Filme und Serien“ klar, der Bezug zur **eigenen Quelle** bleibt schwach. Gerade die Bibliothek und die fiktiven Sender können wie ein mitgeliefertes Angebot wirken. Die kleine Endfußnote muss diese Erwartung fast allein korrigieren.
+- **„Schneller“ hat in der Live-Szene einen erkennbaren Bezug zur Navigation.** Als allgemeine Behauptung bleibt offen, ob Startzeit, Senderwechsel oder Bedienung gemeint sind. „Effizienter“ lässt offen, welche Ressource gespart wird. „Leichter“ kann Dateigröße oder Bedienung meinen. Rust liefert dafür keinen sichtbaren Beleg und „Nativ gebaut“ wirkt im Kontext der anschließenden Geräteparade wie eine plattformweite Aussage. Das Briefing beschränkt den gemeinsamen Rust-Kern auf Windows, Android und iOS.
+- **Zwei Aussagen brauchen Präzision.** „Handy und TV 7 Tage gratis testen“ schließt im normalen Sprachverständnis das iPhone ein. Das Briefing nennt Android und TV, der Projektstand dokumentiert die iOS-Ausnahme. Die Kombination aus vier Streams und anschließender Plattformliste kann zudem wie ein plattformweites Vierfachversprechen wirken. Laut Projekthandbuch unterscheiden sich die Multiview-Fähigkeiten nach Gerät und Quelle.
+
+## Ton aus dem Spektrogramm
+
+- **0–2,7 s:** Nach dem kurzen Anstieg bleibt der Pegel relativ gleichmäßig. Vor **2,7 s** steigt die breitbandige Energie sichtbar an, am Übergang folgt ein markanter Impuls.
+- **2,7–14,7 s:** Die Impulse um **6,7 und 10,7 s** liegen nahe an den Schnittmitten. Dazwischen wiederholen sich tiefe Energie und regelmäßige schmale Transienten. Die Pegelkurve bleibt über diese drei inhaltlich verschiedenen Szenen in einem ähnlichen Korridor.
+- **14,7–23,7 s:** Ab **14,7 s** ist die Folge kurzer Transienten am dichtesten. Der Tempo-Block erhält damit den klarsten rhythmischen Aufbau. Der Einschnitt bei **19,7 s** ist sichtbar, die Gerätepassage bleibt danach ähnlich belebt. Bei **23,7 s** fällt das repetitive Muster ab, horizontale Bänder klingen aus und der Pegel sinkt bis zum Ende.
+- **Bildpassung:** Die großen Audioakzente passen zeitlich zu den Schnitten. Das Bild ist an mehreren dieser Stellen gerade weich, dunkel oder fast leer. Dadurch kann der Akzent seine Wirkung erst entfalten, wenn auf seinem Impuls auch ein eindeutig neues Motiv erscheint. Das Spektrogramm zeigt einen Monomix und eine relative Pegelkurve. Klangqualität, Stereobild und die Durchsetzung einzelner Fokusklicks bleiben ohne Abhören offen.
+
+## Priorisierte Änderungen
+
+Alle Framewerte in Komponenten sind **lokal zur Szene**. `CUTS` und `CLICKS` in Python enthalten **absolute** Frames. Die Vorschläge behalten 840 Frames und die sechs Schnittmitten bei.
+
+| Prio | Ort | Neuer Wert |
+|---:|---|---|
+| **1** | `Film.tsx` → `Intro` | Erste Zeile **„Dado Player“**, zweite **„Für deine eigene TV-Playlist“**. `Reveal at={2}` und `at={10}`, Schrift `portrait ? 100 : 100` und `portrait ? 56 : 54`. `draw = ease(f, 0, 14, …)`, `mark = ease(f, 3, 17, …)`. Damit stehen Marke und Zweck vor **1,0 s**. |
+| **2** | `Film.tsx` → `End` | Logo vollständig ab lokalem `f=0`, Name und URL ab `f=0`, restlicher Text ab `f=8`. Claim **„Deine Playlist. Einfach abspielen.“** durch **„Eigene Playlist erforderlich. Keine Sender enthalten.“** ersetzen. Angebot **„Windows kostenlos“** und **„Android und TV: 7 Tage gratis testen“** auf zwei Zeilen. In 9:16 Logo, Name, URL, Angebot und Quellenhinweis bei `top: 350 / 530 / 680 / 820 / 1030`, Text innerhalb `left: 90, right: 180`. URL **60 px**, Angebot **40 px**, Quellenhinweis **42 px**. In 16:9 URL **54 px**, Quellenhinweis **36 px**. |
+| **3** | `Film.tsx` → `SceneFx` | Die bestehenden 6 Überlappungsframes als Übergang nutzen. Eingang `ease(f, 0, 6, …, SOFT)`, Ausgang `ease(f, dur - 6, dur, …, SOFT)`. `blur = 0`, Exit-Skalierung **1,00**. So stehen am akustischen Schnitt zwei erkennbare Bilder zur Verfügung. |
+| **4** | `Film.tsx` → `Caption` | 9:16 auf `left: 90`, `right: 180`, `topY: 300`, `bottomY: 1110` setzen. Claim **112 px**, Erklärung **50 px**, `lineHeight: 1.12`, Farbe `#edf4ff`. 16:9 auf **52 px** und `bottom: 76`. Unterzeile in beiden Formaten ab lokal `at + 2` einblenden. |
+| **5** | `Film.tsx` → `Home` | 9:16 `w=810`, `h=456`, `imgW=810`, `focus=[0.5, 0.5]`, `marginTop=545`, Bühnenmitte `x=495`. In beiden Formaten `enter = ease(f, 0, 22, …, SOFT)`, vertikaler Weg **96 px**, Rotation **12°**, Nachzoom **0 %**, Lichtreflex `alpha=0.06`. Das vollständige App-Bild soll vor dem Claim zur Ruhe kommen. |
+| **6** | `Film.tsx` → `Live` | Claim **„Zum Sender.“**, Unterzeile **„Mit der Fernbedienung durch deine Sender.“** In 9:16 `w=810`, `h=470`, `imgW=1280`, `focus=[0.672, 0.37]`, `marginTop=525`, Mitte `x=495`. Erste Vorschau ab lokal `f=0` mit Deckkraft **1**. Schritte `[30, 54, 78]` behalten, je **8 Frames** Rahmenbewegung. Titel, Vorschau und Auswahl wechseln gemeinsam bei `[34, 58, 82]`. |
+| **7** | `Film.tsx` → `Multi` | 9:16 `tw=395`, `gap=20`, `ox=90`, `oy=530`. Einflug je Kachel in **24 Frames** bei **3 Frames** Staffelung. Den wandernden Rahmen durch kachelgebundene Rahmen ersetzen. Deckkraft und Helligkeit über je **4 Frames** wechseln, Lautsprechersymbol genau auf dem Wechsel-Frame umsetzen. Unterzeile **„Bis zu vier Sender, je nach Gerät.“** |
+| **8** | `Film.tsx` → `Speed`, `WORDS`, `Streaks` | Den Abschnitt **14,70–19,70 s** als zweite Produktdemo schneiden. `03-modern-1920-movies.png` ab lokal `f=0` mit **„Filme wiederfinden.“**, `04-modern-1920-series-detail.png` ab `f=75` mit **„Zur nächsten Folge.“**. Pro Shot ein ruhiger Push von **1,00 auf 1,03**, Streifenanzahl **0**, Rust-Unterzeile entfernen. In 9:16 Poster bzw. Folgenliste auf die zentrale **810-px-Fläche** kadrieren. |
+| **9** | `Film.tsx` → `Devices`, `Phone` | In 9:16 `tv: [90, 490, 810]`, `lap: [125, 775, 460]`, `ph: [555, 890, 340]`, `platformY=1080`, Plattformtext **42 px**. In beiden Formaten Geräte ab lokal `[0, 8, 16]` über jeweils **24 Frames** einsetzen, `push=1.00`. Plattformnamen gemeinsam über `f=35–45` einblenden. `Phone` auf `shots/03-modern-1920-movies.png` setzen, damit die schwarze Vorschau aus dem Gerätebild verschwindet. |
+| **10** | `score.py` → `CLICKS`, Wortakzente | Live-Klicks auf `[232, 256, 280]` setzen, Multiview-Klicks auf `[380, 402, 422]` belassen und dort mit dem Wechsel des Lautsprechersymbols koppeln. Die drei Wortschläge durch **einen** Akzent beim Wechsel zur Serienseite ersetzen, absoluter Frame **513**, `kick(punch=0.9)`, Gain **0.26**. |
+| **11** | `score.py` → Schnittakzente und Mix | Schnitt-Riser-Längen **`[0.35, 0.0, 0.30, 0.0, 0.0, 0.35]` s**, `boom`-Gains **`[0.40, 0.14, 0.30, 0.14, 0.20, 0.34]`**. Im Abschnitt `T[3]` bis `T[4]` Arpeggio-Gain **0.07**, Kick-Gain **0.32**, zusätzliche Viertelbeat-Hats **0.00**. Globaler Hallanteil `wet * 0.35`, Schlussfade **1,4 s**. Das gibt den sichtbaren Produktaktionen mehr Gewicht und der Endkarte einen klaren Ausklang. |
+
+Die vorgeschlagenen Werte sind Schnitt- und Layoutvorgaben für die nächste Fassung. Sie wurden am vorliegenden Material hergeleitet. Es wurde keine Datei geschrieben.
+2026-12-19T21:53:13.939350Z ERROR rmcp::transport::streamable_http_client: fail to delete session: unexpected server response: DELETE returned HTTP 404 session_id="0b7741ac-cb62-4235-91f3-a52e0a15048d"
+tokens used
+87.567
+# Dado Player · Creative Review
+
+**5/10 insgesamt. 16:9: 6/10. 9:16 als Social-Video: 4/10.** Der Film hat eine konsistente Bildsprache und einen starken Moment, sobald vier Sender gleichzeitig zu sehen sind. Für das Apple-Niveau fehlt vor allem Inszenierung am Produkt. Fast jede Szene bekommt dieselbe blaue Bühne, denselben weichen Abgang und einen weiteren Claim. Der Film wirkt dadurch wie eine animierte Feature-Präsentation. Die bessere Dramaturgie steckt bereits im Material: Ein Tastendruck ändert sichtbar etwas. Vier Programme laufen gleichzeitig. Ein konkretes Gerät zeigt einen konkreten Nutzen. Diese Momente verdienen die besten Bilder und die klarsten Schnitte.
+
+Die Zeitangaben unten beziehen sich auf die **MP4s bei 30 fps**. Beide haben 840 Videoframes und laufen 28,0 s. Stichproben zeigen, dass die beschriftete Zeitleiste auf den Bögen häufig rund 0,55 s vorgeht. Das Feld „7,5 s“ zeigt beispielsweise ungefähr 6,93 s im Film. Die Schnittmitten aus dem Code liegen bei **2,70 / 6,70 / 10,70 / 14,70 / 19,70 / 23,70 s**.
+
+## Bild und Bewegung je Szene
+
+| Zeit | 16:9 | 9:16 | Bewegung und Schnitt |
+|---|---|---|---|
+| **0–2,70 s · Intro** | Sauber zentriert, aber der große dunkle Raum macht die kleine Ringanimation zum einzigen Ereignis. Der Produktname fehlt. | Die zweizeilige Typo funktioniert. Ober- und unterhalb des Blocks bleibt viel ungenutzte Fläche. Für einen Feed setzt der Einstieg zu spät ein. | Der angeschnittene Ring liest sich zunächst wie ein Ladeindikator. Der zweite Claimteil startet erst bei **1,47 s**. Die Animation beansprucht einen Großteil des Intros. |
+| **2,70–6,70 s · Startseite** | Die drei Kacheln sind der stärkste Farbkontrast. Das Bild ist ausgewogen, die Aussage steckt klein am unteren Rand. | Der Screen reicht fast bis an beide Außenkanten. Die Kopfzeile wird seitlich angeschnitten, unter dem Screenshot sitzt eine dunkle Restfläche. Claim, Screen und Erklärung wirken wie drei getrennte Blöcke. | Kippen, Anheben, Nachzoomen und Lichtreflex konkurrieren um dieselbe Aufmerksamkeit. Danach steht fast vier Sekunden lang dieselbe Oberfläche im Bild. Ein klarer Eintritt kann schneller zur Auswahl führen. |
+| **6,70–10,70 s · Live-TV** | Die Fahrt von der ganzen Oberfläche zu Liste und Vorschau führt den Blick sinnvoll. Die halb sichtbare Kategoriespalte bleibt als Rest am linken Rand hängen. | Die engere Ansicht ist richtig gedacht, schneidet aber links in „Alle Sender“ hinein. Rechts sitzt die Vorschau dicht an der Bedienleiste des Feeds. | Um **6,9 s** kommt der Screen mit schwarzer Vorschau an. Um **8,4 s** stehen Rahmen, verdunkeltes Mischbild und alter Titel kurz in Konkurrenz. Der Fokus gleitet, der Titel springt per `Math.round(pos)` und die Vorschau blendet mit einer eigenen Kurve. Ein gemeinsamer Umschaltpunkt würde den Tastendruck lesbar machen. |
+| **10,70–14,70 s · Multiview** | Das 2×2-Raster ist das beste Motiv des Films. Farbe und Symmetrie erklären den Nutzen sofort. Die vier ähnlichen Illustrationen zeigen allerdings wenig vom Gebrauchswert verschiedener Programme. | Das Raster ist klar, aber flach im Verhältnis zur hohen Bühne. Der Abstand zur Erklärung ist zu groß. Die rechten Senderkacheln und das Lautsprechersymbol sitzen weit außen. | Der gestaffelte Einflug funktioniert. Beim Wechsel um **13,4–13,6 s** hängt der leuchtende Rahmen zwischen zwei Reihen und umfasst Bildteile beider Sender. Die harte Helligkeitsumschaltung verstärkt den Sprung. Ein Rahmen pro Kachel macht auch den Tonwechsel eindeutig. |
+| **14,70–19,70 s · Tempo** | Große, gut lesbare Typo. Fast fünf Sekunden für drei unbestimmte Vergleichswörter bremsen den Film genau dort, wo er Tempo verspricht. | Die Wörter sind groß, die Rust-Zeile sitzt abseits und tief im Overlay-Bereich. Lichtstreifen füllen die hohen Leerflächen, ohne eine Funktion zu zeigen. | Skalierung, Unschärfe, Abdunkeln, Wiederaufhellen und beschleunigte Streifen ergeben den unruhigsten Abschnitt. „Schneller.“ steht außerdem bereits in der Live-TV-Szene. |
+| **19,70–23,70 s · Geräte** | Die Staffelung ist klar, der TV trägt das Bild. Laptop und Handy liefern wenig neue Information. Auf dem Handy ist ein schwarzes Vorschaufenster ein prominenter Teil des Motivs. | Der Stack passt grundsätzlich zum Format. Der Laptopfuß ragt links in den Rand, das Telefon sitzt rechts sehr knapp. Die Plattformliste beginnt bei `y=1500`. | Drei Einflüge, ein kontinuierlicher Push und sieben einzeln erscheinende Plattformnamen erzeugen zu viele Einsätze. Die letzte Plattform ist im Hochformat erst um **22,5 s** voll da. |
+| **23,70–28,00 s · Endkarte** | Klarer Markenauftritt. Name, Claim, Preiszeile, URL und Herkunftshinweis konkurrieren um knapp zwei Sekunden gemeinsame Lesezeit. | Der Name trägt. Der lange Preis-Pill ist klein, die URL liegt ungefähr an der unteren Safe-Zone-Grenze oder darunter, der Herkunftshinweis deutlich darunter. | Die zweite Logozeichnung verbraucht Zeit, die der Endkarte fehlt. Die URL beginnt bei **25,40 s** einzublenden und steht ab **26,00 s**. Der Herkunftshinweis erreicht erst bei **26,40 s** volle Deckkraft. |
+
+## Lesbarkeit und Botschaft
+
+- **Die Claims sind groß genug.** `Caption` setzt in 9:16 **124 px** für die Überschrift und **52 px** für die Erklärung. Auf 360 px Darstellungsbreite entspricht das rund **41 bzw. 17 px**. In 16:9 stehen beide Teile in einer **46-px-Zeile**. Die drei Feature-Texte haben rechnerisch jeweils etwa **2,5 s** in voller Größe vor der Ausblendung. Bei den kurzen Sätzen reicht das grundsätzlich. Wer zugleich die Senderliste oder die Vorschau entschlüsseln soll, braucht eine klarere visuelle Führung.
+- **Der Kontrast der Haupttexte funktioniert.** Fastweiß auf Navy und Hellblau für Akzente tragen gut. Schwächer sind sekundäre Texte in den Screenshots, absichtlich abgedunkelte Wörter im Tempo-Block und der Herkunftshinweis. Dessen **26 px** im Hochformat werden bei 360 px Ausspielbreite zu knapp **9 px**. Der Preistext kommt auf **12 px**, die URL auf **16 px**. Mehr Deckkraft allein behebt die Größen- und Positionsprobleme nicht.
+- **9:16 braucht eine eigene Layoutfläche.** Für Reels-Anzeigen nennt Meta 14 % oben, 35 % unten und 6 % seitlich. Bei 1080 × 1920 ergibt das ungefähr `x=65–1015`, `y=269–1248`. TikTok variiert die Schutzzone unter anderem nach Beschreibung und Zusatzformat. Für diesen Film würde ich **`x=90–900`, `y=300–1220`** als konservative Arbeitsfläche für Kernaussagen wählen. `Caption` bei `y=1470`, Rust bei `y=1480`, die Plattformen bei `y=1500` und die Schlussfußnote liegen außerhalb. Das Rechteck ist eine Layoutvorgabe für diesen Schnitt. Die tatsächlich sichtbare Fläche hängt von der jeweiligen Ausspielung ab. [Meta Reels Video Ads](https://en-gb.facebook.com/business/ads-guide/update/video/instagram-reels/outcome-engagement/post), [TikTok In-Feed Ads](https://ads.tiktok.com/resources/help/article/tiktok-auction-in-feed-ads?lang=en)
+- **Für ein breites Publikum kommt die Produktkategorie zu spät.** „Deine Playlist“ kann im ersten Moment auch Musik bedeuten. Nach den Kacheln ist „App für Live-TV, Filme und Serien“ klar, der Bezug zur **eigenen Quelle** bleibt schwach. Gerade die Bibliothek und die fiktiven Sender können wie ein mitgeliefertes Angebot wirken. Die kleine Endfußnote muss diese Erwartung fast allein korrigieren.
+- **„Schneller“ hat in der Live-Szene einen erkennbaren Bezug zur Navigation.** Als allgemeine Behauptung bleibt offen, ob Startzeit, Senderwechsel oder Bedienung gemeint sind. „Effizienter“ lässt offen, welche Ressource gespart wird. „Leichter“ kann Dateigröße oder Bedienung meinen. Rust liefert dafür keinen sichtbaren Beleg und „Nativ gebaut“ wirkt im Kontext der anschließenden Geräteparade wie eine plattformweite Aussage. Das Briefing beschränkt den gemeinsamen Rust-Kern auf Windows, Android und iOS.
+- **Zwei Aussagen brauchen Präzision.** „Handy und TV 7 Tage gratis testen“ schließt im normalen Sprachverständnis das iPhone ein. Das Briefing nennt Android und TV, der Projektstand dokumentiert die iOS-Ausnahme. Die Kombination aus vier Streams und anschließender Plattformliste kann zudem wie ein plattformweites Vierfachversprechen wirken. Laut Projekthandbuch unterscheiden sich die Multiview-Fähigkeiten nach Gerät und Quelle.
+
+## Ton aus dem Spektrogramm
+
+- **0–2,7 s:** Nach dem kurzen Anstieg bleibt der Pegel relativ gleichmäßig. Vor **2,7 s** steigt die breitbandige Energie sichtbar an, am Übergang folgt ein markanter Impuls.
+- **2,7–14,7 s:** Die Impulse um **6,7 und 10,7 s** liegen nahe an den Schnittmitten. Dazwischen wiederholen sich tiefe Energie und regelmäßige schmale Transienten. Die Pegelkurve bleibt über diese drei inhaltlich verschiedenen Szenen in einem ähnlichen Korridor.
+- **14,7–23,7 s:** Ab **14,7 s** ist die Folge kurzer Transienten am dichtesten. Der Tempo-Block erhält damit den klarsten rhythmischen Aufbau. Der Einschnitt bei **19,7 s** ist sichtbar, die Gerätepassage bleibt danach ähnlich belebt. Bei **23,7 s** fällt das repetitive Muster ab, horizontale Bänder klingen aus und der Pegel sinkt bis zum Ende.
+- **Bildpassung:** Die großen Audioakzente passen zeitlich zu den Schnitten. Das Bild ist an mehreren dieser Stellen gerade weich, dunkel oder fast leer. Dadurch kann der Akzent seine Wirkung erst entfalten, wenn auf seinem Impuls auch ein eindeutig neues Motiv erscheint. Das Spektrogramm zeigt einen Monomix und eine relative Pegelkurve. Klangqualität, Stereobild und die Durchsetzung einzelner Fokusklicks bleiben ohne Abhören offen.
+
+## Priorisierte Änderungen
+
+Alle Framewerte in Komponenten sind **lokal zur Szene**. `CUTS` und `CLICKS` in Python enthalten **absolute** Frames. Die Vorschläge behalten 840 Frames und die sechs Schnittmitten bei.
+
+| Prio | Ort | Neuer Wert |
+|---:|---|---|
+| **1** | `Film.tsx` → `Intro` | Erste Zeile **„Dado Player“**, zweite **„Für deine eigene TV-Playlist“**. `Reveal at={2}` und `at={10}`, Schrift `portrait ? 100 : 100` und `portrait ? 56 : 54`. `draw = ease(f, 0, 14, …)`, `mark = ease(f, 3, 17, …)`. Damit stehen Marke und Zweck vor **1,0 s**. |
+| **2** | `Film.tsx` → `End` | Logo vollständig ab lokalem `f=0`, Name und URL ab `f=0`, restlicher Text ab `f=8`. Claim **„Deine Playlist. Einfach abspielen.“** durch **„Eigene Playlist erforderlich. Keine Sender enthalten.“** ersetzen. Angebot **„Windows kostenlos“** und **„Android und TV: 7 Tage gratis testen“** auf zwei Zeilen. In 9:16 Logo, Name, URL, Angebot und Quellenhinweis bei `top: 350 / 530 / 680 / 820 / 1030`, Text innerhalb `left: 90, right: 180`. URL **60 px**, Angebot **40 px**, Quellenhinweis **42 px**. In 16:9 URL **54 px**, Quellenhinweis **36 px**. |
+| **3** | `Film.tsx` → `SceneFx` | Die bestehenden 6 Überlappungsframes als Übergang nutzen. Eingang `ease(f, 0, 6, …, SOFT)`, Ausgang `ease(f, dur - 6, dur, …, SOFT)`. `blur = 0`, Exit-Skalierung **1,00**. So stehen am akustischen Schnitt zwei erkennbare Bilder zur Verfügung. |
+| **4** | `Film.tsx` → `Caption` | 9:16 auf `left: 90`, `right: 180`, `topY: 300`, `bottomY: 1110` setzen. Claim **112 px**, Erklärung **50 px**, `lineHeight: 1.12`, Farbe `#edf4ff`. 16:9 auf **52 px** und `bottom: 76`. Unterzeile in beiden Formaten ab lokal `at + 2` einblenden. |
+| **5** | `Film.tsx` → `Home` | 9:16 `w=810`, `h=456`, `imgW=810`, `focus=[0.5, 0.5]`, `marginTop=545`, Bühnenmitte `x=495`. In beiden Formaten `enter = ease(f, 0, 22, …, SOFT)`, vertikaler Weg **96 px**, Rotation **12°**, Nachzoom **0 %**, Lichtreflex `alpha=0.06`. Das vollständige App-Bild soll vor dem Claim zur Ruhe kommen. |
+| **6** | `Film.tsx` → `Live` | Claim **„Zum Sender.“**, Unterzeile **„Mit der Fernbedienung durch deine Sender.“** In 9:16 `w=810`, `h=470`, `imgW=1280`, `focus=[0.672, 0.37]`, `marginTop=525`, Mitte `x=495`. Erste Vorschau ab lokal `f=0` mit Deckkraft **1**. Schritte `[30, 54, 78]` behalten, je **8 Frames** Rahmenbewegung. Titel, Vorschau und Auswahl wechseln gemeinsam bei `[34, 58, 82]`. |
+| **7** | `Film.tsx` → `Multi` | 9:16 `tw=395`, `gap=20`, `ox=90`, `oy=530`. Einflug je Kachel in **24 Frames** bei **3 Frames** Staffelung. Den wandernden Rahmen durch kachelgebundene Rahmen ersetzen. Deckkraft und Helligkeit über je **4 Frames** wechseln, Lautsprechersymbol genau auf dem Wechsel-Frame umsetzen. Unterzeile **„Bis zu vier Sender, je nach Gerät.“** |
+| **8** | `Film.tsx` → `Speed`, `WORDS`, `Streaks` | Den Abschnitt **14,70–19,70 s** als zweite Produktdemo schneiden. `03-modern-1920-movies.png` ab lokal `f=0` mit **„Filme wiederfinden.“**, `04-modern-1920-series-detail.png` ab `f=75` mit **„Zur nächsten Folge.“**. Pro Shot ein ruhiger Push von **1,00 auf 1,03**, Streifenanzahl **0**, Rust-Unterzeile entfernen. In 9:16 Poster bzw. Folgenliste auf die zentrale **810-px-Fläche** kadrieren. |
+| **9** | `Film.tsx` → `Devices`, `Phone` | In 9:16 `tv: [90, 490, 810]`, `lap: [125, 775, 460]`, `ph: [555, 890, 340]`, `platformY=1080`, Plattformtext **42 px**. In beiden Formaten Geräte ab lokal `[0, 8, 16]` über jeweils **24 Frames** einsetzen, `push=1.00`. Plattformnamen gemeinsam über `f=35–45` einblenden. `Phone` auf `shots/03-modern-1920-movies.png` setzen, damit die schwarze Vorschau aus dem Gerätebild verschwindet. |
+| **10** | `score.py` → `CLICKS`, Wortakzente | Live-Klicks auf `[232, 256, 280]` setzen, Multiview-Klicks auf `[380, 402, 422]` belassen und dort mit dem Wechsel des Lautsprechersymbols koppeln. Die drei Wortschläge durch **einen** Akzent beim Wechsel zur Serienseite ersetzen, absoluter Frame **513**, `kick(punch=0.9)`, Gain **0.26**. |
+| **11** | `score.py` → Schnittakzente und Mix | Schnitt-Riser-Längen **`[0.35, 0.0, 0.30, 0.0, 0.0, 0.35]` s**, `boom`-Gains **`[0.40, 0.14, 0.30, 0.14, 0.20, 0.34]`**. Im Abschnitt `T[3]` bis `T[4]` Arpeggio-Gain **0.07**, Kick-Gain **0.32**, zusätzliche Viertelbeat-Hats **0.00**. Globaler Hallanteil `wet * 0.35`, Schlussfade **1,4 s**. Das gibt den sichtbaren Produktaktionen mehr Gewicht und der Endkarte einen klaren Ausklang. |
+
+Die vorgeschlagenen Werte sind Schnitt- und Layoutvorgaben für die nächste Fassung. Sie wurden am vorliegenden Material hergeleitet. Es wurde keine Datei geschrieben.

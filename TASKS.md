@@ -14,6 +14,11 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 - [x] D1-Migration 0006, Lizenz-Worker und Live-Pages veröffentlicht. Aktive Schalter für Checkout, Widerruf und Wiederherstellung verifiziert. Produktionslauf mit synthetischer TV-Kennung prüfte signierte Testzeit, Grenze für alte Apps, App-Registrierung und Geräteauswahl ohne Bestellung. Synthetisches Gerät wieder entfernt. 25 Backend-Tests grün.
 - [ ] Ersten echten Kauf am Fernseher mit Kaufmail, Lizenzabruf und Abgleich in der Verwaltung nachvollziehen. Erst hier zählt physische Hardware als abgenommen.
 
+### Launch-Video 16:9 und 9:16 · 19.12.2026 · Claude mit Codex · `main`
+
+- [x] Recherche auf X: Claude-Code-Videos entstehen meist mit Remotion (React → MP4) bzw. HyperFrames/GSAP. Remotion-Projekt unter [marketing/launch-video](marketing/launch-video/README.md), 28 s, beide Formate aus einem Code, Ton selbst synthetisiert.
+- [ ] Stand: v2 gerendert, Kritik von Claude und Codex je Runde in `marketing/launch-video/notes/`. Nächster Schritt: Codex-Kritik zu v2 einarbeiten, Endfassung nach `marketing/launch-video/out/` und `Releases/Marketing/` rendern.
+
 ### Dado Player · weitere Stores · Claude
 
 - [x] 18.12. Reihenfolge festgelegt: Amazon Fire TV, LG, Google Play, Apple, Samsung TV (Galaxy Store am 19.12. gestrichen, Apple wegen der Jahresgebühr zurückgestellt; als Nächstes Samsung TV). Zuerst überall die normale Version mit Testzeit; bei Ablehnung eine kostenlose Store-Variante (Tarik). [Plan](docs/plans/APP-STORES.md)
