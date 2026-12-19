@@ -16,7 +16,7 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ### Dado Player · weitere Stores · Claude
 
-- [x] 18.12. Reihenfolge festgelegt: Amazon Fire TV, LG, Google Play, Galaxy Store, Apple, Samsung TV. Zuerst überall die normale Version mit Testzeit; bei Ablehnung eine kostenlose Store-Variante (Tarik). [Plan](docs/plans/APP-STORES.md)
+- [x] 18.12. Reihenfolge festgelegt: Amazon Fire TV, LG, Google Play, Apple, Samsung TV (Galaxy Store am 19.12. gestrichen). Zuerst überall die normale Version mit Testzeit; bei Ablehnung eine kostenlose Store-Variante (Tarik). [Plan](docs/plans/APP-STORES.md)
 - [x] Amazon-Unterlagen fertig: APK 1.0.1 Beta 2 (Build 87), Icons, Fire-TV-Symbol, Hintergrund, fünf TV-Screenshots mit erfundener Bibliothek, Texte DE/EN und Prüfhinweise. Screenshot-Skript `SmartTV/client/scripts/store-screenshots.mjs`. [Amazon](docs/plans/STORE-AMAZON.md)
 - [x] 18.12. Amazon-Konsole ausgefüllt (Claude über Edge): App Setup vollständig (englische Texte für alle Marktplätze, Icons, Tablet- und Fire-TV-Bilder, kostenlos, alle Länder, Zielgruppe 16+, Altersfreigabe, Datenschutz-Fragebogen: Geräte-ID, Kaufstatus, App-Interaktionen, nichts an Dritte). APK Build 87 hochgeladen, nur Fire TV (102 Geräte), DRM aus, Prüfhinweise eingetragen. App-ID `amzn1.devportal.mobileapp.41f194f662704451836051681b505e02`.
 - [ ] 18.12. Bei Amazon eingereicht (Tarik bestätigte Export, Status „Submitted“, Build 87, nur Fire TV). Nächster Schritt: Prüfergebnis abwarten, bei Ablehnung wegen IAP/Updates die kostenlose Store-Variante bauen, danach LG Content Store vorbereiten; Kontolöschlink zeigt vorerst auf die deutsche Dado-Connect-Datenschutzseite, eine englische Seite zu App-Daten und Löschung wäre besser.
