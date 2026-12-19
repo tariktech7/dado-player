@@ -10,18 +10,18 @@ import numpy as np
 
 SR = 44100
 FPS = 30
-DUR = 28.0
+DUR = 885 / 30  # 29,5 s
 N = int(SR * DUR)
 BEAT = 0.5  # 120 BPM
 
 # Schnittpunkte (Mitte der Überblendungen) in Frames, müssen zu Film.tsx passen.
-CUTS = [81, 201, 321, 441, 591, 711]
+CUTS = [75, 195, 315, 435, 555, 675, 765]
 T = [c / FPS for c in CUTS]
 GRID0 = T[0]
 # Fokuswechsel (Klicks): Live-TV und Multiview, in Frames absolut.
-CLICKS = [75 + 44, 75 + 60, 75 + 76, 195 + 36, 195 + 58, 195 + 80, 315 + 58, 315 + 80, 315 + 102]
-SELECT = 75 + 92  # Auswahl der Live-TV-Kachel
-WORDS = [435 + 6, 435 + 36, 435 + 66]
+CLICKS = [69 + 36, 69 + 51, 69 + 66, 189 + 36, 189 + 66, 189 + 96, 309 + 36, 309 + 66, 309 + 96]
+SELECT = 69 + 81  # Auswahl der Live-TV-Kachel
+WORDS = [435, 465]  # „Schneller.“ und „Effizienter.“ (Wechsel zur Filmbibliothek)
 
 rng = np.random.default_rng(7)
 t = np.arange(N) / SR
@@ -210,7 +210,8 @@ sections = [
     (T[2], T[3], 'Asus'),
     (T[3], T[4], 'Bm9'),
     (T[4], T[5], 'Gmaj9'),
-    (T[5], DUR, 'Dadd9'),
+    (T[5], T[6], 'Asus'),
+    (T[6], DUR, 'Dadd9'),
 ]
 for a, b, name in sections:
     length = (b - a) + 1.6
@@ -224,14 +225,14 @@ for a, b, name in sections:
     place(dry, bl, max(0, a - 0.05), 0.22 if a > 0 else 0.1)
 
 # Arpeggio ab dem zweiten Abschnitt, Achtel
-for a, b, name in sections[1:6]:
+for a, b, name in sections[1:7]:
     notes = [n + 12 for n in CH[name][1:]]
     pattern = [0, 2, 1, 3, 2, 1, 3, 0]
     k = 0
     tt = a
     while tt < b - 0.05:
         n = notes[pattern[k % 8] % len(notes)]
-        g = 0.09 if name != 'Bm9' or a < T[3] else 0.12
+        g = 0.08 if T[3] <= tt < T[4] else 0.09
         sig = pluck(midi(n))
         pan = 0.35 if k % 2 else -0.35
         place(dry, sig, tt, g, pan)
@@ -242,23 +243,21 @@ for a, b, name in sections[1:6]:
 # Kick auf dem Raster ab dem ersten Schnitt; dichter im Tempo-Abschnitt
 beat = GRID0
 i = 0
-while beat < T[5] - 0.01:
+while beat < T[6] - 0.01:
     in_speed = T[3] <= beat < T[4]
     if beat >= T[1] or i % 2 == 0:
-        place(dry, kick(punch=1.1 if in_speed else 0.85), beat, 0.55 if in_speed else 0.38)
+        place(dry, kick(punch=1.0 if in_speed else 0.85), beat, 0.34 if in_speed else 0.32)
     if beat >= T[1]:
         place(dry, hat(), beat + BEAT / 2, 0.12 if not in_speed else 0.18, 0.3)
-    if in_speed:
-        place(dry, hat(), beat + BEAT / 4, 0.07, -0.3)
-        place(dry, hat(), beat + 3 * BEAT / 4, 0.07, -0.3)
     beat += BEAT
     i += 1
 
 # Schnitt-Akzente
-RISER = [0.5, 1.0, 0.4, 1.4, 0.4, 0.6]
-BOOM = [0.5, 0.32, 0.26, 0.5, 0.26, 0.42]
+RISER = [0.25, 0.45, 0.15, 0.0, 0.2, 0.0, 0.30]
+BOOM = [0.38, 0.32, 0.20, 0.24, 0.22, 0.15, 0.33]
 for k, c in enumerate(T):
-    place(dry, riser(RISER[k]), c - RISER[k], 0.3)
+    if RISER[k] > 0:
+        place(dry, riser(RISER[k]), c - RISER[k], 0.3)
     place(dry, boom(), c, BOOM[k])
     place(wet_send, whoosh(0.5), c - 0.15, 0.18)
 
@@ -267,35 +266,44 @@ place(wet_send, bell(midi(74), 3.0), 0.15, 0.35, -0.2)
 place(dry, bell(midi(81), 2.5), 1.0, 0.12, 0.2)
 place(wet_send, whoosh(1.2), 0.0, 0.2)
 
-# Wörter im Tempo-Abschnitt: kleiner Schlag je Wort (Film.tsx: at = 6, 34, 62 ab 438)
+# Wörter im Tempo-Abschnitt: kleiner Schlag je Wort (Film.tsx: SPEED_WORDS ab 384)
 for w in WORDS:
     tw = w / FPS
-    place(dry, kick(punch=1.3), tw, 0.45)
+    if w != CUTS[3]:  # auf dem Schnitt trägt schon der Schnitt-Schlag
+        place(dry, kick(punch=1.0), tw, 0.22)
     place(wet_send, bell(midi(86), 1.4), tw, 0.12)
 
 # Fokus-Klicks
 for c in CLICKS:
     place(dry, tick(), c / FPS, 0.5, 0.15)
     place(wet_send, tick(), c / FPS, 0.25)
+# Tempo-Block: Klick beim Wechsel zur Filmbibliothek
+place(dry, tick() * 1.3, 465 / FPS, 0.5)
+# Fokus springt im Takt durch die Poster (Film.tsx: POSTER_STEPS ab 429)
+for st in (66, 96):
+    place(dry, tick(), (429 + st) / FPS, 0.4, 0.1)
+# Fernseher springt im Takt durch Startseite, Filme und Serie (Film.tsx: TV_STEPS ab 549)
+for st in (51, 96):
+    place(dry, tick() * 1.2, (549 + st) / FPS, 0.45)
 # Auswahl: deutlicherer Klick, danach Sog in die Kachel
 place(dry, tick() * 1.4, SELECT / FPS, 0.6)
 place(dry, kick(punch=0.7), SELECT / FPS, 0.2)
 place(dry, whoosh(1.1), SELECT / FPS + 0.05, 0.35)
 
 # Schluss: heller Zweiklang
-place(dry, bell(midi(78), 4.0), T[5] + 0.45, 0.32, -0.15)
-place(dry, bell(midi(85), 4.0), T[5] + 0.95, 0.28, 0.15)
-place(wet_send, bell(midi(78), 4.0), T[5] + 0.45, 0.4)
-place(wet_send, bell(midi(85), 4.0), T[5] + 0.95, 0.35)
+place(dry, bell(midi(78), 4.0), T[6] + 0.45, 0.32, -0.15)
+place(dry, bell(midi(85), 4.0), T[6] + 0.95, 0.28, 0.15)
+place(wet_send, bell(midi(78), 4.0), T[6] + 0.45, 0.4)
+place(wet_send, bell(midi(85), 4.0), T[6] + 0.95, 0.35)
 
 # Hall
 ir = reverb_ir()
 wet = np.stack([fft_conv(wet_send[0], ir[0]), fft_conv(wet_send[1], ir[1])])
-mix = dry + wet * 0.4
+mix = dry + wet * 0.35
 
 # Master: sanfter Ein- und Ausklang, weiche Begrenzung, Normalisierung
 fade_in = np.minimum(1, t / 0.05)
-fade_out = np.clip((DUR - t) / 1.8, 0, 1) ** 1.5
+fade_out = np.clip((DUR - t) / 1.4, 0, 1) ** 1.5
 mix *= fade_in * fade_out
 mix = np.tanh(mix * 1.1)
 peak = np.abs(mix).max()

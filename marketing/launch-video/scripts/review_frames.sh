@@ -9,7 +9,7 @@ cd "$here"
 # alle 0,5 s ein Bild
 "$here/node_modules/@remotion/compositor-win32-x64-msvc/ffmpeg.exe" -loglevel error -i "$video" -r 2 "$out/raw/$kind-%03d.png"
 # Bildfolgen um die Schnitte (je 8 Frames, jeder 2. Frame) für Bewegung und Übergänge
-for c in 81 201 321 441 591 711; do
+for c in 75 195 315 435 555 675 765; do
   s=$(python -c "print(($c-8)/30)")
   "$here/node_modules/@remotion/compositor-win32-x64-msvc/ffmpeg.exe" -loglevel error -ss "$s" -i "$video" -r 15 -frames:v 8 "$out/cuts/$kind-c$c-%02d.png"
 done
