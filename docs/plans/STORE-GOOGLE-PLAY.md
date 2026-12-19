@@ -34,7 +34,7 @@ Lokal fehlt im Build-JDK `javac`; der Bundle-Build läuft deshalb in CI (`androi
 - 19.12.: Store-Eintrag, App-Inhalte und geschlossener Test „Alpha“ zur Überprüfung eingereicht.
 - Kaufprodukt: Die Play Console verlangt zuerst ein Google-Zahlungsprofil (Händlerkonto). Das richtet Tarik ein, danach `com.tarik.dadoplayer.unlock` anlegen.
 - Store-Einstellungen: Kategorie „Videoplayer & -Editoren“, Kontakt dado7player@gmail.com, Website https://dadoplayer.netlify.app/.
-- Store-Eintrag als Entwurf: Kurz- und Langbeschreibung (EN), Symbol 512 und Vorstellungsgrafik 1024×500 (aus dem Website-Banner). Am 19.12. drei Handy-Screenshots von Tarik ergänzt (auf 2:1 beschnitten) und den Eintrag vollständig gespeichert. Am 19.12. die deutsche Übersetzung (de-DE) mit deutscher Vorstellungsgrafik und den deutschen Screenshots ergänzt. Der englische Eintrag hat eine englische Vorstellungsgrafik (aus dem Website-Banner nachgebaut, lokal unter `Releases/Tests/Play/listing/`); englische Handy-Screenshots fehlen noch. Die Änderungen sind gespeichert und werden mit den Screenshots eingereicht.
+- Store-Eintrag als Entwurf: Kurz- und Langbeschreibung (EN), Symbol 512 und Vorstellungsgrafik 1024×500 (aus dem Website-Banner). Am 19.12. drei Handy-Screenshots von Tarik ergänzt (auf 2:1 beschnitten) und den Eintrag vollständig gespeichert. Am 19.12. die deutsche Übersetzung (de-DE) mit deutscher Vorstellungsgrafik und den deutschen Screenshots ergänzt. Der englische Eintrag hat eine englische Vorstellungsgrafik (aus dem Website-Banner nachgebaut, lokal unter `Releases/Tests/Play/listing/`); englische Handy-Screenshots fehlen noch. Diese 2 Änderungen am 19.12. zur Überprüfung eingereicht (zuerst Vorabprüfungen). Englische Screenshots macht Tarik später.
 
 ## Nächste Schritte
 
