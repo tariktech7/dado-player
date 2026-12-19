@@ -23,7 +23,7 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 - [x] 18.12. LG-Unterlagen vorbereitet: IPK 1.0.1 Beta 2, Icon 400×400, Screenshots 1280/1920, Startbild, Kachelfarbe, UX-Szenario-Entwurf und Risiken. [LG](docs/plans/STORE-LG.md)
 - [ ] LG: Stand: Am 18.12. zur QA eingereicht (Status „QA Request“), vorerst nur UHD (Paket 1920x1080). Nächster Schritt: QA-Ergebnis abwarten, danach FHD-Paket (1280x720) als Update. [LG](docs/plans/STORE-LG.md)
-- [ ] Google Play: Stand: interner Test aktiv, Store-Eintrag EN vollständig, geschlossener Test „Alpha“ bereit zur Einreichung. Nächster Schritt: Tarik gibt die Einreichung frei und klärt die D-U-N-S-Nummer für ein Organisationskonto, danach Zahlungsprofil und Kaufprodukt. [Google Play](docs/plans/STORE-GOOGLE-PLAY.md)
+- [ ] Google Play: Stand: geschlossener Test „Alpha“ am 19.12. zur Überprüfung eingereicht, Website für den Organisationswechsel bestätigt. Nächster Schritt: Tarik legt das Zahlungsprofil als Organisation mit D-U-N-S-Nummer an, danach Kaufprodukt anlegen. [Google Play](docs/plans/STORE-GOOGLE-PLAY.md)
 
 ### Dado Player · Microsoft Store · Codex
 
