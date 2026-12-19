@@ -10,18 +10,18 @@ import numpy as np
 
 SR = 44100
 FPS = 30
-DUR = 885 / 30  # 29,5 s
+DUR = 885 / 30  # 29,5 s (Fassung v6)
 N = int(SR * DUR)
 BEAT = 0.5  # 120 BPM
 
 # Schnittpunkte (Mitte der Überblendungen) in Frames, müssen zu Film.tsx passen.
-CUTS = [75, 195, 315, 435, 555, 675, 765]
+CUTS = [60, 165, 270, 375, 510, 630, 765]
 T = [c / FPS for c in CUTS]
 GRID0 = T[0]
 # Fokuswechsel (Klicks): Live-TV und Multiview, in Frames absolut.
-CLICKS = [69 + 36, 69 + 51, 69 + 66, 189 + 36, 189 + 66, 189 + 96, 309 + 36, 309 + 66, 309 + 96]
-SELECT = 69 + 81  # Auswahl der Live-TV-Kachel
-WORDS = [435, 465]  # „Schneller.“ und „Effizienter.“ (Wechsel zur Filmbibliothek)
+CLICKS = [60 + 30, 165 + 45, 270 + 60]  # Bibliothek Fokusweg, Senderwechsel, Tonwechsel
+SELECT = 60 + 90  # Auswahl der Live-TV-Kachel
+WORDS = [510, 555]  # „Schneller.“ und „Effizienter.“ (Klick in den Filmkatalog)
 
 rng = np.random.default_rng(7)
 t = np.arange(N) / SR
@@ -232,7 +232,7 @@ for a, b, name in sections[1:7]:
     tt = a
     while tt < b - 0.05:
         n = notes[pattern[k % 8] % len(notes)]
-        g = 0.08 if T[3] <= tt < T[4] else 0.09
+        g = 0.05 if T[3] <= tt < T[4] else 0.09
         sig = pluck(midi(n))
         pan = 0.35 if k % 2 else -0.35
         place(dry, sig, tt, g, pan)
@@ -244,10 +244,11 @@ for a, b, name in sections[1:7]:
 beat = GRID0
 i = 0
 while beat < T[6] - 0.01:
-    in_speed = T[3] <= beat < T[4]
-    if beat >= T[1] or i % 2 == 0:
-        place(dry, kick(punch=1.0 if in_speed else 0.85), beat, 0.34 if in_speed else 0.32)
-    if beat >= T[1]:
+    in_speed = T[4] <= beat < T[5]
+    in_style = T[3] <= beat < T[4]  # Stilvergleich: ruhiger, nur jeder zweite Schlag
+    if (beat >= T[1] and not in_style) or i % 2 == 0:
+        place(dry, kick(punch=1.0 if in_speed else 0.85), beat, 0.34 if in_speed else (0.24 if in_style else 0.32))
+    if beat >= T[1] and not in_style:
         place(dry, hat(), beat + BEAT / 2, 0.12 if not in_speed else 0.18, 0.3)
     beat += BEAT
     i += 1
@@ -269,32 +270,34 @@ place(wet_send, whoosh(1.2), 0.0, 0.2)
 # Wörter im Tempo-Abschnitt: kleiner Schlag je Wort (Film.tsx: SPEED_WORDS ab 384)
 for w in WORDS:
     tw = w / FPS
-    if w != CUTS[3]:  # auf dem Schnitt trägt schon der Schnitt-Schlag
-        place(dry, kick(punch=1.0), tw, 0.22)
+    # nur Glocke: Schnitt-Schlag und Klick tragen die Wörter schon
     place(wet_send, bell(midi(86), 1.4), tw, 0.12)
 
 # Fokus-Klicks
 for c in CLICKS:
     place(dry, tick(), c / FPS, 0.5, 0.15)
     place(wet_send, tick(), c / FPS, 0.25)
-# Tempo-Block: Klick beim Wechsel zur Filmbibliothek
-place(dry, tick() * 1.3, 465 / FPS, 0.5)
-# Fokus springt im Takt durch die Poster (Film.tsx: POSTER_STEPS ab 429)
-for st in (66, 96):
-    place(dry, tick(), (429 + st) / FPS, 0.4, 0.1)
-# Fernseher springt im Takt durch Startseite, Filme und Serie (Film.tsx: TV_STEPS ab 549)
-for st in (51, 96):
-    place(dry, tick() * 1.2, (549 + st) / FPS, 0.45)
-# Auswahl: deutlicherer Klick, danach Sog in die Kachel
+# Tempo-Block: Klick auf „Filme“ öffnet den Katalog
+place(dry, tick() * 1.3, 555 / FPS, 0.5)
+# Fernseher: Klick auf „Serien“ öffnet die Serie, dann Sog in die Gerätegruppe
+place(dry, tick() * 1.2, (630 + 30) / FPS, 0.5)
+place(wet_send, whoosh(0.6), (630 + 62) / FPS, 0.3)
+place(dry, bell(midi(81), 1.6), (630 + 75) / FPS, 0.12, 0.2)  # Laptop und Handy
+# Multiview: Vorschau fliegt, zweites Fenster kommt
+place(wet_send, whoosh(0.6), 270 / FPS, 0.22)
+place(dry, bell(midi(86), 1.2), (270 + 15) / FPS, 0.1, 0.25)
+# Stilvergleich: Klassisch fährt zur Seite, Modern kommt dazu
+place(wet_send, whoosh(0.8), (375 + 28) / FPS, 0.3)
+place(dry, bell(midi(78), 1.8), (375 + 30) / FPS, 0.12, -0.2)
+# Auswahl: deutlicherer Klick, der nächste Schnitt antwortet
 place(dry, tick() * 1.4, SELECT / FPS, 0.6)
 place(dry, kick(punch=0.7), SELECT / FPS, 0.2)
-place(dry, whoosh(1.1), SELECT / FPS + 0.05, 0.35)
 
 # Schluss: heller Zweiklang
-place(dry, bell(midi(78), 4.0), T[6] + 0.45, 0.32, -0.15)
-place(dry, bell(midi(85), 4.0), T[6] + 0.95, 0.28, 0.15)
-place(wet_send, bell(midi(78), 4.0), T[6] + 0.45, 0.4)
-place(wet_send, bell(midi(85), 4.0), T[6] + 0.95, 0.35)
+place(dry, bell(midi(78), 4.0), T[6] + 0.5, 0.32, -0.15)
+place(dry, bell(midi(85), 4.0), T[6] + 1.0, 0.28, 0.15)
+place(wet_send, bell(midi(78), 4.0), T[6] + 0.5, 0.4)
+place(wet_send, bell(midi(85), 4.0), T[6] + 1.0, 0.35)
 
 # Hall
 ir = reverb_ir()

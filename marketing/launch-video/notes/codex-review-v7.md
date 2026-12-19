@@ -1,0 +1,38 @@
+## Freigabeurteil
+
+**16:9: 8/10. 9:16: 7,5/10. Beide Fassungen brauchen noch eine Korrekturrunde.** Die 29,50 Sekunden geben Live-TV, Multiview und dem Fernseher spürbar mehr Raum als die 23-s-Fassung. Klassisch ist durchgängig der Hauptmodus, Modern erscheint nur im Vergleich. Multiview zeigt zwei Sender, der Smart-TV ist klar erkennbar, und die vollständige Endkarte mit „7 Tage kostenlos testen“ steht vier Sekunden.
+
+V7 setzt den dokumentierten Übergang von v6 weitgehend um. `notes/storyboard-v7.md` und `notes/codex-plan-signoff-v7.md` fehlen im Arbeitsstand. Die vollständige Übereinstimmung mit dem v7-Plan bleibt deshalb offen. Maßstab für dieses Urteil sind Tariks Briefing, die v6-Freigabe und der dokumentierte Kritikaustausch. [Briefing](<C:/Users/Tarik/WorkBuddy AI/IPTV App/marketing/launch-video/notes/brief-v2.md>) · [Kritikaustausch](<C:/Users/Tarik/WorkBuddy AI/IPTV App/marketing/launch-video/notes/critique-exchange-v6.md>)
+
+## Befunde und fünf Änderungen vor der Freigabe
+
+Die Zeiten folgen `Film.tsx` und den geprüften MP4s mit je **885 Frames bei 30 fps**. Die Zeitleisten zeigen Szenenwechsel etwa eine Sekunde später an. Die Framewerte in den folgenden Änderungen sind lokal zur Szene.
+
+1. **9:16, ca. 13,9–17,0 s · Die Stil-Labels verdecken beide App-Kopfleisten.** Die Screens selbst überdecken sich beim Aufbau nicht mehr. Im Vollbild liegt die Pille „Klassisch“ aber über dem App-Namen, „Modern“ über Logo und Headertext. In `Style` die 680 px breiten Screens beibehalten und die Labels in die freien Zwischenräume setzen. `top: pair[i][1] - 26` auf **`pair[i][1] - 32`**, dazu **`height: 30`**, **`boxSizing: 'border-box'`**, **`fontSize: 24`**, **`lineHeight: '27px'`** und **`padding: '0 14px'`**. Schatten entfernen. Damit enden beide Labels oberhalb der jeweiligen Kopfleiste. [Film.tsx](<C:/Users/Tarik/WorkBuddy AI/IPTV App/marketing/launch-video/src/Film.tsx:671>)
+
+2. **Beide Formate, 11,00–11,20 s · Lautsprecher und Fokus zeigen kurz verschiedene Fenster.** Auf F60 springt der Lautsprecher zu Dado News, während der alte Rahmen noch voll sichtbar ist. Die sechs Frames Übergang verschieben den Widerspruch gegenüber v6. In `Multi` `sw2` von **`ease(f, MV_SWITCH, MV_SWITCH + 6, …)` auf `active`** setzen. Rahmen, Abdunklung und Lautsprecher wechseln so gemeinsam mit dem Klick. In derselben Szene fehlt in 9:16 das Demo-Badge, das 16:9 weiterführt. `LiveBadge` dort ab F0 mit **`size={26}`** oben rechts im ersten Fenster platzieren, je **16 px** vom Rand. [Film.tsx](<C:/Users/Tarik/WorkBuddy AI/IPTV App/marketing/launch-video/src/Film.tsx:537>)
+
+3. **Beide Formate, 23,20–25,50 s · Der Textwechsel verschenkt Lesezeit.** „Am Fernseher.“ verschwindet bis 23,40 s. Danach erscheinen „Überall.“ und bis zu zwei Plattformzeilen gestaffelt, während Laptop und Handy einfahren. Die letzte Zeile steht dadurch nur **1,40 s**. In `TvScene` die alte Beschriftung bis **F75** stehen lassen und bei **F75** direkt auf das vollständig gesetzte „Überall.“ samt Plattformliste wechseln. Die vier wiederkehrenden TV-Namen stehen dann in einer Liste, die zwei volle Sekunden lesbar bleibt. Die Geräteanimation bleibt bei **F75–F87**. Die Überdeckung des Laptops aus v6 ist behoben. [Film.tsx](<C:/Users/Tarik/WorkBuddy AI/IPTV App/marketing/launch-video/src/Film.tsx:819>)
+
+4. **Beide Formate, an den Schnitten ab 2,00, 5,50, 9,00, 12,50, 17,00 und 21,00 s · Die Textmaske zeigt halbe Buchstaben.** Das ist in den Schnittbögen sichtbar. Besonders bei Live-TV steht das rote Badge bereits allein, während Sender und Sendung noch aus der Maske fahren. In `Reveal` für die kurzen Texteintritte **`translateY: 0`** und eine reine **6-Frame-Überblendung von Opazität 0 auf 1** verwenden. `Caption` um eine statische Textoption ergänzen und sie für `Live` auf **F0** setzen. Damit bekommt der erste Sender die vollen **1,50 s**. Der sauber synchronisierte Wechsel auf F45 bleibt erhalten. [Film.tsx](<C:/Users/Tarik/WorkBuddy AI/IPTV App/marketing/launch-video/src/Film.tsx:111>) · [Live](<C:/Users/Tarik/WorkBuddy AI/IPTV App/marketing/launch-video/src/Film.tsx:493>)
+
+5. **Beide Formate, 7,00–9,00 s · „Fußball live“ passt nicht zum Planetenbild.** Senderliste, EPG und Unterzeile sind jetzt untereinander synchron. Sie behaupten aber alle dasselbe Fußballprogramm, während die Vorschau einen Planeten zeigt. Das in der früheren Freigabe vorgesehene **„Demosport“** passt zum Material. In `CHANNELS[1]` `now` und den Titel der ersten EPG-Karte auf **`Demosport`**, deren Beschreibung auf **`Sportprogramm im Demo-Modus.`** setzen und die eingebrannte Jetzt-Zeile von Arena in `classic-live-clean.png` entsprechend angleichen. [Film.tsx](<C:/Users/Tarik/WorkBuddy AI/IPTV App/marketing/launch-video/src/Film.tsx:453>)
+
+Die dritte EPG-Karte ist vollständig, im Filmkatalog steht nur noch der Posterfokus, und die orange Vorschau behält beim Übergang in Multiview ihren Maßstab. Bei der Filmtypografie habe ich in den geprüften 9:16-Bildern keinen Austritt aus **x 65–1015, y 269–1248** gefunden. Die angeschnittene Folgekachel beim „Leuchtturm“ gehört zum Serienkarussell im TV-Screen. „Überall.“ und das Claim-Paar „Schneller. Effizienter.“ entsprechen den getroffenen Entscheidungen.
+
+## Lesezeit und Musik
+
+Die Werte zählen ab vollständig gesetztem Text bis zum Schnitt beziehungsweise bis zur nächsten Ausblendung.
+
+| Szene | Lesezeit in v7 | Abstand der Aktionen |
+|---|---|---|
+| **Intro · 0–2,00 s** | Name **2,00 s**, Playlist-Zeile **1,03 s** | Ring zeichnet sich in **0,40 s**, Playlist-Zeile setzt bei **0,50 s** ein. |
+| **Bibliothek · 2,00–5,50 s** | „Einfach.“ **3,03 s**, Beschreibung und Senderhinweis je **2,97 s** | Fokusfahrt bei **3,00 s**, Bestätigung bei **5,00 s**, Live-TV **0,50 s** später. |
+| **Live-TV · 5,50–9,00 s** | Headline **3,03 s**, Badge **3,50 s**. Name und Jetzt-Zeile für News je **1,03 s**, für Arena je **2,00 s**. | Bei **7,00 s** wechseln Fokus, Vorschau, EPG und Unterzeile im selben Frame. |
+| **Multiview · 9,00–12,50 s** | Headline, Funktionszeile und Gerätehinweis je **3,03 s**. Arena **3,03 s**, News **2,60 s**. Badge in 16:9 **3,50 s**. | Zweites Fenster nach **0,50 s**, Tonwahl **1,50 s** später. |
+| **Stilvergleich · 12,50–17,00 s** | „Dein Stil.“ **4,03 s**, „Wie es dir gefällt.“ in 16:9 **3,97 s**. „Klassisch“ **2,90 s**, „Modern“ **2,77 s**. | Klassisch fährt bei **13,50 s**, Modern setzt **0,33 s** später ein. |
+| **Tempo · 17,00–21,00 s** | „Schneller.“ **3,60 s**, davon **1,10 s** allein voll gesetzt. „Effizienter.“ **2,10 s**. Rust-Text **1,90 / 1,83 s**. | Katalogwechsel und zweiter Claim setzen bei **18,50 s** gemeinsam ein. |
+| **TV und Geräte · 21,00–25,50 s** | TV-Headline **1,73 s**, TV-Liste **1,67 s**. „Überall.“ **1,53 s**, gemeinsame Liste **1,47 s**, zweite Hochformatzeile **1,40 s**. | Serienwechsel bei **22,00 s**, TV-Rückfahrt bei **23,00 s**, Laptop und Handy ab **23,50 s**. |
+| **Endkarte · 25,50–29,50 s** | Name, Angebot und URL je **4,00 s**. | Alles steht auf dem Schnitt. Schlussglocken bei **26,00 und 26,50 s**. |
+
+Alle sieben Schnitte liegen auf dem **0,50-s-Raster bei 120 BPM**. Der Score bindet die Klicks an die Bedienaktionen. Die Stil-Glocke liegt jetzt auf dem Bewegungsbeginn bei 13,50 s, der zusätzliche Wort-Kick bei 18,50 s ist entfernt, und der verkürzte TV-Whoosh begleitet die Rückfahrt. Der sichtbare Versatz liegt beim Multiview-Wechsel im Rahmen, während der Klick auf F60 sitzt. Beide MP4-Tonspuren starten laut Streamdaten bei 0,00 s. Die musikalische Beurteilung beruht auf Score, Spektrogramm und Frameabgleich. Für die Schlussabnahme steht die Echtzeitwiedergabe beider korrigierten Exporte mit Ton noch aus. [Score](<C:/Users/Tarik/WorkBuddy AI/IPTV App/marketing/launch-video/scripts/score.py>)

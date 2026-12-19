@@ -1,0 +1,14 @@
+**V6 ist nach sechs kleinen Korrekturen baureif.** Die 29,5 Sekunden stimmen, alle Schnitte liegen auf dem Beat. Der angekündigte Mindestabstand von einer Sekunde hat zwei Ausnahmen. In Szene 4 und 7 gehören die Einsätze im Abstand von 15 Frames jeweils zu einer gemeinsamen Bewegung.
+
+**Ich gebe bei der Endkarte, der Headline-Kette und dem TV-Bildwechsel nach.** Logo, Name und URL geben dem Angebot einen Absender und ein Ziel. Vier Sekunden für die vollständige Karte reichen, wenn „7 Tage kostenlos testen“ den Blick zuerst bekommt. Das Intro hat 2,0 s für den Namen und 1,5 s für die Playlist-Zeile. Die kurzen Headlines tragen den Film. Am TV bringt die Serienansicht neues Bildmaterial. Beim Auswahlrahmen widerspreche ich weiterhin, weil er die beiden Stile wie eine Auswahl mit Gewinner inszeniert.
+
+### Sechs Änderungen vor dem Bau
+
+1. **Szene 2 · F0 / F90.** „Keine Sender enthalten“ ab F0 gut lesbar setzen. „Einfach.“, die Bibliothekszeile und der Hinweis haben so je 3,5 s. Den Bestätigungspuls von F75 auf F90 legen. Eine halbe Sekunde später beantwortet der Schnitt den Klick auf Live-TV.
+2. **Szene 3 · F0 / F45.** Headline und „LIVE · DEMO“ stehen 3,5 s. Sender und Programm haben jeweils nur 1,5 bzw. 2,0 s. Beide Zeilen beim Wechsel sofort voll lesbar setzen. „Jetzt: Demosport“ passt zum abstrakten Vorschaubild besser als „Fußball live“. Das Programmfeld im Screen muss dieselbe Zeile zeigen.
+3. **Szene 4 · F0 / F15 / F60.** „Bis zu zwei Sender gleichzeitig. Je nach Gerät.“ samt Demo-Kennzeichnung ab F0 zeigen. Die erste Senderbeschriftung ab F0, die zweite ab F15 lesbar halten. Beim Tonwechsel auf F60 wandern Rahmen und Lautsprechersymbol gemeinsam. So erklärt das Bild die Tonwahl, während der Text 3,5 s stehen bleibt.
+4. **Szene 5 · F45–134.** Die Auswahlrahmen auf F75 und F105 streichen. „Wähle deinen Stil.“ steht 4,5 s, beide Labels und Screens bekommen ab F45 drei volle Sekunden gleichwertige Standzeit. Der Aufbau des Vergleichs liefert bereits die Bewegung.
+5. **Szene 6 · F45 / F75.** „Schneller.“ nach 1,5 s durch „Effizienter.“ ersetzen. Ab F45 genügt „Rust-Kern für Windows, Android und iOS.“ mit 2,5 s Lesezeit. Das erste Poster beim Öffnen bereits fokussieren und den zweiten Fokuswechsel streichen. Der Klick zeigt den Bedienweg. Eine Leistungssteigerung lässt sich daraus nicht ablesen.
+6. **Szene 7 · F0 / F30 / F75.** Mit sichtbarem Fokus auf „Serien“ starten und den Wechsel zur Detailansicht auf F30 mit einem Klick motivieren. „Am Fernseher.“ steht 2,5 s. Ab F75 „Auf deinen Geräten.“ einsetzen und die TV-Plattformzeile stehen lassen. Die neue Gerätezeile sofort lesbar setzen. Sie hat nur 2,0 s, während Laptop und Handy einfahren. „Überall.“ würde zudem mehr Verfügbarkeit versprechen, als die Plattformliste zeigt.
+
+Die Lesezeiten sind aus dem Schnittplan berechnet. Ob Schriftgröße und Platzierung im Hochformat tragen, lässt sich erst am Render in Feed-Größe beurteilen.

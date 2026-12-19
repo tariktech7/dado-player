@@ -17,7 +17,8 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 ### Launch-Video 16:9 und 9:16 · 19.12.2026 · Claude mit Codex · `main`
 
 - [x] Recherche auf X: Claude-Code-Videos entstehen meist mit Remotion (React → MP4) bzw. HyperFrames/GSAP. Remotion-Projekt unter [marketing/launch-video](marketing/launch-video/README.md), 28 s, beide Formate aus einem Code, Ton selbst synthetisiert.
-- [ ] Stand: v2 gerendert, Kritik von Claude und Codex je Runde in `marketing/launch-video/notes/`. Nächster Schritt: Codex-Kritik zu v2 einarbeiten, Endfassung nach `marketing/launch-video/out/` und `Releases/Marketing/` rendern.
+- [x] 20.12. Endfassung v8 (29,5 s, klassischer Modus, Vergleich Klassisch/Modern, Multiview mit zwei Sendern, Smart-TV, Endkarte „7 Tage kostenlos testen“) nach neuem gemeinsamem Plan und zwei Prüfrunden mit Codex gerendert, in `marketing/launch-video/out/` und `Releases/Marketing/`. [Plan](marketing/launch-video/notes/storyboard-v6.md) · [Kritik](marketing/launch-video/notes/critique-exchange-v6.md)
+- [ ] Nächster Schritt: Tariks Rückmeldung zur Endfassung einarbeiten.
 
 ### Dado Player · weitere Stores · Claude
 
