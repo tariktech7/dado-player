@@ -7,7 +7,7 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 ### Store 1.0.61 · Fehler, Auto-Update, Gleichstand mit Portable · Claude (Koordination), Antigravity, GPT
 
 Ziel: Store-Version verhält sich wie die portable Version. Tariks Auftrag vom 20.12.: Filme/Serien werden nicht bei allen Nutzern korrekt geladen; im Multiview laufen beide Töne statt nur der gewählte; neu: Auto-Update aus dem Microsoft Store beim Start, abschaltbar in den Einstellungen (wie bei der GitHub-Version).
-- [ ] Antigravity: Funktionen der portablen Version mit der Store-Version vergleichen (wie gelöst, nicht nur ob vorhanden) und Ursache des Filme/Serien-Fehlers finden → `docs/analysen/store-vs-portable-2.md`
+- [x] 20.12. Antigravity: Vergleich Portable vs. Store (Basis `4879fc9`, inkl. `7481f2a`) samt Ursachenanalyse für Filme/Serien (20 s Gesamt-Timeout, paralleler Abruf, fehlender API-UA/TLS-Bypass, strenges `episodes`-JSON, fehlendes Fehlerbanner in Filme/Serien; `runFullTrust` nicht durch Manifest-Capabilities blockiert) und Multiview-Ton (geteilte Windows-WASAPI-`mmdevice`-Session bei LibVLC 3) in [docs/analysen/store-vs-portable-2.md](docs/analysen/store-vs-portable-2.md) dokumentiert. Nächster Schritt: GPT behebt den Filme/Serien-Abruf und den Multiview-Ton anhand der priorisierten Fix-Liste.
 - [ ] GPT: Multiview spielt nur den Ton des ausgewählten Streams (Store/VLC)
 - [ ] GPT: Store-Auto-Update beim Start mit Einstellung „automatisch / manuell“
 - [ ] GPT: Filme/Serien-Fix und weitere ungewollte Abweichungen aus Antigravitys Analyse beheben
