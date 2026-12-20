@@ -4,6 +4,10 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
+### Store-Einreichung 1.0.60 · Claude
+
+- [x] 20.12. Übermittlung 4 mit `Dado-Player-1.0.60.0-x64.msix` (Paket validiert, 1.0.59-Paket ersetzt, sonst unverändert) zur Zertifizierung eingereicht; Status „Vorverarbeitung“. 1.0.59 war vorher schon zertifiziert und live. Nächster Schritt: Zertifizierung abwarten, dann Filme/Serien mit Tariks Anbieter prüfen.
+
 ### Store-Version 1.0.60 bauen · GPT (Build), Claude (Prüfung)
 
 - [x] 20.12. GPT: Mit `release_beta.py bump --store` Windows-Build 60 erzeugt und die Store-Korrekturen aus `7481f2a` als `Releases/Tests/Dado-Store/Dado-Player-1.0.60.0-x64.msix` gebaut (74.831.746 Byte, SHA-256 `c7f5955e952d2208b2f7194b716b8491e403df15a9f60320304df18e9da4fa8e`, Manifest 1.0.60.0, kein libmpv, VLC 3.0.24 mit 360 Plugins bytegleich zu 1.0.59, entpackte EXE im isolierten Demo-Modus gestartet und normal geschlossen). Nächster Schritt: Claude prüft das Paket, committet die Versionsänderungen und gibt Tarik den lokalen Kandidaten zum Testen.
