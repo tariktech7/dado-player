@@ -52,13 +52,15 @@ pub fn library() -> Library {
         // Deliberately overlong: must ellipsise, not wrap or push the row.
         "Dokumentation & Reportage Spezial am Wochenende mit Zusatztext",
     ];
+    // QA: a logo URL for every demo channel, to check logo drawing.
+    let logo = std::env::var("IPTV_DEMO_LOGO").unwrap_or_default();
     for (i, n) in names.iter().enumerate() {
         lib.channels.push(Channel {
             id: i as u32 + 1,
             num: i as u32 + 1,
             added: None,
             name: n.to_string(),
-            logo: String::new(),
+            logo: logo.clone(),
             category_id: lib.live_categories[i % 4].id.clone(),
             epg_channel_id: String::new(),
             stream_url: TEST.to_string(),

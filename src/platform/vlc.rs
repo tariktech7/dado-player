@@ -10,6 +10,10 @@ use std::time::{Duration, Instant};
 
 type Handle = *mut c_void;
 
+/// Longest network buffer VLC fills on Windows before it shows the first frame.
+#[cfg(target_os = "windows")]
+const WINDOWS_START_BUFFER_MS: u64 = 1500;
+
 #[repr(C)]
 struct TrackDescription {
     id: c_int,
@@ -68,6 +72,161 @@ api! {
     crop: libvlc_video_set_crop_geometry => fn(Handle, *const c_char);
     mouse: libvlc_video_set_mouse_input => fn(Handle, c_uint);
     key: libvlc_video_set_key_input => fn(Handle, c_uint);
+    dialog_callbacks: libvlc_dialog_set_callbacks => fn(Handle, *const DialogCallbacks, *mut c_void);
+    dialog_action: libvlc_dialog_post_action => fn(Handle, c_int) -> c_int;
+    dialog_dismiss: libvlc_dialog_dismiss => fn(Handle) -> c_int;
+}
+
+/// `libvlc_dialog_cbs` from LibVLC 3. VLC asks through these when it needs a
+/// decision, most importantly whether to trust a server whose TLS certificate
+/// it cannot verify. Without them every such question is answered "abort".
+#[repr(C)]
+struct DialogCallbacks {
+    error: unsafe extern "C" fn(*mut c_void, *const c_char, *const c_char),
+    login: unsafe extern "C" fn(*mut c_void, Handle, *const c_char, *const c_char, *const c_char, bool),
+    question: unsafe extern "C" fn(
+        *mut c_void,
+        Handle,
+        *const c_char,
+        *const c_char,
+        c_int,
+        *const c_char,
+        *const c_char,
+        *const c_char,
+    ),
+    progress: unsafe extern "C" fn(*mut c_void, Handle, *const c_char, *const c_char, bool, f32, *const c_char),
+    cancel: unsafe extern "C" fn(*mut c_void, Handle),
+    update: unsafe extern "C" fn(*mut c_void, Handle, f32, *const c_char),
+}
+
+type DialogAnswer = unsafe extern "C" fn(Handle, c_int) -> c_int;
+type DialogDismiss = unsafe extern "C" fn(Handle) -> c_int;
+static DIALOG_REPLY: std::sync::OnceLock<(DialogAnswer, DialogDismiss)> = std::sync::OnceLock::new();
+
+static DIALOGS: DialogCallbacks = DialogCallbacks {
+    error: dialog_error,
+    login: dialog_login,
+    question: dialog_question,
+    progress: dialog_progress,
+    cancel: dialog_cancel,
+    update: dialog_update,
+};
+
+/// Answers a dialog off VLC's thread: VLC may hold its dialog lock while it
+/// calls us, and the answer takes the same lock.
+fn reply_dialog(id: Handle, action: Option<c_int>) {
+    let Some(&(answer, dismiss)) = DIALOG_REPLY.get() else {
+        return;
+    };
+    let id = id as usize;
+    let _ = std::thread::Builder::new()
+        .name("vlc-dialog".into())
+        .spawn(move || unsafe {
+            match action {
+                Some(action) => answer(id as Handle, action),
+                None => dismiss(id as Handle),
+            };
+        });
+}
+
+unsafe extern "C" fn dialog_error(_: *mut c_void, _: *const c_char, _: *const c_char) {}
+
+unsafe extern "C" fn dialog_login(
+    _: *mut c_void,
+    id: Handle,
+    _: *const c_char,
+    _: *const c_char,
+    _: *const c_char,
+    _: bool,
+) {
+    reply_dialog(id, None);
+}
+
+/// The certificate question comes in two steps, "Abort / View certificate"
+/// and then "Abort / Accept 24 hours / Accept permanently". With certificate
+/// checks turned off in the settings (the default, as for mpv) the first
+/// action is taken both times; otherwise the connection is refused.
+unsafe extern "C" fn dialog_question(
+    accept: *mut c_void,
+    id: Handle,
+    _: *const c_char,
+    _: *const c_char,
+    _: c_int,
+    _: *const c_char,
+    action: *const c_char,
+    _: *const c_char,
+) {
+    let accept = !accept.is_null()
+        && unsafe { &*(accept as *const std::sync::atomic::AtomicBool) }
+            .load(std::sync::atomic::Ordering::Relaxed);
+    reply_dialog(id, (accept && !action.is_null()).then_some(1));
+}
+
+unsafe extern "C" fn dialog_progress(
+    _: *mut c_void,
+    _: Handle,
+    _: *const c_char,
+    _: *const c_char,
+    _: bool,
+    _: f32,
+    _: *const c_char,
+) {
+}
+
+unsafe extern "C" fn dialog_cancel(_: *mut c_void, id: Handle) {
+    reply_dialog(id, None);
+}
+
+unsafe extern "C" fn dialog_update(_: *mut c_void, _: Handle, _: f32, _: *const c_char) {}
+
+/// Loads LibVLC once on a background thread so its plugin scan runs before
+/// the first channel is opened. A first start of the Store package took over
+/// 20 s here because Windows checks each of the ~360 plugin DLLs; afterwards a
+/// new instance in the same process starts in well under a second.
+#[cfg(target_os = "windows")]
+pub(crate) fn prewarm() {
+    let _ = std::thread::Builder::new()
+        .name("vlc-prewarm".into())
+        .spawn(|| {
+            let Ok(api) = load_windows_library().and_then(|library| {
+                Api::new(library).map_err(|err| err.to_string())
+            }) else {
+                return;
+            };
+            let args = instance_args();
+            let instance = unsafe { (api.new)(args.len() as c_int, args.as_ptr()) };
+            if !instance.is_null() {
+                unsafe { (api.release)(instance) };
+            }
+        });
+}
+
+#[cfg(target_os = "windows")]
+fn load_windows_library() -> Result<Library, String> {
+    let executable = std::env::current_exe().map_err(|err| err.to_string())?;
+    let runtime = executable.parent().ok_or("VLC: fehlender Programmpfad")?;
+    if !runtime.join("plugins/access/libhttp_plugin.dll").is_file() {
+        return Err("VLC: Die mitgelieferten Plugins fehlen.".into());
+    }
+    // Search for libvlccore next to the bundled libvlc, then system DLLs.
+    unsafe {
+        libloading::os::windows::Library::load_with_flags(
+            runtime.join("libvlc.dll"),
+            0x00000100 | 0x00001000,
+        )
+    }
+    .map(Library::from)
+    .map_err(|err| format!("LibVLC: {err}"))
+}
+
+fn instance_args() -> Vec<*const c_char> {
+    vec![
+        c"--no-video-title-show".as_ptr(),
+        c"--no-osd".as_ptr(),
+        c"--ignore-config".as_ptr(),
+        #[cfg(target_os = "android")]
+        c"--audio-time-stretch".as_ptr(),
+    ]
 }
 
 pub(crate) struct Vlc {
@@ -80,6 +239,8 @@ pub(crate) struct Vlc {
     video_disabled: Cell<bool>,
     paused: Cell<bool>,
     pending_volume: Cell<Option<c_int>>,
+    /// Read by VLC's dialog thread: accept unverifiable TLS certificates.
+    accept_insecure: Box<std::sync::atomic::AtomicBool>,
     aspect: Cell<DesktopAspect>,
     window_ratio: Cell<Option<(u32, u32)>>,
     #[cfg(target_os = "android")]
@@ -100,37 +261,15 @@ impl Vlc {
 
     fn new_with_pip(window: isize, settings: &Settings, _allow_pip: bool) -> Result<Self, String> {
         #[cfg(target_os = "windows")]
-        let library = {
-            let executable = std::env::current_exe().map_err(|err| err.to_string())?;
-            let runtime = executable.parent().ok_or("VLC: fehlender Programmpfad")?;
-            if !runtime.join("plugins/access/libhttp_plugin.dll").is_file() {
-                return Err("VLC: Die mitgelieferten Plugins fehlen.".into());
-            }
-            // Search for libvlccore next to the bundled libvlc, then system DLLs.
-            unsafe {
-                libloading::os::windows::Library::load_with_flags(
-                    runtime.join("libvlc.dll"),
-                    0x00000100 | 0x00001000,
-                )
-            }
-            .map(Library::from)
-        };
+        let library = load_windows_library()?;
         #[cfg(target_os = "android")]
         let library = {
             let _ = window;
             crate::platform::android::jni_bridge::prepare_vlc()?;
-            unsafe { Library::new("libvlc.so") }
+            unsafe { Library::new("libvlc.so") }.map_err(|err| format!("LibVLC: {err}"))?
         };
-        let api = library
-            .and_then(Api::new)
-            .map_err(|err| format!("LibVLC: {err}"))?;
-        let args = [
-            c"--no-video-title-show".as_ptr(),
-            c"--no-osd".as_ptr(),
-            c"--ignore-config".as_ptr(),
-            #[cfg(target_os = "android")]
-            c"--audio-time-stretch".as_ptr(),
-        ];
+        let api = Api::new(library).map_err(|err| format!("LibVLC: {err}"))?;
+        let args = instance_args();
         let instance = NonNull::new(unsafe { (api.new)(args.len() as c_int, args.as_ptr()) })
             .ok_or("LibVLC konnte nicht initialisiert werden.")?;
         let Some(player) = NonNull::new(unsafe { (api.player_new)(instance.as_ptr()) }) else {
@@ -147,6 +286,7 @@ impl Vlc {
             video_disabled: Cell::new(false),
             paused: Cell::new(false),
             pending_volume: Cell::new(None),
+            accept_insecure: Box::new(std::sync::atomic::AtomicBool::new(!settings.tls_verify)),
             aspect: Cell::new(DesktopAspect::Auto),
             window_ratio: Cell::new(None),
             #[cfg(target_os = "android")]
@@ -170,6 +310,14 @@ impl Vlc {
             (this.api.mouse)(this.ptr(), 0);
             (this.api.key)(this.ptr(), 0);
         }
+        let _ = DIALOG_REPLY.set((this.api.dialog_action, this.api.dialog_dismiss));
+        unsafe {
+            (this.api.dialog_callbacks)(
+                this.instance.as_ptr(),
+                &DIALOGS,
+                &*this.accept_insecure as *const std::sync::atomic::AtomicBool as *mut c_void,
+            );
+        }
         this.configure(settings);
         #[cfg(target_os = "android")]
         if _allow_pip {
@@ -188,11 +336,18 @@ impl Vlc {
 
     pub(crate) fn configure(&self, settings: &Settings) {
         self.network_cache_ms.set(settings.cache_secs * 1000);
+        self.accept_insecure
+            .store(!settings.tls_verify, std::sync::atomic::Ordering::Relaxed);
         let mut options = Vec::new();
-        if !settings.user_agent.is_empty() {
-            if let Ok(agent) = CString::new(format!(":http-user-agent={}", settings.user_agent)) {
-                options.push(agent);
-            }
+        // Same identity as the mpv engine. Without it VLC announces itself as
+        // "VLC/3.x", which some providers refuse, so the VLC-only Store build
+        // failed where the regular build played.
+        let agent = match settings.user_agent.trim() {
+            "" => "Mozilla/5.0 (Dado-Player)",
+            custom => custom,
+        };
+        if let Ok(agent) = CString::new(format!(":http-user-agent={agent}")) {
+            options.push(agent);
         }
         #[cfg(target_os = "android")]
         options.push(c":avcodec-hw=none".to_owned());
@@ -207,6 +362,12 @@ impl Vlc {
         // the clock and leaves old-rate audio waiting to be played.
         #[cfg(target_os = "android")]
         let cache = cache.min(1000);
+        // On Windows the setting is the mpv read-ahead (45 s by default). VLC
+        // instead waits that long before the first frame, which made the
+        // Store build (VLC only) take 15 s or more per channel and never start
+        // large movie files. VLC keeps reading ahead while it plays.
+        #[cfg(target_os = "windows")]
+        let cache = cache.min(WINDOWS_START_BUFFER_MS);
         self.open(url, seconds, cache);
     }
 
@@ -501,9 +662,9 @@ mod tests {
         CreateWindowExW, DestroyWindow, DispatchMessageW, PeekMessageW, MSG, PM_REMOVE, WS_POPUP,
     };
 
-    #[test]
-    #[ignore = "requires the packaged Windows LibVLC runtime beside the test binary"]
-    fn windows_vlc_plays_and_seeks() {
+    /// Plays `url` in a hidden window and reports whether VLC decoded video
+    /// and reached the 2 s seek target within 12 s.
+    fn plays_and_seeks(url: &str, settings: &Settings) -> bool {
         let class: Vec<u16> = "STATIC\0".encode_utf16().collect();
         let window = unsafe {
             CreateWindowExW(
@@ -523,11 +684,8 @@ mod tests {
         };
         assert!(!window.is_null());
 
-        let player = Vlc::new(window as isize, &Settings::default()).unwrap();
-        let clip =
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("ios/Resources/Playback.mp4");
-        let url = reqwest::Url::from_file_path(clip).unwrap();
-        player.load_at(url.as_str(), 2.0);
+        let player = Vlc::new(window as isize, settings).unwrap();
+        player.load_at(url, 2.0);
         player.set_volume(0);
 
         let deadline = Instant::now() + Duration::from_secs(12);
@@ -552,6 +710,32 @@ mod tests {
         }
         drop(player);
         unsafe { DestroyWindow(window) };
-        assert!(decoded_and_seeked);
+        decoded_and_seeked
+    }
+
+    #[test]
+    #[ignore = "requires the packaged Windows LibVLC runtime beside the test binary"]
+    fn windows_vlc_plays_and_seeks() {
+        let clip =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("ios/Resources/Playback.mp4");
+        let url = reqwest::Url::from_file_path(clip).unwrap();
+        assert!(plays_and_seeks(url.as_str(), &Settings::default()));
+    }
+
+    /// `DADO_VLC_TLS_URL` points at the clip on an HTTPS server with a
+    /// self-signed certificate. Like mpv, VLC plays it unless certificate
+    /// checks are switched on in the settings.
+    #[test]
+    #[ignore = "requires the packaged Windows LibVLC runtime and DADO_VLC_TLS_URL"]
+    fn windows_vlc_follows_the_certificate_setting() {
+        let url = std::env::var("DADO_VLC_TLS_URL").expect("DADO_VLC_TLS_URL");
+        let mut settings = Settings::default();
+        assert!(!settings.tls_verify);
+        // Strict first: VLC remembers an accepted certificate for the rest of
+        // the process.
+        settings.tls_verify = true;
+        assert!(!plays_and_seeks(&url, &settings), "certificate check ignored");
+        settings.tls_verify = false;
+        assert!(plays_and_seeks(&url, &settings), "self-signed server refused");
     }
 }

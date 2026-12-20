@@ -2,7 +2,7 @@
   "version": "1.0.1",
   "androidBuild": 89,
   "iosBuild": 82,
-  "windowsBuild": 58,
+  "windowsBuild": 59,
   "tizenBuild": 63,
   "channel": "beta",
   "betaNumber": 4

@@ -1432,7 +1432,7 @@ fn panel(
                 "device-sync" => app.device_sync_ui(ui),
                 "license" => {
                     #[cfg(target_os = "windows")]
-                    super::support::settings(ui);
+                    super::support::settings(ui, app.settings.language);
                     #[cfg(target_os = "android")]
                     crate::licensing::settings(ui);
                     #[cfg(target_os = "ios")]

@@ -1,6 +1,8 @@
 //! Per-pixel player chrome over the existing native video window.
 use egui::epaint::{ClippedShape, Primitive, Vertex, WHITE_UV};
-use egui::{Context, LayerId, Pos2, Rect};
+use egui::{ColorImage, Context, LayerId, Pos2, Rect, TextureId};
+use std::collections::VecDeque;
+use std::sync::Arc;
 use std::ptr::{null, null_mut};
 use std::sync::{Mutex, Once, OnceLock};
 use windows_sys::Win32::Foundation::{HWND, POINT, SIZE};
@@ -68,6 +70,41 @@ const OVERLAY_MOUSE_LEAVE: u32 = 0x02a3;
 static MOUSE_HELD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 static INPUT: Mutex<Vec<PointerEvent>> = Mutex::new(Vec::new());
 static REPAINT: OnceLock<Context> = OnceLock::new();
+
+/// CPU copies of small images (channel logos) the overlay may have to draw.
+/// egui keeps texture pixels only on the GPU, but the overlay is rasterized in
+/// software, so without this the logo in the player bar stayed empty.
+static IMAGES: Mutex<VecDeque<(TextureId, Arc<ColorImage>)>> = Mutex::new(VecDeque::new());
+const MAX_IMAGES: usize = 96;
+
+/// Keep `image` available for overlay painting under `id`.
+pub fn remember_image(id: TextureId, image: Arc<ColorImage>) {
+    let Ok(mut images) = IMAGES.lock() else {
+        return;
+    };
+    images.retain(|(known, _)| *known != id);
+    if images.len() >= MAX_IMAGES {
+        images.pop_front();
+    }
+    images.push_back((id, image));
+}
+
+fn image(id: TextureId) -> Option<Arc<ColorImage>> {
+    IMAGES
+        .lock()
+        .ok()?
+        .iter()
+        .find(|(known, _)| *known == id)
+        .map(|(_, image)| image.clone())
+}
+
+/// Where a triangle takes its colour from.
+enum Source<'a> {
+    /// egui's font atlas, of which only the coverage (alpha) matters.
+    Font(&'a [u8], [usize; 2]),
+    /// A remembered image, already premultiplied like egui's vertex colours.
+    Image(&'a ColorImage),
+}
 
 fn pointer_event(event: PointerEvent) {
     if let Ok(mut input) = INPUT.lock() {
@@ -183,6 +220,15 @@ impl Panel {
         let mut pixels = vec![[0; 4]; width as usize * height as usize];
         for primitive in primitives {
             if let Primitive::Mesh(mesh) = primitive.primitive {
+                let picture = (mesh.texture_id != TextureId::default())
+                    .then(|| image(mesh.texture_id));
+                let source = match &picture {
+                    None => Source::Font(&coverage, atlas.size),
+                    Some(Some(picture)) => Source::Image(picture),
+                    // An image that is not available on the CPU: draw nothing
+                    // rather than sampling the font atlas with its coordinates.
+                    Some(None) => continue,
+                };
                 for triangle in mesh.indices.as_chunks::<3>().0 {
                     let v = triangle.map(|index| mesh.vertices[index as usize]);
                     rasterize(
@@ -191,8 +237,7 @@ impl Panel {
                         primitive.clip_rect,
                         scale,
                         v,
-                        &coverage,
-                        atlas.size,
+                        &source,
                     );
                 }
             }
@@ -282,8 +327,7 @@ fn rasterize(
     clip: Rect,
     scale: f32,
     mut v: [Vertex; 3],
-    atlas: &[u8],
-    [atlas_w, atlas_h]: [usize; 2],
+    source: &Source,
 ) {
     let origin = egui::vec2(x as f32, y as f32);
     let transform = |p: Pos2| p * scale - origin;
@@ -310,7 +354,8 @@ fn rasterize(
     let edges = [(p[1], p[2]), (p[2], p[0]), (p[0], p[1])];
     let inclusive = edges.map(|(a, b)| b.y < a.y || (b.y == a.y && b.x > a.x));
     let rgba = v.map(|vertex| vertex.color.to_array());
-    let textured = v.iter().any(|vertex| vertex.uv != WHITE_UV);
+    let textured =
+        matches!(source, Source::Image(_)) || v.iter().any(|vertex| vertex.uv != WHITE_UV);
     let flat = !textured && rgba[0] == rgba[1] && rgba[0] == rgba[2];
     let inv_area = area.recip();
     for row in top..bottom {
@@ -327,20 +372,35 @@ fn rasterize(
                 rgba[0]
             } else {
                 let [a, b, c] = e.map(|value| value * inv_area);
-                let coverage = if textured {
-                    let u = a * v[0].uv.x + b * v[1].uv.x + c * v[2].uv.x;
-                    let t = a * v[0].uv.y + b * v[1].uv.y + c * v[2].uv.y;
-                    let tx = ((u * atlas_w as f32) as usize).min(atlas_w.saturating_sub(1));
-                    let ty = ((t * atlas_h as f32) as usize).min(atlas_h.saturating_sub(1));
-                    f32::from(atlas.get(ty * atlas_w + tx).copied().unwrap_or(0)) / 255.0
+                let u = a * v[0].uv.x + b * v[1].uv.x + c * v[2].uv.x;
+                let t = a * v[0].uv.y + b * v[1].uv.y + c * v[2].uv.y;
+                let texel: [f32; 4] = if !textured {
+                    [1.0; 4]
                 } else {
-                    1.0
+                    match source {
+                        Source::Font(atlas, [atlas_w, atlas_h]) => {
+                            let tx = ((u * *atlas_w as f32) as usize).min(atlas_w.saturating_sub(1));
+                            let ty = ((t * *atlas_h as f32) as usize).min(atlas_h.saturating_sub(1));
+                            let alpha =
+                                f32::from(atlas.get(ty * atlas_w + tx).copied().unwrap_or(0)) / 255.0;
+                            [alpha; 4]
+                        }
+                        Source::Image(picture) => {
+                            let [w, h] = picture.size;
+                            let tx = ((u.clamp(0.0, 1.0) * w as f32) as usize).min(w.saturating_sub(1));
+                            let ty = ((t.clamp(0.0, 1.0) * h as f32) as usize).min(h.saturating_sub(1));
+                            picture
+                                .pixels
+                                .get(ty * w + tx)
+                                .map_or([0.0; 4], |pixel| pixel.to_array().map(|c| f32::from(c) / 255.0))
+                        }
+                    }
                 };
                 std::array::from_fn(|i| {
                     ((a * f32::from(rgba[0][i])
                         + b * f32::from(rgba[1][i])
                         + c * f32::from(rgba[2][i]))
-                        * coverage)
+                        * texel[i])
                         .round() as u8
                 })
             };

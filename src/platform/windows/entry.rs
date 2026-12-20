@@ -73,8 +73,8 @@ fn run_dispatcher() -> eframe::Result<()> {
     // so an append-only log would otherwise grow by megabytes per minute and
     // slow down the GUI on every machine. `read_log_tail` still sees everything
     // the current launch produced.
-    if let Some(dir) = exe.parent() {
-        let _ = std::fs::remove_file(dir.join("Dado-Player-startup.log"));
+    if let Some(path) = startup_log_path(&exe) {
+        let _ = std::fs::remove_file(path);
     }
 
     // Verify the bundled MPV runtime once here, so a missing DLL is reported
@@ -167,7 +167,8 @@ fn run_dispatcher() -> eframe::Result<()> {
         last_log.trim().to_string()
     };
     show_startup_error(&format!(
-        "Dado-Player konnte keine Grafik-Schnittstelle starten.\n\nGetestet: {tried}.\n\nLetzter Fehler:\n{detail}\n\nVollständiges Protokoll: Dado-Player-startup.log neben der EXE."
+        "Dado-Player konnte keine Grafik-Schnittstelle starten.\n\nGetestet: {tried}.\n\nLetzter Fehler:\n{detail}\n\nVollständiges Protokoll: {}",
+        startup_log_path(&exe).map_or_else(|| "Dado-Player-startup.log".into(), |p| p.display().to_string())
     ));
     Ok(())
 }
@@ -180,7 +181,7 @@ fn run_backend() -> eframe::Result<()> {
     // actionable even though a GUI-subsystem binary has no console.
     let log_path = std::env::current_exe()
         .ok()
-        .and_then(|p| p.parent().map(|d| d.join("Dado-Player-startup.log")));
+        .and_then(|exe| startup_log_path(&exe));
     let log = log_path
         .clone()
         .map(|p| std::sync::Arc::new(std::sync::Mutex::new(p)));
@@ -301,12 +302,21 @@ fn backend_for_stage(stage: &str) -> (eframe::Renderer, wgpu::Backends) {
     }
 }
 
+/// The startup log. It sits beside the EXE, except in the Store package: an
+/// MSIX is installed read-only, so the log goes to the user's temp folder.
+fn startup_log_path(exe: &std::path::Path) -> Option<std::path::PathBuf> {
+    const NAME: &str = "Dado-Player-startup.log";
+    if cfg!(feature = "windows-store") {
+        return Some(std::env::temp_dir().join(NAME));
+    }
+    exe.parent().map(|dir| dir.join(NAME))
+}
+
 /// Read the last few non-empty lines of the startup log (for the error dialog).
 fn read_log_tail(exe: &std::path::Path) -> String {
-    let Some(dir) = exe.parent() else {
+    let Some(path) = startup_log_path(exe) else {
         return String::new();
     };
-    let path = dir.join("Dado-Player-startup.log");
     let Ok(text) = std::fs::read_to_string(&path) else {
         return String::new();
     };
@@ -359,14 +369,14 @@ fn startup_log(log: &Option<std::sync::Arc<std::sync::Mutex<std::path::PathBuf>>
 
 /// Append one line from the dispatcher process (which has no logger installed).
 fn append_log(exe: &std::path::Path, line: &str) {
-    let Some(dir) = exe.parent() else {
+    let Some(path) = startup_log_path(exe) else {
         return;
     };
     use std::io::Write;
     if let Ok(mut f) = std::fs::OpenOptions::new()
         .create(true)
         .append(true)
-        .open(dir.join("Dado-Player-startup.log"))
+        .open(path)
     {
         let _ = writeln!(
             f,

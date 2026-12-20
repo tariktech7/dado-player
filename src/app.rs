@@ -752,6 +752,12 @@ impl App {
             settings_q: String::new(),
         };
         app.favorites = app.favorites.iter().map(|key| favorite_key(key)).collect();
+        // VLC reads every plugin on its first start in a process. Do that
+        // while the user is still choosing, not when the first channel opens.
+        #[cfg(target_os = "windows")]
+        if app.settings.effective_player_backend() == crate::types::PlayerBackend::Vlc {
+            crate::platform::vlc::prewarm();
+        }
         // Layout check without a provider account (never persisted).
         let env_demo = std::env::var("IPTV_DEMO").is_ok();
         let env_view = std::env::var("IPTV_DEMO_VIEW").ok();
@@ -3165,7 +3171,15 @@ impl App {
         while !self.images.pending.is_empty() && uploaded < 2 {
             let (key, image) = self.images.pending.remove(0);
             let bytes = image.pixels.len() * 4;
+            // Channel logos also appear in the player bar drawn over the native
+            // video window, which needs the pixels on the CPU.
+            #[cfg(target_os = "windows")]
+            let logo = key.starts_with("logo:").then(|| std::sync::Arc::new(image.clone()));
             let texture = ctx.load_texture(key.clone(), image, egui::TextureOptions::LINEAR);
+            #[cfg(target_os = "windows")]
+            if let Some(logo) = logo {
+                crate::platform::windows::player_overlay::remember_image(texture.id(), logo);
+            }
             self.images
                 .insert_texture(key, texture, bytes, MAX_TEXTURE_CACHE_BYTES);
             uploaded += 1;
@@ -5274,7 +5288,13 @@ mod tests {
                         _ => None,
                     })
                     .collect();
-                assert_eq!(tiles.len(), if cfg!(windows) { 13 } else { 12 });
+                // The Store package has no "Updates" tile: the Store updates it.
+                let expected = if cfg!(all(windows, not(feature = "windows-store"))) {
+                    13
+                } else {
+                    12
+                };
+                assert_eq!(tiles.len(), expected);
                 for (tile, clip) in tiles {
                     assert!(
                         clip.contains_rect(tile),
