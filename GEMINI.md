@@ -1,6 +1,6 @@
 # Dado Player · Hinweise für Gemini
 
-Gemini arbeitet hier neben Claude und Codex. Es gelten dieselben Regeln wie für die anderen. Antworte Tarik immer auf Deutsch, kurz und klar.
+Gemini arbeitet hier über Antigravity (CLI `agy` oder Oberfläche) neben Claude und Codex. Es gelten dieselben Regeln wie für die anderen. Antworte Tarik immer auf Deutsch, kurz und klar.
 
 ## Schnell-Übernahme, hat Vorrang vor allem anderen
 

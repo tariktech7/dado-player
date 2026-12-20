@@ -107,7 +107,7 @@ Die einzelnen Anforderungen dahinter:
 
 ## Wenn ein Kontingent leer ist
 
-Tarik schreibt einem anderen Assistenten „Codex-Kontingent ist fertig, übernimm“, „Claude-Kontingent ist fertig, übernimm“ oder „Gemini-Kontingent ist fertig, übernimm“. Der Ablauf steht oben in [CLAUDE.md](../CLAUDE.md), [AGENTS.md](../AGENTS.md) und [GEMINI.md](../GEMINI.md). Gemini arbeitet über die Gemini CLI (`gemini` im Repo-Ordner starten, Anmeldung mit Tariks Google-Konto mit AI Pro) oder über Antigravity. [takeover.py](../scripts/takeover.py) liest die lokalen Sitzungslogs von Codex, Claude Code und Gemini CLI und zeigt die letzten Aufträge, Meldungen, Schritte, den Abbruchgrund, offene Punkte und uncommittete Arbeit. Das funktioniert auch, wenn der andere vor dem Limit nichts mehr notieren konnte. Zugangsdaten werden aus der Ausgabe gefiltert.
+Tarik schreibt einem anderen Assistenten „Codex-Kontingent ist fertig, übernimm“, „Claude-Kontingent ist fertig, übernimm“ oder „Gemini-Kontingent ist fertig, übernimm“. Der Ablauf steht oben in [CLAUDE.md](../CLAUDE.md), [AGENTS.md](../AGENTS.md) und [GEMINI.md](../GEMINI.md). Gemini arbeitet über Antigravity: die CLI `agy` im Repo-Ordner starten oder die Antigravity-Oberfläche nutzen, Anmeldung mit Tariks Google-Konto mit AI Pro. Die alte Gemini CLI nimmt Privatkonten seit Dezember 2026 nicht mehr an. [takeover.py](../scripts/takeover.py) liest die lokalen Sitzungslogs von Codex, Claude Code und Antigravity und zeigt die letzten Aufträge, Meldungen, Schritte, den Abbruchgrund, offene Punkte und uncommittete Arbeit. Das funktioniert auch, wenn der andere vor dem Limit nichts mehr notieren konnte. Zugangsdaten werden aus der Ausgabe gefiltert.
 
 ## Aufträge direkt an Claude übergeben
 

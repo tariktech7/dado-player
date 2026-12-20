@@ -6,7 +6,7 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ### Gemini als dritter Assistent · Claude
 
-- [ ] 20.12. Gemini CLI 0.74.1 global installiert, `GEMINI.md` (bindet AGENTS.md ein) angelegt, `takeover.py gemini` liest Gemini-CLI-Sitzungen aus `~/.gemini/tmp/*/chats` (mit Beispielsitzungen getestet), CLAUDE.md, AGENTS.md und Handbuch nennen Gemini. Nächster Schritt: Tarik startet `gemini` im Repo-Ordner und meldet sich mit seinem Google-Konto an; danach Speicherort echter Sitzungen und den Ablauf einmal prüfen.
+- [x] 20.12. Gemini arbeitet über Antigravity (CLI `agy` 1.6.1 und Antigravity IDE 2.10.0 per winget von Google, Tarik angemeldet); die alte Gemini CLI nimmt Privatkonten nicht mehr an und ist entfernt. `GEMINI.md` bindet AGENTS.md ein, `takeover.py gemini` liest die Antigravity-Transkripte aus `~/.gemini/antigravity-cli/brain` und `~/.gemini/antigravity/brain`. Test mit `agy -p` im Repo erfolgreich, eine kleine Leseaufgabe kostete 1 % des 5-Stunden- und 1 % des Wochenkontingents. Ein Gruppenchat (agentchattr) wurde getestet und auf Tariks Wunsch wieder vollständig entfernt; Tarik dirigiert die Assistenten selbst über ihre Oberflächen und CLIs.
 
 ### DadoPay · öffentlicher Checkout · Codex
 

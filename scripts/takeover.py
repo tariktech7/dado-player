@@ -2,12 +2,11 @@
 
     python scripts/takeover.py codex     Codex is out of quota, another assistant continues
     python scripts/takeover.py claude    Claude is out of quota, another assistant continues
-    python scripts/takeover.py gemini    Gemini CLI is out of quota, another assistant continues
+    python scripts/takeover.py gemini    Antigravity (Gemini) is out of quota, another assistant continues
 
 Reads the local session logs, so it works even when the other assistant hit its
 limit before writing anything down. Nothing leaves this computer.
 """
-import hashlib
 import json
 import os
 import re
@@ -113,46 +112,32 @@ def claude_event(entry):
 
 
 def gemini_event(entry):
-    kind = entry.get("type") or entry.get("role")
+    """Antigravity transcript step (CLI and IDE share the format)."""
+    kind = entry.get("type")
     content = entry.get("content")
-    if content is None:
-        content = entry.get("parts") or entry.get("message")
-    if kind == "error":
-        return "stop", texts(content)
-    if kind == "user":
-        return "user", texts(content)
-    if kind not in ("gemini", "model", "assistant"):
+    if entry.get("status") == "ERROR":
+        return "stop", str(content or entry.get("error") or "Fehler")
+    if kind == "USER_INPUT" and entry.get("source") == "USER_EXPLICIT":
+        text = str(content or "")
+        found = re.search(r"<USER_REQUEST>(.*?)</USER_REQUEST>", text, re.S)
+        return "user", (found.group(1) if found else text).strip()
+    if kind != "PLANNER_RESPONSE":
         return None
-    said = texts(content)
-    if said.strip():
-        return "assistant", said
-    calls = entry.get("toolCalls") or []
+    if content:
+        return "assistant", str(content)
+    calls = entry.get("tool_calls") or []
     if calls and isinstance(calls[0], dict):
-        args = calls[0].get("args") or {}
-        return "tool", f"{calls[0].get('name')}: {args.get('description') or args.get('command') or args.get('file_path') or ''}"
+        name = calls[0].get("name") or calls[0].get("tool_name") or ""
+        args = calls[0].get("args") or calls[0].get("arguments") or ""
+        return "tool", f"{name}: {str(args)[:200]}"
     return None
-
-
-def gemini_entries(path):
-    """Gemini CLI keeps a chat as one JSON file or as JSON lines."""
-    if path.suffix == ".jsonl":
-        yield from newest_first(path)
-        return
-    try:
-        chat = json.loads(path.read_text(encoding="utf-8", errors="replace"))
-    except ValueError:
-        return
-    messages = chat.get("messages", []) if isinstance(chat, dict) else chat
-    yield from (m for m in reversed(messages or []) if isinstance(m, dict))
 
 
 def sessions(agent):
     if agent == "gemini":
-        base = HOME / ".gemini/tmp"
-        own = {hashlib.sha256(str(ROOT).encode()).hexdigest(), ROOT.name.lower().replace(" ", "-")}
-        found = [p for p in base.glob("*/chats/*.json*")]
-        mine = [p for p in found if p.parent.parent.name.lower() in own or "dado" in p.parent.parent.name.lower()]
-        found = mine or found
+        # Antigravity CLI (agy) and IDE keep one transcript per conversation.
+        found = [p for base in ("antigravity-cli", "antigravity")
+                 for p in (HOME / ".gemini" / base / "brain").glob("*/.system_generated/logs/transcript.jsonl")]
     elif agent == "codex":
         found = (HOME / ".codex/sessions").rglob("*.jsonl")
     else:
@@ -164,14 +149,14 @@ def sessions(agent):
 
 def story(agent, path):
     read = {"codex": codex_event, "claude": claude_event, "gemini": gemini_event}[agent]
-    entries = gemini_entries(path) if agent == "gemini" else newest_first(path)
+    entries = newest_first(path)
     orders, replies, tools, stop = [], [], [], None
     for entry in entries:
         event = read(entry)
         if not event or not clean(event[1], 9):
             continue
         kind, text = event
-        stamp = str(entry.get("timestamp") or "")[5:16].replace("T", " ")
+        stamp = str(entry.get("timestamp") or entry.get("created_at") or "")[5:16].replace("T", " ")
         if kind == "user":
             # Injected notices are no orders from Tarik.
             if text.lstrip().startswith(("<", "# AGENTS.md", "[Image", "Caveat:")):
