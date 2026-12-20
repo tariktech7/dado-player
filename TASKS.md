@@ -8,8 +8,8 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 Ziel: Für jede Version jede Funktion erfassen, unerwünschte Unterschiede der Store-Version 1.0.59 finden. Ergebnis: `docs/FUNKTIONSMATRIX.md` (für die KIs) und `docs/Funktionsmatrix.xlsx` (für Tarik, Kreuze und Farben).
 - [x] 20.12. Antigravity: Funktionsmatrix aller 10 Varianten in [docs/FUNKTIONSMATRIX.md](docs/FUNKTIONSMATRIX.md) erstellt (15 Bereiche, 106 Funktionen mit Code `G`/`O`/`R`/`B`/`?` und Quellbelegen, inkl. Store-1.0.59-Befunde wie defekte Episoden-Vorschau ohne `libmpv` und sichtbare mpv-Optionen). Nächster Schritt: Claude prüft `docs/FUNKTIONSMATRIX.md` gegen GPTs Store-Analyse und erzeugt `docs/Funktionsmatrix.xlsx`.
-- [ ] GPT: Store-Version 1.0.59 gegen die anderen Versionen prüfen (`docs/analysen/windows-store-unterschiede.md`) und Excel-Erzeuger `scripts/funktionsmatrix_excel.py`.
-- [ ] Claude: Ergebnisse prüfen, Excel erzeugen, Berichte in die Work-Chats.
+- [x] 20.12. GPT: Store-Version 1.0.59 [geprüft und mit der Matrix abgeglichen](docs/analysen/windows-store-unterschiede.md), beide Rust-Läufe mit je 123 bestandenen Tests und [Excel-Export](scripts/funktionsmatrix_excel.py) anhand einer Beispielmatrix und der [fertigen Arbeitsmappe](docs/Funktionsmatrix.xlsx) mit 1.060 überprüften Statuszellen bestätigt. Nächster Schritt: Nach der Store-Zertifizierung Filme und Serien mit Tariks Anbieter prüfen und die Matrixbefunde zur automatischen Spurwahl und zum Seek dort nachvollziehen.
+- [x] Claude: Ergebnisse geprüft (Excel lässt sich neu erzeugen, 15 Bereiche, 10 Varianten), committet, Berichte in die Work-Chats. Nächster Schritt: Tarik entscheidet, welche ungewollten Store-Unterschiede behoben werden.
 
 ### Gemini als dritter Assistent · Claude
 
