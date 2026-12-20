@@ -492,11 +492,22 @@ pub async fn xtream_load_library(
         timed(api_list::<CatX>(&c, &url_vod_cat, "Film-Kategorien")),
         timed(api_list::<CatX>(&c, &url_ser_cat, "Serien-Kategorien")),
     );
-    let (channels_r, movies_r, series_r) = tokio::join!(
+    let (mut channels_r, mut movies_r, mut series_r) = tokio::join!(
         timed(api_list::<ChanX>(&c, &url_live_streams, "Senderliste")),
         timed(api_list::<MovieX>(&c, &url_vod_streams, "Filmliste")),
         timed(api_list::<SeriesX>(&c, &url_series, "Serienliste")),
     );
+    // Panels that allow only one or two connections drop the third big list
+    // of the wave. Retry a failed list once, alone, before reporting it.
+    if channels_r.0.is_err() {
+        channels_r = timed(api_list::<ChanX>(&c, &url_live_streams, "Senderliste")).await;
+    }
+    if movies_r.0.is_err() {
+        movies_r = timed(api_list::<MovieX>(&c, &url_vod_streams, "Filmliste")).await;
+    }
+    if series_r.0.is_err() {
+        series_r = timed(api_list::<SeriesX>(&c, &url_series, "Serienliste")).await;
+    }
 
     // Every endpoint is independent. A timeout or malformed reply used to
     // abort the whole login with `?`, so the user had to log out and back in
@@ -1311,7 +1322,7 @@ mod tests {
             VOD_STREAMS,
             ("get_series", 200, "not-json"),
         ];
-        let (host, server) = mock_xtream_server(routes, 6);
+        let (host, server) = mock_xtream_server(routes, 7);
 
         let library = xtream_load_library(&host, "", "user", "pass", 5, "ts")
             .await
@@ -1319,7 +1330,7 @@ mod tests {
         let requests = server.join().unwrap();
 
         assert!(library.loaded, "login must succeed after authentication");
-        assert_eq!(requests.len(), 6, "all six areas must be attempted");
+        assert_eq!(requests.len(), 7, "all six areas plus one retry of the failed series list");
         assert_eq!(library.channels.len(), 1, "live TV must still be usable");
         assert_eq!(library.movies.len(), 1, "films must still be usable");
         assert_eq!(library.series.len(), 0);

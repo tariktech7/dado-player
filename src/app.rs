@@ -955,6 +955,7 @@ impl App {
 
     pub fn update(&mut self, ctx: &Context, frame: &mut eframe::Frame) {
         let _ = self.tx.context.set(ctx.clone());
+        crate::client::set_tls_verify(self.settings.tls_verify);
         #[cfg(any(windows, target_os = "android", target_os = "ios"))]
         if std::env::var_os("IPTV_DEMO").is_none() && std::env::var_os("IPTV_TEST_STREAM").is_none()
         {
@@ -965,13 +966,22 @@ impl App {
                 && self.current_play.is_none()
                 && !self.parental.open
                 && !ctx.wants_keyboard_input();
-            #[cfg(windows)]
+            #[cfg(all(windows, not(feature = "windows-store")))]
             crate::platform::windows::update::at_startup(
                 ctx,
                 idle,
                 self.settings.automatic_updates,
                 self.settings.beta_updates,
             );
+            #[cfg(all(windows, feature = "windows-store"))]
+            if let Some(window) = crate::platform::acquire_surface(frame) {
+                crate::platform::windows::update::at_startup(
+                    ctx,
+                    window,
+                    idle,
+                    self.settings.automatic_updates,
+                );
+            }
             #[cfg(target_os = "android")]
             let store_build = crate::platform::android::purchase::enabled();
             #[cfg(target_os = "ios")]
@@ -5307,12 +5317,7 @@ mod tests {
                         _ => None,
                     })
                     .collect();
-                // The Store package has no "Updates" tile: the Store updates it.
-                let expected = if cfg!(all(windows, not(feature = "windows-store"))) {
-                    13
-                } else {
-                    12
-                };
+                let expected = if cfg!(windows) { 13 } else { 12 };
                 assert_eq!(tiles.len(), expected);
                 for (tile, clip) in tiles {
                     assert!(

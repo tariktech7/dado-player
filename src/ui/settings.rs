@@ -132,20 +132,22 @@ fn action(ui: &mut Ui, label: &str) -> bool {
     activate(ui, &response)
 }
 
-pub(crate) fn update_actions(ui: &mut Ui, enabled: bool) -> Option<bool> {
+pub(crate) fn update_actions(ui: &mut Ui, enabled: bool, allow_restore: bool) -> Option<bool> {
     let size = [ui.available_width(), ui.spacing().interact_size.y];
     ui.add_enabled_ui(enabled, |ui| {
         let check = ui.add_sized(
             size,
             egui::Button::new("App-Update prüfen und installieren"),
         );
-        let restore = ui.add_sized(
-            size,
-            egui::Button::new("Vorherige Version wiederherstellen"),
-        );
+        let restore = allow_restore.then(|| {
+            ui.add_sized(
+                size,
+                egui::Button::new("Vorherige Version wiederherstellen"),
+            )
+        });
         if activate(ui, &check) {
             Some(false)
-        } else if activate(ui, &restore) {
+        } else if restore.is_some_and(|restore| activate(ui, &restore)) {
             Some(true)
         } else {
             None
@@ -780,9 +782,6 @@ fn section_available(id: &str) -> bool {
     #[cfg(target_os = "android")]
     if id == "updates" {
         return !crate::platform::android::purchase::enabled();
-    }
-    if cfg!(feature = "windows-store") && id == "updates" {
-        return false;
     }
     id != "license" || cfg!(any(windows, target_os = "android"))
 }
@@ -1424,13 +1423,22 @@ fn panel(
                         t("Automatische Updates", "Automatic updates"),
                         &mut app.settings.automatic_updates,
                     );
-                    *changed |= switch(
-                        ui,
-                        t("Beta-Updates erhalten", "Include beta updates"),
-                        &mut app.settings.beta_updates,
-                    );
-                    #[cfg(target_os = "windows")]
+                    #[cfg(not(all(windows, feature = "windows-store")))]
+                    {
+                        *changed |= switch(
+                            ui,
+                            t("Beta-Updates erhalten", "Include beta updates"),
+                            &mut app.settings.beta_updates,
+                        );
+                    }
+                    #[cfg(all(windows, not(feature = "windows-store")))]
                     crate::platform::windows::update::show(ui, app.settings.beta_updates);
+                    #[cfg(all(windows, feature = "windows-store"))]
+                    crate::platform::windows::update::show(
+                        ui,
+                        app.main_hwnd,
+                        app.settings.language,
+                    );
                     #[cfg(any(target_os = "ios", target_os = "android"))]
                     super::mobile::update::show(ui, app.settings.beta_updates);
                 }

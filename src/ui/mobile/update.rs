@@ -224,7 +224,7 @@ fn check(
 pub fn show(ui: &mut egui::Ui, beta_updates: bool) {
     let mut state = state().lock().unwrap();
     state.beta_excluded = !beta_updates;
-    if let Some(previous) = crate::ui::settings::update_actions(ui, !state.busy) {
+    if let Some(previous) = crate::ui::settings::update_actions(ui, !state.busy, true) {
         if state.ready.is_some_and(|(ready_previous, beta)| {
             ready_previous == previous && (beta_updates || !beta)
         }) {

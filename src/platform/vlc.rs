@@ -10,6 +10,51 @@ use std::time::{Duration, Instant};
 
 type Handle = *mut c_void;
 
+#[cfg(all(windows, feature = "windows-store"))]
+type EventCallback = unsafe extern "C" fn(*const c_void, *mut c_void);
+
+#[cfg(all(windows, feature = "windows-store"))]
+const MEDIA_PLAYER_PLAYING: c_int = 0x104;
+
+#[cfg(all(windows, feature = "windows-store"))]
+#[derive(Default)]
+struct TileAudioWake {
+    playing: std::sync::atomic::AtomicBool,
+    context: std::sync::OnceLock<egui::Context>,
+}
+
+#[cfg(all(windows, feature = "windows-store"))]
+#[derive(Default)]
+struct TileAudio {
+    wake: TileAudioWake,
+    volume: Cell<c_int>,
+    needs_apply: Cell<bool>,
+}
+
+#[cfg(all(windows, feature = "windows-store"))]
+impl TileAudio {
+    fn apply(&self, set: impl FnOnce(c_int) -> bool) {
+        use std::sync::atomic::Ordering;
+
+        if self.wake.playing.swap(false, Ordering::AcqRel) || self.needs_apply.get() {
+            self.needs_apply.set(!set(self.volume.get()));
+        }
+    }
+}
+
+#[cfg(all(windows, feature = "windows-store"))]
+unsafe extern "C" fn tile_playing(_: *const c_void, flag: *mut c_void) {
+    use std::sync::atomic::Ordering;
+
+    // VLC can invoke listeners under its internal locks. Signal the UI thread
+    // to reapply audio there, without calling back into VLC from the listener.
+    let wake = unsafe { &*flag.cast::<TileAudioWake>() };
+    wake.playing.store(true, Ordering::Release);
+    if let Some(ctx) = wake.context.get() {
+        ctx.request_repaint();
+    }
+}
+
 /// Longest network buffer VLC fills on Windows before it shows the first frame.
 #[cfg(target_os = "windows")]
 const WINDOWS_START_BUFFER_MS: u64 = 1500;
@@ -155,6 +200,16 @@ api! {
     #[cfg(target_os = "android")]
     set_rate: libvlc_media_player_set_rate => fn(Handle, f32) -> c_int;
     set_volume: libvlc_audio_set_volume => fn(Handle, c_int) -> c_int;
+    #[cfg(all(windows, feature = "windows-store"))]
+    get_mute: libvlc_audio_get_mute => fn(Handle) -> c_int;
+    #[cfg(all(windows, feature = "windows-store"))]
+    set_mute: libvlc_audio_set_mute => fn(Handle, c_int);
+    #[cfg(all(windows, feature = "windows-store"))]
+    event_manager: libvlc_media_player_event_manager => fn(Handle) -> Handle;
+    #[cfg(all(windows, feature = "windows-store"))]
+    event_attach: libvlc_event_attach => fn(Handle, c_int, EventCallback, *mut c_void) -> c_int;
+    #[cfg(all(windows, feature = "windows-store"))]
+    event_detach: libvlc_event_detach => fn(Handle, c_int, EventCallback, *mut c_void);
     audio: libvlc_audio_get_track => fn(Handle) -> c_int;
     sub: libvlc_video_get_spu => fn(Handle) -> c_int;
     set_audio: libvlc_audio_set_track => fn(Handle, c_int) -> c_int;
@@ -337,6 +392,8 @@ pub(crate) struct Vlc {
     video_disabled: Cell<bool>,
     paused: Cell<bool>,
     pending_volume: Cell<Option<c_int>>,
+    #[cfg(all(windows, feature = "windows-store"))]
+    tile_audio: Option<Box<TileAudio>>,
     /// Read by VLC's dialog thread: accept unverifiable TLS certificates.
     accept_insecure: Box<std::sync::atomic::AtomicBool>,
     aspect: Cell<DesktopAspect>,
@@ -349,15 +406,41 @@ pub(crate) struct Vlc {
 
 impl Vlc {
     pub(crate) fn new(window: isize, settings: &Settings) -> Result<Self, String> {
-        Self::new_with_pip(window, settings, true)
+        Self::new_player(window, settings, false)
     }
 
     #[cfg(target_os = "android")]
     pub(crate) fn new_multiview(settings: &Settings) -> Result<Self, String> {
-        Self::new_with_pip(0, settings, false)
+        Self::new_player(0, settings, true)
     }
 
-    fn new_with_pip(window: isize, settings: &Settings, _allow_pip: bool) -> Result<Self, String> {
+    #[cfg(all(windows, feature = "windows-store"))]
+    pub(crate) fn new_store_tile(window: isize, settings: &Settings) -> Result<Self, String> {
+        let mut player = Self::new_player(window, settings, true)?;
+        let audio = Box::new(TileAudio::default());
+        let status = unsafe {
+            (player.api.event_attach)(
+                (player.api.event_manager)(player.ptr()),
+                MEDIA_PLAYER_PLAYING,
+                tile_playing,
+                std::ptr::from_ref(&audio.wake).cast_mut().cast(),
+            )
+        };
+        if status != 0 {
+            return Err("VLC: Multiview-Audio konnte nicht eingerichtet werden.".into());
+        }
+        player.tile_audio = Some(audio);
+        Ok(player)
+    }
+
+    #[cfg(all(windows, feature = "windows-store"))]
+    pub(crate) fn set_tile_repaint_context(&self, ctx: &egui::Context) {
+        if let Some(audio) = &self.tile_audio {
+            audio.wake.context.get_or_init(|| ctx.clone());
+        }
+    }
+
+    fn new_player(window: isize, settings: &Settings, _multiview: bool) -> Result<Self, String> {
         #[cfg(target_os = "windows")]
         let library = load_windows_library()?;
         #[cfg(target_os = "android")]
@@ -375,6 +458,11 @@ impl Vlc {
             let mut args = args;
             // The renderer inherits the size from the instance, including reused video outputs.
             args.push(font.as_ptr());
+            if _multiview {
+                // DirectSound controls each output buffer independently. The default
+                // MMDevice output can share the process audio session between tiles.
+                args.extend([c"--aout=directsound".as_ptr(), c"--no-volume-save".as_ptr()]);
+            }
             args
         };
         let instance = NonNull::new(unsafe { (api.new)(args.len() as c_int, args.as_ptr()) })
@@ -396,11 +484,13 @@ impl Vlc {
             video_disabled: Cell::new(false),
             paused: Cell::new(false),
             pending_volume: Cell::new(None),
+            #[cfg(all(windows, feature = "windows-store"))]
+            tile_audio: None,
             accept_insecure: Box::new(std::sync::atomic::AtomicBool::new(!settings.tls_verify)),
             aspect: Cell::new(DesktopAspect::Auto),
             window_ratio: Cell::new(None),
             #[cfg(target_os = "android")]
-            frames: Box::new(frames::Frames::new(!_allow_pip)),
+            frames: Box::new(frames::Frames::new(_multiview)),
             #[cfg(target_os = "android")]
             texture: RefCell::new(None),
         };
@@ -430,7 +520,7 @@ impl Vlc {
         }
         this.configure(settings);
         #[cfg(target_os = "android")]
-        if _allow_pip {
+        if !_multiview {
             crate::platform::android::pip::register_vlc(
                 this.ptr(),
                 this.api.pause,
@@ -459,6 +549,9 @@ impl Vlc {
         if let Ok(agent) = CString::new(format!(":http-user-agent={agent}")) {
             options.push(agent);
         }
+        // mpv reconnects a dropped HTTP movie/episode download by itself; VLC
+        // only does so when asked, otherwise long files stop mid-playback.
+        options.push(c":http-reconnect".to_owned());
         #[cfg(all(windows, feature = "windows-store"))]
         options.extend(store_language_options(settings));
         #[cfg(target_os = "android")]
@@ -510,6 +603,11 @@ impl Vlc {
             }
             (self.api.set_media)(self.ptr(), media);
             (self.api.media_release)(media);
+            #[cfg(all(windows, feature = "windows-store"))]
+            if let Some(audio) = &self.tile_audio {
+                audio.needs_apply.set(true);
+                self.apply_volume();
+            }
             (self.api.play)(self.ptr());
         }
         self.apply_aspect();
@@ -559,11 +657,32 @@ impl Vlc {
         self.paused.get()
     }
     pub(crate) fn set_volume(&self, volume: i64) {
-        self.pending_volume.set(Some(volume.clamp(0, 100) as c_int));
+        let volume = volume.clamp(0, 100) as c_int;
+        #[cfg(all(windows, feature = "windows-store"))]
+        if let Some(audio) = &self.tile_audio {
+            audio.volume.set(volume);
+            audio.needs_apply.set(true);
+            self.apply_volume();
+            return;
+        }
+        self.pending_volume.set(Some(volume));
         self.apply_volume();
     }
 
     fn apply_volume(&self) {
+        #[cfg(all(windows, feature = "windows-store"))]
+        if let Some(audio) = &self.tile_audio {
+            audio.apply(|volume| unsafe {
+                let player = self.ptr();
+                if volume > 0 && (self.api.set_volume)(player, volume) != 0 {
+                    return false;
+                }
+                let muted = c_int::from(volume == 0);
+                (self.api.set_mute)(player, muted);
+                (self.api.get_mute)(player) == muted
+            });
+            return;
+        }
         if let Some(volume) = self.pending_volume.get() {
             if unsafe { (self.api.set_volume)(self.ptr(), volume) } == 0 {
                 self.pending_volume.set(None);
@@ -789,6 +908,17 @@ impl Vlc {
 
 impl Drop for Vlc {
     fn drop(&mut self) {
+        #[cfg(all(windows, feature = "windows-store"))]
+        if let Some(audio) = &self.tile_audio {
+            unsafe {
+                (self.api.event_detach)(
+                    (self.api.event_manager)(self.ptr()),
+                    MEDIA_PLAYER_PLAYING,
+                    tile_playing,
+                    std::ptr::from_ref(&audio.wake).cast_mut().cast(),
+                );
+            }
+        }
         #[cfg(target_os = "android")]
         crate::platform::android::pip::unregister(self.ptr());
         self.stop();
@@ -810,6 +940,60 @@ mod tests {
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         CreateWindowExW, DestroyWindow, DispatchMessageW, PeekMessageW, MSG, PM_REMOVE, WS_POPUP,
     };
+
+    #[cfg(feature = "windows-store")]
+    #[test]
+    fn tile_audio_reapplies_the_latest_focus_after_playing_and_retries() {
+        let tile = TileAudio::default();
+        let mut applied = Vec::new();
+        tile.volume.set(65);
+        tile.needs_apply.set(true);
+        tile.apply(|volume| {
+            applied.push(volume);
+            true
+        });
+        tile.volume.set(0);
+        tile.needs_apply.set(true);
+        tile.apply(|volume| {
+            applied.push(volume);
+            true
+        });
+        unsafe {
+            tile_playing(
+                std::ptr::null(),
+                std::ptr::from_ref(&tile.wake).cast_mut().cast(),
+            );
+        }
+        tile.apply(|volume| {
+            applied.push(volume);
+            false
+        });
+        tile.apply(|volume| {
+            applied.push(volume);
+            true
+        });
+        tile.apply(|_| panic!("a settled output must not be changed every frame"));
+        assert_eq!(applied, [65, 0, 0, 0]);
+    }
+
+    #[cfg(feature = "windows-store")]
+    #[test]
+    #[ignore = "requires the packaged Windows LibVLC runtime and DirectSound output"]
+    fn windows_store_tiles_control_mute_independently() {
+        let settings = Settings::default();
+        let left = Vlc::new_store_tile(0, &settings).unwrap();
+        let right = Vlc::new_store_tile(0, &settings).unwrap();
+        let mute = |tile: &Vlc| unsafe { (tile.api.get_mute)(tile.ptr()) };
+
+        left.set_volume(0);
+        right.set_volume(0);
+        assert_eq!((mute(&left), mute(&right)), (1, 1));
+        left.set_volume(65);
+        assert_eq!((mute(&left), mute(&right)), (0, 1));
+        left.set_volume(0);
+        right.set_volume(65);
+        assert_eq!((mute(&left), mute(&right)), (1, 0));
+    }
 
     #[cfg(feature = "windows-store")]
     #[test]

@@ -16,7 +16,11 @@ pub mod fonts;
 #[cfg(any(target_os = "windows", target_os = "android"))]
 pub mod licensing;
 pub mod release_info;
-#[cfg(any(target_os = "windows", target_os = "android", target_os = "ios"))]
+#[cfg(any(
+    all(windows, not(feature = "windows-store")),
+    target_os = "android",
+    target_os = "ios"
+))]
 mod release_update;
 // iOS has no libmpv; the AVPlayer shim implements the same public surface.
 // Aliasing the *module* keeps `app.rs` free of platform branches.

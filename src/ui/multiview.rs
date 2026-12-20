@@ -121,6 +121,8 @@ impl Multiview {
             .as_ref()
             .is_none_or(|tile| tile.player.is_none())
         {
+            #[cfg(all(windows, feature = "windows-store"))]
+            self.audio(slot, app.volume);
             self.change_channel(slot);
         } else if self.audible == Some(slot) {
             for (index, tile) in self.tiles.iter_mut().enumerate() {
@@ -279,6 +281,8 @@ impl Multiview {
             }
         } else if self.fullscreen.is_none() {
             let columns = self.columns;
+            #[cfg(all(windows, feature = "windows-store"))]
+            let previous_focus = self.focused;
             match key {
                 RemoteKey::Left if !self.focused.is_multiple_of(columns) => self.focused -= 1,
                 RemoteKey::Right if self.focused % columns + 1 < columns => self.focused += 1,
@@ -289,6 +293,10 @@ impl Multiview {
                 RemoteKey::Blue => self.change_channel(self.focused),
                 RemoteKey::Ok => self.select_tile(self.focused, app),
                 _ => {}
+            }
+            #[cfg(all(windows, feature = "windows-store"))]
+            if self.focused != previous_focus && self.audible != Some(self.focused) {
+                self.audio(self.focused, app.volume);
             }
         } else if key == RemoteKey::Ok {
             self.show_controls();

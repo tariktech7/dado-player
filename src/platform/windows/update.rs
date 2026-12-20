@@ -45,10 +45,6 @@ async fn stage(github: &GitHub, dir: &Path, update: &Update, automatic: bool) ->
 }
 
 pub(crate) fn at_startup(ctx: &egui::Context, idle: bool, enabled: bool, beta_updates: bool) {
-    // The Microsoft Store delivers updates for the Store package.
-    if cfg!(feature = "windows-store") {
-        return;
-    }
     let Some(dir) = std::env::var_os("DADO_UPDATE_DIR").map(std::path::PathBuf::from) else {
         return;
     };
@@ -165,7 +161,7 @@ pub fn show(ui: &mut egui::Ui, beta_updates: bool) {
     };
     let mut state = state().lock().unwrap();
     state.beta_excluded = !beta_updates;
-    if let Some(previous) = crate::ui::settings::update_actions(ui, !state.busy) {
+    if let Some(previous) = crate::ui::settings::update_actions(ui, !state.busy, true) {
         state.busy = true;
         state.message = "Version wird gesucht, geladen und geprüft …".into();
         check(

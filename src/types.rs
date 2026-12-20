@@ -763,10 +763,24 @@ impl Library {
         if self.catalog_issues.is_empty() {
             return String::new();
         }
-        let names: Vec<&str> = self.catalog_issues.iter().map(|i| i.area.label()).collect();
+        // The message never contains the URL or credentials (see client.rs),
+        // so it can be shown: "Zeitüberschreitung" or "HTTP 403" tells the user
+        // and support what to change, a bare area name does not.
+        let details: Vec<String> = self
+            .catalog_issues
+            .iter()
+            .map(|i| {
+                let reason = i.message.rsplit(": ").next().unwrap_or("").trim();
+                if reason.is_empty() {
+                    i.area.label().to_string()
+                } else {
+                    format!("{} ({})", i.area.label(), reason.trim_end_matches('.'))
+                }
+            })
+            .collect();
         format!(
             "Teile des Katalogs konnten nicht geladen werden: {}.",
-            names.join(", ")
+            details.join(", ")
         )
     }
 }

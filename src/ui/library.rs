@@ -420,6 +420,12 @@ pub fn show(app: &mut App, ui: &mut Ui, series: bool) {
         }
     }
     ui.push_id(("library", series, app.catalog_generation()), |ui| {
+        // A failed movie or series list used to show only an empty grid here;
+        // the explanation and the refresh button were on the home page only.
+        let selected = if series { app.selected_series } else { app.selected_movie };
+        if selected.is_none() {
+            super::catalog_banner(app, ui);
+        }
         let a = ui.available_rect_before_wrap();
         let desktop = super::desktop::active(ui.ctx());
         let classic = super::classic::enabled(app);

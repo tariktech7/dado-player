@@ -52,9 +52,12 @@ impl TilePlayer {
                 subtitles_enabled: false,
                 .._settings.clone()
             };
+            #[cfg(feature = "windows-store")]
+            let playback = crate::playback::Playback::Vlc(Box::new(
+                super::vlc::Vlc::new_store_tile(surface.native_handle(), settings)?,
+            ));
             #[cfg(not(feature = "windows-store"))]
-            let settings = _settings;
-            let playback = crate::playback::Playback::new(surface.native_handle(), settings)?;
+            let playback = crate::playback::Playback::new(surface.native_handle(), _settings)?;
             playback.set_volume(0);
             playback.set_desktop_aspect(DesktopAspect::Fit);
             playback.disable_sub();
@@ -119,6 +122,10 @@ impl TilePlayer {
     pub(crate) fn draw(&self, _ui: &Ui, rect: Option<Rect>) {
         #[cfg(windows)]
         {
+            #[cfg(feature = "windows-store")]
+            if let crate::playback::Playback::Vlc(player) = &self.playback {
+                player.set_tile_repaint_context(_ui.ctx());
+            }
             let frame = rect.map(|rect| {
                 let pixels = _ui.ctx().pixels_per_point();
                 [rect.left(), rect.top(), rect.width(), rect.height()]

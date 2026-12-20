@@ -4,6 +4,7 @@ pub mod entry;
 pub mod identity;
 pub mod player_overlay;
 pub mod sys;
+#[cfg_attr(feature = "windows-store", path = "store_update.rs")]
 pub mod update;
 pub mod video_surface;
 
