@@ -1,6 +1,7 @@
 """Build and publish the next release for all seven targets. Run from a clean release branch.
 
     python scripts/release_beta.py bump      next version and build numbers, then commit and push
+    python scripts/release_beta.py bump --store  increment only the Windows build number
     python scripts/release_beta.py build     Windows, Samsung, LG and signed TV updates (local)
     python scripts/release_beta.py collect   wait for CI, then sign Android and Google TV, take the IPA
     python scripts/release_beta.py publish NOTES.md
@@ -95,8 +96,12 @@ def next_release(release):
     return result
 
 
-def bump():
-    release = next_release(read_release())
+def bump(*, store=False):
+    release = read_release()
+    if store:
+        release["windowsBuild"] += 1
+    else:
+        release = next_release(release)
     (ROOT / "release.json").write_text(json.dumps(release, indent=2) + "\n", encoding="utf-8")
     run("python", "scripts/release_version.py")
     run("python", "scripts/release_version.py", "--check")
@@ -312,6 +317,8 @@ if __name__ == "__main__":
              "prepare-tv": build_tv, "collect-tv": collect_tv, "collect": collect}
     if len(sys.argv) == 2 and sys.argv[1] in steps:
         steps[sys.argv[1]]()
+    elif sys.argv[1:] == ["bump", "--store"]:
+        bump(store=True)
     elif len(sys.argv) == 3 and sys.argv[1] in {"publish", "publish-tv"}:
         publish(Path(sys.argv[2]).resolve(), tv_only=(sys.argv[1] == "publish-tv"))
     else:
