@@ -17,7 +17,7 @@ Ziel: Store-Version verhält sich wie die portable Version. Tariks Auftrag vom 2
 ### Store-Einreichung 1.0.61 · Claude
 
 - [x] 20.12. Paket gebaut: `Releases/Tests/Dado-Store/Dado-Player-1.0.61.0-x64.msix` (74.811.907 Byte, SHA-256 `164565fbad79103f72815bb1af52e5507d65dfaeea2cb237503f5a30a5a9813e`, Manifest 1.0.61.0, 378 Einträge, kein mpv, VLC vorhanden). Commit cc78e9e.
-- [ ] Im Partner Center hochladen (lokaler Server + fetch), Übermittlung 4 (1.0.60) wird dafür abgebrochen und durch 1.0.61 ersetzt, zur Zertifizierung einreichen. Wartet auf die Browser-Verbindung (Claude in Chrome war getrennt).
+- [x] 20.12. Übermittlung 5 mit 1.0.61 selbst hochgeladen (lokaler CORS-Server + XMLHttpRequest), Paket validiert, 1.0.60-Paket ersetzt, sonst unverändert, zur Zertifizierung eingereicht; Status „Vorverarbeitung“. 1.0.60 war vorher schon zertifiziert und live. Nächster Schritt: Nach Freigabe Multiview-Ton und Filme/Serien mit Tariks Anbieter prüfen; Auto-Update greift ab dem nächsten Store-Update.
 
 ### Store-Einreichung 1.0.60 · Claude
 
