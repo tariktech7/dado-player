@@ -1,11 +1,13 @@
 """Show in one short page where the other assistant stopped.
 
-    python scripts/takeover.py codex     Codex is out of quota, Claude continues
-    python scripts/takeover.py claude    Claude is out of quota, Codex continues
+    python scripts/takeover.py codex     Codex is out of quota, another assistant continues
+    python scripts/takeover.py claude    Claude is out of quota, another assistant continues
+    python scripts/takeover.py gemini    Gemini CLI is out of quota, another assistant continues
 
 Reads the local session logs, so it works even when the other assistant hit its
 limit before writing anything down. Nothing leaves this computer.
 """
+import hashlib
 import json
 import os
 import re
@@ -110,8 +112,48 @@ def claude_event(entry):
     return None
 
 
+def gemini_event(entry):
+    kind = entry.get("type") or entry.get("role")
+    content = entry.get("content")
+    if content is None:
+        content = entry.get("parts") or entry.get("message")
+    if kind == "error":
+        return "stop", texts(content)
+    if kind == "user":
+        return "user", texts(content)
+    if kind not in ("gemini", "model", "assistant"):
+        return None
+    said = texts(content)
+    if said.strip():
+        return "assistant", said
+    calls = entry.get("toolCalls") or []
+    if calls and isinstance(calls[0], dict):
+        args = calls[0].get("args") or {}
+        return "tool", f"{calls[0].get('name')}: {args.get('description') or args.get('command') or args.get('file_path') or ''}"
+    return None
+
+
+def gemini_entries(path):
+    """Gemini CLI keeps a chat as one JSON file or as JSON lines."""
+    if path.suffix == ".jsonl":
+        yield from newest_first(path)
+        return
+    try:
+        chat = json.loads(path.read_text(encoding="utf-8", errors="replace"))
+    except ValueError:
+        return
+    messages = chat.get("messages", []) if isinstance(chat, dict) else chat
+    yield from (m for m in reversed(messages or []) if isinstance(m, dict))
+
+
 def sessions(agent):
-    if agent == "codex":
+    if agent == "gemini":
+        base = HOME / ".gemini/tmp"
+        own = {hashlib.sha256(str(ROOT).encode()).hexdigest(), ROOT.name.lower().replace(" ", "-")}
+        found = [p for p in base.glob("*/chats/*.json*")]
+        mine = [p for p in found if p.parent.parent.name.lower() in own or "dado" in p.parent.parent.name.lower()]
+        found = mine or found
+    elif agent == "codex":
         found = (HOME / ".codex/sessions").rglob("*.jsonl")
     else:
         slug = re.sub(r"[^A-Za-z0-9]", "-", str(ROOT))
@@ -121,14 +163,15 @@ def sessions(agent):
 
 
 def story(agent, path):
-    read = codex_event if agent == "codex" else claude_event
+    read = {"codex": codex_event, "claude": claude_event, "gemini": gemini_event}[agent]
+    entries = gemini_entries(path) if agent == "gemini" else newest_first(path)
     orders, replies, tools, stop = [], [], [], None
-    for entry in newest_first(path):
+    for entry in entries:
         event = read(entry)
         if not event or not clean(event[1], 9):
             continue
         kind, text = event
-        stamp = (entry.get("timestamp") or "")[5:16].replace("T", " ")
+        stamp = str(entry.get("timestamp") or "")[5:16].replace("T", " ")
         if kind == "user":
             # Injected notices are no orders from Tarik.
             if text.lstrip().startswith(("<", "# AGENTS.md", "[Image", "Caveat:")):
@@ -180,8 +223,8 @@ def checkouts():
 
 
 def main():
-    if len(sys.argv) != 2 or sys.argv[1].lower() not in ("codex", "claude"):
-        sys.exit("Aufruf: python scripts/takeover.py codex|claude  (wessen Kontingent leer ist)")
+    if len(sys.argv) != 2 or sys.argv[1].lower() not in ("codex", "claude", "gemini"):
+        sys.exit("Aufruf: python scripts/takeover.py codex|claude|gemini  (wessen Kontingent leer ist)")
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     agent = sys.argv[1].lower()
     print(f"# Übernahme von {agent.capitalize()} · {time.strftime('%d.%m.%Y %H:%M')} (Zeiten im Log: UTC)")

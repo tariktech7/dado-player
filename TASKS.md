@@ -4,6 +4,10 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
+### Gemini als dritter Assistent · Claude
+
+- [ ] 20.12. Gemini CLI 0.74.1 global installiert, `GEMINI.md` (bindet AGENTS.md ein) angelegt, `takeover.py gemini` liest Gemini-CLI-Sitzungen aus `~/.gemini/tmp/*/chats` (mit Beispielsitzungen getestet), CLAUDE.md, AGENTS.md und Handbuch nennen Gemini. Nächster Schritt: Tarik startet `gemini` im Repo-Ordner und meldet sich mit seinem Google-Konto an; danach Speicherort echter Sitzungen und den Ablauf einmal prüfen.
+
 ### DadoPay · öffentlicher Checkout · Codex
 
 - [x] [TV-Beta 4](https://github.com/tariktech7/dado-player/releases/tag/v1.0.1-beta.4) mit größerem DadoPay-Hinweis und verbleibenden Testtagen im Hauptmenü. Der Sperrbildschirm zeigt QR-Code und DadoPay-Link. Beide Zustände im modernen und im Tizen-5-Browserbuild geprüft. Vier TV-Pakete und beide öffentlichen Samsung-Updateprofile, Build 63, verifiziert.
