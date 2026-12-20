@@ -11,6 +11,7 @@ Ziel: Store-Version verhält sich wie die portable Version. Tariks Auftrag vom 2
 - [ ] GPT: Multiview spielt nur den Ton des ausgewählten Streams (Store/VLC)
 - [ ] GPT: Store-Auto-Update beim Start mit Einstellung „automatisch / manuell“
 - [ ] GPT: Filme/Serien-Fix und weitere ungewollte Abweichungen aus Antigravitys Analyse beheben
+- [x] 20.12. Claude: Katalogabruf robuster gemacht (`src/client.rs`): Timeout gilt pro Verbindung/Lesepause statt für den ganzen Download großer Film-/Serienlisten, User-Agent gesetzt, selbstsignierte Zertifikate wie beim Abspielen akzeptiert (folgt `tls_verify`), Listen als Objekt/`null`/mit BOM oder PHP-Hinweis werden gelesen, kaputte Einzeleinträge übersprungen statt ganze Liste verwerfen, Staffeln als Array, `stream_type` ohne Groß/Klein, Serien-Cover/Datum-Fallbacks. 15 Client-Tests grün. Nächster Schritt: `client::set_tls_verify` beim Laden der Einstellungen aufrufen und Fehlerbanner auf Filme/Serien zeigen (nach GPTs Runde, weil `app.rs`).
 - [ ] Claude: Tests und Store-Build prüfen, committen, Tarik berichten
 
 ### Store-Einreichung 1.0.60 · Claude

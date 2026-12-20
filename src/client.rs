@@ -5,9 +5,32 @@ use reqwest::Client;
 use serde::{Deserialize, Deserializer};
 use std::time::{Duration, Instant};
 
+/// Same identity the players send. Without a User-Agent some panels and their
+/// CDN/firewall answer the large catalogue calls with 403 or an HTML page.
+const API_USER_AGENT: &str = "Mozilla/5.0 (Dado-Player)";
+
+/// Mirrors `Settings::tls_verify` (default off, like the players): panels on
+/// `https://` often use a self-signed certificate, which made the catalogue
+/// fail although the same stream played.
+static API_TLS_VERIFY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn set_tls_verify(verify: bool) {
+    API_TLS_VERIFY.store(verify, std::sync::atomic::Ordering::Relaxed);
+}
+
 fn http_client(timeout_s: u64) -> Client {
+    let t = Duration::from_secs(timeout_s.max(5));
+    // The timeout setting means "provider does not answer", not "the whole
+    // catalogue must arrive within 20 s". A total timeout cut off big movie and
+    // series lists (tens of MB) on slower lines, so only those areas stayed
+    // empty for some users. Connect and per-read stalls use the setting; the
+    // whole transfer gets a generous upper bound.
     Client::builder()
-        .timeout(Duration::from_secs(timeout_s.max(5)))
+        .connect_timeout(t)
+        .read_timeout(t)
+        .timeout(t.max(Duration::from_secs(30)) * 10)
+        .user_agent(API_USER_AGENT)
+        .danger_accept_invalid_certs(!API_TLS_VERIFY.load(std::sync::atomic::Ordering::Relaxed))
         .gzip(true)
         .pool_max_idle_per_host(8)
         .build()
@@ -167,12 +190,62 @@ async fn api_json<T: for<'de> Deserialize<'de>>(
                 e.status().map(|s| s.as_u16()).unwrap_or(0)
             )
         })?;
-    response.json::<T>().await.map_err(|_| {
+    let bytes = response.bytes().await.map_err(|e| {
+        anyhow!(
+            "{} konnte nicht geladen werden: {}",
+            stage,
+            network_error(&e)
+        )
+    })?;
+    parse_api_json(&bytes).ok_or_else(|| {
         anyhow!(
             "{}: Antwort des Anbieters hat ein unerwartetes Format.",
             stage
         )
     })
+}
+
+/// Parse a panel reply leniently: some panels prefix a UTF-8 BOM or a PHP
+/// notice before the JSON, which a strict parser rejects as a whole.
+fn parse_api_json<T: for<'de> Deserialize<'de>>(bytes: &[u8]) -> Option<T> {
+    if let Ok(v) = serde_json::from_slice(bytes) {
+        return Some(v);
+    }
+    let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
+    let start = bytes.iter().position(|b| matches!(b, b'[' | b'{'))?;
+    serde_json::from_slice(&bytes[start..]).ok()
+}
+
+/// A catalogue list as panels really send it: a JSON array, an object keyed by
+/// index (`{"0":{…},"1":{…}}`), or `null`/`{}`/`false` when empty. One broken
+/// record is skipped instead of discarding the whole movie or series list.
+struct Lenient<T>(Vec<T>);
+
+impl<'de, T: for<'a> Deserialize<'a>> Deserialize<'de> for Lenient<T> {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> std::result::Result<Self, D::Error> {
+        let items = match serde_json::Value::deserialize(d)? {
+            serde_json::Value::Array(items) => items,
+            serde_json::Value::Object(map) => map.into_iter().map(|(_, v)| v).collect(),
+            _ => Vec::new(),
+        };
+        Ok(Lenient(
+            items
+                .into_iter()
+                .filter(serde_json::Value::is_object)
+                .filter_map(|v| serde_json::from_value(v).ok())
+                .collect(),
+        ))
+    }
+}
+
+async fn api_list<T: for<'de> Deserialize<'de>>(
+    client: &Client,
+    url: &str,
+    stage: &str,
+) -> Result<Vec<T>> {
+    api_json::<Lenient<T>>(client, url, stage)
+        .await
+        .map(|list| list.0)
 }
 
 /// Sanitise a container extension coming from a provider.
@@ -365,6 +438,10 @@ struct SeriesX {
     plot: String,
     #[serde(default, deserialize_with = "as_i64_opt")]
     added: Option<i64>,
+    #[serde(default, deserialize_with = "as_string")]
+    stream_icon: String,
+    #[serde(default, deserialize_with = "as_i64_opt")]
+    last_modified: Option<i64>,
 }
 
 // The six catalogue areas are assembled step by step so that each failed
@@ -411,14 +488,14 @@ pub async fn xtream_load_library(
     let url_series = api("get_series");
 
     let (live_cat_r, vod_cat_r, ser_cat_r) = tokio::join!(
-        timed(api_json::<Vec<CatX>>(&c, &url_live_cat, "Live-Kategorien")),
-        timed(api_json::<Vec<CatX>>(&c, &url_vod_cat, "Film-Kategorien")),
-        timed(api_json::<Vec<CatX>>(&c, &url_ser_cat, "Serien-Kategorien")),
+        timed(api_list::<CatX>(&c, &url_live_cat, "Live-Kategorien")),
+        timed(api_list::<CatX>(&c, &url_vod_cat, "Film-Kategorien")),
+        timed(api_list::<CatX>(&c, &url_ser_cat, "Serien-Kategorien")),
     );
     let (channels_r, movies_r, series_r) = tokio::join!(
-        timed(api_json::<Vec<ChanX>>(&c, &url_live_streams, "Senderliste")),
-        timed(api_json::<Vec<MovieX>>(&c, &url_vod_streams, "Filmliste")),
-        timed(api_json::<Vec<SeriesX>>(&c, &url_series, "Serienliste")),
+        timed(api_list::<ChanX>(&c, &url_live_streams, "Senderliste")),
+        timed(api_list::<MovieX>(&c, &url_vod_streams, "Filmliste")),
+        timed(api_list::<SeriesX>(&c, &url_series, "Serienliste")),
     );
 
     // Every endpoint is independent. A timeout or malformed reply used to
@@ -487,7 +564,10 @@ pub async fn xtream_load_library(
 
     lib.movies = movies_x
         .into_iter()
-        .filter(|x| x.stream_id != 0 && !matches!(x.stream_type.as_str(), "series" | "live"))
+        .filter(|x| {
+            x.stream_id != 0
+                && !matches!(x.stream_type.trim().to_ascii_lowercase().as_str(), "series" | "live")
+        })
         .map(|x| VodMovie {
             id: x.stream_id,
             name: x.name,
@@ -514,12 +594,18 @@ pub async fn xtream_load_library(
 
     lib.series = series_x
         .into_iter()
-        .filter(|x| x.series_id != 0 && !matches!(x.stream_type.as_str(), "movie" | "vod" | "live"))
+        .filter(|x| {
+            x.series_id != 0
+                && !matches!(
+                    x.stream_type.trim().to_ascii_lowercase().as_str(),
+                    "movie" | "vod" | "live"
+                )
+        })
         .map(|x| Series {
             id: x.series_id,
             name: x.name,
-            added: x.added,
-            cover: x.cover,
+            added: x.added.or(x.last_modified),
+            cover: if x.cover.is_empty() { x.stream_icon } else { x.cover },
             category_id: x.category_id,
             plot: x.plot,
         })
@@ -543,8 +629,41 @@ pub async fn xtream_load_library(
 
 #[derive(Deserialize)]
 struct SeriesInfo {
-    #[serde(default)]
+    #[serde(default, deserialize_with = "season_map")]
     episodes: std::collections::HashMap<String, Vec<EpInfo>>,
+}
+
+/// `episodes` is normally `{"1":[…],"2":[…]}`, but PHP panels whose seasons
+/// start at 0 send an array of arrays, and empty series send `[]` or `null`.
+/// A strict map made the whole series show no episodes.
+fn season_map<'de, D>(
+    d: D,
+) -> std::result::Result<std::collections::HashMap<String, Vec<EpInfo>>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let seasons: Vec<(String, serde_json::Value)> = match serde_json::Value::deserialize(d)? {
+        serde_json::Value::Object(map) => map.into_iter().collect(),
+        serde_json::Value::Array(list) => list
+            .into_iter()
+            .map(|v| (String::new(), v))
+            .collect(),
+        _ => Vec::new(),
+    };
+    let mut out = std::collections::HashMap::new();
+    for (index, (key, value)) in seasons.into_iter().enumerate() {
+        let episodes: Vec<EpInfo> = Lenient::<EpInfo>::deserialize(value)
+            .map(|l| l.0)
+            .unwrap_or_default();
+        if episodes.is_empty() {
+            continue;
+        }
+        // Array form has no season key; the episode's own `season` field is
+        // used then (see `episodes_from_info`). Keep keys unique.
+        let key = if key.is_empty() { format!("#{index}") } else { key };
+        out.insert(key, episodes);
+    }
+    Ok(out)
 }
 #[derive(Deserialize)]
 struct EpInfo {
@@ -985,7 +1104,7 @@ pub(crate) fn urlencode(s: &str) -> String {
 mod tests {
     use super::{
         bare_channel_name, episodes_from_info, first_number, live_stream_url, normalize_host,
-        parse_m3u, stream_ext, xtream_load_library, SeriesInfo,
+        parse_m3u, stream_ext, xtream_load_library, parse_api_json, Lenient, MovieX, SeriesInfo, SeriesX,
     };
     use crate::types::CatalogArea;
     use std::io::{Read, Write};
@@ -1245,6 +1364,31 @@ mod tests {
             "empty lists are valid data"
         );
         assert!(library.catalog_issue_summary().is_empty());
+    }
+
+    #[test]
+    fn catalogue_lists_accept_panel_variants() {
+        // Object keyed by index, a broken record, BOM and PHP notice prefix.
+        let body = "\u{feff}Notice: x\n{\"0\":{\"stream_id\":\"7\",\"name\":\"A\"},\"1\":\"kaputt\",\"2\":{\"stream_id\":8,\"name\":null}}";
+        let list: Lenient<MovieX> = parse_api_json(body.as_bytes()).unwrap();
+        let mut ids: Vec<u32> = list.0.iter().map(|m| m.stream_id).collect();
+        ids.sort();
+        assert_eq!(ids, vec![7, 8]);
+        for empty in ["null", "{}", "false", "[]"] {
+            let list: Lenient<SeriesX> = parse_api_json(empty.as_bytes()).unwrap();
+            assert!(list.0.is_empty());
+        }
+    }
+
+    #[test]
+    fn series_info_accepts_array_seasons() {
+        let body = r#"{"episodes":[[{"id":"11","season":1,"episode_num":2,"container_extension":"mkv"}],[{"id":12,"season":"2","episode_num":"1"}]]}"#;
+        let info: SeriesInfo = parse_api_json(body.as_bytes()).unwrap();
+        let eps = episodes_from_info(&info, 5, "http://h", "u", "p");
+        let got: Vec<(u32, u32, u32)> = eps.iter().map(|e| (e.season, e.episode, e.id)).collect();
+        assert_eq!(got, vec![(1, 2, 11), (2, 1, 12)]);
+        let empty: SeriesInfo = parse_api_json(br#"{"episodes":null}"#).unwrap();
+        assert!(empty.episodes.is_empty());
     }
 
     #[test]
