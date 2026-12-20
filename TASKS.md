@@ -4,6 +4,13 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
+### Funktionsmatrix aller Versionen · Claude (Koordination), GPT, Antigravity
+
+Ziel: Für jede Version jede Funktion erfassen, unerwünschte Unterschiede der Store-Version 1.0.59 finden. Ergebnis: `docs/FUNKTIONSMATRIX.md` (für die KIs) und `docs/Funktionsmatrix.xlsx` (für Tarik, Kreuze und Farben).
+- [ ] Antigravity: Funktionsmatrix aller Versionen in `docs/FUNKTIONSMATRIX.md`.
+- [ ] GPT: Store-Version 1.0.59 gegen die anderen Versionen prüfen (`docs/analysen/windows-store-unterschiede.md`) und Excel-Erzeuger `scripts/funktionsmatrix_excel.py`.
+- [ ] Claude: Ergebnisse prüfen, Excel erzeugen, Berichte in die Work-Chats.
+
 ### Gemini als dritter Assistent · Claude
 
 - [x] 20.12. Globale Zusammenarbeit für alle Projekte: Befehl `ki` (`~/.ki/ki.py`, im PATH) beauftragt Claude, GPT und Antigravity und führt pro Projekt die Chats „Claude Work“, „GPT Work“, „Antigravity Work“; `ki kontingent` zeigt das Restkontingent. Globale Regeln mit Stärkenverteilung in `~/.ki/REGELN.md`, verteilt nach `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md`. Alle drei mit `ki` im Projekt und in einem leeren Ordner getestet. Antigravity IDE durch die einfache Antigravity-App 2.42 ersetzt.
