@@ -4,6 +4,11 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
+### Store-Unterschiede beheben · GPT (Umsetzung), Claude (Koordination)
+
+- [ ] GPT: Ungewollte Unterschiede aus `docs/analysen/windows-store-unterschiede.md` beheben, Tests mit und ohne `windows-store`, Matrix nachziehen.
+- [ ] Claude: `ki` postet Berichte selbstständig per CLI in die Work-Chats aller drei Apps (ohne Computer Use).
+
 ### Funktionsmatrix aller Versionen · Claude (Koordination), GPT, Antigravity
 
 Ziel: Für jede Version jede Funktion erfassen, unerwünschte Unterschiede der Store-Version 1.0.59 finden. Ergebnis: `docs/FUNKTIONSMATRIX.md` (für die KIs) und `docs/Funktionsmatrix.xlsx` (für Tarik, Kreuze und Farben).
