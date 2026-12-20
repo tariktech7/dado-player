@@ -4,6 +4,15 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
+### Store 1.0.61 · Fehler, Auto-Update, Gleichstand mit Portable · Claude (Koordination), Antigravity, GPT
+
+Ziel: Store-Version verhält sich wie die portable Version. Tariks Auftrag vom 20.12.: Filme/Serien werden nicht bei allen Nutzern korrekt geladen; im Multiview laufen beide Töne statt nur der gewählte; neu: Auto-Update aus dem Microsoft Store beim Start, abschaltbar in den Einstellungen (wie bei der GitHub-Version).
+- [ ] Antigravity: Funktionen der portablen Version mit der Store-Version vergleichen (wie gelöst, nicht nur ob vorhanden) und Ursache des Filme/Serien-Fehlers finden → `docs/analysen/store-vs-portable-2.md`
+- [ ] GPT: Multiview spielt nur den Ton des ausgewählten Streams (Store/VLC)
+- [ ] GPT: Store-Auto-Update beim Start mit Einstellung „automatisch / manuell“
+- [ ] GPT: Filme/Serien-Fix und weitere ungewollte Abweichungen aus Antigravitys Analyse beheben
+- [ ] Claude: Tests und Store-Build prüfen, committen, Tarik berichten
+
 ### Store-Einreichung 1.0.60 · Claude
 
 - [x] 20.12. Übermittlung 4 mit `Dado-Player-1.0.60.0-x64.msix` (Paket validiert, 1.0.59-Paket ersetzt, sonst unverändert) zur Zertifizierung eingereicht; Status „Vorverarbeitung“. 1.0.59 war vorher schon zertifiziert und live. Nächster Schritt: Zertifizierung abwarten, dann Filme/Serien mit Tariks Anbieter prüfen.
