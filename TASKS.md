@@ -14,6 +14,14 @@ Ziel: Store-Version verhält sich wie die portable Version. Tariks Auftrag vom 2
 - [x] 20.12. Claude: Katalogabruf robuster gemacht (`src/client.rs`): Timeout gilt pro Verbindung/Lesepause statt für den ganzen Download großer Film-/Serienlisten, User-Agent gesetzt, selbstsignierte Zertifikate wie beim Abspielen akzeptiert (folgt `tls_verify`), Listen als Objekt/`null`/mit BOM oder PHP-Hinweis werden gelesen, kaputte Einzeleinträge übersprungen statt ganze Liste verwerfen, Staffeln als Array, `stream_type` ohne Groß/Klein, Serien-Cover/Datum-Fallbacks. 15 Client-Tests grün. Nächster Schritt: `client::set_tls_verify` beim Laden der Einstellungen aufrufen und Fehlerbanner auf Filme/Serien zeigen (nach GPTs Runde, weil `app.rs`).
 - [x] 20.12. Claude: Nachgezogen: Fehlerbanner mit Grund (z. B. „Zeitüberschreitung“, „HTTP 403“) auch auf Filme/Serien, Zertifikats-Einstellung gilt für den Katalog, fehlgeschlagene große Liste wird einmal einzeln wiederholt, VLC verbindet bei Abbruch neu (`:http-reconnect`). GPTs Diff geprüft (Multiview: DirectSound pro Kachel + Mute nach `Playing`; Store-Update über `StoreContext`). 125 Standard- und 123 Store-Tests grün, Store-Release-Build grün. Nächster Schritt: Nach Tariks Ja `bump --store` auf 1.0.61, MSIX bauen, selbst hochladen und einreichen.
 
+### 1.0.1 Beta 5 · Filme/Serien-Fix für alle GitHub-Versionen · Claude · `release/v1.0.1-beta.5`
+
+Tariks Ja vom 20.12. Enthält den robusteren Katalogabruf (dbc78c0, ab0041e) für Windows, Android und iOS.
+- [ ] Version 1.0.1 Beta 5 (Windows 62, Android 90, iOS 83, Tizen 64) gesetzt, committet, gepusht; CI baut Android, Google TV, iOS
+- [ ] TV-Client geprüft (`npm run check`, `npm run test:ui`)
+- [ ] `release_beta.py build` und `collect`
+- [ ] `release_beta.py publish`, öffentliche Dateien geprüft
+
 ### Store-Einreichung 1.0.61 · Claude
 
 - [x] 20.12. Paket gebaut: `Releases/Tests/Dado-Store/Dado-Player-1.0.61.0-x64.msix` (74.811.907 Byte, SHA-256 `164565fbad79103f72815bb1af52e5507d65dfaeea2cb237503f5a30a5a9813e`, Manifest 1.0.61.0, 378 Einträge, kein mpv, VLC vorhanden). Commit cc78e9e.
