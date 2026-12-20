@@ -19,7 +19,8 @@ Ziel: Store-Version verhält sich wie die portable Version. Tariks Auftrag vom 2
 Tarik 20.12.: In der Store-Version 1.0.61 läuft kein Sender.
 - [x] Ursache: Nach dem Login stellt die App Streams auf den TLS-Port des Anbieters um (`https://…:8443`). Dessen Zertifikat ist abgelaufen, unbekannt und für einen anderen Namen; mpv spielt mit `tls-verify=no`, VLC bricht den Handshake ab (`gnutls: Certificate verification failure`). Über die http-Adresse spielt VLC denselben Sender (mit libvlc direkt geprüft).
 - [x] Fix in `src/client.rs`: Store-Build bleibt wie iOS auf der http-Basis der API. Lokaler Store-Build mit Tariks Profil: Das Erste HD läuft in der Vorschau. 15 Client-Tests grün. mpv muss dafür nicht zurück in die Store-Version.
-- [x] Paket `Releases/Tests/Dado-Store/Dado-Player-1.0.63.0-x64.msix` (SHA-256 `f8b5b03a3c49acd207eb054da1ae36d211250cbe4ccc1b10ddfb1f77dc5e958d`, Manifest 1.0.63.0, 378 Einträge, kein mpv). Nächster Schritt: nach Tariks Ja hochladen und einreichen.
+- [x] Paket `Releases/Tests/Dado-Store/Dado-Player-1.0.63.0-x64.msix` (SHA-256 `f8b5b03a3c49acd207eb054da1ae36d211250cbe4ccc1b10ddfb1f77dc5e958d`, Manifest 1.0.63.0, 378 Einträge, kein mpv). Nächster Schritt: Zertifizierung abwarten, dann Sender und Filme in der Store-App prüfen.
+- [x] 20.12. Übermittlung 6 mit 1.0.63 selbst hochgeladen, Paket validiert, 1.0.61 ersetzt, sonst unverändert, zur Zertifizierung eingereicht; Status „Vorverarbeitung“.
 
 ### 1.0.1 Beta 5 · Filme/Serien-Fix für alle GitHub-Versionen · Claude · `release/v1.0.1-beta.5`
 
