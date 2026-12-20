@@ -14,6 +14,101 @@ type Handle = *mut c_void;
 #[cfg(target_os = "windows")]
 const WINDOWS_START_BUFFER_MS: u64 = 1500;
 
+#[cfg(all(windows, feature = "windows-store"))]
+pub(crate) const STORE_START_BUFFER_TENTHS: u64 = WINDOWS_START_BUFFER_MS / 100;
+
+#[cfg(all(windows, feature = "windows-store"))]
+#[derive(Clone, Copy)]
+struct SeekRequest {
+    target: f64,
+    requested: Instant,
+    submitted: bool,
+}
+
+#[cfg(all(windows, feature = "windows-store"))]
+#[derive(Default)]
+struct StoreSeek {
+    pending: Option<SeekRequest>,
+    resume_floor: Option<f64>,
+}
+
+#[cfg(all(windows, feature = "windows-store"))]
+impl StoreSeek {
+    const TOLERANCE: f64 = 1.0;
+
+    fn request(&mut self, seconds: f64, now: Instant, resume: bool) {
+        if !seconds.is_finite() {
+            return;
+        }
+        let target = seconds.max(0.0);
+        self.pending = Some(SeekRequest {
+            target,
+            requested: now,
+            submitted: false,
+        });
+        if resume {
+            self.resume_floor = Some(target);
+        }
+    }
+
+    fn poll(&mut self, actual: Option<f64>, seekable: bool, now: Instant) -> Option<f64> {
+        if let Some(request) = &mut self.pending {
+            if request.submitted
+                && actual
+                    .is_some_and(|position| (position - request.target).abs() <= Self::TOLERANCE)
+            {
+                self.pending = None;
+                self.resume_floor = None;
+            } else if now.duration_since(request.requested) >= Duration::from_secs(10) {
+                self.pending = None;
+            } else if !request.submitted && seekable {
+                request.submitted = true;
+                return Some(request.target);
+            }
+        }
+        if self.pending.is_none()
+            && self
+                .resume_floor
+                .is_some_and(|floor| actual.is_some_and(|position| position >= floor))
+        {
+            self.resume_floor = None;
+        }
+        None
+    }
+
+    fn can_save_progress(&self) -> bool {
+        self.pending.is_none() && self.resume_floor.is_none()
+    }
+}
+
+#[cfg(all(windows, feature = "windows-store"))]
+fn store_language_options(settings: &Settings) -> Vec<CString> {
+    let audio = crate::types::language_key(&settings.audio_language);
+    let sub = crate::types::language_key(&settings.subtitle_language);
+    let is_code = |code: &str| {
+        matches!(code.len(), 2 | 3) && code.bytes().all(|byte| byte.is_ascii_lowercase())
+    };
+    let mut options = Vec::new();
+    if is_code(&audio) {
+        options.push(CString::new(format!(":audio-language={audio}")).unwrap());
+    }
+    let sub = if !settings.subtitles_enabled {
+        ":sub-language=none".to_owned()
+    } else if is_code(&sub) {
+        format!(":sub-language={sub},any")
+    } else {
+        ":sub-language=any".to_owned()
+    };
+    options.push(CString::new(sub).unwrap());
+    options
+}
+
+#[cfg(all(windows, feature = "windows-store"))]
+fn store_subtitle_font_option(size: f32) -> CString {
+    let size = size.clamp(20.0, 120.0).round() as u32;
+    CString::new(format!("--freetype-fontsize={size}")).unwrap()
+}
+
 #[repr(C)]
 struct TrackDescription {
     id: c_int,
@@ -235,7 +330,10 @@ pub(crate) struct Vlc {
     player: NonNull<c_void>,
     options: RefCell<Vec<CString>>,
     network_cache_ms: Cell<u64>,
+    #[cfg(not(all(windows, feature = "windows-store")))]
     pending_seek: Cell<Option<(f64, Instant)>>,
+    #[cfg(all(windows, feature = "windows-store"))]
+    seek: RefCell<StoreSeek>,
     video_disabled: Cell<bool>,
     paused: Cell<bool>,
     pending_volume: Cell<Option<c_int>>,
@@ -270,6 +368,15 @@ impl Vlc {
         };
         let api = Api::new(library).map_err(|err| format!("LibVLC: {err}"))?;
         let args = instance_args();
+        #[cfg(all(windows, feature = "windows-store"))]
+        let font = store_subtitle_font_option(settings.sub_size);
+        #[cfg(all(windows, feature = "windows-store"))]
+        let args = {
+            let mut args = args;
+            // The renderer inherits the size from the instance, including reused video outputs.
+            args.push(font.as_ptr());
+            args
+        };
         let instance = NonNull::new(unsafe { (api.new)(args.len() as c_int, args.as_ptr()) })
             .ok_or("LibVLC konnte nicht initialisiert werden.")?;
         let Some(player) = NonNull::new(unsafe { (api.player_new)(instance.as_ptr()) }) else {
@@ -282,7 +389,10 @@ impl Vlc {
             player,
             options: RefCell::new(Vec::new()),
             network_cache_ms: Cell::new(0),
+            #[cfg(not(all(windows, feature = "windows-store")))]
             pending_seek: Cell::new(None),
+            #[cfg(all(windows, feature = "windows-store"))]
+            seek: RefCell::new(StoreSeek::default()),
             video_disabled: Cell::new(false),
             paused: Cell::new(false),
             pending_volume: Cell::new(None),
@@ -349,6 +459,8 @@ impl Vlc {
         if let Ok(agent) = CString::new(format!(":http-user-agent={agent}")) {
             options.push(agent);
         }
+        #[cfg(all(windows, feature = "windows-store"))]
+        options.extend(store_language_options(settings));
         #[cfg(target_os = "android")]
         options.push(c":avcodec-hw=none".to_owned());
         *self.options.borrow_mut() = options;
@@ -402,6 +514,11 @@ impl Vlc {
         }
         self.apply_aspect();
         if seconds > 0.0 {
+            #[cfg(all(windows, feature = "windows-store"))]
+            self.seek
+                .borrow_mut()
+                .request(seconds, Instant::now(), true);
+            #[cfg(not(all(windows, feature = "windows-store")))]
             self.seek_absolute(seconds);
         }
     }
@@ -409,7 +526,10 @@ impl Vlc {
     pub(crate) fn stop(&self) {
         #[cfg(target_os = "android")]
         self.set_speed(1.0);
+        #[cfg(not(all(windows, feature = "windows-store")))]
         self.pending_seek.set(None);
+        #[cfg(all(windows, feature = "windows-store"))]
+        self.seek.replace(StoreSeek::default());
         self.paused.set(false);
         unsafe {
             (self.api.stop)(self.ptr());
@@ -458,6 +578,29 @@ impl Vlc {
     pub(crate) fn duration(&self) -> f64 {
         unsafe { (self.api.get_length)(self.ptr()) }.max(0) as f64 / 1000.0
     }
+    #[cfg(all(windows, feature = "windows-store"))]
+    pub(crate) fn position(&self) -> f64 {
+        self.apply_volume();
+        let time = unsafe { (self.api.get_time)(self.ptr()) };
+        let actual = (time >= 0).then_some(time as f64 / 1000.0);
+        let mut seek = self.seek.borrow_mut();
+        if seek.pending.is_some() || seek.resume_floor.is_some() {
+            let seekable = actual.is_some()
+                && seek.pending.is_some_and(|request| !request.submitted)
+                && unsafe { (self.api.seekable)(self.ptr()) } != 0;
+            if let Some(target) = seek.poll(actual, seekable, Instant::now()) {
+                unsafe { (self.api.set_time)(self.ptr(), (target * 1000.0) as i64) };
+            }
+        }
+        actual.unwrap_or(0.0)
+    }
+
+    #[cfg(all(windows, feature = "windows-store"))]
+    pub(crate) fn can_save_progress(&self) -> bool {
+        self.seek.borrow().can_save_progress()
+    }
+
+    #[cfg(not(all(windows, feature = "windows-store")))]
     pub(crate) fn position(&self) -> f64 {
         self.apply_volume();
         if let Some((seconds, requested)) = self.pending_seek.get() {
@@ -476,16 +619,22 @@ impl Vlc {
         unsafe { (self.api.get_time)(self.ptr()) }.max(0) as f64 / 1000.0
     }
     pub(crate) fn seek_absolute(&self, seconds: f64) {
+        #[cfg(all(windows, feature = "windows-store"))]
+        self.seek
+            .borrow_mut()
+            .request(seconds, Instant::now(), false);
+        #[cfg(not(all(windows, feature = "windows-store")))]
         if seconds.is_finite() {
             self.pending_seek
                 .set(Some((seconds.max(0.0), Instant::now())));
         }
     }
     pub(crate) fn seek_relative(&self, seconds: f64) {
-        let base = self
-            .pending_seek
-            .get()
-            .map_or_else(|| self.position(), |(pos, _)| pos);
+        #[cfg(all(windows, feature = "windows-store"))]
+        let queued = self.seek.borrow().pending.map(|request| request.target);
+        #[cfg(not(all(windows, feature = "windows-store")))]
+        let queued = self.pending_seek.get().map(|(pos, _)| pos);
+        let base = queued.unwrap_or_else(|| self.position());
         self.seek_absolute(base + seconds);
     }
     pub(crate) fn set_desktop_aspect(&self, aspect: DesktopAspect) {
@@ -661,6 +810,73 @@ mod tests {
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         CreateWindowExW, DestroyWindow, DispatchMessageW, PeekMessageW, MSG, PM_REMOVE, WS_POPUP,
     };
+
+    #[cfg(feature = "windows-store")]
+    #[test]
+    fn store_resume_keeps_history_until_the_media_clock_confirms_seek() {
+        let now = Instant::now();
+        let mut seek = StoreSeek::default();
+        seek.request(120.0, now, true);
+        assert_eq!(seek.poll(Some(2.0), false, now), None);
+        assert!(!seek.can_save_progress());
+        assert_eq!(seek.poll(Some(3.0), true, now), Some(120.0));
+        assert_eq!(seek.poll(Some(3.0), true, now), None);
+        assert!(!seek.can_save_progress());
+
+        let expired = now + Duration::from_secs(10);
+        assert_eq!(seek.poll(Some(8.0), true, expired), None);
+        assert!(seek.pending.is_none());
+        assert!(!seek.can_save_progress());
+
+        seek.request(15.0, expired, false);
+        assert_eq!(seek.poll(Some(8.0), true, expired), Some(15.0));
+        assert!(!seek.can_save_progress());
+        assert_eq!(seek.poll(Some(15.1), true, expired), None);
+        assert!(seek.can_save_progress());
+    }
+
+    #[cfg(feature = "windows-store")]
+    #[test]
+    fn store_seek_waits_for_seekability_and_tracks_the_latest_target() {
+        let now = Instant::now();
+        let mut seek = StoreSeek::default();
+        seek.request(75.0, now, true);
+        assert_eq!(seek.poll(None, false, now), None);
+        assert_eq!(seek.poll(Some(0.0), true, now), Some(75.0));
+        seek.request(85.0, now, false);
+        assert_eq!(seek.poll(Some(75.0), true, now), Some(85.0));
+        assert_eq!(seek.poll(Some(75.0), true, now), None);
+        assert!(!seek.can_save_progress());
+        assert_eq!(seek.poll(Some(85.0), true, now), None);
+        assert!(seek.can_save_progress());
+    }
+
+    #[cfg(feature = "windows-store")]
+    #[test]
+    fn store_vlc_options_use_language_aliases_and_text_subtitle_size() {
+        let mut settings = Settings {
+            audio_language: "deu".into(),
+            subtitle_language: "en-US".into(),
+            subtitles_enabled: true,
+            ..Settings::default()
+        };
+        let options = store_language_options(&settings);
+        assert_eq!(options[0].as_c_str(), c":audio-language=de");
+        assert_eq!(options[1].as_c_str(), c":sub-language=en,any");
+        settings.subtitles_enabled = false;
+        assert_eq!(
+            store_language_options(&settings)[1].as_c_str(),
+            c":sub-language=none"
+        );
+        assert_eq!(
+            store_subtitle_font_option(48.0).as_c_str(),
+            c"--freetype-fontsize=48"
+        );
+        assert_eq!(
+            store_subtitle_font_option(140.0).as_c_str(),
+            c"--freetype-fontsize=120"
+        );
+    }
 
     /// Plays `url` in a hidden window and reports whether VLC decoded video
     /// and reached the 2 s seek target within 12 s.

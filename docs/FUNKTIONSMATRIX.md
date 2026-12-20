@@ -3,6 +3,7 @@
 - **Stand:** 20.12.2026 (Basis-Commit `e6c320b`, inkl. Store-Fix `4e42148`)
 - **Quelle der Versionsnummern:** [`release.json`](../release.json) (`version: "1.0.1"`, `channel: "beta"`, `betaNumber: 4`; `windowsBuild: 59`, `androidBuild: 89`, `iosBuild: 82`, `tizenBuild: 63`) sowie `src/release_info.rs`, `android/app/build.gradle`, `android/google-tv/build.gradle`, `ios/Info.plist`, `windows/Store.appxmanifest`, `Releases/AKTUELL.json` und `TASKS.md`.
 - **Hinweis zu den Store- und Paketständen:** `release.json` zählt den gemeinsamen Quellstand (`1.0.1 Beta 4`). Wo eingereichte oder zuletzt paketierte Artefakte eine ältere Buildnummer haben, ist das unten ausgewiesen.
+- **Win Store:** Die Bewertungen zu den VLC-Korrekturen beschreiben den lokalen Quellstand nach der Einreichung. Die eingereichte Version 1.0.59 enthält diese Änderungen noch nicht. [Analyse und Prüfstand](analysen/windows-store-unterschiede.md)
 
 ## Erfasste Versionen / Varianten
 
@@ -45,13 +46,15 @@
 | Live-Format (Auto / MPEG-TS / HLS) | G | G | G | G | G | G | G | G | G | G | `src/types.rs:265` (Standard iOS=`m3u8`, sonst `ts`); TV: `app.tsx` (`liveFormat`), `api.ts` (`liveExtension`). |
 | Benutzerdefinierter User-Agent | G | G | G | G | O | O | G | G | G | G | `src/platform/vlc.rs:344` (`Mozilla/5.0 (Dado-Player)` als Standard seit `4e42148`); iOS laut `src/ui/mobile/settings.rs:126` erst ab iOS 16 wirksam. |
 | TLS-Zertifikatsprüfung (abschaltbar) | G | G | G | G | G | G | ? | ? | ? | ? | Native/VLC: `settings.tls_verify` (`src/platform/vlc.rs:146`, `DIALOGS` akzeptiert bei `false` wie mpv; 2 Tests in `vlc.rs:716`); TV-WebView/AVPlay steuert TLS über System-Stack. |
-| Puffer-Konfiguration wirksam | G | O | O | O | G | G | G | G | G | G | UI erlaubt 5–180 s (`src/ui/settings.rs:1750`); `src/platform/vlc.rs:362` deckelt VLC still bei 1,5 s (Win) bzw. 1,0 s (Android) für schnelleren Start (`load_live` ungedeckelt auf Android). |
+| Puffer-Einstellung passend zur Engine | G | G | O | O | G | G | G | G | G | G | `src/ui/settings.rs` zeigt im Store den automatischen VLC-Startpuffer bis 1,5 s. `src/platform/vlc.rs` verwendet dieselbe Obergrenze. Android-VLC `load_at` bleibt bei 1,0 s gedeckelt, `load_live` auf Android ist ungedeckelt. |
 | VLC Cold-Start-Prewarm | G | G | B | B | B | B | B | B | B | B | `src/app.rs:758`, `src/platform/vlc.rs:186` (lädt LibVLC im Hintergrund, wenn `effective_player_backend() == Vlc`); `plugins.dat` im MSIX nicht wirksam (`TASKS.md`). |
-| Hardware-Dekodierung (hwdec) wählbar | G | O | G | G | B | B | B | B | B | B | `src/ui/settings.rs:1679` zeigt `D3d11va`/`Nvdec`/`Vulkan` auch in `Win Store` (VLC-only), obwohl `src/platform/vlc.rs` `settings.hwdec` nicht liest; Android-VLC erzwingt `:avcodec-hw=none` (`vlc.rs:351`). |
-| Video-Ausgabe / Sync / Interpolation / Deband | G | O | O | O | B | B | B | B | B | B | `src/ui/settings.rs:1694` blendet mpv-Optionen (`vo`, `video_sync`, `interpolation`, `deband`) im `Win Store` nicht aus; `vlc.rs` ignoriert sie. Android nutzt `deband` nur bei mpv (`mobile/settings.rs:107`). |
-| Ton-Optionen (WASAPI/Passthrough/Normalisieren) | G | O | O | O | B | B | B | B | B | B | `src/ui/settings.rs:1721` zeigt alle drei Schalter auch im `Win Store` und auf Android (mpv-Optionen); `src/platform/vlc.rs` wendet keine davon an. |
+| Hardware-Dekodierung (hwdec) wählbar | G | B | G | G | B | B | B | B | B | B | `src/ui/settings.rs` blendet im Store die mpv-Auswahl aus. Android-VLC erzwingt `:avcodec-hw=none` (`src/platform/vlc.rs`). |
+| Video-Ausgabe / Sync / Interpolation / Deband | G | B | O | O | B | B | B | B | B | B | `src/ui/settings.rs` blendet im Store die mpv-Sektion aus. Android nutzt `deband` nur mit mpv (`src/ui/mobile/settings.rs`). |
+| Ton-Optionen (WASAPI/Passthrough/Normalisieren) | G | B | O | O | B | B | B | B | B | B | `src/ui/settings.rs` blendet im Store die mpv-Sektion aus. Android führt weiterhin einzelne mpv-Tonoptionen. |
+| Codec, Container und gepufferter Bereich im Desktop-Player | G | B | ? | ? | ? | ? | ? | ? | ? | ? | `src/ui/player.rs` zeigt diese Angaben mit mpv an und blendet die VLC-Platzhalter im Store aus. Diese Zeile bewertet die Windows-Desktop-Ansicht. |
+| Separater Netzwerk-Timeout für Wiedergabe | G | B | ? | ? | ? | ? | ? | ? | ? | ? | `src/mpv.rs` übernimmt den Timeout für mpv. `src/ui/settings.rs` beschriftet die Store-Einstellung ausdrücklich für Katalog und EPG. Andere Plattformen wurden für diesen Vergleich nicht geprüft. |
 | Bildformat (Auto / Einpassen / Ausfüllen / Strecken) | G | G | G | G | G | G | G | G | G | G | Native: `src/ui/player_desktop.rs:310`, `src/platform/vlc.rs` (`set_desktop_aspect`); TV: `SmartTV/client/src/player.ts:132`. |
-| Pause / Spulen (±10 s) | G | G | G | G | G | G | G | G | G | G | Gemeinsamer Wert `seekStepSeconds: 10` (`shared/product-policy.json`); `src/release_info.rs`, `SmartTV/client/src/player.ts:560` (AVPlay serialisiert Spulvorgänge). |
+| Pause / Spulen (±10 s) | G | G | G | G | G | G | G | G | G | G | `seekStepSeconds: 10` (`shared/product-policy.json`). Im Store meldet `StoreSeek` in `src/platform/vlc.rs` nur die echte Medienzeit und wartet bei verzögerter Seek-Freigabe. Der Stream muss Seek unterstützen. |
 | Wiedergabetempo 1,5× (Gedrückthalten) | B | B | G | G | G | G | B | B | B | B | `src/ui/player_gestures.rs` (`Mode::Boost`), `src/platform/vlc.rs:455` (`set_speed` nur `cfg(target_os = "android")`); `docs/PLATFORM-PARITY.md:54`. |
 | System-Bild-in-Bild (PiP) | B | B | G | G | G | G | B | B | B | B | Android 8+: `src/platform/android/pip.rs`, `AndroidManifest.xml:80`; iOS: `ios/Sources/DadoPlayer/PlaybackPictureInPicture.swift`. |
 | Radio-Ansicht (nur Audio-Sender) | G | G | G | G | G | G | ? | ? | ? | ? | Native: `src/ui/player_desktop.rs:553` (`app.is_radio`, `draw_radio_card`); im SmartTV-Client kein gesonderter Radio-Modus gefunden. |
@@ -85,7 +88,7 @@
 | Poster-Raster mit Fokus-/Scroll-Erhalt | G | G | G | G | G | G | G | G | G | G | `src/ui/library.rs`, `SmartTV/client/src/library.tsx`, `scroll-motion.ts`. |
 | Detailseite mit Plot (`get_vod_info`) | G | G | G | G | G | G | G | G | G | G | `src/client.rs`, `SmartTV/client/src/api.ts:225`. |
 | Sortierung & Suche in Filmen | G | G | G | G | G | G | G | G | G | G | `src/ui/library.rs`, `SmartTV/client/src/library.tsx`, `docs/PLATFORM-PARITY.md` (Farbtasten). |
-| Wiedergabeposition fortsetzen (ab 60 s) | G | G | G | G | G | G | G | G | G | G | `shared/product-policy.json` (`resumeMinimumSeconds: 60`, `resumeEndMarginSeconds: 60`), `src/release_info.rs`. |
+| Wiedergabeposition fortsetzen (ab 60 s) | G | G | G | G | G | G | G | G | G | G | `resumeMinimumSeconds: 60` (`shared/product-policy.json`). `StoreSeek` und `can_save_progress` erhalten die alte Marke bei unbestätigtem VLC-Resume. Verzögerung, Timeout und überholte Ziele sind in `src/platform/vlc.rs` getestet. |
 
 ---
 
@@ -94,7 +97,7 @@
 | Funktion | Win GH | Win Store | Android GH | Play Store | iOS AltStore | iOS Store | Tizen | Tizen 5 | Google/Fire TV | LG webOS | Hinweis |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Serienkatalog, Staffeln & Episoden | G | G | G | G | G | G | G | G | G | G | `src/ui/series.rs`, `src/ui/library.rs`, `src/ui/mobile/series.rs`, `SmartTV/client/src/api.ts:204` (`get_series_info`). |
-| Episoden-Vorschau-Standbilder (8/12/16 s) | G | R | G | G | G | G | O | O | G | O | `src/app.rs:3848` ruft `crate::mpv::episode_frame::frame` auf — in `Win Store` fehlt `libmpv-2.dll`, daher stilles `None` (`src/episode_frame.rs:41`). iOS nutzt `bridge::episode_frame`. Google TV via `tvFrameUrl`; Tizen/LG via `<video>`/`canvas` (`episode-frames.ts`, abhängig von CORS & Browser-Codec). |
+| Episoden-Vorschau-Standbilder (8/12/16 s) | G | B | G | G | G | G | O | O | G | O | Der Store erzeugt planmäßig keine Video-Standbilder und nutzt Anbieterbilder oder den Platzhalter in `src/ui/library.rs`. Windows Portable und Android rufen `src/episode_frame.rs` auf. iOS nutzt die Bridge. TV-Pfade stehen in `SmartTV/client/src/episode-frames.ts`. |
 | Zufällige Folge (ohne Verlauf/Fortschritt) | G | G | G | G | G | G | G | G | G | G | Native: `src/ui/library.rs:276` + `app.rs:2619` (`play_untracked`); TV: `SmartTV/client/src/library.tsx:103` (`untrackedPlayback`). |
 | Button „Nächste Folge“ im Player | G | G | G | G | G | G | G | G | G | G | `src/ui/player_desktop.rs:785`, `src/app.rs:3139`; `SmartTV/client/src/app.tsx:2855`. |
 | Automatischer Episodenwechsel bei ≤ 60 s Rest | G | G | G | G | G | G | G | G | G | G | `shared/product-policy.json` (`resumeEndMarginSeconds: 60`), `docs/PLATFORM-PARITY.md`. |
@@ -171,8 +174,8 @@
 | 13 Bereiche aus `shared/settings-sections.json` | G | O | G | O | O | O | G | G | G | G | `src/ui/settings.rs:770`: `updates` ausgeblendet bei `Win Store`/`Play Store`/`iOS Store`; `license` ausgeblendet bei `iOS AltStore` und auf Windows umbenannt zu „Unterstützen“. |
 | Einfacher vs. Expertenmodus | G | G | G | G | G | G | G | G | G | G | `src/ui/settings.rs:1442` (`SettingsMode`), `SmartTV/client/src/app.tsx:1882`. |
 | Schnellauswahl-Presets (Standard/Schonmodus/Qualität) | G | O | O | O | B | B | B | B | B | B | `src/ui/settings.rs:1628`; in `Win Store` (VLC) ohne Effekt auf `vo`/`interpolation`/`deband`/`hwdec`. |
-| Ton-/Untertitelsprachen + ISO-Aliase | G | G | G | G | G | G | G | G | G | G | `shared/playback-languages.json`, `shared/language-aliases.json`, `src/ui/settings.rs:1487`, `SmartTV/client/src/languages.ts`. |
-| Untertitel Auto Ein/Aus & Schriftgröße | G | O | G | G | G | G | G | G | G | G | `src/ui/settings.rs:1399,1741`; `src/platform/vlc.rs` wendet `sub_size` nicht an (`Win Store` & Android-VLC). TV: `app.tsx:1771`. |
+| Ton-/Untertitelsprachen + ISO-Aliase | G | G | G | G | G | G | G | G | G | G | `store_language_options` in `src/platform/vlc.rs` normalisiert gespeicherte Aliase und nutzt die VLC-Auswahl beim Öffnen. Andere Pfade verwenden `shared/playback-languages.json` und `shared/language-aliases.json`. |
+| Untertitel Auto Ein/Aus & Schriftgröße | G | G | G | G | G | G | G | G | G | G | Im Store verwendet `src/platform/vlc.rs` `:sub-language` für die Automatik und `--freetype-fontsize` für Textuntertitel. Bilduntertitel haben eine vom Medium vorgegebene Größe. Android-VLC setzt `sub_size` weiterhin nicht um. |
 | Elternsperre (4-stellige PIN, PBKDF2) | G | G | G | G | G | G | G | G | G | G | `src/parental.rs`, `src/ui/parental.rs`, `SmartTV/client/src/parental.ts`, `docs/PARENTAL-CONTROLS.md` (100.000 Iterationen, Sperrzeit nach 5 Fehlversuchen). |
 | Cache leeren | G | G | G | G | G | G | G | G | G | G | `src/ui/settings.rs:1276`, `SmartTV/client/src/app.tsx:1693` (erhält Profile, Favoriten, Verlauf & Lizenz). |
 | App-Sprache (Deutsch / Englisch) | G | G | G | G | G | G | G | G | G | G | `src/ui/settings.rs:1329` (`AppLanguage`), `SmartTV/client/src/app.tsx`. |
@@ -242,13 +245,11 @@
 
 ---
 
-## Zusammenfassung kritischer Befunde (Fokus Windows Store 1.0.59 & Abweichungen)
+## Zusammenfassung kritischer Befunde
 
-1. **`R` · Episoden-Vorschau-Frames im Windows Store defekt (`src/app.rs:3848`, `src/episode_frame.rs:41`):** `request_episode_frame` lädt direkt `libmpv-2.dll`. Da `--features windows-store` ohne `libmpv` ausgeliefert wird, liefert die Vorschau still `None`.
-2. **`O` · Unwirksame mpv-Expertenoptionen im Windows Store sichtbar (`src/ui/settings.rs:1678–1745`):** `hwdec`, `vo`, `video_sync`, `interpolation`, `deband`, `audio_exclusive`, `audio_passthrough`, `audio_normalize` und `sub_size` bleiben sichtbar, werden von `src/platform/vlc.rs` aber ignoriert. Dasselbe betrifft VLC-Nutzung auf Android.
-3. **`O` · Puffer-Einstellung still auf 1,5 s gedeckelt (`src/platform/vlc.rs:362`):** Der Regler erlaubt 5–180 s, VLC kürzt auf Windows auf 1500 ms (bzw. 1000 ms bei `load_at` auf Android).
-4. **`R` · In-App-Lizenzhinweis für VLC/mpv/FFmpeg fehlt (`src/fonts.rs`, `TASKS.md`):** Im Store-Update laut `TASKS.md` noch offen; für Win GH und Android Mobile fehlt zudem die korrespondierende Quellcode-Dokumentation (`docs/THIRD-PARTY-DOWNLOADS.md`).
-5. **`R` · XMLTV-EPG fehlt in Rust nativ / `get_simple_data_table` fehlt im TV-Client:** Native Apps laden kein XMLTV für M3U (`src/client.rs`); TV-Apps nutzen kein `get_simple_data_table` (`SmartTV/client/src/api.ts:189`).
-6. **`O` · `epg_offset_hours` ohne UI-Steuerung (`src/app.rs:262`):** Im Zustand vorhanden und getestet, in `src/ui/live.rs` aber nicht bedienbar.
+Die Store-Korrekturen im lokalen Quellstand sind in der [Analyse](analysen/windows-store-unterschiede.md) dokumentiert. Die folgenden Befunde bleiben offen.
+1. **`R` · In-App-Lizenzhinweis für VLC/mpv/FFmpeg fehlt (`src/fonts.rs`, `TASKS.md`).** Für Win GH und Android Mobile fehlt außerdem die korrespondierende Quellcode-Dokumentation (`docs/THIRD-PARTY-DOWNLOADS.md`).
+2. **`R` · XMLTV-EPG fehlt in Rust nativ, `get_simple_data_table` fehlt im TV-Client.** Native Apps laden kein XMLTV für M3U (`src/client.rs`). TV-Apps nutzen kein `get_simple_data_table` (`SmartTV/client/src/api.ts:189`).
+3. **`O` · `epg_offset_hours` ohne UI-Steuerung (`src/app.rs:262`).** Der Zustand ist getestet und in `src/ui/live.rs` ohne Bedienoption.
 7. **`O` · `signedVersions()` läuft auch auf Google TV & LG (`SmartTV/client/src/app.tsx:1603`):** Tizen-Commit-Einträge können in der Versionsliste erscheinen, obwohl `stageUpdate` dort kein `dadoTvBoot` hat.
 8. **`O` · Store-Richtlinien-Risiko bei Amazon/LG (`docs/plans/STORE-AMAZON.md`, `STORE-LG.md`):** Externe DadoPay-Freischaltung und GitHub-Updatehinweise können in den laufenden QA-Prüfungen beanstandet werden.

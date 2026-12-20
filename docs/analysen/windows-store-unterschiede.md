@@ -2,7 +2,24 @@
 
 Geprüft wurde der Einreichungsstand [4e42148](https://github.com/tariktech7/dado-player/commit/4e42148915d04e072af3666d3168912206a54e5f) vom 20.12.2026. [`release.json`](../../release.json) nennt **1.0.1 Beta 4**, Windows-Build **59**. Die [Aufgabenliste](../../TASKS.md) ordnet ihm das eingereichte MSIX **1.0.59.0** zu. Der Windows-Vergleich gilt für einen Standardbuild desselben Quellstands ohne `windows-store`, mit mpv als Standard und optionalem VLC. Der letzte lokale Portable-Kandidat und der Einreichungsstand sind in der [Funktionsmatrix](../FUNKTIONSMATRIX.md#erfasste-versionen--varianten) mit ihren jeweiligen Buildnummern aufgeführt.
 
-## Ungewollte Unterschiede
+## Korrekturen im lokalen Quellstand
+
+Diese Korrekturen gelten für einen neu gebauten Windows-Client mit `windows-store`. Das eingereichte MSIX 1.0.59 enthält den historischen Stand unten.
+
+| Befund | Umsetzung und Einstufung |
+| --- | --- |
+| Episoden-Standbilder | **B.** Der Store kompiliert den mpv-Framepfad aus. Episodenkarten verwenden ein geeignetes Anbieterbild oder den vorhandenen Platzhalter. Windows Portable behält die generierten Standbilder. [Karten](../../src/ui/library.rs) · [Decoder-Modul](../../src/mpv.rs) |
+| Automatische Ton- und Untertitelsprache | **G.** Der Store übergibt normalisierte Sprachcodes an `audio-language` und `sub-language`. VLC wählt anhand der Sprachkennzeichnung des Mediums. Ohne passenden Untertitel verwendet es eine verfügbare Spur, wenn die Automatik an ist. Bei „Aus“ bleibt die manuelle Wahl verfügbar. Multiview startet weiter ohne Untertitel. [VLC-Anbindung](../../src/platform/vlc.rs) · [Spurwahl in VLC 3](https://github.com/videolan/vlc/blob/3.0.x/src/input/es_out.c) |
+| Untertitel-Schriftgröße | **G für Textuntertitel.** Die Einstellung wird als `freetype-fontsize` an die VLC-Instanz übergeben. Einstellungsänderungen setzen über den bestehenden Desktop-Pfad den Player zurück. Bilduntertitel behalten ihre vorgegebene Grafik. [Einstellungen](../../src/ui/settings.rs) · [VLC-Anbindung](../../src/platform/vlc.rs) · [FreeType-Modul in VLC 3](https://github.com/videolan/vlc/blob/3.0.x/modules/text_renderer/freetype/freetype.c) |
+| Expertenoptionen und Pufferdeckel | **B** für die mpv-Regler und Presets, **G** für die sichtbare Puffergrenze. Der Store zeigt den automatischen VLC-Startpuffer bis 1,5 s an. Der sichtbare Timeout ist ausdrücklich für Katalog und EPG beschriftet. [Einstellungen](../../src/ui/settings.rs) |
+| Codec, Container und Pufferanzeige | **B.** Der Store zeigt die verfügbare Auflösung und Bildrate. Codec-Platzhalter und die zweite Füllung für gepufferte Medienzeit entfallen. Die Timeline zeigt weiterhin die tatsächliche Abspielposition. [Player-Oberfläche](../../src/ui/player.rs) |
+| Spulen und Fortsetzen | **G für seekbare Medien.** VLC meldet während des Sprungs die tatsächliche Medienzeit. Der Verlauf übernimmt eine neue Position erst nach Bestätigung. Solange ein Resume unbestätigt ist, bleibt die alte Marke auch nach Timeout und beim Verlassen des Players erhalten. Ein erfolgreich ausgeführter manueller Sprung oder das Erreichen der alten Marke gibt die Speicherung wieder frei. [VLC-Seek](../../src/platform/vlc.rs) · [Verlauf](../../src/app.rs) |
+
+Die [Funktionsmatrix](../FUNKTIONSMATRIX.md) weist diese lokalen Einstufungen aus. Der native VLC-Test mit einer synthetischen MKV wählte Deutsch als Ton und Englisch als Untertitel trotz eines anderen Container-Standards. „Untertitel aus“ und die anschließende manuelle Wahl funktionierten. Bei derselben kurzen Textzeile maß der Snapshot 18 statt 34 Pixel zwischen den Einstellungen 26 und 48. Die Rust-Regressionstests prüfen ausstehenden Seek, Timeout, konkurrierende Ziele und normalisierte Sprachoptionen. Der Anbietertest und die Abnahme eines installierten MSIX bleiben gesonderte Schritte.
+
+`cargo test --locked --all-targets` bestand mit **123 Tests**, der Lauf mit `--features windows-store` mit **126 Tests**. Je Lauf waren vier Tests standardmäßig ignoriert. Der ignorierte VLC-Test für Wiedergabe und Seek wurde mit den vorhandenen VLC-DLLs separat erfolgreich ausgeführt. `cargo build --release --features windows-store` war erfolgreich. Der neu erzeugte [Excel-Export](../Funktionsmatrix.xlsx) enthält 15 Bereiche, 10 Varianten und 1.080 geprüfte Statuszellen.
+
+## Ungewollte Unterschiede im eingereichten Stand
 
 | Unterschied | Einstufung und Beleg | Vorschlag |
 | --- | --- | --- |

@@ -75,6 +75,7 @@ pub enum AppEvent {
     Epg(u64, u32, Result<Vec<EpgEntry>, String>),
     SeriesInfo(u64, u32, Result<Vec<Episode>, String>),
     Image(u64, String, Result<egui::ColorImage, String>),
+    #[cfg(not(all(windows, feature = "windows-store")))]
     EpisodeFrame(u64, String, Option<egui::ColorImage>),
 }
 
@@ -174,6 +175,15 @@ pub struct Player {
     pub current_sub: i64,
     audio_preference_applied: bool,
     subtitle_preference_applied: bool,
+}
+
+impl Player {
+    fn can_save_progress(&self) -> bool {
+        #[cfg(all(windows, feature = "windows-store"))]
+        return self.mpv.can_save_progress();
+        #[cfg(not(all(windows, feature = "windows-store")))]
+        true
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -1260,7 +1270,8 @@ impl App {
                 self.durations.insert(key.clone(), dur as u64);
             }
             pl.paused = paused;
-            if self.settings.watch_history
+            if pl.can_save_progress()
+                && self.settings.watch_history
                 && !self.untracked_playback
                 && !key.is_empty()
                 && pos > 1.0
@@ -1291,6 +1302,9 @@ impl App {
                         pl.sub_tracks = s;
                         pl.current_audio = ca;
                         pl.current_sub = cs;
+                        // The Store passes both preferences to VLC before opening the input.
+                        // Leave its native selection alone, including tracks that arrive later.
+                        #[cfg(not(all(windows, feature = "windows-store")))]
                         if !pl.audio_preference_applied && !pl.audio_tracks.is_empty() {
                             if let Some(track) =
                                 preferred_track(&pl.audio_tracks, &self.settings.audio_language)
@@ -1300,6 +1314,7 @@ impl App {
                             }
                             pl.audio_preference_applied = true;
                         }
+                        #[cfg(not(all(windows, feature = "windows-store")))]
                         if !pl.subtitle_preference_applied
                             && (!pl.audio_tracks.is_empty() || !pl.sub_tracks.is_empty())
                         {
@@ -2001,6 +2016,7 @@ impl App {
                     }
                 }
             }
+            #[cfg(not(all(windows, feature = "windows-store")))]
             AppEvent::EpisodeFrame(generation, key, result) => {
                 let cancelled = self
                     .episode_frame_request
@@ -3771,11 +3787,10 @@ impl App {
         self.pending_history_key = None;
         #[cfg(target_os = "android")]
         crate::platform::android::render::cancel_load();
-        let (key, pos) = if let Some(pl) = &self.player {
-            (pl.current_key.clone(), pl.position)
-        } else {
-            (String::new(), 0.0)
-        };
+        let progress = self.player.as_ref().and_then(|pl| {
+            (pl.can_save_progress() && !pl.current_key.is_empty())
+                .then(|| (pl.current_key.clone(), pl.position as u64))
+        });
         if let Some(pl) = &mut self.player {
             pl.mpv.stop();
             pl.current_key.clear();
@@ -3786,8 +3801,10 @@ impl App {
         // re-applies it instead of assuming it is still installed.
         self.last_video_cutouts = None;
         if !self.untracked_playback {
-            if self.settings.watch_history && !key.is_empty() {
-                self.progress.insert(key, pos as u64);
+            if self.settings.watch_history {
+                if let Some((key, position)) = progress {
+                    self.progress.insert(key, position);
+                }
             }
             self.save_user_data();
             self.device_sync.handoff();
@@ -3810,6 +3827,7 @@ impl App {
         }
     }
 
+    #[cfg(not(all(windows, feature = "windows-store")))]
     pub(crate) fn request_episode_frame(&mut self, key: &str, episode: &Episode) {
         if self.episode_frame_request.is_some()
             || self.current_play.is_some()
@@ -4310,6 +4328,7 @@ impl App {
     }
 }
 
+#[cfg(any(test, not(all(windows, feature = "windows-store"))))]
 fn preferred_track<'a>(tracks: &'a [Track], language: &str) -> Option<&'a Track> {
     let wanted = crate::types::language_key(language);
     if wanted.is_empty() {

@@ -1323,19 +1323,33 @@ fn episode_rows(
                     rect.min + vec2(3.0, 3.0),
                     rect.max - vec2(3.0, label_height),
                 );
-                let frame_key = format!("episode-frame:{sid}:{}", e.id);
                 let art_key = format!("episode-art:{sid}:{}", e.id);
                 let frame = if locked {
                     None
                 } else {
-                    app.request_episode_frame(&frame_key, e);
-                    if app.image(&frame_key).is_none() && unique_art.contains(&e.id) {
+                    #[cfg(not(all(windows, feature = "windows-store")))]
+                    let frame_key = {
+                        let frame_key = format!("episode-frame:{sid}:{}", e.id);
+                        app.request_episode_frame(&frame_key, e);
+                        Some(frame_key)
+                    };
+                    #[cfg(all(windows, feature = "windows-store"))]
+                    let frame_key: Option<String> = None;
+                    if frame_key
+                        .as_deref()
+                        .and_then(|key| app.image(key))
+                        .is_none()
+                        && unique_art.contains(&e.id)
+                    {
                         app.request_image(art_key.clone(), e.preview.trim().into());
                     }
-                    app.image(&frame_key).or_else(|| {
-                        app.image(&art_key)
-                            .filter(|image| image.aspect_ratio() >= 1.25)
-                    })
+                    frame_key
+                        .as_deref()
+                        .and_then(|key| app.image(key))
+                        .or_else(|| {
+                            app.image(&art_key)
+                                .filter(|image| image.aspect_ratio() >= 1.25)
+                        })
                 };
                 if let Some(image) = frame {
                     let dimensions = image.size_vec2();

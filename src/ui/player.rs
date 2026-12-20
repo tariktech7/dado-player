@@ -343,7 +343,9 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         } else {
             0.0
         };
-        let buffered = if dur > 0.0 {
+        let buffered = if cfg!(all(windows, feature = "windows-store")) {
+            frac
+        } else if dur > 0.0 {
             ((pos + cache) / dur).clamp(0.0, 1.0)
         } else {
             0.0
@@ -513,8 +515,12 @@ pub fn show(app: &mut App, ui: &mut Ui) {
 
         let pad = 16.0;
         let line_h = 16.0;
-        let info_h = line_h * 2.0 + 12.0; // two text lines + vertical padding
-        let is_vod = !is_live;
+        let info_lines = if cfg!(all(windows, feature = "windows-store")) {
+            1.0
+        } else {
+            2.0
+        };
+        let info_h = line_h * info_lines + 12.0;
         let has_tracks = atracks.len() > 1 || !stracks.is_empty();
         let btns_h = if has_tracks { 32.0 } else { 0.0 };
         let gap = if has_tracks { 8.0 } else { 0.0 };
@@ -536,10 +542,9 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             pos2(panel.left() + 12.0, panel.top() + 8.0),
             pos2(panel.right() - 10.0, panel.bottom() - 8.0),
         );
-        // The two info lines are vertically centered as a pair inside the
-        // (info-only) glass panel, so it reads as one balanced block.
+        // Center the available info rows inside the glass panel.
         let info_area_h = panel_h;
-        let block_h = line_h * 2.0;
+        let block_h = line_h * info_lines;
         let info_top = panel.top() + (info_area_h - block_h) * 0.5;
         let text_clip = Rect::from_min_max(
             pos2(inner.left(), info_top),
@@ -563,29 +568,33 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             text_color(ui),
         );
         // Line 2: codecs (+ container for movies / series)
-        let mut codec = String::new();
-        if !stream.video_codec.is_empty() {
-            codec.push_str(&clean_codec(&stream.video_codec));
-        }
-        if !stream.audio_codec.is_empty() {
-            if !codec.is_empty() {
-                codec.push_str("  ·  ");
+        #[cfg(not(all(windows, feature = "windows-store")))]
+        {
+            let is_vod = !is_live;
+            let mut codec = String::new();
+            if !stream.video_codec.is_empty() {
+                codec.push_str(&clean_codec(&stream.video_codec));
             }
-            codec.push_str(&clean_codec(&stream.audio_codec));
-        }
-        if is_vod && !stream.container.is_empty() {
-            if !codec.is_empty() {
-                codec.push_str("  ·  ");
+            if !stream.audio_codec.is_empty() {
+                if !codec.is_empty() {
+                    codec.push_str("  ·  ");
+                }
+                codec.push_str(&clean_codec(&stream.audio_codec));
             }
-            codec.push_str(&clean_codec(&stream.container));
+            if is_vod && !stream.container.is_empty() {
+                if !codec.is_empty() {
+                    codec.push_str("  ·  ");
+                }
+                codec.push_str(&clean_codec(&stream.container));
+            }
+            clip.text(
+                pos2(inner.left(), info_top + line_h * 1.5),
+                Align2::LEFT_CENTER,
+                if codec.is_empty() { "…" } else { &codec },
+                FontId::proportional(11.0),
+                muted(ui),
+            );
         }
-        clip.text(
-            pos2(inner.left(), info_top + line_h * 1.5),
-            Align2::LEFT_CENTER,
-            if codec.is_empty() { "…" } else { &codec },
-            FontId::proportional(11.0),
-            muted(ui),
-        );
 
         // Audio / subtitle buttons (movies & series only). They sit BELOW the
         // glass info panel, as free-standing pills on the bottom bar.
@@ -1157,6 +1166,7 @@ fn draw_track_row(ui: &mut Ui, rect: Rect, label: &str, selected: bool, id: egui
 }
 
 /// mpv reports lower-case fourcc-ish codec strings; show them upper-case.
+#[cfg(not(all(windows, feature = "windows-store")))]
 fn clean_codec(c: &str) -> String {
     c.to_uppercase()
 }

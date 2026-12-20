@@ -6,7 +6,7 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ### Store-Unterschiede beheben · GPT (Umsetzung), Claude (Koordination)
 
-- [ ] GPT: Ungewollte Unterschiede aus `docs/analysen/windows-store-unterschiede.md` beheben, Tests mit und ohne `windows-store`, Matrix nachziehen.
+- [x] 20.12. GPT: Die VLC-Korrekturen für den [Windows-Store-Quellstand](docs/analysen/windows-store-unterschiede.md) sind umgesetzt und mit 123 Standardtests, 126 Store-Tests, nativer VLC-Medienprobe, Store-Release-Build und [Excel-Abgleich](docs/Funktionsmatrix.xlsx) geprüft. Nächster Schritt: Die Änderungen bei verfügbarem Git-Schreibzugriff lokal committen und nach Tariks Freigabe den späteren Store-Kandidaten mit Tariks Anbieter abnehmen.
 - [ ] Claude: `ki` postet Berichte selbstständig per CLI in die Work-Chats aller drei Apps (ohne Computer Use).
 
 ### Funktionsmatrix aller Versionen · Claude (Koordination), GPT, Antigravity

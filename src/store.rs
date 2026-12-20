@@ -74,6 +74,7 @@ pub(crate) fn hold_auto_updates_through(build: u32) -> Result<()> {
 }
 static EPISODE_PREVIEWS: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
+#[cfg(not(all(windows, feature = "windows-store")))]
 pub(crate) fn episode_preview_path(identity: &str) -> PathBuf {
     let hash = ring::digest::digest(&ring::digest::SHA256, identity.as_bytes());
     let name: String = hash

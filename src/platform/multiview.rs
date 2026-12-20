@@ -47,7 +47,14 @@ impl TilePlayer {
         {
             let surface = super::VideoSurface::create(_window as *mut std::ffi::c_void)
                 .ok_or("Das Videofenster konnte nicht geöffnet werden.")?;
-            let playback = crate::playback::Playback::new(surface.native_handle(), _settings)?;
+            #[cfg(feature = "windows-store")]
+            let settings = &Settings {
+                subtitles_enabled: false,
+                .._settings.clone()
+            };
+            #[cfg(not(feature = "windows-store"))]
+            let settings = _settings;
+            let playback = crate::playback::Playback::new(surface.native_handle(), settings)?;
             playback.set_volume(0);
             playback.set_desktop_aspect(DesktopAspect::Fit);
             playback.disable_sub();

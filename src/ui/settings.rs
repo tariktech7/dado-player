@@ -1410,6 +1410,11 @@ fn panel(
                             (48.0, t("Sehr groß", "Extra large")),
                         ],
                     );
+                    #[cfg(all(windows, feature = "windows-store"))]
+                    expert_hint(
+                        ui,
+                        t("Gilt für Textuntertitel.", "Applies to text subtitles."),
+                    );
                 }
                 "profiles" => profiles(app, ui),
                 "parental" => super::parental::entry(app, ui),
@@ -1624,8 +1629,9 @@ fn expert_stepper(
 type Preset = (&'static str, &'static str, fn(&mut crate::types::Settings));
 
 fn expert(app: &mut App, ui: &mut Ui, q: &str, changed: &mut bool) {
+    let store = cfg!(all(windows, feature = "windows-store"));
     // ---------- presets ----------
-    if sec(ui, q, "Schnellauswahl") {
+    if !store && sec(ui, q, "Schnellauswahl") {
         let presets: [Preset; 3] = [
             (
                 "Standard",
@@ -1675,7 +1681,7 @@ fn expert(app: &mut App, ui: &mut Ui, q: &str, changed: &mut bool) {
     }
 
     // ---------- picture / decoder ----------
-    if sec(ui, q, "Bild & Decoder") {
+    if !store && sec(ui, q, "Bild & Decoder") {
         let decoders = [
             HwDec::AutoSafe,
             HwDec::Auto,
@@ -1718,7 +1724,7 @@ fn expert(app: &mut App, ui: &mut Ui, q: &str, changed: &mut bool) {
         );
     }
 
-    if sec(ui, q, "Ton") {
+    if !store && sec(ui, q, "Ton") {
         *changed |= switch(
             ui,
             "Exklusiver Audio-Modus (WASAPI)",
@@ -1745,16 +1751,42 @@ fn expert(app: &mut App, ui: &mut Ui, q: &str, changed: &mut bool) {
     }
 
     if sec(ui, q, "Netzwerk & Puffer") {
+        #[cfg(not(all(windows, feature = "windows-store")))]
+        {
+            *changed |= expert_stepper(
+                ui,
+                "Puffer (Sekunden)",
+                &mut app.settings.cache_secs,
+                5..=180,
+                " s",
+            );
+        }
+        #[cfg(all(windows, feature = "windows-store"))]
+        {
+            let language = app.settings.language;
+            let limit = crate::platform::vlc::STORE_START_BUFFER_TENTHS as f64 / 10.0;
+            let hint = language.text(
+                "VLC-Startpuffer bis zu {limit} s. Der Wert wird automatisch begrenzt.",
+                "VLC startup buffer up to {limit} s. The limit is applied automatically.",
+            );
+            let limit = format!("{limit:.1}");
+            let limit = if language == AppLanguage::De {
+                limit.replace('.', ",")
+            } else {
+                limit
+            };
+            expert_hint(ui, &hint.replace("{limit}", &limit));
+        }
         *changed |= expert_stepper(
             ui,
-            "Puffer (Sekunden)",
-            &mut app.settings.cache_secs,
-            5..=180,
-            " s",
-        );
-        *changed |= expert_stepper(
-            ui,
-            "Netzwerk-Timeout",
+            if store {
+                app.settings.language.text(
+                    "Netzwerk-Timeout für Katalog und EPG",
+                    "Network timeout for catalog and guide",
+                )
+            } else {
+                "Netzwerk-Timeout"
+            },
             &mut app.settings.network_timeout_s,
             5..=60,
             " s",
