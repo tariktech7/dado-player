@@ -9,6 +9,11 @@ Schreibt Tarik sinngemäß „Claude-Kontingent ist fertig, übernimm“ oder �
 3. Für die Aufgabe gelten Tariks letzte Aufträge aus der Ausgabe, einschließlich Build und Veröffentlichung, wenn er sie dort verlangt hat. Nur Dateien lesen, die der nächste Schritt braucht.
 4. Nach jeder fertigen Teilaufgabe den Eintrag in TASKS.md auf einen Satz Stand und einen Satz nächster Schritt bringen und committen.
 
+## Pflicht für alle Assistenten
+
+- Jede Aufgabe wird vor Beginn in TASKS.md notiert und nach Prüfung abgehakt, mit einem Satz Stand und einem Satz nächster Schritt. Ohne Eintrag keine Arbeit, ohne Haken keine Fertigmeldung.
+- Aufträge an eine andere KI laufen über `ki claude|gpt|antigravity "Auftrag"` aus dem Projektordner. Das Ergebnis steht dann im Chat „Claude Work“, „GPT Work“ bzw. „Antigravity Work“ dieses Projekts. Die globalen Regeln dazu stehen in `~/.ki/REGELN.md`.
+
 ## Sonst
 
 Lies zu Beginn [TASKS.md](TASKS.md) und das [Projekthandbuch](docs/PROJECT-HANDBOOK.md).
