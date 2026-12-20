@@ -1409,11 +1409,15 @@ fn panel(
                             (48.0, t("Sehr groß", "Extra large")),
                         ],
                     );
-                    #[cfg(all(windows, feature = "windows-store"))]
-                    expert_hint(
-                        ui,
-                        t("Gilt für Textuntertitel.", "Applies to text subtitles."),
-                    );
+                    if cfg!(all(windows, feature = "windows-store"))
+                        && app.settings.effective_player_backend()
+                            == crate::types::PlayerBackend::Vlc
+                    {
+                        expert_hint(
+                            ui,
+                            t("Gilt für Textuntertitel.", "Applies to text subtitles."),
+                        );
+                    }
                 }
                 "profiles" => profiles(app, ui),
                 "parental" => super::parental::entry(app, ui),
@@ -1637,7 +1641,8 @@ fn expert_stepper(
 type Preset = (&'static str, &'static str, fn(&mut crate::types::Settings));
 
 fn expert(app: &mut App, ui: &mut Ui, q: &str, changed: &mut bool) {
-    let store = cfg!(all(windows, feature = "windows-store"));
+    let store = cfg!(all(windows, feature = "windows-store"))
+        && app.settings.effective_player_backend() == crate::types::PlayerBackend::Vlc;
     // ---------- presets ----------
     if !store && sec(ui, q, "Schnellauswahl") {
         let presets: [Preset; 3] = [
@@ -1770,7 +1775,15 @@ fn expert(app: &mut App, ui: &mut Ui, q: &str, changed: &mut bool) {
             );
         }
         #[cfg(all(windows, feature = "windows-store"))]
-        {
+        if !store {
+            *changed |= expert_stepper(
+                ui,
+                "Puffer (Sekunden)",
+                &mut app.settings.cache_secs,
+                5..=180,
+                " s",
+            );
+        } else {
             let language = app.settings.language;
             let limit = crate::platform::vlc::STORE_START_BUFFER_TENTHS as f64 / 10.0;
             let hint = language.text(

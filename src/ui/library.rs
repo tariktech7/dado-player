@@ -1337,14 +1337,16 @@ fn episode_rows(
                 let frame = if locked {
                     None
                 } else {
-                    #[cfg(not(all(windows, feature = "windows-store")))]
-                    let frame_key = {
+                    let use_mpv_frame = !cfg!(all(windows, feature = "windows-store"))
+                        || app.settings.effective_player_backend()
+                            == crate::types::PlayerBackend::Mpv;
+                    let frame_key = if use_mpv_frame {
                         let frame_key = format!("episode-frame:{sid}:{}", e.id);
                         app.request_episode_frame(&frame_key, e);
                         Some(frame_key)
+                    } else {
+                        None
                     };
-                    #[cfg(all(windows, feature = "windows-store"))]
-                    let frame_key: Option<String> = None;
                     if frame_key
                         .as_deref()
                         .and_then(|key| app.image(key))

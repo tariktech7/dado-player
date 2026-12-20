@@ -75,7 +75,6 @@ pub enum AppEvent {
     Epg(u64, u32, Result<Vec<EpgEntry>, String>),
     SeriesInfo(u64, u32, Result<Vec<Episode>, String>),
     Image(u64, String, Result<egui::ColorImage, String>),
-    #[cfg(not(all(windows, feature = "windows-store")))]
     EpisodeFrame(u64, String, Option<egui::ColorImage>),
 }
 
@@ -179,9 +178,9 @@ pub struct Player {
 
 impl Player {
     fn can_save_progress(&self) -> bool {
-        #[cfg(all(windows, feature = "windows-store"))]
+        #[cfg(windows)]
         return self.mpv.can_save_progress();
-        #[cfg(not(all(windows, feature = "windows-store")))]
+        #[cfg(not(windows))]
         true
     }
 }
@@ -1312,10 +1311,14 @@ impl App {
                         pl.sub_tracks = s;
                         pl.current_audio = ca;
                         pl.current_sub = cs;
-                        // The Store passes both preferences to VLC before opening the input.
+                        // Store VLC passes both preferences to VLC before opening the input.
                         // Leave its native selection alone, including tracks that arrive later.
-                        #[cfg(not(all(windows, feature = "windows-store")))]
-                        if !pl.audio_preference_applied && !pl.audio_tracks.is_empty() {
+                        let apply_preferred =
+                            !cfg!(all(windows, feature = "windows-store")) || !pl.mpv.is_vlc();
+                        if apply_preferred
+                            && !pl.audio_preference_applied
+                            && !pl.audio_tracks.is_empty()
+                        {
                             if let Some(track) =
                                 preferred_track(&pl.audio_tracks, &self.settings.audio_language)
                             {
@@ -1324,8 +1327,8 @@ impl App {
                             }
                             pl.audio_preference_applied = true;
                         }
-                        #[cfg(not(all(windows, feature = "windows-store")))]
-                        if !pl.subtitle_preference_applied
+                        if apply_preferred
+                            && !pl.subtitle_preference_applied
                             && (!pl.audio_tracks.is_empty() || !pl.sub_tracks.is_empty())
                         {
                             if !self.settings.subtitles_enabled {
@@ -2026,7 +2029,6 @@ impl App {
                     }
                 }
             }
-            #[cfg(not(all(windows, feature = "windows-store")))]
             AppEvent::EpisodeFrame(generation, key, result) => {
                 let cancelled = self
                     .episode_frame_request
@@ -3585,8 +3587,25 @@ impl App {
                     return false;
                 }
             };
-            match Playback::new(surface.native_handle(), &self.settings) {
+            let playback = match Playback::new(surface.native_handle(), &self.settings) {
+                Ok(player) => Ok(player),
+                #[cfg(all(windows, feature = "windows-store"))]
+                Err(mpv_error)
+                    if self.settings.effective_player_backend()
+                        == crate::types::PlayerBackend::Mpv =>
+                {
+                    eprintln!("[player] mpv nicht verfügbar, falle auf VLC zurück: {mpv_error}");
+                    let fallback = Settings {
+                        player_backend: crate::types::PlayerBackend::Vlc,
+                        ..self.settings.clone()
+                    };
+                    Playback::new(surface.native_handle(), &fallback)
+                }
+                Err(error) => Err(error),
+            };
+            match playback {
                 Ok(mpv) => {
+                    let initialized = if mpv.is_vlc() { "VLC" } else { "libmpv" };
                     self.player = Some(Player {
                         mpv,
                         surface,
@@ -3606,7 +3625,7 @@ impl App {
                         subtitle_preference_applied: false,
                     });
                     self.player_error = None;
-                    eprintln!("[player] libmpv initialisiert");
+                    eprintln!("[player] {initialized} initialisiert");
                     true
                 }
                 Err(e) => {
@@ -3839,9 +3858,10 @@ impl App {
         }
     }
 
-    #[cfg(not(all(windows, feature = "windows-store")))]
     pub(crate) fn request_episode_frame(&mut self, key: &str, episode: &Episode) {
-        if self.episode_frame_request.is_some()
+        if (cfg!(all(windows, feature = "windows-store"))
+            && self.settings.effective_player_backend() != crate::types::PlayerBackend::Mpv)
+            || self.episode_frame_request.is_some()
             || self.current_play.is_some()
             || self.parental.open
             || self.pending_resume.is_some()
@@ -4340,7 +4360,6 @@ impl App {
     }
 }
 
-#[cfg(any(test, not(all(windows, feature = "windows-store"))))]
 fn preferred_track<'a>(tracks: &'a [Track], language: &str) -> Option<&'a Track> {
     let wanted = crate::types::language_key(language);
     if wanted.is_empty() {

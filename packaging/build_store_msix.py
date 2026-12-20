@@ -13,9 +13,10 @@ from prepare_windows_vlc import prepare as prepare_vlc
 
 
 ROOT = Path(__file__).resolve().parents[1]
-# The Store build plays through VLC only (feature windows-store), so libmpv-2.dll
-# is left out on purpose; prepare_vlc adds libvlc and its plugins.
+# The Store build defaults to VLC but also ships libmpv-2.dll so users can
+# switch to mpv in the settings (matching the portable build).
 RUNTIME = (
+    "libmpv-2.dll",
     "concrt140.dll", "msvcp140.dll", "msvcp140_1.dll", "msvcp140_2.dll",
     "VCRUNTIME140.dll", "VCRUNTIME140_1.dll", "vulkan-1.dll",
 )
@@ -43,7 +44,15 @@ def build(executable, makeappx, output):
         manifest = (ROOT / "windows/Store.appxmanifest").read_text(encoding="utf-8")
         (stage / "AppxManifest.xml").write_text(manifest.replace("@VERSION@", version), encoding="utf-8")
         package = stage.parent / target.name
-        missing = [name for name in ("Dado-Player.exe", "libvlc.dll", "libvlccore.dll", *RUNTIME) if not (stage / name).is_file()]
+        required = (
+            "Dado-Player.exe",
+            "libmpv-2.dll",
+            "libvlc.dll",
+            "libvlccore.dll",
+            "plugins/access/libhttp_plugin.dll",
+            *RUNTIME,
+        )
+        missing = [name for name in required if not (stage / name).is_file()]
         if missing:
             raise SystemExit(f"MSIX payload incomplete: {', '.join(missing)}")
         subprocess.run([makeappx, "pack", "/d", stage, "/p", package, "/o"], check=True)

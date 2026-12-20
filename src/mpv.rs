@@ -680,7 +680,13 @@ impl Drop for Mpv {
 
 #[cfg(target_os = "windows")]
 pub fn check_library_available() -> Result<(), String> {
-    load_library().map(drop)
+    load_library().and_then(|lib| load_fns(&lib).map(drop))
+}
+
+#[cfg(target_os = "windows")]
+pub fn library_available() -> bool {
+    static AVAILABLE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *AVAILABLE.get_or_init(|| check_library_available().is_ok())
 }
 
 fn load_library() -> Result<Library, String> {
@@ -756,6 +762,6 @@ fn open_library(path: impl AsRef<std::ffi::OsStr>) -> Result<Library, libloading
     unsafe { Library::new(path) }
 }
 
-#[cfg(any(target_os = "android", all(windows, not(feature = "windows-store"))))]
+#[cfg(any(target_os = "android", target_os = "windows"))]
 #[path = "episode_frame.rs"]
 pub(crate) mod episode_frame;

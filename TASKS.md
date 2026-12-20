@@ -17,7 +17,7 @@ Ziel: Store-Version verhält sich wie die portable Version. Tariks Auftrag vom 2
 ### Store: mpv wieder als Option · Antigravity (Umsetzung), Claude (Prüfung, Einreichung)
 
 Tarik 20.12. nachts: mpv als wählbarer Player zurück in die Store-Version, VLC bleibt Standard; danach selbstständig einreichen.
-- [ ] Antigravity: Store-Build (`windows-store`) bietet mpv und VLC wie die portable Version an, MSIX enthält `libmpv-2.dll`, Tests und Store-Build grün
+- [x] 20.12. Antigravity: Store-Build (`windows-store`) bietet `mpv` und `VLC` über `settings.effective_player_backend()` an (Standard bleibt `VLC`, automatischer Rückfall auf `VLC` bei fehlendem/defektem `libmpv`, `Store`-Auto-Update/`%TEMP%`-Log/`http`-Basis unverändert; Expertenoptionen, Codec-/Pufferanzeige, Episoden-Standbilder, `preferred_track` und Multiview folgen der gewählten Engine). `cargo fmt --check`, 126 normale Tests, 124 Store-Tests und Store-Release-Build grün; MSIX `Releases/Tests/Dado-Store/Dado-Player-1.0.63.0-x64.msix` (123.591.040 Byte, SHA-256 `a86c3a0e6877d62a421d40fd383b2c40a8120ff033534a0ecf050c55c059810e`, 379 Einträge, inkl. `libmpv-2.dll` + VLC 3.0.24 mit 360 Plugins; altes Paket als `…-ohne-mpv.msix` gesichert). Nächster Schritt: Claude prüft Diff und Paket, testet mpv und VLC mit Tariks Profil und reicht nach Versions-Bump ein.
 - [ ] Claude: Diff und Paket prüfen, mpv und VLC mit Tariks Profil testen, einreichen
 
 ### Store 1.0.63 · Sender starten nicht · Claude

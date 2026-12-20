@@ -343,7 +343,9 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         } else {
             0.0
         };
-        let buffered = if cfg!(all(windows, feature = "windows-store")) {
+        let vlc_store = cfg!(all(windows, feature = "windows-store"))
+            && app.player.as_ref().is_some_and(|pl| pl.mpv.is_vlc());
+        let buffered = if vlc_store {
             frac
         } else if dur > 0.0 {
             ((pos + cache) / dur).clamp(0.0, 1.0)
@@ -515,11 +517,9 @@ pub fn show(app: &mut App, ui: &mut Ui) {
 
         let pad = 16.0;
         let line_h = 16.0;
-        let info_lines = if cfg!(all(windows, feature = "windows-store")) {
-            1.0
-        } else {
-            2.0
-        };
+        let vlc_store = cfg!(all(windows, feature = "windows-store"))
+            && app.player.as_ref().is_some_and(|pl| pl.mpv.is_vlc());
+        let info_lines = if vlc_store { 1.0 } else { 2.0 };
         let info_h = line_h * info_lines + 12.0;
         let has_tracks = atracks.len() > 1 || !stracks.is_empty();
         let btns_h = if has_tracks { 32.0 } else { 0.0 };
@@ -568,8 +568,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             text_color(ui),
         );
         // Line 2: codecs (+ container for movies / series)
-        #[cfg(not(all(windows, feature = "windows-store")))]
-        {
+        if !vlc_store {
             let is_vod = !is_live;
             let mut codec = String::new();
             if !stream.video_codec.is_empty() {
@@ -1166,7 +1165,6 @@ fn draw_track_row(ui: &mut Ui, rect: Rect, label: &str, selected: bool, id: egui
 }
 
 /// mpv reports lower-case fourcc-ish codec strings; show them upper-case.
-#[cfg(not(all(windows, feature = "windows-store")))]
 fn clean_codec(c: &str) -> String {
     c.to_uppercase()
 }

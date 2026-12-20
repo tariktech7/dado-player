@@ -79,7 +79,8 @@ fn run_dispatcher() -> eframe::Result<()> {
 
     // Verify the bundled MPV runtime once here, so a missing DLL is reported
     // clearly instead of being retried for every graphics backend. The Store
-    // package plays through VLC only and ships without libmpv.
+    // package defaults to VLC and falls back to VLC if libmpv is missing, so a
+    // missing libmpv must never block startup there.
     if !cfg!(feature = "windows-store") && std::env::var("IPTV_SELFTEST").is_err() {
         if let Err(message) = crate::mpv::check_library_available() {
             show_startup_error(&format!(

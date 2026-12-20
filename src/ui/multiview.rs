@@ -115,6 +115,16 @@ impl Multiview {
         });
     }
 
+    #[cfg(all(windows, feature = "windows-store"))]
+    fn store_vlc_audio(&self, app: &App) -> bool {
+        app.settings.effective_player_backend() == crate::types::PlayerBackend::Vlc
+            || self
+                .tiles
+                .iter()
+                .flatten()
+                .any(|tile| tile.player.as_ref().is_some_and(|p| p.is_vlc()))
+    }
+
     fn select_tile(&mut self, slot: usize, app: &mut App) {
         self.focused = slot;
         if self.tiles[slot]
@@ -122,7 +132,9 @@ impl Multiview {
             .is_none_or(|tile| tile.player.is_none())
         {
             #[cfg(all(windows, feature = "windows-store"))]
-            self.audio(slot, app.volume);
+            if self.store_vlc_audio(app) {
+                self.audio(slot, app.volume);
+            }
             self.change_channel(slot);
         } else if self.audible == Some(slot) {
             for (index, tile) in self.tiles.iter_mut().enumerate() {
@@ -295,7 +307,10 @@ impl Multiview {
                 _ => {}
             }
             #[cfg(all(windows, feature = "windows-store"))]
-            if self.focused != previous_focus && self.audible != Some(self.focused) {
+            if self.store_vlc_audio(app)
+                && self.focused != previous_focus
+                && self.audible != Some(self.focused)
+            {
                 self.audio(self.focused, app.volume);
             }
         } else if key == RemoteKey::Ok {

@@ -47,17 +47,7 @@ impl TilePlayer {
         {
             let surface = super::VideoSurface::create(_window as *mut std::ffi::c_void)
                 .ok_or("Das Videofenster konnte nicht geöffnet werden.")?;
-            #[cfg(feature = "windows-store")]
-            let settings = &Settings {
-                subtitles_enabled: false,
-                .._settings.clone()
-            };
-            #[cfg(feature = "windows-store")]
-            let playback = crate::playback::Playback::Vlc(Box::new(
-                super::vlc::Vlc::new_store_tile(surface.native_handle(), settings)?,
-            ));
-            #[cfg(not(feature = "windows-store"))]
-            let playback = crate::playback::Playback::new(surface.native_handle(), _settings)?;
+            let playback = open_windows_tile(surface.native_handle(), _settings)?;
             playback.set_volume(0);
             playback.set_desktop_aspect(DesktopAspect::Fit);
             playback.disable_sub();
@@ -160,10 +150,38 @@ impl TilePlayer {
         }
     }
 
+    #[cfg(all(windows, feature = "windows-store"))]
+    pub(crate) fn is_vlc(&self) -> bool {
+        self.playback.is_vlc()
+    }
+
     #[cfg(windows)]
     pub(crate) fn surface_handle(&self) -> isize {
         self.surface.native_handle()
     }
+}
+
+#[cfg(windows)]
+fn open_windows_tile(
+    window: isize,
+    settings: &Settings,
+) -> Result<crate::playback::Playback, String> {
+    #[cfg(feature = "windows-store")]
+    {
+        if settings.effective_player_backend() == crate::types::PlayerBackend::Mpv {
+            if let Ok(mpv) = crate::mpv::Mpv::new(window, settings) {
+                return Ok(crate::playback::Playback::Mpv(mpv));
+            }
+        }
+        let vlc_settings = Settings {
+            subtitles_enabled: false,
+            ..settings.clone()
+        };
+        return super::vlc::Vlc::new_store_tile(window, &vlc_settings)
+            .map(|vlc| crate::playback::Playback::Vlc(Box::new(vlc)));
+    }
+    #[cfg(not(feature = "windows-store"))]
+    crate::playback::Playback::new(window, settings)
 }
 
 impl Drop for TilePlayer {

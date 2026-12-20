@@ -78,11 +78,14 @@ mod embedded {
             matches!(self, Self::Vlc(_))
         }
 
-        #[cfg(all(windows, feature = "windows-store"))]
+        #[cfg(windows)]
         pub(crate) fn can_save_progress(&self) -> bool {
             match self {
                 Self::Mpv(_) => true,
+                #[cfg(feature = "windows-store")]
                 Self::Vlc(player) => player.can_save_progress(),
+                #[cfg(not(feature = "windows-store"))]
+                Self::Vlc(_) => true,
             }
         }
 

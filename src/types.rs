@@ -239,11 +239,11 @@ impl PlayerBackend {
         }
     }
     pub fn all() -> &'static [PlayerBackend] {
-        if cfg!(all(windows, feature = "windows-store")) {
-            &[PlayerBackend::Vlc]
-        } else {
-            &[PlayerBackend::Mpv, PlayerBackend::Vlc]
+        #[cfg(all(windows, feature = "windows-store"))]
+        if !crate::mpv::library_available() {
+            return &[PlayerBackend::Vlc];
         }
+        &[PlayerBackend::Mpv, PlayerBackend::Vlc]
     }
 }
 
@@ -483,7 +483,7 @@ pub struct Settings {
     pub tls_verify: bool,
     /// Integrated playback is the default. Android experts can choose installed
     /// external apps; historical fake "integrated MX" values remain readable.
-    #[serde(default)]
+    #[serde(default = "default_player_backend")]
     pub player_backend: PlayerBackend,
     /// Container used to build Xtream live URLs. M3U playlists keep whatever
     /// URL the playlist supplied; only Xtream channels are rebuilt.
@@ -509,6 +509,13 @@ fn default_cache() -> u64 {
 }
 fn default_timeout() -> u64 {
     20
+}
+const fn default_player_backend() -> PlayerBackend {
+    if cfg!(all(windows, feature = "windows-store")) {
+        PlayerBackend::Vlc
+    } else {
+        PlayerBackend::Mpv
+    }
 }
 fn default_watch_history() -> bool {
     true
@@ -554,7 +561,7 @@ impl Default for Settings {
             sub_size: default_sub_size(),
             user_agent: String::new(),
             tls_verify: false,
-            player_backend: PlayerBackend::Mpv,
+            player_backend: default_player_backend(),
             live_format: LiveFormat::Automatic,
             tv_mode: TvMode::Auto,
             settings_version: 6,
@@ -566,7 +573,7 @@ impl Settings {
     /// Restore playback compatibility without touching profiles or personal UI/language preferences.
     pub fn automatic_playback(&mut self) {
         self.preset_standard();
-        self.player_backend = PlayerBackend::Mpv;
+        self.player_backend = default_player_backend();
         self.ios_native_player = false;
         self.ios_playback_engine = IosPlaybackEngine::Auto;
         self.network_timeout_s = default_timeout();
@@ -578,11 +585,10 @@ impl Settings {
     }
 
     pub fn effective_player_backend(&self) -> PlayerBackend {
-        if cfg!(all(windows, feature = "windows-store")) {
-            return PlayerBackend::Vlc;
-        }
         match self.player_backend {
             PlayerBackend::Vlc => PlayerBackend::Vlc,
+            #[cfg(all(windows, feature = "windows-store"))]
+            _ if !crate::mpv::library_available() => PlayerBackend::Vlc,
             _ => PlayerBackend::Mpv,
         }
     }
@@ -876,21 +882,60 @@ mod tests {
 
     #[test]
     fn playback_reset_restores_the_default_engine() {
+        let other = if cfg!(all(windows, feature = "windows-store")) {
+            PlayerBackend::Mpv
+        } else {
+            PlayerBackend::Vlc
+        };
         let mut s = Settings {
-            player_backend: PlayerBackend::Vlc,
+            player_backend: other,
             ..Settings::default()
         };
-        assert_eq!(s.effective_player_backend(), PlayerBackend::Vlc);
         s.ios_native_player = true;
         s.ios_playback_engine = IosPlaybackEngine::Apple;
         s.hwdec = HwDec::Off;
         s.audio_language = "de".into();
         s.automatic_playback();
-        assert_eq!(s.player_backend, PlayerBackend::Mpv);
+        assert_eq!(s.player_backend, default_player_backend());
         assert_eq!(s.ios_playback_engine, IosPlaybackEngine::Auto);
         assert!(!s.ios_native_player);
         assert_eq!(s.hwdec, HwDec::AutoSafe);
         assert_eq!(s.audio_language, "de");
+    }
+
+    #[test]
+    fn backend_choice_matches_available_runtimes() {
+        let all = PlayerBackend::all();
+        assert!(all.contains(&PlayerBackend::Vlc));
+        if cfg!(all(windows, feature = "windows-store")) {
+            assert_eq!(Settings::default().player_backend, PlayerBackend::Vlc);
+            let mut s = Settings {
+                player_backend: PlayerBackend::Mpv,
+                ..Settings::default()
+            };
+            let expected = if cfg!(target_os = "windows") && !cfg!(target_os = "android") {
+                #[cfg(all(windows, feature = "windows-store"))]
+                if crate::mpv::library_available() {
+                    PlayerBackend::Mpv
+                } else {
+                    PlayerBackend::Vlc
+                }
+                #[cfg(not(all(windows, feature = "windows-store")))]
+                PlayerBackend::Mpv
+            } else {
+                PlayerBackend::Mpv
+            };
+            assert_eq!(s.effective_player_backend(), expected);
+            assert_eq!(
+                all.contains(&PlayerBackend::Mpv),
+                expected == PlayerBackend::Mpv
+            );
+            s.player_backend = PlayerBackend::Vlc;
+            assert_eq!(s.effective_player_backend(), PlayerBackend::Vlc);
+        } else {
+            assert_eq!(Settings::default().player_backend, PlayerBackend::Mpv);
+            assert_eq!(all, &[PlayerBackend::Mpv, PlayerBackend::Vlc]);
+        }
     }
 
     #[test]
