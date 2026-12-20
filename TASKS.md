@@ -14,6 +14,11 @@ Ziel: Store-Version verhält sich wie die portable Version. Tariks Auftrag vom 2
 - [x] 20.12. Claude: Katalogabruf robuster gemacht (`src/client.rs`): Timeout gilt pro Verbindung/Lesepause statt für den ganzen Download großer Film-/Serienlisten, User-Agent gesetzt, selbstsignierte Zertifikate wie beim Abspielen akzeptiert (folgt `tls_verify`), Listen als Objekt/`null`/mit BOM oder PHP-Hinweis werden gelesen, kaputte Einzeleinträge übersprungen statt ganze Liste verwerfen, Staffeln als Array, `stream_type` ohne Groß/Klein, Serien-Cover/Datum-Fallbacks. 15 Client-Tests grün. Nächster Schritt: `client::set_tls_verify` beim Laden der Einstellungen aufrufen und Fehlerbanner auf Filme/Serien zeigen (nach GPTs Runde, weil `app.rs`).
 - [x] 20.12. Claude: Nachgezogen: Fehlerbanner mit Grund (z. B. „Zeitüberschreitung“, „HTTP 403“) auch auf Filme/Serien, Zertifikats-Einstellung gilt für den Katalog, fehlgeschlagene große Liste wird einmal einzeln wiederholt, VLC verbindet bei Abbruch neu (`:http-reconnect`). GPTs Diff geprüft (Multiview: DirectSound pro Kachel + Mute nach `Playing`; Store-Update über `StoreContext`). 125 Standard- und 123 Store-Tests grün, Store-Release-Build grün. Nächster Schritt: Nach Tariks Ja `bump --store` auf 1.0.61, MSIX bauen, selbst hochladen und einreichen.
 
+### Store-Einreichung 1.0.61 · Claude
+
+- [x] 20.12. Paket gebaut: `Releases/Tests/Dado-Store/Dado-Player-1.0.61.0-x64.msix` (74.811.907 Byte, SHA-256 `164565fbad79103f72815bb1af52e5507d65dfaeea2cb237503f5a30a5a9813e`, Manifest 1.0.61.0, 378 Einträge, kein mpv, VLC vorhanden). Commit cc78e9e.
+- [ ] Im Partner Center hochladen (lokaler Server + fetch), Übermittlung 4 (1.0.60) wird dafür abgebrochen und durch 1.0.61 ersetzt, zur Zertifizierung einreichen. Wartet auf die Browser-Verbindung (Claude in Chrome war getrennt).
+
 ### Store-Einreichung 1.0.60 · Claude
 
 - [x] 20.12. Übermittlung 4 mit `Dado-Player-1.0.60.0-x64.msix` (Paket validiert, 1.0.59-Paket ersetzt, sonst unverändert) zur Zertifizierung eingereicht; Status „Vorverarbeitung“. 1.0.59 war vorher schon zertifiziert und live. Nächster Schritt: Zertifizierung abwarten, dann Filme/Serien mit Tariks Anbieter prüfen.
