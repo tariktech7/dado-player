@@ -4,6 +4,11 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
+### Store-Version 1.0.60 bauen · GPT (Build), Claude (Prüfung)
+
+- [ ] GPT: Version mit `release_beta.py bump` auf 1.0.60 heben, Store-MSIX bauen und prüfen (kein libmpv, libvlc vorhanden, Manifest 1.0.60.0). Keine Einreichung.
+- [ ] Claude: Paket prüfen, committen, Tarik zum Testen geben.
+
 ### Store-Unterschiede beheben · GPT (Umsetzung), Claude (Koordination)
 
 - [x] 20.12. GPT: Die VLC-Korrekturen für den [Windows-Store-Quellstand](docs/analysen/windows-store-unterschiede.md) sind umgesetzt und mit 123 Standardtests, 126 Store-Tests, nativer VLC-Medienprobe, Store-Release-Build und [Excel-Abgleich](docs/Funktionsmatrix.xlsx) geprüft. Nächster Schritt: Die Änderungen bei verfügbarem Git-Schreibzugriff lokal committen und nach Tariks Freigabe den späteren Store-Kandidaten mit Tariks Anbieter abnehmen.
