@@ -14,6 +14,12 @@ Ziel: Store-Version verhält sich wie die portable Version. Tariks Auftrag vom 2
 - [x] 20.12. Claude: Katalogabruf robuster gemacht (`src/client.rs`): Timeout gilt pro Verbindung/Lesepause statt für den ganzen Download großer Film-/Serienlisten, User-Agent gesetzt, selbstsignierte Zertifikate wie beim Abspielen akzeptiert (folgt `tls_verify`), Listen als Objekt/`null`/mit BOM oder PHP-Hinweis werden gelesen, kaputte Einzeleinträge übersprungen statt ganze Liste verwerfen, Staffeln als Array, `stream_type` ohne Groß/Klein, Serien-Cover/Datum-Fallbacks. 15 Client-Tests grün. Nächster Schritt: `client::set_tls_verify` beim Laden der Einstellungen aufrufen und Fehlerbanner auf Filme/Serien zeigen (nach GPTs Runde, weil `app.rs`).
 - [x] 20.12. Claude: Nachgezogen: Fehlerbanner mit Grund (z. B. „Zeitüberschreitung“, „HTTP 403“) auch auf Filme/Serien, Zertifikats-Einstellung gilt für den Katalog, fehlgeschlagene große Liste wird einmal einzeln wiederholt, VLC verbindet bei Abbruch neu (`:http-reconnect`). GPTs Diff geprüft (Multiview: DirectSound pro Kachel + Mute nach `Playing`; Store-Update über `StoreContext`). 125 Standard- und 123 Store-Tests grün, Store-Release-Build grün. Nächster Schritt: Nach Tariks Ja `bump --store` auf 1.0.61, MSIX bauen, selbst hochladen und einreichen.
 
+### Store: mpv wieder als Option · Antigravity (Umsetzung), Claude (Prüfung, Einreichung)
+
+Tarik 20.12. nachts: mpv als wählbarer Player zurück in die Store-Version, VLC bleibt Standard; danach selbstständig einreichen.
+- [ ] Antigravity: Store-Build (`windows-store`) bietet mpv und VLC wie die portable Version an, MSIX enthält `libmpv-2.dll`, Tests und Store-Build grün
+- [ ] Claude: Diff und Paket prüfen, mpv und VLC mit Tariks Profil testen, einreichen
+
 ### Store 1.0.63 · Sender starten nicht · Claude
 
 Tarik 20.12.: In der Store-Version 1.0.61 läuft kein Sender.
