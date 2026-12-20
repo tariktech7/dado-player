@@ -1193,7 +1193,12 @@ fn navigation(app: &mut App, ui: &mut Ui, rect: Rect, s: f32, visibility: f32, i
         );
         let mut b = nav.child_ui(badge, Layout::top_down(Align::Min));
         // Shrinks with the window so it never covers the first navigation entry.
-        super::support::sized_button(&mut b, is_collapsed || s < 0.8, (16.0 * s).clamp(9.0, 13.0), app.settings.language);
+        super::support::sized_button(
+            &mut b,
+            is_collapsed || s < 0.8,
+            (16.0 * s).clamp(9.0, 13.0),
+            app.settings.language,
+        );
     }
     let footer_height = if handheld() {
         if is_collapsed {

@@ -17,10 +17,10 @@ Ziel: Store-Version verhält sich wie die portable Version. Tariks Auftrag vom 2
 ### 1.0.1 Beta 5 · Filme/Serien-Fix für alle GitHub-Versionen · Claude · `release/v1.0.1-beta.5`
 
 Tariks Ja vom 20.12. Enthält den robusteren Katalogabruf (dbc78c0, ab0041e) für Windows, Android und iOS.
-- [ ] Version 1.0.1 Beta 5 (Windows 62, Android 90, iOS 83, Tizen 64) gesetzt, committet, gepusht; CI baut Android, Google TV, iOS
-- [ ] TV-Client geprüft (`npm run check`, `npm run test:ui`)
-- [ ] `release_beta.py build` und `collect`
-- [ ] `release_beta.py publish`, öffentliche Dateien geprüft
+- [x] Version 1.0.1 Beta 5 (Windows 62, Android 90, iOS 83, Tizen 64) gesetzt, committet (1a4d649), gepusht; CI hat Android, Google TV und iOS gebaut.
+- [x] TV-Client geprüft: `npm run check` grün, `npm run test:ui` 119 bestanden, 2 übersprungen.
+- [x] `build` und `collect` vollständig; Windows-Portable startet im Demo-Modus.
+- [x] 20.12. [GitHub-Vorabrelease v1.0.1-beta.5](https://github.com/tariktech7/dado-player/releases/tag/v1.0.1-beta.5) mit 8 Dateien veröffentlicht und vom Skript gegen GitHub verifiziert; beide TV-Profile auf `tizen-updates` (Build 64). Danach `cargo fmt` für die CI-Formatprüfung. Nächster Schritt: Tarik bzw. Nutzer melden, ob Filme/Serien jetzt laden.
 
 ### Store-Einreichung 1.0.61 · Claude
 

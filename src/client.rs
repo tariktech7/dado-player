@@ -577,7 +577,10 @@ pub async fn xtream_load_library(
         .into_iter()
         .filter(|x| {
             x.stream_id != 0
-                && !matches!(x.stream_type.trim().to_ascii_lowercase().as_str(), "series" | "live")
+                && !matches!(
+                    x.stream_type.trim().to_ascii_lowercase().as_str(),
+                    "series" | "live"
+                )
         })
         .map(|x| VodMovie {
             id: x.stream_id,
@@ -616,7 +619,11 @@ pub async fn xtream_load_library(
             id: x.series_id,
             name: x.name,
             added: x.added.or(x.last_modified),
-            cover: if x.cover.is_empty() { x.stream_icon } else { x.cover },
+            cover: if x.cover.is_empty() {
+                x.stream_icon
+            } else {
+                x.cover
+            },
             category_id: x.category_id,
             plot: x.plot,
         })
@@ -655,10 +662,7 @@ where
 {
     let seasons: Vec<(String, serde_json::Value)> = match serde_json::Value::deserialize(d)? {
         serde_json::Value::Object(map) => map.into_iter().collect(),
-        serde_json::Value::Array(list) => list
-            .into_iter()
-            .map(|v| (String::new(), v))
-            .collect(),
+        serde_json::Value::Array(list) => list.into_iter().map(|v| (String::new(), v)).collect(),
         _ => Vec::new(),
     };
     let mut out = std::collections::HashMap::new();
@@ -671,7 +675,11 @@ where
         }
         // Array form has no season key; the episode's own `season` field is
         // used then (see `episodes_from_info`). Keep keys unique.
-        let key = if key.is_empty() { format!("#{index}") } else { key };
+        let key = if key.is_empty() {
+            format!("#{index}")
+        } else {
+            key
+        };
         out.insert(key, episodes);
     }
     Ok(out)
@@ -1115,7 +1123,8 @@ pub(crate) fn urlencode(s: &str) -> String {
 mod tests {
     use super::{
         bare_channel_name, episodes_from_info, first_number, live_stream_url, normalize_host,
-        parse_m3u, stream_ext, xtream_load_library, parse_api_json, Lenient, MovieX, SeriesInfo, SeriesX,
+        parse_api_json, parse_m3u, stream_ext, xtream_load_library, Lenient, MovieX, SeriesInfo,
+        SeriesX,
     };
     use crate::types::CatalogArea;
     use std::io::{Read, Write};
@@ -1330,7 +1339,11 @@ mod tests {
         let requests = server.join().unwrap();
 
         assert!(library.loaded, "login must succeed after authentication");
-        assert_eq!(requests.len(), 7, "all six areas plus one retry of the failed series list");
+        assert_eq!(
+            requests.len(),
+            7,
+            "all six areas plus one retry of the failed series list"
+        );
         assert_eq!(library.channels.len(), 1, "live TV must still be usable");
         assert_eq!(library.movies.len(), 1, "films must still be usable");
         assert_eq!(library.series.len(), 0);

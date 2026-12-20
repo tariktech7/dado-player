@@ -3200,7 +3200,9 @@ impl App {
             // Channel logos also appear in the player bar drawn over the native
             // video window, which needs the pixels on the CPU.
             #[cfg(target_os = "windows")]
-            let logo = key.starts_with("logo:").then(|| std::sync::Arc::new(image.clone()));
+            let logo = key
+                .starts_with("logo:")
+                .then(|| std::sync::Arc::new(image.clone()));
             let texture = ctx.load_texture(key.clone(), image, egui::TextureOptions::LINEAR);
             #[cfg(target_os = "windows")]
             if let Some(logo) = logo {

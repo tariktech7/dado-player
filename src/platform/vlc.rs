@@ -233,7 +233,14 @@ api! {
 #[repr(C)]
 struct DialogCallbacks {
     error: unsafe extern "C" fn(*mut c_void, *const c_char, *const c_char),
-    login: unsafe extern "C" fn(*mut c_void, Handle, *const c_char, *const c_char, *const c_char, bool),
+    login: unsafe extern "C" fn(
+        *mut c_void,
+        Handle,
+        *const c_char,
+        *const c_char,
+        *const c_char,
+        bool,
+    ),
     question: unsafe extern "C" fn(
         *mut c_void,
         Handle,
@@ -244,14 +251,23 @@ struct DialogCallbacks {
         *const c_char,
         *const c_char,
     ),
-    progress: unsafe extern "C" fn(*mut c_void, Handle, *const c_char, *const c_char, bool, f32, *const c_char),
+    progress: unsafe extern "C" fn(
+        *mut c_void,
+        Handle,
+        *const c_char,
+        *const c_char,
+        bool,
+        f32,
+        *const c_char,
+    ),
     cancel: unsafe extern "C" fn(*mut c_void, Handle),
     update: unsafe extern "C" fn(*mut c_void, Handle, f32, *const c_char),
 }
 
 type DialogAnswer = unsafe extern "C" fn(Handle, c_int) -> c_int;
 type DialogDismiss = unsafe extern "C" fn(Handle) -> c_int;
-static DIALOG_REPLY: std::sync::OnceLock<(DialogAnswer, DialogDismiss)> = std::sync::OnceLock::new();
+static DIALOG_REPLY: std::sync::OnceLock<(DialogAnswer, DialogDismiss)> =
+    std::sync::OnceLock::new();
 
 static DIALOGS: DialogCallbacks = DialogCallbacks {
     error: dialog_error,
@@ -338,9 +354,9 @@ pub(crate) fn prewarm() {
     let _ = std::thread::Builder::new()
         .name("vlc-prewarm".into())
         .spawn(|| {
-            let Ok(api) = load_windows_library().and_then(|library| {
-                Api::new(library).map_err(|err| err.to_string())
-            }) else {
+            let Ok(api) = load_windows_library()
+                .and_then(|library| Api::new(library).map_err(|err| err.to_string()))
+            else {
                 return;
             };
             let args = instance_args();
@@ -1134,8 +1150,14 @@ mod tests {
         // Strict first: VLC remembers an accepted certificate for the rest of
         // the process.
         settings.tls_verify = true;
-        assert!(!plays_and_seeks(&url, &settings), "certificate check ignored");
+        assert!(
+            !plays_and_seeks(&url, &settings),
+            "certificate check ignored"
+        );
         settings.tls_verify = false;
-        assert!(plays_and_seeks(&url, &settings), "self-signed server refused");
+        assert!(
+            plays_and_seeks(&url, &settings),
+            "self-signed server refused"
+        );
     }
 }

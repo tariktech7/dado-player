@@ -2,8 +2,8 @@
 use egui::epaint::{ClippedShape, Primitive, Vertex, WHITE_UV};
 use egui::{ColorImage, Context, LayerId, Pos2, Rect, TextureId};
 use std::collections::VecDeque;
-use std::sync::Arc;
 use std::ptr::{null, null_mut};
+use std::sync::Arc;
 use std::sync::{Mutex, Once, OnceLock};
 use windows_sys::Win32::Foundation::{HWND, POINT, SIZE};
 use windows_sys::Win32::Graphics::Gdi::*;
@@ -220,8 +220,8 @@ impl Panel {
         let mut pixels = vec![[0; 4]; width as usize * height as usize];
         for primitive in primitives {
             if let Primitive::Mesh(mesh) = primitive.primitive {
-                let picture = (mesh.texture_id != TextureId::default())
-                    .then(|| image(mesh.texture_id));
+                let picture =
+                    (mesh.texture_id != TextureId::default()).then(|| image(mesh.texture_id));
                 let source = match &picture {
                     None => Source::Font(&coverage, atlas.size),
                     Some(Some(picture)) => Source::Image(picture),
@@ -379,20 +379,24 @@ fn rasterize(
                 } else {
                     match source {
                         Source::Font(atlas, [atlas_w, atlas_h]) => {
-                            let tx = ((u * *atlas_w as f32) as usize).min(atlas_w.saturating_sub(1));
-                            let ty = ((t * *atlas_h as f32) as usize).min(atlas_h.saturating_sub(1));
+                            let tx =
+                                ((u * *atlas_w as f32) as usize).min(atlas_w.saturating_sub(1));
+                            let ty =
+                                ((t * *atlas_h as f32) as usize).min(atlas_h.saturating_sub(1));
                             let alpha =
-                                f32::from(atlas.get(ty * atlas_w + tx).copied().unwrap_or(0)) / 255.0;
+                                f32::from(atlas.get(ty * atlas_w + tx).copied().unwrap_or(0))
+                                    / 255.0;
                             [alpha; 4]
                         }
                         Source::Image(picture) => {
                             let [w, h] = picture.size;
-                            let tx = ((u.clamp(0.0, 1.0) * w as f32) as usize).min(w.saturating_sub(1));
-                            let ty = ((t.clamp(0.0, 1.0) * h as f32) as usize).min(h.saturating_sub(1));
-                            picture
-                                .pixels
-                                .get(ty * w + tx)
-                                .map_or([0.0; 4], |pixel| pixel.to_array().map(|c| f32::from(c) / 255.0))
+                            let tx =
+                                ((u.clamp(0.0, 1.0) * w as f32) as usize).min(w.saturating_sub(1));
+                            let ty =
+                                ((t.clamp(0.0, 1.0) * h as f32) as usize).min(h.saturating_sub(1));
+                            picture.pixels.get(ty * w + tx).map_or([0.0; 4], |pixel| {
+                                pixel.to_array().map(|c| f32::from(c) / 255.0)
+                            })
                         }
                     }
                 };
