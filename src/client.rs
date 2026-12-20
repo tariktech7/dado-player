@@ -352,7 +352,16 @@ pub async fn xtream_login(host: &str, user: &str, pass: &str, timeout_s: u64) ->
         return Err(anyhow!("Anmeldung fehlgeschlagen (auth={})", auth));
     }
     let mut stream_base = base.clone();
-    if let Some(si) = v.server_info.filter(|_| !cfg!(target_os = "ios")) {
+    // iOS (AVPlayer) and the Store build (VLC only) stay on the API's own
+    // http base. The TLS stream port of many panels has an expired,
+    // self-signed certificate for another host name; mpv plays it with
+    // `tls-verify=no`, VLC refuses the handshake, so no channel started in
+    // the Store build while the same stream plays over http.
+    let tls_stream_port = !cfg!(any(
+        target_os = "ios",
+        all(windows, feature = "windows-store")
+    ));
+    if let Some(si) = v.server_info.filter(|_| tls_stream_port) {
         // Panels usually serve the API on plain HTTP but streams on a second,
         // TLS-only port. `server_protocol` says "http" even then (it describes
         // the API), so it must NOT be used to reject `https_port`. The stream
