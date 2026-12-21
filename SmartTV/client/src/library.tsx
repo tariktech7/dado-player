@@ -274,12 +274,50 @@ function PosterGrid({
       previousColumns.current = columns;
     }
   }, [columns]);
+  const selectRef = useRef(select);
+  selectRef.current = select;
+  const selectedId = selected?.id ?? null;
+  const totalRows = Math.ceil(items.length / columns);
   const start = Math.max(0, Math.floor(top / rowHeight) - 1),
     end = Math.min(
-      Math.ceil(items.length / columns),
+      totalRows,
       start + Math.ceil(height / rowHeight) + 3,
     );
-  const visible = items.slice(start * columns, end * columns);
+  const cards = useMemo(() => {
+    const offset = start * columns;
+    return items.slice(offset, end * columns).map((i, n) => {
+      const key = itemKey(i);
+      const isFavorite = favoriteKeys.has(key);
+      return (
+        <button
+          key={key}
+          data-grid-index={offset + n}
+          data-focus-key={key}
+          data-favorite={isFavorite}
+          class={`catalog-poster ${selectedId === i.id ? "selected" : ""}`}
+          onClick={() => selectRef.current(i)}
+        >
+          <span class="poster-art">
+            <span class="poster-favorite"><FavoriteMark marked={isFavorite} /></span>
+            {i.logo ? (
+              <img
+                src={tvMediaUrl(i.logo)}
+                alt=""
+                loading="lazy"
+                decoding="async"
+                onError={(e) => {
+                  e.currentTarget.style.visibility = "hidden";
+                }}
+              />
+            ) : (
+              <span>▷</span>
+            )}
+          </span>
+          <strong>{i.name}</strong>
+        </button>
+      );
+    });
+  }, [items, start, end, columns, selectedId, favoriteKeys]);
   return (
     <div
       ref={root}
@@ -287,47 +325,24 @@ function PosterGrid({
       data-empty={!items.length ? "" : undefined}
       onScroll={(e) => { const next = Math.floor(e.currentTarget.scrollTop / rowHeight) * rowHeight; setTop(old => old === next ? old : next); }}
     >
-      <div style={{ height: start * rowHeight }} />
-      <div
-        class="catalog-grid"
-        data-focus-grid={columns}
-        style={{ gridTemplateColumns: `repeat(${columns},minmax(0,1fr))` }}
-      >
-        {visible.map((i, n) => (
-          <button
-            key={itemKey(i)}
-            data-grid-index={start * columns + n}
-            data-focus-key={itemKey(i)}
-            data-favorite={favoriteKeys.has(itemKey(i))}
-            class={`catalog-poster ${selected?.id === i.id ? "selected" : ""}`}
-            onClick={() => select(i)}
+      {items.length > 0 && (
+        <div style={{ height: totalRows * rowHeight, position: "relative" }}>
+          <div
+            class="catalog-grid"
+            data-focus-grid={columns}
+            style={{
+              position: "absolute",
+              top: 0,
+              left: 0,
+              right: 0,
+              transform: `translate3d(0, ${start * rowHeight}px, 0)`,
+              gridTemplateColumns: `repeat(${columns},minmax(0,1fr))`,
+            }}
           >
-            <span class="poster-art">
-              <span class="poster-favorite"><FavoriteMark marked={favoriteKeys.has(itemKey(i))} /></span>
-              {i.logo ? (
-                <img
-                  src={tvMediaUrl(i.logo)}
-                  alt=""
-                  loading="lazy"
-                  decoding="async"
-                  onError={(e) => {
-                    e.currentTarget.style.visibility = "hidden";
-                  }}
-                />
-              ) : (
-                <span>▷</span>
-              )}
-            </span>
-            <strong>{i.name}</strong>
-          </button>
-        ))}
-      </div>
-      <div
-        style={{
-          height:
-            Math.max(0, Math.ceil(items.length / columns) - end) * rowHeight,
-        }}
-      />
+            {cards}
+          </div>
+        </div>
+      )}
       {!items.length && <p class="empty-view">{emptyMessage}</p>}
     </div>
   );

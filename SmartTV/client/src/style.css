@@ -1417,6 +1417,7 @@ hr {
   /* Spacer replacement is already accounted for by the virtualizer. */
   overflow-anchor: none;
   contain: layout paint;
+  will-change: scroll-position, transform;
 }
 .catalog-grid {
   display: grid;
@@ -1436,6 +1437,8 @@ hr {
   min-width: 0;
   overflow: hidden;
   position: relative;
+  contain: layout style paint;
+  transition: none;
   --poster-art-height: calc(var(--catalog-poster-row-height) - 74px);
 }
 .poster-art {
