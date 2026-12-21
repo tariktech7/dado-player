@@ -95,6 +95,7 @@ export interface Saved {
   settings: Settings;
   favorites: Record<string, Item[]>;
   history: Record<string, Watched[]>;
+  removedProviders?: Record<string, string>;
 }
 export interface Track {
   language?: string;

@@ -37,6 +37,25 @@ export class ParentalControls {
   get enabled(){return this.policy.hash.length>0;}
   locked(profile:string,item:Item){return this.enabled&&(this.policy.blocked.includes('*')||this.policy.blocked.includes(lockKey(profile,item)));}
   persist(next:ParentalPolicy){this.storage.setItem('dado.parental.v1',JSON.stringify(next));this.policy=next;this.changed();}
+  /** Locks of a profile that point at playlist entries instead of provider ids. */
+  playlistLocks(profile:string):string[]{
+    return this.policy.blocked.filter(key=>{
+      try{const [owner,,id]=JSON.parse(key);return owner===profile&&String(id).startsWith('m3u-');}
+      catch{return false;}
+    });
+  }
+  remapLocks(profile:string,pairs:Array<[Item,Item]>){
+    if(!pairs.length||this.policy.blocked.includes('*'))return;
+    const blocked=new Set(this.policy.blocked);let dirty=false;
+    for(const [oldItem,newItem] of pairs){
+      const from=lockKey(profile,oldItem);
+      if(blocked.has(from)){
+        blocked.add(lockKey(profile,newItem));
+        blocked.delete(from);dirty=true;
+      }
+    }
+    if(dirty)this.persist({...this.policy,blocked:[...blocked]});
+  }
   manage(){this.close();this.open=true;this.changed();}
   close(){this.revision++;this.resolve?.(false);this.resolve=null;this.open=false;this.pending=null;this.changed();}
   request(profile:string,item:Item):Promise<boolean>{

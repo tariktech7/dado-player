@@ -4716,3 +4716,148 @@ test("settings render in French with read-only terms entry", async ({page}) => {
   await expect(readOnlyGate).toHaveCount(0);
   await expect(termsTile).toBeVisible();
 });
+
+test("PersonalGrid holds ArrowDown/ArrowUp with 300 favorites, restores deep focus and updates live EPG", async ({page}) => {
+  await fixture(page, true);
+  let epgTitle = "Erste Sendung";
+  await page.route("https://provider.invalid/player_api.php*", async (route) => {
+    const action = new URL(route.request().url()).searchParams.get("action");
+    if (action === "get_short_epg") {
+      const now = Math.floor(Date.now() / 1000);
+      return route.fulfill({
+        headers: {"Access-Control-Allow-Origin": "*"},
+        json: {epg_listings: [{title: epgTitle, description: "", start_timestamp: now - 60, stop_timestamp: now + 3600}]},
+      });
+    }
+    return route.fallback();
+  });
+  await page.addInitScript(() => {
+    const s = JSON.parse(localStorage.getItem("dado.tv.v1") || "null");
+    if (!s) return;
+    const pid = s.profiles[0].id;
+    s.favorites = s.favorites || {};
+    s.favorites[pid] = [
+      {id: "1", kind: "live", name: "Sender 1", category: "1", logo: "", url: "https://provider.invalid/live/1"},
+      ...Array.from({length: 300}, (_, i) => ({
+        id: String(1000 + i),
+        kind: "vod",
+        name: `Fav Film ${String(i + 1).padStart(3, "0")}`,
+        category: "1",
+        logo: "",
+        url: `https://provider.invalid/movie/${1000 + i}.mp4`,
+      })),
+    ];
+    localStorage.setItem("dado.tv.v1", JSON.stringify(s));
+  });
+  await page.setViewportSize({width: 1920, height: 1080});
+  await page.goto("/");
+  await page.locator('[data-focus-key="favorites"]').click();
+  // Live card shows updated programme text from get_short_epg.
+  await expect(page.locator(".media-grid .media-card").first()).toContainText("Erste Sendung");
+  // Switch to VOD tab (300 favorites).
+  await page.locator('.kind-tabs button[role="tab"]').nth(2).click();
+  await expect(page.locator(".media-grid .media-card").first()).toBeVisible();
+  const mounted = await page.locator(".media-grid .media-card").count();
+  expect(mounted).toBeGreaterThan(20);
+  expect(mounted).toBeLessThan(120);
+  // Hold ArrowDown then ArrowUp: focus stays inside .media-grid.
+  await page.locator(".media-grid .media-card").first().focus();
+  for (let i = 0; i < 12; i++) {
+    await page.keyboard.press("ArrowDown");
+    const inside = await page.evaluate(() => !!document.activeElement?.closest(".media-grid"));
+    expect(inside).toBe(true);
+  }
+  for (let i = 0; i < 4; i++) {
+    await page.keyboard.press("ArrowUp");
+    const inside = await page.evaluate(() => !!document.activeElement?.closest(".media-grid"));
+    expect(inside).toBe(true);
+  }
+  // Open a deep title and press Back -> focus returns to that title.
+  const deepCard = page.locator(".media-grid .media-card").nth(10);
+  const deepKey = await deepCard.getAttribute("data-focus-key");
+  await deepCard.click();
+  await expect(page.locator(".catalog-details")).toBeVisible();
+  await page.locator(".catalog-details .menu-back").click();
+  await expect(page.locator(".catalog-details")).toHaveCount(0);
+  await expect(page.locator(`[data-focus-key="${deepKey}"]`)).toBeFocused();
+});
+
+test("sign out preserves one-click sign-in and remove requires confirmation for inactive, active and last profile", async ({page}) => {
+  await fixture(page, true);
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem("seeded-profile-test")) return;
+    sessionStorage.setItem("seeded-profile-test", "1");
+    const s = JSON.parse(localStorage.getItem("dado.tv.v1") || "null");
+    if (!s) return;
+    s.profiles.push({
+      id: "second-profile",
+      name: "Zweites Profil",
+      kind: "Xtream",
+      host: "https://provider.invalid",
+      username: "user2",
+      password: "pw2",
+      m3uUrl: "",
+      epgUrl: "",
+    });
+    localStorage.setItem("dado.tv.v1", JSON.stringify(s));
+  });
+  await page.setViewportSize({width: 1920, height: 1080});
+  await page.goto("/");
+  await page.locator('[data-focus-key="settings"]').click();
+  await page.locator('[data-focus-key="profiles"]').click();
+  // Sign out button shows saved-credentials hint.
+  await expect(page.locator(".profile-sign-out-block")).toContainText("Deine Zugangsdaten bleiben gespeichert.");
+  await page.locator(".profile-sign-out").click();
+  // Welcome screen shows profiles at top with initial focus on last used profile.
+  const firstId = await page.evaluate(() => JSON.parse(localStorage.getItem("dado.tv.v1")!).activeProfile);
+  expect(firstId).toBeTruthy();
+  await expect(page.locator(`.welcome .profile-list [data-profile-select="${firstId}"]`)).toBeFocused();
+  // Reload stays signed out with focus still on the last used profile.
+  await page.reload();
+  await expect(page.locator(`.welcome .profile-list [data-profile-select="${firstId}"]`)).toBeFocused();
+  // Delete on welcome screen requires confirmation, initial focus on Abbrechen, Escape cancels.
+  await page.locator('.welcome .profile-list [aria-label="Zweites Profil entfernen"]').click();
+  const dialog = page.locator('.modal[role="dialog"]');
+  await expect(dialog).toContainText("Profil Zweites Profil entfernen?");
+  await expect(dialog).toContainText("Du musst sie danach neu eingeben.");
+  await expect(dialog.getByRole("button", {name: "Abbrechen"})).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator(".welcome .profile-list > div")).toHaveCount(2);
+  // One click on last used profile signs straight back in without re-entering credentials.
+  await page.locator(`.welcome .profile-list [data-profile-select="${firstId}"]`).click();
+  await expect(page.locator(".shell")).toBeVisible();
+  // Open Settings > Profiles and remove inactive profile.
+  await page.locator('[data-focus-key="settings"]').click();
+  await page.locator('[data-focus-key="profiles"]').click();
+  await page.locator('.settings-profile-list [aria-label="Zweites Profil entfernen"]').click();
+  await expect(dialog.getByRole("button", {name: "Abbrechen"})).toBeFocused();
+  await dialog.getByRole("button", {name: "Entfernen"}).click();
+  await expect(page.locator(".settings-profile-list li")).toHaveCount(1);
+  // Remove active (and last) profile -> signs out and shows empty login form.
+  await page.locator(".settings-profile-list .profile-remove").click();
+  await dialog.getByRole("button", {name: "Entfernen"}).click();
+  await expect(page.locator(".profile-sign-in")).toBeVisible();
+  const rawAfter = await page.evaluate(() => localStorage.getItem("dado.tv.v1") || "");
+  const storedAfter = JSON.parse(rawAfter);
+  expect(storedAfter.profiles).toHaveLength(0);
+  expect(rawAfter).not.toContain("pw2");
+  await page.reload();
+  await expect(page.locator(".profile-sign-in")).toBeVisible();
+});
+
+test("empty VOD catalogue shows honest provider message and reload button", async ({page}) => {
+  await fixture(page, true);
+  await page.route("https://provider.invalid/player_api.php*", async (route) => {
+    const action = new URL(route.request().url()).searchParams.get("action");
+    if (action === "get_vod_streams" || action === "get_vod_categories") {
+      return route.fulfill({headers: {"Access-Control-Allow-Origin": "*"}, json: []});
+    }
+    return route.fallback();
+  });
+  await page.setViewportSize({width: 1920, height: 1080});
+  await page.goto("/");
+  await page.locator('[data-focus-key="vod"]').click();
+  await expect(page.locator(".catalog-title-list .empty-view")).toContainText("Dein Anbieter hat keine Filme geliefert.");
+  await expect(page.locator(".catalog-title-list .empty-view").getByRole("button", {name: "Erneut laden"})).toBeVisible();
+});

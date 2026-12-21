@@ -219,6 +219,7 @@ function PosterGrid({
   select,
   favoriteKeys,
   emptyMessage,
+  emptyAction,
   classic,
   resetKey,
 }: {
@@ -227,6 +228,7 @@ function PosterGrid({
   select: (i: Item) => void;
   favoriteKeys: ReadonlySet<string>;
   emptyMessage: string;
+  emptyAction?: ComponentChildren;
   classic: boolean;
   resetKey: string;
 }) {
@@ -343,7 +345,12 @@ function PosterGrid({
           </div>
         </div>
       )}
-      {!items.length && <p class="empty-view">{emptyMessage}</p>}
+      {!items.length && (
+        <div class="empty-view">
+          <p>{emptyMessage}</p>
+          {emptyAction}
+        </div>
+      )}
     </div>
   );
 }
@@ -373,6 +380,8 @@ export function CatalogBrowser({
   play,
   playDirect,
   allowEpisodePreviews,
+  emptyReason,
+  onReload,
 }: {
   profileId: string;
   legend: import("preact").ComponentChildren;
@@ -398,6 +407,8 @@ export function CatalogBrowser({
   play: (i: Item, pos: number) => void;
   allowEpisodePreviews: (entry: Item) => boolean;
   playDirect: (item: Item, position: number, untracked?: boolean) => void;
+  emptyReason?: string;
+  onReload?: () => void;
 }) {
   const favoriteKeys = useMemo(() => new Set(favorites.map(itemKey)), [favorites]);
   const categoryFavorites = category === "favorites" ? favoriteKeys : null;
@@ -514,7 +525,18 @@ export function CatalogBrowser({
         </header>
         <PosterGrid items={filtered} selected={selected} select={activate} favoriteKeys={favoriteKeys} classic={classic}
           resetKey={JSON.stringify([category, query, alphabetic])}
-          emptyMessage={t("Keine passenden Titel.", "No matching titles.")} />
+          emptyMessage={
+            !query.trim() && category === "all" && items.length === 0
+              ? `${kind === "series"
+                  ? t("Dein Anbieter hat keine Serien geliefert.", "Your provider did not return any series.")
+                  : t("Dein Anbieter hat keine Filme geliefert.", "Your provider did not return any movies.")}${emptyReason ? ` ${emptyReason}` : ""}`
+              : t("Keine passenden Titel.", "No matching titles.")
+          }
+          emptyAction={
+            !query.trim() && category === "all" && items.length === 0 && onReload ? (
+              <button type="button" onClick={onReload}>{t("Erneut laden", "Reload")}</button>
+            ) : undefined
+          } />
       </section>
       {item && <TitleDetail item={item} profileId={profileId} t={t} panel={preview} close={close}
         episodeLoad={episodeLoad} reloadEpisodes={() => reloadEpisodes(item)}

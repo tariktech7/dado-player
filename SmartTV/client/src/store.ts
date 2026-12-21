@@ -36,6 +36,7 @@ export const fresh = (): Saved => ({
   settings: { ...defaults },
   favorites: {},
   history: {},
+  removedProviders: {},
 });
 const KEY = "dado.tv.v1";
 export function load(storage: Pick<Storage, "getItem"> = localStorage): Saved {
@@ -61,6 +62,7 @@ export function load(storage: Pick<Storage, "getItem"> = localStorage): Saved {
       settings,
       favorites: s.favorites || {},
       history: s.history || {},
+      removedProviders: s.removedProviders && typeof s.removedProviders === "object" ? s.removedProviders : {},
     };
   } catch {
     return fresh();

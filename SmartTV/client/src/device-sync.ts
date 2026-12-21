@@ -20,7 +20,7 @@ async function hash(value: string) {
   return Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
-async function profileHash(profile: Profile) {
+export async function profileHash(profile: Profile) {
   const parts = profile.kind === "Xtream"
     ? ["xtream", hostUrl(profile.host), profile.username.trim()]
     : ["m3u", new URL(profile.m3uUrl).href];

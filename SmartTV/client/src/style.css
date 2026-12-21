@@ -1950,10 +1950,15 @@ hr {
 .settings-profiles button, .settings-profile-list strong { font-size: inherit; }
 .settings-profile-list { width: 100%; margin: 0; padding: 0; list-style: none; }
 .settings-profile-list li {
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(125px, 25%);
+  display: grid; grid-template-columns: minmax(0, 1fr) auto;
   min-height: var(--profile-row-height); align-items: center; grid-gap: 16px;
   padding: 8px 14px; border: 1px solid var(--line); border-radius: 12px;
 }
+.settings-profile-actions { display: flex; align-items: center; }
+.settings-profile-actions > button + button { margin-left: 12px; }
+.profile-sign-out-block { display: grid; grid-gap: 6px; justify-items: center; }
+.profile-sign-out-block > button { width: 100%; min-height: var(--profile-row-height); }
+.profile-sign-out-block > small { font-size: .72em; color: var(--muted); text-align: center; }
 .settings-profile-list strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 .settings-profile-list button:disabled { opacity: .45; }
 .settings-profiles .connect-panel { margin: 0; font-size: inherit; }

@@ -2728,5 +2728,65 @@
     "tr": "☆ Favori",
     "fr": "☆ Favori",
     "it": "☆ Preferito"
+  },
+  "All movies": {
+    "tr": "Tüm filmler",
+    "fr": "Tous les films",
+    "it": "Tutti i film"
+  },
+  "All series": {
+    "tr": "Tüm diziler",
+    "fr": "Toutes les séries",
+    "it": "Tutte le serie"
+  },
+  "Invalid response instead of a list.": {
+    "tr": "Liste yerine geçersiz yanıt alındı.",
+    "fr": "Réponse invalide au lieu d'une liste.",
+    "it": "Risposta non valida al posto di un elenco."
+  },
+  "Provider reported an error.": {
+    "tr": "Sağlayıcı bir hata bildirdi.",
+    "fr": "Le fournisseur a signalé une erreur.",
+    "it": "Il fornitore ha segnalato un errore."
+  },
+  "Provider responded with false.": {
+    "tr": "Sağlayıcı false yanıtı verdi.",
+    "fr": "Le fournisseur a répondu false.",
+    "it": "Il fornitore ha risposto false."
+  },
+  "Provider returned account data instead of a list.": {
+    "tr": "Sağlayıcı liste yerine hesap bilgisi döndürdü.",
+    "fr": "Le fournisseur a renvoyé des données de compte au lieu d'une liste.",
+    "it": "Il fornitore ha restituito dati account invece di un elenco."
+  },
+  "Remove profile {name}?": {
+    "tr": "{name} profili kaldırılsın mı?",
+    "fr": "Supprimer le profil {name} ?",
+    "it": "Rimuovere il profilo {name}?"
+  },
+  "Sign out": {
+    "tr": "Çıkış yap",
+    "fr": "Se déconnecter",
+    "it": "Esci"
+  },
+  "The credentials will be deleted on this device. You will need to enter them again afterwards.": {
+    "tr": "Giriş bilgileri bu cihazdan silinir. Daha sonra yeniden girmen gerekir.",
+    "fr": "Les identifiants seront supprimés sur cet appareil. Tu devras les saisir à nouveau ensuite.",
+    "it": "Le credenziali verranno eliminate su questo dispositivo. Dovrai inserirle di nuovo in seguito."
+  },
+  "Your credentials stay saved.": {
+    "tr": "Giriş bilgilerin kayıtlı kalır.",
+    "fr": "Tes identifiants restent enregistrés.",
+    "it": "Le tue credenziali restano salvate."
+  },
+  "Your provider did not return any movies.": {
+    "tr": "Sağlayıcın hiç film göndermedi.",
+    "fr": "Ton fournisseur n'a renvoyé aucun film.",
+    "it": "Il tuo fornitore non ha restituito alcun film."
+  },
+  "Your provider did not return any series.": {
+    "tr": "Sağlayıcın hiç dizi göndermedi.",
+    "fr": "Ton fournisseur n'a renvoyé aucune série.",
+    "it": "Il tuo fornitore non ha restituito alcuna serie."
   }
 }

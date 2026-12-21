@@ -23,7 +23,7 @@ import {
   resumeHistory,
 } from "./types";
 import { load, save, favorite, remember } from "./store";
-import { Provider, hostUrl, httpUrl, liveExtension } from "./api";
+import { Provider, hostUrl, httpUrl, liveExtension, playlistLockPairs, remapXtreamItems } from "./api";
 import { Player } from "./player";
 import { configureGoogleTvViewport, googleTv, tvMediaUrl } from "./google-tv";
 import { TVSelect } from "./select";
@@ -41,7 +41,7 @@ import {licenseClient} from './licensing';
 import {CheckoutQr} from './checkout';
 import {ConnectPanel,mergeCloudProfiles,prepareCloudDevice} from './connect';
 import {activeSyncGroup,SyncSettings} from './sync-settings';
-import {useDeviceSync} from './device-sync';
+import {profileHash,useDeviceSync} from './device-sync';
 import { accessStorage } from './update-format';
 import { publishedVersions, restorePrevious, signedVersions, stageUpdate, type PublishedVersion, type SignedVersion } from './update-client';
 import packageInfo from "../package.json";
@@ -68,7 +68,7 @@ import {
 } from "./platform";
 import "./style.css";
 import "./keyboard.css";
-import {ParentalControls} from './parental';
+import {ParentalControls,lockKey} from './parental';
 import {ParentalPanel} from './parental-ui';
 import shellAppearance,{installShellAppearance} from './shell-appearance';
 import { LANGUAGES, type AppLanguage, fmt, languageLocale, setActiveLanguage, translate } from "./i18n";
@@ -229,11 +229,13 @@ function Logo({ item, large = false }: { item: Item; large?: boolean }) {
 function PersonalGrid({
   items,
   poster,
+  resetKey,
   renderCard,
 }: {
   items: Item[];
   poster: boolean;
-  renderCard: (item: Item) => ComponentChildren;
+  resetKey: string;
+  renderCard: (item: Item, gridIndex: number) => ComponentChildren;
 }) {
   const className = poster ? "media-grid poster-grid" : "media-grid";
   const columns = poster ? 7 : 5;
@@ -242,7 +244,15 @@ function PersonalGrid({
   const [scrollTop, setScrollTop] = useState(0);
   const [viewportH, setViewportH] = useState(900);
   const [rowHeight, setRowHeight] = useState(poster ? 380 : 172);
+  const [focusRow, setFocusRow] = useState<number | null>(null);
   const active = items.length > columns * 4;
+
+  useLayoutEffect(() => {
+    setFocusRow(null);
+    setScrollTop(0);
+    const scroller = wrapRef.current?.closest("main") as HTMLElement | null;
+    if (scroller) scroller.scrollTop = 0;
+  }, [resetKey]);
 
   useLayoutEffect(() => {
     if (!active) return;
@@ -280,11 +290,28 @@ function PersonalGrid({
   }, [active, columns, poster, items.length, rowHeight]);
 
   const totalRows = Math.ceil(items.length / columns);
-  const startRow = active ? Math.max(0, Math.floor(scrollTop / rowHeight) - 3) : 0;
-  const endRow = active ? Math.min(totalRows, startRow + Math.ceil(viewportH / rowHeight) + 6) : totalRows;
+  const scrollStart = active ? Math.max(0, Math.floor(scrollTop / rowHeight) - 3) : 0;
+  const scrollEnd = active ? Math.min(totalRows, scrollStart + Math.ceil(viewportH / rowHeight) + 6) : totalRows;
+  const startRow = active && focusRow !== null
+    ? Math.max(0, Math.min(scrollStart, focusRow - 2))
+    : scrollStart;
+  const endRow = active && focusRow !== null
+    ? Math.min(totalRows, Math.max(scrollEnd, focusRow + 3))
+    : scrollEnd;
 
   // Not memoised: live cards show the current programme, which arrives later.
-  const children = items.slice(startRow * columns, endRow * columns).map(renderCard);
+  const offset = startRow * columns;
+  const children = items.slice(offset, endRow * columns).map((item, idx) => renderCard(item, offset + idx));
+
+  const handleFocus = (event: FocusEvent) => {
+    const btn = (event.target as HTMLElement | null)?.closest<HTMLElement>("[data-grid-index]");
+    if (!btn) return;
+    const idx = Number(btn.dataset.gridIndex);
+    if (Number.isFinite(idx)) setFocusRow(Math.floor(idx / columns));
+  };
+  const handleBlur = (event: FocusEvent) => {
+    if (!gridRef.current?.contains(event.relatedTarget as Node | null)) setFocusRow(null);
+  };
 
   if (!active) {
     return <div class={className}>{children}</div>;
@@ -294,6 +321,9 @@ function PersonalGrid({
       <div
         ref={gridRef}
         class={className}
+        data-focus-grid={columns}
+        onFocus={handleFocus}
+        onBlur={handleBlur}
         style={{
           position: "absolute",
           top: 0,
@@ -380,7 +410,15 @@ function App({ initialSaved }: { initialSaved: Saved }) {
     [message, setMessage] = useState("");
   const [session, setSession] = useState<Profile | null>(null),
     [form, setForm] = useState<Profile>(emptyProfile),
-    [editing, setEditing] = useState(false);
+    [editing, setEditing] = useState(false),
+    [removeConfirm, setRemoveConfirm] = useState<Profile | null>(null);
+  const removeConfirmRef = useRef<Profile | null>(null);
+  removeConfirmRef.current = removeConfirm;
+  const removeCancelRef = useRef<HTMLButtonElement>(null);
+  const removeReturnFocus = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (removeConfirm) removeCancelRef.current?.focus({ preventScroll: true });
+  }, [removeConfirm]);
   const [favoriteKind, setFavoriteKind] = useState("live");
   const [historyKind, setHistoryKind] = useState("live");
   const [settingsSection, setSettingsSection] = useState<string | null>(null);
@@ -686,16 +724,159 @@ function App({ initialSaved }: { initialSaved: Saved }) {
       setMessage((error as Error).message);
     }
   };
+  const resetSessionView = () => {
+    providerRef.current = null;
+    memories.current = {};
+    resetFocusMemory();
+    detailCache.current.clear();
+    detailRequest.current++;
+    epgPending.current.clear();
+    setNavCollapsed(false);
+    previousLive.current = null;
+    latestLive.current = null;
+    setSelectedTitle(null);
+    setEpg({});
+    setDetail(null);
+    setEpisodes([]);
+    setCatalog(emptyCatalog());
+    setSession(null);
+    setEditing(false);
+    setBusy(false);
+    setView("home");
+    setSettingsSection(null);
+    setSettingsDraft(null);
+    setCategory("all");
+    setQuery("");
+    setMessage("");
+    setForm(emptyProfile());
+    profilesFromHome.current = false;
+  };
+  const signOut = () => {
+    generation.current++;
+    stop();
+    setMultiview(false);
+    const lastId = session?.id && session.id !== "setup" ? session.id : savedRef.current.activeProfile;
+    const next: Saved = {
+      ...savedRef.current,
+      activeProfile: lastId,
+      signedOut: true,
+    };
+    resetSessionView();
+    changed(next);
+  };
+  const askRemoveProfile = (profile: Profile) => {
+    const active = document.activeElement;
+    removeReturnFocus.current = active instanceof HTMLElement ? active : null;
+    setRemoveConfirm(profile);
+  };
+  const cancelRemoveProfile = () => {
+    const target = removeReturnFocus.current;
+    removeReturnFocus.current = null;
+    setRemoveConfirm(null);
+    requestAnimationFrame(() => {
+      if (target?.isConnected) target.focus({ preventScroll: true });
+    });
+  };
+  const confirmRemoveProfile = async (profile: Profile) => {
+    setRemoveConfirm(null);
+    removeReturnFocus.current = null;
+    const key = await profileHash(profile).catch(() => "");
+    const nextProfiles = savedRef.current.profiles.filter((p) => p.id !== profile.id);
+    const nextRemoved = { ...(savedRef.current.removedProviders || {}) };
+    if (key) nextRemoved[key] = profile.id;
+    const removingActive = session?.id === profile.id;
+    const next: Saved = {
+      ...savedRef.current,
+      profiles: nextProfiles,
+      activeProfile:
+        savedRef.current.activeProfile === profile.id ? null : savedRef.current.activeProfile,
+      signedOut: removingActive ? nextProfiles.length > 0 : savedRef.current.signedOut,
+      removedProviders: nextRemoved,
+    };
+    changed(next);
+    if (removingActive) {
+      generation.current++;
+      stop();
+      setMultiview(false);
+      resetSessionView();
+    } else if (form.id === profile.id) {
+      setForm(emptyProfile());
+    }
+    if (!removingActive) {
+      requestAnimationFrame(() => {
+        const addBtn = document.querySelector<HTMLElement>(".profile-add");
+        const firstProfile = document.querySelector<HTMLElement>(".welcome .profile-list button");
+        (addBtn || firstProfile)?.focus({ preventScroll: true });
+      });
+    }
+  };
   async function login(profile: Profile, automatic = false) {
     const gen = ++generation.current;
     setBusy(true);
     setMessage("");
     stop();
     try {
-      const p = normalizedProfile(profile);
-      const provider = new Provider(p, savedRef.current.settings);
-      const lib = await provider.catalog();
+      let p = normalizedProfile(profile);
+      const existing = savedRef.current.profiles.some((old) => old.id === p.id);
+      const nextRemoved = { ...(savedRef.current.removedProviders || {}) };
+      if (!existing) {
+        const identityKey = await profileHash(p).catch(() => "");
+        const oldId = identityKey ? nextRemoved[identityKey] : undefined;
+        if (oldId) {
+          p = { ...p, id: oldId };
+          delete nextRemoved[identityKey];
+        }
+      }
+      let provider = new Provider(p, savedRef.current.settings);
+      let lib = await provider.catalog();
+      let lockPairs: Array<[Item, Item]> = [];
+      const locks = p.kind === "M3u" ? parental.playlistLocks(p.id) : [];
+      if (locks.length) {
+        const upgraded = provider.upgradedProfile;
+        if (upgraded) {
+          const playlist = await provider.playlist(p.m3uUrl).catch(() => null);
+          if (playlist) lockPairs = playlistLockPairs(playlist, {catalog: lib, username: upgraded.username, password: upgraded.password});
+          const covered = new Set(lockPairs.map(([old]) => lockKey(p.id, old)));
+          // A lock that cannot be carried over must never be dropped silently.
+          if (!locks.every((key) => covered.has(key))) {
+            provider = new Provider(p, savedRef.current.settings);
+            provider.allowUpgrade = false;
+            lib = await provider.catalog();
+          }
+        }
+        if (!provider.upgradedProfile)
+          lockPairs = playlistLockPairs({catalog: lib, episodes: provider.m3uEpisodes});
+      }
       if (gen !== generation.current) return;
+      parental.remapLocks(p.id, lockPairs);
+      let finalProfile = p;
+      let nextFavorites = savedRef.current.favorites;
+      let nextHistory = savedRef.current.history;
+      if (provider.upgradedProfile) {
+        finalProfile = provider.upgradedProfile;
+        const oldFavs = savedRef.current.favorites[finalProfile.id] || [];
+        const oldHist = savedRef.current.history[finalProfile.id] || [];
+        const mapped = remapXtreamItems(
+          [...oldFavs, ...oldHist.map((h) => h.item)],
+          lib,
+          finalProfile.username,
+          finalProfile.password,
+        );
+        if (mapped.size > 0) {
+          const mapItem = (old: Item) => mapped.get(itemKey(old)) || old;
+          nextFavorites = {
+            ...savedRef.current.favorites,
+            [finalProfile.id]: oldFavs.map(mapItem),
+          };
+          nextHistory = {
+            ...savedRef.current.history,
+            [finalProfile.id]: oldHist.map((entry) => ({
+              ...entry,
+              item: mapItem(entry.item),
+            })),
+          };
+        }
+      }
       providerRef.current = provider;
       memories.current = {};
       resetFocusMemory();
@@ -710,7 +891,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
       setDetail(null);
       setEpisodes([]);
       setCatalog(lib);
-      setSession(p);
+      setSession(finalProfile);
       setEditing(false);
       setView("home");
       setSettingsSection(null);
@@ -718,12 +899,15 @@ function App({ initialSaved }: { initialSaved: Saved }) {
       setQuery("");
       changed({
         ...savedRef.current,
-        profiles: storeProfile(savedRef.current.profiles, p),
-        activeProfile: p.id,
+        profiles: storeProfile(savedRef.current.profiles, finalProfile),
+        activeProfile: finalProfile.id,
         signedOut: false,
+        favorites: nextFavorites,
+        history: nextHistory,
+        removedProviders: nextRemoved,
       });
       if (automatic && savedRef.current.settings.watchHistory && savedRef.current.settings.autoplayLast) {
-        const last = savedRef.current.history[p.id]?.[0];
+        const last = nextHistory[finalProfile.id]?.[0];
         if (last) {
           const fresh =
             last.item.kind === "live"
@@ -760,6 +944,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
     let outcome: RefreshStatus = "idle";
     try {
       const provider = new Provider(session, savedRef.current.settings);
+      provider.allowUpgrade = false;
       const library = await provider.catalog(catalog);
       if (request !== generation.current) return;
       generation.current++;
@@ -898,20 +1083,29 @@ function App({ initialSaved }: { initialSaved: Saved }) {
       panel.querySelector<HTMLElement>(".menu-back");
     control?.focus({preventScroll: true});
   }, [externalTitleKey, episodes, full, resume]);
+  const externalTitleOriginKey = useRef<string | null>(null);
   const closeExternalTitle = () => {
     const origin = externalTitleOrigin.current;
+    const key = externalTitleOriginKey.current;
     externalTitleOrigin.current = null;
+    externalTitleOriginKey.current = null;
     detailRequest.current++;
     setDetail(null);
     setEpisodes([]);
     requestAnimationFrame(() => {
-      if (origin?.isConnected) origin.focus({preventScroll: true});
+      const byKey = key
+        ? Array.from(document.querySelectorAll<HTMLElement>(".personal-main [data-focus-key], .shell [data-focus-key]"))
+            .find((el) => el.dataset.focusKey === key)
+        : undefined;
+      if (byKey) byKey.focus({preventScroll: true});
+      else if (origin?.isConnected) origin.focus({preventScroll: true});
     });
   };
   async function openDetail(item: Item, promptForResume = false, retry = false) {
     if (!retry && view !== "vod" && view !== "series") {
       const focus = document.activeElement;
       externalTitleOrigin.current = focus instanceof HTMLElement ? focus : null;
+      externalTitleOriginKey.current = itemKey(item);
     }
     const token = ++detailRequest.current,
       gen = generation.current,
@@ -1061,6 +1255,10 @@ function App({ initialSaved }: { initialSaved: Saved }) {
     webosHome();
   };
   const back = () => {
+    if (removeConfirmRef.current) {
+      cancelRemoveProfile();
+      return;
+    }
     if(parental.open){parental.close();return;}
     if (tracksRef.current) {
       setTracks(false);
@@ -1413,11 +1611,16 @@ function App({ initialSaved }: { initialSaved: Saved }) {
         document.getElementById("app")!;
       if (!root.contains(document.activeElement)) {
         if (root instanceof HTMLElement && root.classList.contains("live-player")) root.focus({preventScroll: true});
-        else focusables(root)[0]?.focus();
+        else if (!session && !editing && !removeConfirm && saved.profiles.length > 0) {
+          const preferred = saved.activeProfile
+            ? document.querySelector<HTMLElement>(`.welcome .profile-list [data-profile-select="${saved.activeProfile}"]`)
+            : null;
+          (preferred || document.querySelector<HTMLElement>(".welcome .profile-list button") || focusables(root)[0])?.focus({preventScroll: true});
+        } else focusables(root)[0]?.focus();
       }
     }, 50);
     return () => clearTimeout(id);
-  }, [view, !!session, editing, !!detail, !!resume, tracks, exit, full, license.ready, license.allowed, license.busy]);
+  }, [view, !!session, editing, !!removeConfirm, !!detail, !!resume, tracks, exit, full, license.ready, license.allowed, license.busy]);
   const startupProfileHandled = useRef(false);
   useEffect(() => {
     if (!license.allowed || startupProfileHandled.current) return;
@@ -1598,9 +1801,10 @@ function App({ initialSaved }: { initialSaved: Saved }) {
       <FavoriteMark marked={isFavorite(item)} />
     </button>
   );
-  const card = (item: Item, continuing = false) => (
+  const card = (item: Item, continuing = false, gridIndex?: number) => (
     <button
       key={itemKey(item)}
+      data-grid-index={gridIndex}
       class={`media-card ${item.kind === "live" ? "live-card" : ""}`}
       data-focus-key={itemKey(item)}
       onClick={() =>
@@ -1912,11 +2116,18 @@ function App({ initialSaved }: { initialSaved: Saved }) {
           <ul class="settings-profile-list">
             {saved.profiles.map(profile => <li key={profile.id}>
               <strong title={profile.name}>{profile.name}</strong>
-              <button type="button" disabled={busy || session?.id === profile.id}
-                aria-label={`${t("Auswählen", "Select")} · ${profile.name}`}
-                onClick={() => void login(profile)}>
-                {t("Auswählen", "Select")}
-              </button>
+              <div class="settings-profile-actions">
+                <button type="button" disabled={busy || session?.id === profile.id}
+                  aria-label={`${t("Auswählen", "Select")} · ${profile.name}`}
+                  onClick={() => void login(profile)}>
+                  {t("Auswählen", "Select")}
+                </button>
+                <button type="button" class="profile-remove"
+                  aria-label={`${profile.name} ${t("entfernen", "remove")}`}
+                  onClick={() => askRemoveProfile(profile)}>
+                  {t("Entfernen", "Remove")}
+                </button>
+              </div>
             </li>)}
           </ul>
           <button class="profile-add" onClick={() => {
@@ -1925,6 +2136,14 @@ function App({ initialSaved }: { initialSaved: Saved }) {
             setEditing(true);
           }}>{t("Profil hinzufügen", "Add profile")}</button>
           <ConnectPanel importProfiles={importCloudProfiles} profileList />
+          {session && session.id !== "setup" && (
+            <div class="profile-sign-out-block">
+              <button type="button" class="profile-sign-out" onClick={signOut}>
+                {t("Abmelden", "Sign out")}
+              </button>
+              <small class="muted">{t("Deine Zugangsdaten bleiben gespeichert.", "Your credentials stay saved.")}</small>
+            </div>
+          )}
         </div>;
         case "parental": return <>
           <p>{parental.enabled
@@ -2339,8 +2558,8 @@ function App({ initialSaved }: { initialSaved: Saved }) {
               <>
                 <div class="profile-list">
                   {saved.profiles.map((profile) => (
-                    <div>
-                      <button onClick={() => void login(profile)}>
+                    <div key={profile.id}>
+                      <button data-profile-select={profile.id} onClick={() => void login(profile)}>
                         <strong>{profile.name}</strong>
                         <small>{profile.kind}</small>
                       </button>
@@ -2355,18 +2574,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
                       </button>
                       <button
                         aria-label={`${profile.name} ${t("entfernen", "remove")}`}
-                        onClick={() =>
-                          changed({
-                            ...savedRef.current,
-                            profiles: savedRef.current.profiles.filter(
-                              (p) => p.id !== profile.id,
-                            ),
-                            activeProfile:
-                              saved.activeProfile === profile.id
-                                ? null
-                                : saved.activeProfile,
-                          })
-                        }
+                        onClick={() => askRemoveProfile(profile)}
                       >
                         {t("Entfernen", "Remove")}
                       </button>
@@ -2794,7 +3002,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
                       ))}
                     </div>
                     {visibleFavorites.length ? (
-                      <PersonalGrid items={visibleFavorites} poster={favoriteKind !== "live"} renderCard={(item) => card(item)} />
+                      <PersonalGrid items={visibleFavorites} poster={favoriteKind !== "live"} resetKey={`${favoriteKind}:${personalQuery}`} renderCard={(item, gridIndex) => card(item, false, gridIndex)} />
                     ) : <p class="empty-view">{personalQuery
                       ? t("Keine passenden Favoriten.", "No matching favorites.")
                       : t("Hier sind noch keine Favoriten gespeichert.", "No favorites here yet.")}</p>}
@@ -2803,7 +3011,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
                   searchResults.length ? (
                     <>
                       <h1>{t("Suchergebnisse", "Search results")}</h1>
-                      <PersonalGrid items={searchResults} poster={!searchResults.some((item) => item.kind === "live")} renderCard={(item) => card(item)} />
+                      <PersonalGrid items={searchResults} poster={!searchResults.some((item) => item.kind === "live")} resetKey={personalQuery} renderCard={(item, gridIndex) => card(item, false, gridIndex)} />
                     </>
                   ) : (
                     <div class="empty-view search-empty">
@@ -2858,6 +3066,11 @@ function App({ initialSaved }: { initialSaved: Saved }) {
                     play={playTitle}
                     playDirect={playDirect}
                     allowEpisodePreviews={allowEpisodePreviews}
+                    emptyReason={catalog.issues
+                      .filter((issue) => issue.startsWith(`${view}:`))
+                      .map((issue) => issue.slice(view.length + 1).trim())
+                      .join(" ") || undefined}
+                    onReload={() => void refreshCatalog()}
                   />
                 )}
                 {catalog.issues.length > 0 && (
@@ -3081,6 +3294,26 @@ function App({ initialSaved }: { initialSaved: Saved }) {
           </button>
         </div>
       )}
+      {removeConfirm &&
+        modal(
+          fmt(t("Profil {name} entfernen?", "Remove profile {name}?"), { name: removeConfirm.name }),
+          <>
+            <p class="modal-copy">
+              {t(
+                "Die Zugangsdaten werden auf diesem Gerät gelöscht. Du musst sie danach neu eingeben.",
+                "The credentials will be deleted on this device. You will need to enter them again afterwards.",
+              )}
+            </p>
+            <div class="modal-actions">
+              <button ref={removeCancelRef} type="button" onClick={cancelRemoveProfile}>
+                {t("Abbrechen", "Cancel")}
+              </button>
+              <button type="button" class="profile-remove" onClick={() => void confirmRemoveProfile(removeConfirm)}>
+                {t("Entfernen", "Remove")}
+              </button>
+            </div>
+          </>,
+        )}
       {exit &&
         modal(
           t("Dado Player beenden?", "Close Dado Player?"),
