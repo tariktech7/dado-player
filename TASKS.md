@@ -4,6 +4,13 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
+### Linux-Version und Dreambox-Plugin · Claude (Plan, Prüfung), Antigravity (Enigma2), GPT (Linux) · eigene Zweige
+
+Tariks Wunsch vom 21.12.: Version für Box-Geräte wie Dreambox und generell für Linux. Das sind zwei getrennte Produkte: Dreambox, VU+ und ähnliche Boxen laufen mit Enigma2 (Plugin in Python, Player der Box), Linux-PCs bekommen die vorhandene Rust-App. Beginn nach den laufenden Fehlerbehebungen.
+- [ ] Antigravity: Enigma2 recherchieren (Boxen, Python-Versionen, Lizenzfrage bei GPL-Bibliotheken, Test ohne Box), dann Prototyp in `Enigma2/`: Anmeldung, Live-TV, Filme, Serien, Wiedergabe, Paket `.ipk`
+- [ ] GPT: Rust-App unter Linux x86_64 bauen und starten (libmpv, Datenpfade, X11/Wayland), Paket und CI; Machbarkeit für ARM-Boxen mit Desktop-Linux klären
+- [ ] Claude: prüfen, Tarik testet auf einer echten Box; Veröffentlichung nach seinem Ja
+
 ### Abmelden und Profile entfernen im Menü „Profile“, alle Versionen · Claude (Plan, Prüfung), GPT/Antigravity (Umsetzung) · `fix/tv-home-scroll`
 
 Wunsch von Tarik und seinem Vater vom 21.12.: Im Menü „Profile“ abmelden können, auch so, dass kein Profil mehr übrig ist. Stand im Code: `App::logout` gibt es, ist aber im Profilmenü nicht erreichbar; `App::delete_profile` nur auf der Anmeldeseite, die man angemeldet nicht erreicht; die TV-App hat weder Abmelden noch Entfernen.
