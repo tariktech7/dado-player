@@ -256,7 +256,12 @@ impl Mpv {
             };
 
             // Options must be set before mpv_initialize().
+            #[cfg(not(target_os = "linux"))]
             me.set_opt_str("vo", s.vo.mpv());
+            // mpv refuses software OpenGL; plain X11 keeps PCs without a GPU
+            // driver and virtual machines from showing a black picture.
+            #[cfg(target_os = "linux")]
+            me.set_opt_str("vo", &format!("{},x11", s.vo.mpv()));
             me.set_opt_str("hwdec", s.hwdec.mpv());
             me.set_opt_str("video-sync", s.video_sync.mpv());
             me.set_opt_str("keep-open", "no");

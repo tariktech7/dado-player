@@ -1109,7 +1109,7 @@ fn profile_form(app: &mut App, ui: &mut Ui, scale: f32) {
             Kb::Url,
             &mut show,
         );
-        #[cfg(windows)]
+        #[cfg(any(windows, target_os = "linux"))]
         field(
             ui,
             t.text("Oder lokale Playlistdatei", "Or local playlist file"),

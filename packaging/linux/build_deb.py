@@ -78,7 +78,8 @@ def main():
         # Ubuntu 22.04 ships libmpv1, Debian 12 & Ubuntu 24.04 ship libmpv2.
         depends = (
             "libc6, libgcc-s1, libmpv2 | libmpv1, "
-            "libx11-6, libx11-xcb1, libxkbcommon0, libgl1, libegl1"
+            "libx11-6, libx11-xcb1, libxext6, libxkbcommon0, libxkbcommon-x11-0, "
+            "libxcursor1, libxi6, libxrandr2, libgl1, libegl1"
         )
         control = (
             f"Package: dado-player\n"

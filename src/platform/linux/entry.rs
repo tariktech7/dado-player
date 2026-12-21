@@ -8,12 +8,16 @@ const READY_ENV: &str = "DADO_READY_FILE";
 
 pub fn run() -> eframe::Result<()> {
     // Prefer X11/XWayland so libmpv can embed video directly via `wid`.
+    // winit 0.29 ignores `WINIT_UNIX_BACKEND` and picks Wayland whenever
+    // `WAYLAND_DISPLAY` or `WAYLAND_SOCKET` is non-empty, so clear them for this
+    // process when an X11/XWayland DISPLAY is available.
     // Users who want to test pure Wayland (UI-only) can set DADO_ALLOW_WAYLAND=1.
-    if std::env::var_os("WAYLAND_DISPLAY").is_some()
-        && std::env::var_os("WINIT_UNIX_BACKEND").is_none()
-        && std::env::var_os("DADO_ALLOW_WAYLAND").is_none()
-    {
-        std::env::set_var("WINIT_UNIX_BACKEND", "x11");
+    let has_x11_display = std::env::var_os("DISPLAY").is_some_and(|v| !v.is_empty());
+    if has_x11_display && std::env::var_os("DADO_ALLOW_WAYLAND").is_none() {
+        // Empty instead of unset: libwayland falls back to `wayland-0` when the
+        // variable is missing, and mpv would then open its own Wayland window.
+        std::env::set_var("WAYLAND_DISPLAY", "");
+        std::env::remove_var("WAYLAND_SOCKET");
     }
 
     if std::env::var_os("DADO_DEBUG").is_some() {

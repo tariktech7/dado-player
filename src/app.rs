@@ -204,7 +204,7 @@ pub struct App {
     pub library: Library,
     pub view: View,
     previous_view: View,
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     desktop_origin_focus: Option<egui::Id>,
     pub(crate) desktop_return_item: Option<String>,
     /// "Mehr" bottom sheet of the phone UI is open.
@@ -679,7 +679,7 @@ impl App {
             library: Library::default(),
             view: View::Login,
             previous_view: View::Live,
-            #[cfg(windows)]
+            #[cfg(any(windows, target_os = "linux"))]
             desktop_origin_focus: None,
             desktop_return_item: None,
             mobile_more: false,
@@ -1748,7 +1748,7 @@ impl App {
         } else {
             self.draw(ctx);
         }
-        #[cfg(windows)]
+        #[cfg(any(windows, target_os = "linux"))]
         {
             if view_before_draw != View::Player && self.view == View::Player {
                 self.desktop_origin_focus = ctx.memory(|m| m.focused());
@@ -1763,7 +1763,7 @@ impl App {
                 ctx.request_repaint();
             }
         }
-        #[cfg(not(windows))]
+        #[cfg(not(any(windows, target_os = "linux")))]
         if returning_to_catalog && self.desktop_return_item.take().is_some() {
             ctx.request_repaint();
         }
@@ -3652,7 +3652,7 @@ impl App {
             ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(self.fullscreen));
         }
         if esc {
-            #[cfg(target_os = "windows")]
+            #[cfg(any(windows, target_os = "linux"))]
             if in_player && crate::ui::player_desktop::dismiss_menus(self, ctx) {
                 return;
             }

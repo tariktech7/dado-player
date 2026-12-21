@@ -575,7 +575,13 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             cursor_inside(handle, if live { back_bounds } else { title }, ppp)
                 || cursor_inside(handle, bottom, ppp)
         });
-    #[cfg(not(windows))]
+    // The X11 video window lets every pointer event through to this window.
+    #[cfg(target_os = "linux")]
+    let hovering_controls = app.player_chrome
+        && ctx.pointer_hover_pos().is_some_and(|pos| {
+            bottom.contains(pos) || if live { back_bounds } else { title }.contains(pos)
+        });
+    #[cfg(not(any(windows, target_os = "linux")))]
     let hovering_controls = false;
     let top = if live { back_bounds } else { title };
     let seek_id = Id::new(("player-seek", &item.progress_key));
@@ -594,7 +600,11 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                         .is_some_and(|pos| top.contains(pos) || touch_controls.contains(pos))
             })
     } else {
-        app.note_pointer_activity() || ctx.input(|i| i.pointer.any_down())
+        app.note_pointer_activity()
+            || ctx.input(|i| {
+                i.pointer.any_down()
+                    || (cfg!(target_os = "linux") && i.pointer.delta() != egui::Vec2::ZERO)
+            })
     };
     if app.ui_activity == -1.0
         || pointer_activity
@@ -691,7 +701,12 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                 22.0 * s,
                 false,
             );
-            let favorite_x = title.width() / s - if cfg!(windows) { 108.0 } else { 54.0 };
+            let favorite_x = title.width() / s
+                - if cfg!(any(windows, target_os = "linux")) {
+                    108.0
+                } else {
+                    54.0
+                };
             let favorite = app.is_favorite(&item.progress_key);
             let favorite_rect = control(favorite_x, 42.0);
             if button(ui, "favorite", favorite_rect, "", 24.0 * s, favorite) {
@@ -709,7 +724,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                     Palette::get().text
                 },
             );
-            #[cfg(windows)]
+            #[cfg(any(windows, target_os = "linux"))]
             if button(
                 ui,
                 "fullscreen",
@@ -1149,7 +1164,9 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     #[cfg(windows)]
     let composited = !app.palette_open
         && video.is_some_and(|handle| app.desktop_overlay.paint(&ctx, handle, &layers));
-    #[cfg(windows)]
+    #[cfg(target_os = "linux")]
+    let composited = false;
+    #[cfg(any(windows, target_os = "linux"))]
     if composited {
         app.set_video_cutouts(&[]);
     } else {
