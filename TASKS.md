@@ -4,6 +4,14 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
+### Startseite Modern scrollt am Samsung-TV ruckelig · Claude (Koordination), GPT · `fix/tv-home-scroll`
+
+Tariks Meldung vom 21.12. zu 1.0.2 Beta 1: Startseite in Modern ist beim Scrollen sehr langsam und ruckelig, alle anderen Ansichten sind schnell und flüssig.
+- [x] Verdacht im Code: `scroll-motion.ts` begrenzt nur auf der Startseite die Zeit pro Bild auf 34 ms und den Schritt auf 2,6 px/ms; unter 30 Bildern pro Sekunde wird daraus Zeitlupe
+- [ ] GPT: mit starker Drosselung messen, Scrollregel und Zeichenaufwand beheben, UI-Tests
+- [ ] Claude: Diff und Messwerte prüfen, committen
+- [ ] Neue Beta nach Tariks Ja veröffentlichen und am Samsung-TV bestätigen
+
 ### 1.0.2 Beta 1 · schnellere Bedienung und toter Code raus · Claude (nur Koordination), GPT, Antigravity · `release/v1.0.2-beta.1`
 
 Tariks Auftrag vom 21.12.: Die App reagiert, zumindest am TV mit der Fernbedienung, verzögert; vor ein paar Wochen war sie viel schneller. Ursache finden, alle Versionen beschleunigen, toten Code entfernen, daraus 1.0.2 Beta 1. Aussehen und Funktionen bleiben gleich.
