@@ -20,7 +20,7 @@ Tariks Ja vom 21.12.: beides veröffentlichen, als voller Release statt Beta.
 - [x] Version 1.0.2 stabil (Windows 66, Android 92, iOS 85, Tizen 66), `bump --stable` ergänzt
 - [ ] Windows- und TV-Pakete bauen, UI-Tests, CI für iOS, Android und Google TV
 - [ ] Auf GitHub veröffentlichen, beide TV-Kanäle prüfen
-- [ ] Store-Paket 1.0.66 bauen, prüfen, einreichen
+- [x] Store-Paket 1.0.66 gebaut, Start geprüft und am 21.12. eingereicht (Submission 8, Zertifizierung läuft). 1.0.64 ist freigegeben und im Store. Nächster Schritt: Freigabe durch Microsoft abwarten
 
 ### Nutzungsbedingungen beim ersten Start und Türkisch, Französisch, Italienisch · alle Versionen · Claude
 
