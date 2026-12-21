@@ -900,7 +900,7 @@ fn series_rails(app: &mut App) -> Vec<Rail> {
     let mut rails = Vec::new();
     if let Some(sid) = app.tv_series {
         app.request_series(sid);
-        let eps = app.series_episodes.get(&sid).cloned().unwrap_or_default();
+        let eps = app.series_episodes_for(sid).cloned().unwrap_or_default();
         let cards: Vec<Card> = eps
             .iter()
             .take(MAX_CARDS)

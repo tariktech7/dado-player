@@ -950,19 +950,72 @@ fn posters(app: &mut App, ui: &mut Ui, series: bool, touch: bool) {
     }
     let rows = indices(app, ui, series);
     if rows.is_empty() {
-        components::empty_state(
+        let language = app.settings.language;
+        let (empty, category, area, categories) = if series {
+            (
+                app.library.series.is_empty(),
+                &app.series_cat,
+                crate::types::CatalogArea::Series,
+                crate::types::CatalogArea::SeriesCategories,
+            )
+        } else {
+            (
+                app.library.movies.is_empty(),
+                &app.vod_cat,
+                crate::types::CatalogArea::Movies,
+                crate::types::CatalogArea::MovieCategories,
+            )
+        };
+        let missing = empty
+            && category == "all"
+            && app.catalog_queries[usize::from(series)].trim().is_empty();
+        let title = if !missing {
+            language.text("Keine passenden Titel", "No matching titles")
+        } else if series {
+            language.text(
+                "Dein Anbieter hat keine Serien geliefert",
+                "Your provider did not send any series",
+            )
+        } else {
+            language.text(
+                "Dein Anbieter hat keine Filme geliefert",
+                "Your provider did not send any movies",
+            )
+        };
+        let reason = if missing {
+            app.library
+                .catalog_issues
+                .iter()
+                .find(|issue| issue.area == area)
+                .or_else(|| {
+                    app.library
+                        .catalog_issues
+                        .iter()
+                        .find(|issue| issue.area == categories)
+                })
+                .map(|issue| crate::client::display_error(language, &issue.message))
+                .or_else(|| {
+                    app.catalog_refresh_result
+                        .filter(|(success, _)| !success)
+                        .and(app.catalog_refresh_notice.clone())
+                })
+                .unwrap_or_default()
+        } else {
+            String::new()
+        };
+        if components::empty_state(
             ui,
             if series {
                 components::Icon::Series
             } else {
                 components::Icon::Film
             },
-            app.settings
-                .language
-                .text("Keine passenden Titel", "No matching titles"),
-            "",
-            None,
-        );
+            title,
+            &reason,
+            (missing && !app.catalog_refreshing).then(|| language.text("Erneut laden", "Reload")),
+        ) {
+            app.refresh_catalog();
+        }
         return;
     }
     let cat = if series {
@@ -1226,15 +1279,7 @@ fn episode_rows(
             sorted
         });
     let (episodes, seasons, unique_art) = sorted.as_ref();
-    let profile = app
-        .active_profile
-        .as_ref()
-        .map(|p| p.id.as_str())
-        .unwrap_or("");
-    let locked = app
-        .parental
-        .policy
-        .locked(profile, &format!("series:{sid}"));
+    let locked = app.parental_locked(&format!("series:{sid}"));
     if locked {
         app.cancel_episode_frame();
     }

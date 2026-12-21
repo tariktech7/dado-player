@@ -26,6 +26,8 @@ pub struct Profile {
     // M3U
     pub m3u_url: String,
     pub m3u_file: String,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) m3u_upgraded: bool,
     #[serde(default)]
     pub last_channel: Option<String>,
 }
@@ -36,8 +38,8 @@ impl fmt::Debug for Profile {
             .field("id", &self.id)
             .field("name", &self.name)
             .field("kind", &self.kind)
-            .field("host", &self.host)
-            .field("username", &self.username)
+            .field("host", &"<redacted>")
+            .field("username", &"<redacted>")
             .field("password", &"<redacted>")
             .field("m3u_url", &"<redacted>")
             .field("m3u_file", &self.m3u_file)
@@ -57,7 +59,16 @@ impl Profile {
             password: String::new(),
             m3u_url: String::new(),
             m3u_file: String::new(),
+            m3u_upgraded: false,
             last_channel: None,
+        }
+    }
+
+    pub(crate) fn data_id(&self) -> std::borrow::Cow<'_, str> {
+        if self.m3u_upgraded {
+            format!("xtream-m3u:{}", self.id).into()
+        } else {
+            self.id.as_str().into()
         }
     }
 }
@@ -845,6 +856,8 @@ pub struct Library {
     /// Per-area load diagnostics. Empty lists are NOT recorded here: a provider
     /// that legitimately has no series must not look like a broken login.
     pub catalog_issues: Vec<CatalogIssue>,
+    pub(crate) m3u_episodes: std::collections::HashMap<u32, Vec<Episode>>,
+    pub(crate) m3u_upgrade: Option<Box<crate::client::M3uUpgrade>>,
 }
 
 impl Library {
@@ -1041,9 +1054,9 @@ mod tests {
         assert!(!rendered.contains("super-secret-42"), "{rendered}");
         assert!(!rendered.contains("get.php"), "{rendered}");
         assert!(rendered.contains("redacted"));
-        // Non-secret fields stay useful for diagnosing a bad profile.
-        assert!(rendered.contains("alice"));
-        assert!(rendered.contains("panel.example"));
+        assert!(!rendered.contains("alice"));
+        assert!(!rendered.contains("panel.example"));
+        assert!(rendered.contains("Mein Anbieter"));
     }
 
     #[test]

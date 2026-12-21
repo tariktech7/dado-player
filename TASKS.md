@@ -25,8 +25,8 @@ Wunsch von Tarik und seinem Vater vom 21.12.: Im Menü „Profile“ abmelden k�
 
 Tariks Meldung vom 21.12.: Bei seinem Vater (Windows 10, Store-Version) stehen Filme und Serien auf 0, Anzeige „Keine passenden Titel“, keine Fehlermeldung.
 - [x] Claude: drei stille Ursachen im Code gefunden (`src/client.rs`): M3U-Link legt alles unter Live-TV ab; Antworten wie `{"user_info":…}`, `{"error":…}`, `false` gelten als leere Liste; leere Filmliste trotz vorhandener Kategorien wird weder wiederholt noch pro Kategorie geladen noch gemeldet
-- [ ] GPT: alle drei beheben, ehrliche Anzeige mit Neuladen, Tests
-- [ ] Claude: prüfen, committen
+- [x] GPT: alle drei behoben, M3U-Links werden zu Xtream-Profilen, ehrliche Anzeige mit Neuladen
+- [x] Claude: geprüft; gefundener Fehler behoben (Einträge mit `name` und `title` zugleich wären alle verworfen worden). Standard 138, Store 136 Tests grün, Android- und iOS-Check grün
 - [ ] Dieselben Fälle in der TV-App beheben (nach Antigravitys Runde, gleiche Dateien)
 - [ ] Store-Update nach Tariks Ja einreichen, beim Vater bestätigen lassen (**Ursache bestätigt am 21.12.:** Der Vater war doch per M3U-Link angemeldet; mit Xtream-Daten sind Filme und Serien da. Es war also Ursache 1. Nächster Schritt: Link-Erkennung in App und TV-App ausliefern)
 

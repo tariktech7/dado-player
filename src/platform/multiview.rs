@@ -177,8 +177,8 @@ fn open_windows_tile(
             subtitles_enabled: false,
             ..settings.clone()
         };
-        return super::vlc::Vlc::new_store_tile(window, &vlc_settings)
-            .map(|vlc| crate::playback::Playback::Vlc(Box::new(vlc)));
+        super::vlc::Vlc::new_store_tile(window, &vlc_settings)
+            .map(|vlc| crate::playback::Playback::Vlc(Box::new(vlc)))
     }
     #[cfg(not(feature = "windows-store"))]
     crate::playback::Playback::new(window, settings)

@@ -32,6 +32,7 @@ pub mod mpv;
 pub mod parental;
 pub mod platform;
 mod playback;
+mod profile_migration;
 pub mod store;
 pub mod test_pattern;
 pub mod theme;

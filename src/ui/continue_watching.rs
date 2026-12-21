@@ -298,8 +298,7 @@ fn series_tab(app: &mut App, ui: &mut Ui) {
                         });
                         let cover = series.as_ref().map(|s| s.cover.clone()).unwrap_or_default();
                         let episode = sid.zip(eid).and_then(|(sid, eid)| {
-                            app.series_episodes
-                                .get(&sid)
+                            app.series_episodes_for(sid)
                                 .and_then(|v| v.iter().find(|e| e.id == eid).cloned())
                         });
 

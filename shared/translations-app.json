@@ -279,6 +279,11 @@
     "it": "Impossibile leggere la risposta del servizio cloud.",
     "tr": "Bulut hizmetinin yanıtı okunamadı."
   },
+  "Could not safely switch this profile to Xtream.": {
+    "fr": "Impossible de passer ce profil à Xtream en toute sécurité.",
+    "it": "Impossibile passare questo profilo a Xtream in modo sicuro.",
+    "tr": "Bu profil güvenli bir şekilde Xtream’e geçirilemedi."
+  },
   "Could not save the change.": {
     "fr": "La modification n’a pas pu être enregistrée.",
     "it": "Non è stato possibile salvare la modifica.",
@@ -673,6 +678,11 @@
     "fr": "Chargement de la bibliothèque…",
     "it": "Caricamento della libreria…",
     "tr": "Arşiv yükleniyor…"
+  },
+  "Loading the categories took too long.": {
+    "fr": "Le chargement des catégories a pris trop de temps.",
+    "it": "Il caricamento delle categorie ha impiegato troppo tempo.",
+    "tr": "Kategorilerin yüklenmesi çok uzun sürdü."
   },
   "Loading versions…": {
     "fr": "Chargement des versions…",
@@ -1144,10 +1154,20 @@
     "it": "Il servizio licenze è in configurazione. Il tuo periodo di prova non è ancora iniziato.",
     "tr": "Lisans hizmeti hazırlanıyor. Deneme süren henüz başlamadı."
   },
+  "The list contains no valid entries.": {
+    "fr": "La liste ne contient aucune entrée valide.",
+    "it": "L’elenco non contiene voci valide.",
+    "tr": "Listede geçerli öğe yok."
+  },
   "The playlist contains no channels. Check the link or file.": {
     "fr": "La liste de lecture ne contient aucune chaîne. Vérifie le lien ou le fichier.",
     "it": "La playlist non contiene canali. Controlla il link o il file.",
     "tr": "Oynatma listesinde kanal yok. Bağlantıyı veya dosyayı kontrol et."
+  },
+  "The playlist contains no playable entries.": {
+    "fr": "La liste de lecture ne contient aucun élément lisible.",
+    "it": "La playlist non contiene elementi riproducibili.",
+    "tr": "Oynatma listesinde oynatılabilir öğe yok."
   },
   "The preview, schedule and channel details appear here.": {
     "fr": "L’aperçu, le programme et les infos de la chaîne s’affichent ici.",
@@ -1159,10 +1179,20 @@
     "it": "Il provider non ha risposto nel formato Xtream atteso.",
     "tr": "Sağlayıcı beklenen Xtream biçiminde yanıt vermedi."
   },
+  "The provider did not send a valid list.": {
+    "fr": "Ton fournisseur n’a pas envoyé de liste valide.",
+    "it": "Il provider non ha inviato un elenco valido.",
+    "tr": "Sağlayıcı geçerli bir liste göndermedi."
+  },
   "The provider reported an invalid HTTPS certificate.": {
     "fr": "Le fournisseur a signalé un certificat HTTPS non valide.",
     "it": "Il provider ha segnalato un certificato HTTPS non valido.",
     "tr": "Sağlayıcı geçersiz bir HTTPS sertifikası bildirdi."
+  },
+  "The provider sent an empty list.": {
+    "fr": "Ton fournisseur a envoyé une liste vide.",
+    "it": "Il provider ha inviato un elenco vuoto.",
+    "tr": "Sağlayıcı boş bir liste gönderdi."
   },
   "The provider’s reply is in an unexpected format.": {
     "fr": "La réponse du fournisseur est dans un format inattendu.",
@@ -1388,6 +1418,16 @@
     "fr": "Tes programmes en un coup d’œil.",
     "it": "I tuoi programmi a colpo d’occhio.",
     "tr": "Yayınların bir bakışta."
+  },
+  "Your provider did not send any movies": {
+    "fr": "Ton fournisseur n’a envoyé aucun film",
+    "it": "Il tuo provider non ha inviato film",
+    "tr": "Sağlayıcın hiç film göndermedi"
+  },
+  "Your provider did not send any series": {
+    "fr": "Ton fournisseur n’a envoyé aucune série",
+    "it": "Il tuo provider non ha inviato serie",
+    "tr": "Sağlayıcın hiç dizi göndermedi"
   },
   "Your provider. No ads. No telemetry.": {
     "fr": "Ton fournisseur. Sans publicité ni télémétrie.",

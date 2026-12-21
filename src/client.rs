@@ -178,6 +178,26 @@ fn error_part(language: crate::types::AppLanguage, message: &str) -> &str {
             "Playlist enthält keine Sender. Bitte Link oder Datei prüfen.",
             "The playlist contains no channels. Check the link or file.",
         ),
+        "Die Wiedergabeliste enthält keine spielbaren Einträge." => language.text(
+            "Die Wiedergabeliste enthält keine spielbaren Einträge.",
+            "The playlist contains no playable entries.",
+        ),
+        "Der Anbieter hat keine gültige Liste geschickt." => language.text(
+            "Der Anbieter hat keine gültige Liste geschickt.",
+            "The provider did not send a valid list.",
+        ),
+        "Die Liste enthält keine gültigen Einträge." => language.text(
+            "Die Liste enthält keine gültigen Einträge.",
+            "The list contains no valid entries.",
+        ),
+        "Der Anbieter hat eine leere Liste geschickt." => language.text(
+            "Der Anbieter hat eine leere Liste geschickt.",
+            "The provider sent an empty list.",
+        ),
+        "Der Abruf der Kategorien hat zu lange gedauert." => language.text(
+            "Der Abruf der Kategorien hat zu lange gedauert.",
+            "Loading the categories took too long.",
+        ),
         _ => message,
     }
 }
@@ -284,24 +304,67 @@ fn parse_api_json<T: for<'de> Deserialize<'de>>(bytes: &[u8]) -> Option<T> {
 }
 
 /// A catalogue list as panels really send it: a JSON array, an object keyed by
-/// index (`{"0":{…},"1":{…}}`), or `null`/`{}`/`false` when empty. One broken
+/// index (`{"0":{…},"1":{…}}`), or `null`/`{}` when empty. One broken
 /// record is skipped instead of discarding the whole movie or series list.
 struct Lenient<T>(Vec<T>);
+
+/// Some panels send `title`/`id` instead of `name`/`stream_id`, many send both.
+/// A serde alias rejects a record carrying both as a duplicate field, which
+/// would empty the whole list, so the alternatives only fill what is missing.
+fn alternative_fields(
+    mut record: serde_json::Map<String, serde_json::Value>,
+) -> serde_json::Map<String, serde_json::Value> {
+    let missing = |value: Option<&serde_json::Value>| match value {
+        None | Some(serde_json::Value::Null) => true,
+        Some(serde_json::Value::String(text)) => matches!(text.trim(), "" | "0"),
+        Some(value) => value.as_u64() == Some(0),
+    };
+    if missing(record.get("name")) {
+        if let Some(title) = record.get("title").cloned() {
+            record.insert("name".into(), title);
+        }
+    }
+    if missing(record.get("stream_id")) && missing(record.get("series_id")) {
+        if let Some(id) = record.get("id").cloned() {
+            record.insert("stream_id".into(), id.clone());
+            record.insert("series_id".into(), id);
+        }
+    }
+    record
+}
 
 impl<'de, T: for<'a> Deserialize<'a>> Deserialize<'de> for Lenient<T> {
     fn deserialize<D: Deserializer<'de>>(d: D) -> std::result::Result<Self, D::Error> {
         let items = match serde_json::Value::deserialize(d)? {
             serde_json::Value::Array(items) => items,
-            serde_json::Value::Object(map) => map.into_iter().map(|(_, v)| v).collect(),
-            _ => Vec::new(),
+            serde_json::Value::Object(map) => {
+                if ["user_info", "error", "message"]
+                    .iter()
+                    .any(|key| map.contains_key(*key))
+                {
+                    return Err(serde::de::Error::custom(
+                        "provider returned a status object",
+                    ));
+                }
+                map.into_values().collect()
+            }
+            serde_json::Value::Null => Vec::new(),
+            _ => return Err(serde::de::Error::custom("provider did not return a list")),
         };
-        Ok(Lenient(
-            items
-                .into_iter()
-                .filter(serde_json::Value::is_object)
-                .filter_map(|v| serde_json::from_value(v).ok())
-                .collect(),
-        ))
+        let empty = items.is_empty();
+        let entries: Vec<_> = items
+            .into_iter()
+            .filter_map(|v| match v {
+                serde_json::Value::Object(record) => {
+                    serde_json::from_value(alternative_fields(record).into()).ok()
+                }
+                _ => None,
+            })
+            .collect();
+        if !empty && entries.is_empty() {
+            return Err(serde::de::Error::custom("list has no valid records"));
+        }
+        Ok(Lenient(entries))
     }
 }
 
@@ -309,10 +372,92 @@ async fn api_list<T: for<'de> Deserialize<'de>>(
     client: &Client,
     url: &str,
     stage: &str,
+    valid: impl Fn(&T) -> bool,
 ) -> Result<Vec<T>> {
-    api_json::<Lenient<T>>(client, url, stage)
-        .await
-        .map(|list| list.0)
+    let response: serde_json::Value = api_json(client, url, stage).await?;
+    let mut list = serde_json::from_value::<Lenient<T>>(response)
+        .map_err(|_| anyhow!("{stage}: Der Anbieter hat keine gültige Liste geschickt."))?
+        .0;
+    if !list.is_empty() {
+        list.retain(valid);
+        anyhow::ensure!(
+            !list.is_empty(),
+            "{stage}: Die Liste enthält keine gültigen Einträge."
+        );
+    }
+    Ok(list)
+}
+
+async fn recover_list<T: for<'de> Deserialize<'de>>(
+    initial: Result<Vec<T>>,
+    endpoint: (&Client, &str, &str),
+    categories: &[CatX],
+    valid: impl Fn(&T) -> bool,
+    id: impl Fn(&T) -> u32,
+    assign_category: impl Fn(&mut T, &str),
+) -> Result<Vec<T>> {
+    let (c, url, stage) = endpoint;
+    if matches!(&initial, Ok(items) if !items.is_empty() || categories.is_empty()) {
+        return initial;
+    }
+    let items = api_list(c, url, stage, &valid).await?;
+    if !items.is_empty() || categories.is_empty() {
+        return Ok(items);
+    }
+    // At most two requests at a time, and a single budget for the entire sweep.
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(20);
+    let mut seen = std::collections::HashSet::new();
+    let mut recovered = Vec::new();
+    let mut error = None;
+    let category_ids: Vec<_> = categories
+        .iter()
+        .map(|cat| cat.category_id.as_str())
+        .filter(|id| seen.insert(*id))
+        .take(64)
+        .collect();
+    let mut stream_ids = std::collections::HashSet::new();
+    let valid = &valid;
+    let fetch = |category: &str| {
+        let url = format!("{url}&category_id={}", urlencode(category));
+        async move { api_list(c, &url, stage, valid).await }
+    };
+    for pair in category_ids.chunks(2) {
+        let request = async {
+            match pair {
+                [first, second] => {
+                    let (a, b) = tokio::join!(fetch(first), fetch(second));
+                    vec![a, b]
+                }
+                [only] => vec![fetch(only).await],
+                _ => unreachable!(),
+            }
+        };
+        let Ok(results) = tokio::time::timeout_at(deadline, request).await else {
+            error = Some(anyhow!(
+                "{stage}: Der Abruf der Kategorien hat zu lange gedauert."
+            ));
+            break;
+        };
+        for (result, category) in results.into_iter().zip(pair) {
+            match result {
+                Ok(items) => {
+                    for mut item in items {
+                        if stream_ids.insert(id(&item)) {
+                            assign_category(&mut item, category);
+                            recovered.push(item);
+                        }
+                    }
+                }
+                Err(reason) => error = Some(reason),
+            }
+        }
+    }
+    if recovered.is_empty() {
+        Err(error
+            .unwrap_or_else(|| anyhow!("{stage}: Der Anbieter hat eine leere Liste geschickt.")))
+    } else {
+        Ok(recovered)
+    }
 }
 
 /// Sanitise a container extension coming from a provider.
@@ -563,39 +708,110 @@ pub async fn xtream_load_library(
     let url_vod_streams = api("get_vod_streams");
     let url_series = api("get_series");
 
-    let (live_cat_r, vod_cat_r, ser_cat_r) = tokio::join!(
-        timed(api_list::<CatX>(&c, &url_live_cat, "Live-Kategorien")),
-        timed(api_list::<CatX>(&c, &url_vod_cat, "Film-Kategorien")),
-        timed(api_list::<CatX>(&c, &url_ser_cat, "Serien-Kategorien")),
-    );
-    let (mut channels_r, mut movies_r, mut series_r) = tokio::join!(
-        timed(api_list::<ChanX>(&c, &url_live_streams, "Senderliste")),
-        timed(api_list::<MovieX>(&c, &url_vod_streams, "Filmliste")),
-        timed(api_list::<SeriesX>(&c, &url_series, "Serienliste")),
-    );
-    // Panels that allow only one or two connections drop the third big list
-    // of the wave. Retry a failed list once, alone, before reporting it.
-    if channels_r.0.is_err() {
-        channels_r = timed(api_list::<ChanX>(&c, &url_live_streams, "Senderliste")).await;
-    }
-    if movies_r.0.is_err() {
-        movies_r = timed(api_list::<MovieX>(&c, &url_vod_streams, "Filmliste")).await;
-    }
-    if series_r.0.is_err() {
-        series_r = timed(api_list::<SeriesX>(&c, &url_series, "Serienliste")).await;
-    }
-
-    // Every endpoint is independent. A timeout or malformed reply used to
-    // abort the whole login with `?`, so the user had to log out and back in
-    // until all six happened to succeed. Now the working areas are kept and
-    // the failed ones are reported in the UI with a one-tap refresh.
     let mut issues = Vec::new();
+    let valid_category = |x: &CatX| !x.category_id.is_empty() && !x.category_name.is_empty();
+    let (live_cat_r, vod_cat_r, ser_cat_r) = tokio::join!(
+        timed(api_list(
+            &c,
+            &url_live_cat,
+            "Live-Kategorien",
+            valid_category
+        )),
+        timed(api_list(
+            &c,
+            &url_vod_cat,
+            "Film-Kategorien",
+            valid_category
+        )),
+        timed(api_list(
+            &c,
+            &url_ser_cat,
+            "Serien-Kategorien",
+            valid_category
+        )),
+    );
     let live_cat = collect_area(live_cat_r, CatalogArea::LiveCategories, &mut issues);
     let vod_cat = collect_area(vod_cat_r, CatalogArea::MovieCategories, &mut issues);
     let ser_cat = collect_area(ser_cat_r, CatalogArea::SeriesCategories, &mut issues);
-    let channels_x = collect_area(channels_r, CatalogArea::LiveStreams, &mut issues);
-    let movies_x = collect_area(movies_r, CatalogArea::Movies, &mut issues);
-    let series_x = collect_area(series_r, CatalogArea::Series, &mut issues);
+    let valid_channel = |x: &ChanX| x.stream_id != 0 && !x.name.trim().is_empty();
+    let valid_movie = |x: &MovieX| {
+        x.stream_id != 0
+            && !x.name.trim().is_empty()
+            && (!matches!(
+                x.stream_type.trim().to_ascii_lowercase().as_str(),
+                "series" | "live"
+            ) || (!x.container_extension.is_empty()
+                && vod_cat.iter().any(|c| c.category_id == x.category_id)))
+    };
+    let valid_series = |x: &SeriesX| {
+        x.series_id != 0
+            && !x.name.trim().is_empty()
+            && (!matches!(
+                x.stream_type.trim().to_ascii_lowercase().as_str(),
+                "movie" | "vod" | "live"
+            ) || ser_cat.iter().any(|c| c.category_id == x.category_id))
+    };
+    let (channels_r, movies_r, series_r) = tokio::join!(
+        timed(api_list(
+            &c,
+            &url_live_streams,
+            "Senderliste",
+            valid_channel
+        )),
+        timed(api_list(&c, &url_vod_streams, "Filmliste", valid_movie)),
+        timed(api_list(&c, &url_series, "Serienliste", valid_series)),
+    );
+    // Retry alone, including missing lists from panels that only answer a
+    // category-specific request. Recovery is sequential across catalogue areas.
+    macro_rules! recover {
+        ($result:expr,$url:expr,$stage:literal,$categories:expr,$valid:expr,$type:ty,$id:ident,$area:expr) => {{
+            let (initial, first_ms) = $result;
+            let (result, retry_ms) = timed(recover_list(
+                initial,
+                (&c, $url, $stage),
+                $categories,
+                $valid,
+                |x: &$type| x.$id,
+                |x: &mut $type, category| {
+                    if x.category_id.is_empty() {
+                        x.category_id = category.to_owned();
+                    }
+                },
+            ))
+            .await;
+            collect_area((result, first_ms + retry_ms), $area, &mut issues)
+        }};
+    }
+    let channels_x = recover!(
+        channels_r,
+        &url_live_streams,
+        "Senderliste",
+        &live_cat,
+        valid_channel,
+        ChanX,
+        stream_id,
+        CatalogArea::LiveStreams
+    );
+    let movies_x = recover!(
+        movies_r,
+        &url_vod_streams,
+        "Filmliste",
+        &vod_cat,
+        valid_movie,
+        MovieX,
+        stream_id,
+        CatalogArea::Movies
+    );
+    let series_x = recover!(
+        series_r,
+        &url_series,
+        "Serienliste",
+        &ser_cat,
+        valid_series,
+        SeriesX,
+        series_id,
+        CatalogArea::Series
+    );
 
     let mut lib = Library::default();
     lib.live_categories = live_cat
@@ -651,13 +867,6 @@ pub async fn xtream_load_library(
 
     lib.movies = movies_x
         .into_iter()
-        .filter(|x| {
-            x.stream_id != 0
-                && !matches!(
-                    x.stream_type.trim().to_ascii_lowercase().as_str(),
-                    "series" | "live"
-                )
-        })
         .map(|x| VodMovie {
             id: x.stream_id,
             name: x.name,
@@ -684,13 +893,6 @@ pub async fn xtream_load_library(
 
     lib.series = series_x
         .into_iter()
-        .filter(|x| {
-            x.series_id != 0
-                && !matches!(
-                    x.stream_type.trim().to_ascii_lowercase().as_str(),
-                    "movie" | "vod" | "live"
-                )
-        })
         .map(|x| Series {
             id: x.series_id,
             name: x.name,
@@ -1012,9 +1214,9 @@ pub async fn m3u_load(url: &str, file: &str, timeout_s: u64) -> Result<Library> 
             .map_err(|_| anyhow!("M3U-Antwort konnte nicht gelesen werden."))?
     };
     let lib = parse_m3u(&content);
-    if lib.channels.is_empty() {
+    if lib.channels.is_empty() && lib.movies.is_empty() && lib.series.is_empty() {
         return Err(anyhow!(
-            "Playlist enthält keine Sender. Bitte Link oder Datei prüfen."
+            "Die Wiedergabeliste enthält keine spielbaren Einträge."
         ));
     }
     Ok(lib)
@@ -1028,6 +1230,7 @@ pub fn parse_m3u(content: &str) -> Library {
     let mut radio = false;
     let mut expecting_url = false;
     let mut id = 0u32;
+    let mut shows = std::collections::HashMap::new();
 
     for raw in content.lines() {
         let line = raw.trim();
@@ -1052,36 +1255,171 @@ pub fn parse_m3u(content: &str) -> Library {
             if !expecting_url && !looks_like_stream_url(line) {
                 continue;
             }
-            let g = group.take().unwrap_or_else(|| "Channels".to_string());
             id += 1;
-            if !lib.live_categories.iter().any(|c| c.id == g) {
-                lib.live_categories.push(Category {
-                    id: g.clone(),
-                    name: g.clone(),
-                });
+            let display = name
+                .take()
+                .filter(|n| !n.is_empty())
+                .unwrap_or_else(|| bare_channel_name(line));
+            let group = group.take();
+            let logo = logo.take().unwrap_or_default();
+            let is_radio = std::mem::take(&mut radio);
+            expecting_url = false;
+            let path = line.split(['?', '#']).next().unwrap_or(line);
+            let extension = path
+                .rsplit('/')
+                .next()
+                .and_then(|part| part.rsplit_once('.'))
+                .map(|(_, ext)| stream_ext(ext, ""))
+                .unwrap_or_default();
+            let url_path = path
+                .split_once("://")
+                .and_then(|(_, rest)| rest.split_once('/'))
+                .map(|(_, path)| path)
+                .unwrap_or(path);
+            let explicit_live = url_path.rsplit('/').nth(3) == Some("live");
+            let section = |name| url_path.split('/').any(|part| part == name);
+            let numbered = episode_label(&display);
+            if !is_radio && !explicit_live && (section("series") || numbered.is_some()) {
+                let (title, season, episode) = numbered.unwrap_or((&display, 1, 1));
+                let category = playlist_category(&mut lib.series_categories, group, "Series");
+                let series_id = *shows
+                    .entry((category.clone(), title.to_lowercase()))
+                    .or_insert_with(|| {
+                        lib.series.push(Series {
+                            id,
+                            name: title.to_owned(),
+                            added: None,
+                            cover: logo.clone(),
+                            category_id: category,
+                            plot: String::new(),
+                        });
+                        id
+                    });
+                lib.m3u_episodes
+                    .entry(series_id)
+                    .or_default()
+                    .push(Episode {
+                        preview: logo,
+                        id,
+                        series_id,
+                        season,
+                        episode,
+                        title: display,
+                        container_extension: stream_ext(&extension, "mp4"),
+                        stream_url: line.to_owned(),
+                    });
+                continue;
             }
-            let display = name.take().unwrap_or_default();
+            if !is_radio
+                && !explicit_live
+                && (section("movie")
+                    || matches!(
+                        extension.as_str(),
+                        "mp4"
+                            | "mkv"
+                            | "avi"
+                            | "mov"
+                            | "m4v"
+                            | "webm"
+                            | "mpg"
+                            | "mpeg"
+                            | "wmv"
+                            | "flv"
+                            | "vob"
+                            | "m2ts"
+                            | "3gp"
+                            | "ogv"
+                    ))
+            {
+                let category = playlist_category(&mut lib.vod_categories, group, "Movies");
+                lib.movies.push(VodMovie {
+                    id,
+                    name: display,
+                    cover: logo,
+                    category_id: category,
+                    rating: String::new(),
+                    added: None,
+                    container_extension: stream_ext(&extension, "mp4"),
+                    stream_url: line.to_owned(),
+                    plot: String::new(),
+                });
+                continue;
+            }
+            let category = playlist_category(&mut lib.live_categories, group, "Channels");
             lib.channels.push(Channel {
                 id,
                 num: id,
                 added: None,
-                name: if display.is_empty() {
-                    bare_channel_name(line)
-                } else {
-                    display
-                },
-                logo: logo.take().unwrap_or_default(),
-                category_id: g,
+                name: display,
+                logo,
+                category_id: category,
                 epg_channel_id: String::new(),
                 stream_url: line.to_string(),
-                radio,
+                radio: is_radio,
             });
-            radio = false;
-            expecting_url = false;
         }
+    }
+    for episodes in lib.m3u_episodes.values_mut() {
+        episodes.sort_by_key(|episode| (episode.season, episode.episode, episode.id));
     }
     lib.loaded = true;
     lib
+}
+
+fn playlist_category(
+    categories: &mut Vec<Category>,
+    group: Option<String>,
+    fallback: &str,
+) -> String {
+    let group = group
+        .filter(|group| !group.is_empty())
+        .unwrap_or_else(|| fallback.to_owned());
+    if !categories.iter().any(|category| category.id == group) {
+        categories.push(Category {
+            id: group.clone(),
+            name: group.clone(),
+        });
+    }
+    group
+}
+
+fn episode_label(label: &str) -> Option<(&str, u32, u32)> {
+    let bytes = label.as_bytes();
+    for (index, letter) in bytes.iter().enumerate() {
+        if !matches!(letter, b'S' | b's') || index == 0 || bytes[index - 1].is_ascii_alphanumeric()
+        {
+            continue;
+        }
+        let digits = |start: usize| {
+            bytes[start..]
+                .iter()
+                .take_while(|ch| ch.is_ascii_digit())
+                .count()
+        };
+        let season_start = index + 1;
+        let separator = season_start + digits(season_start);
+        if !matches!(bytes.get(separator), Some(b'E' | b'e')) {
+            continue;
+        }
+        let episode_start = separator + 1;
+        let episode_end = episode_start + digits(episode_start);
+        if bytes
+            .get(episode_end)
+            .is_some_and(u8::is_ascii_alphanumeric)
+        {
+            continue;
+        }
+        let title =
+            label[..index].trim_end_matches(|ch: char| ch.is_whitespace() || "-._[(".contains(ch));
+        if let (false, Ok(season), Ok(episode)) = (
+            title.is_empty(),
+            label[season_start..separator].parse(),
+            label[episode_start..episode_end].parse(),
+        ) {
+            return Some((title, season, episode));
+        }
+    }
+    None
 }
 
 /// A line without `#EXTINF` is only a channel if it actually names a source.
@@ -1165,21 +1503,111 @@ fn parse_extinf(line: &str) -> (String, Option<String>, Option<String>, bool) {
 
 /// Validate credentials / availability and load the full library for a profile.
 pub async fn load_profile(p: &Profile, timeout_s: u64, live_ext: &str) -> Result<Library> {
-    match p.kind {
-        ProfileKind::Xtream => {
-            let stream_base = xtream_login(&p.host, &p.username, &p.password, timeout_s).await?;
-            xtream_load_library(
-                &p.host,
-                &stream_base,
-                &p.username,
-                &p.password,
+    let derived = (p.kind == ProfileKind::M3u)
+        .then(|| xtream_from_playlist(p))
+        .flatten();
+    if let Some(profile) = derived
+        .as_ref()
+        .or((p.kind == ProfileKind::Xtream).then_some(p))
+    {
+        let login = xtream_login(
+            &profile.host,
+            &profile.username,
+            &profile.password,
+            timeout_s,
+        )
+        .await;
+        if derived.is_none() || login.is_ok() {
+            let mut library = xtream_load_library(
+                &profile.host,
+                &login?,
+                &profile.username,
+                &profile.password,
                 timeout_s,
                 live_ext,
             )
-            .await
+            .await?;
+            if let Some(profile) = derived {
+                let playlist = m3u_load(&p.m3u_url, "", timeout_s).await.ok();
+                library.m3u_upgrade = Some(Box::new(M3uUpgrade { profile, playlist }));
+            }
+            return Ok(library);
         }
-        ProfileKind::M3u => m3u_load(&p.m3u_url, &p.m3u_file, timeout_s).await,
     }
+    m3u_load(&p.m3u_url, &p.m3u_file, timeout_s).await
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct M3uUpgrade {
+    pub(crate) profile: Profile,
+    pub(crate) playlist: Option<Library>,
+}
+
+fn xtream_from_playlist(profile: &Profile) -> Option<Profile> {
+    if !profile.m3u_file.is_empty() {
+        return None;
+    }
+    let mut url = reqwest::Url::parse(&normalize_host(&profile.m3u_url).ok()?).ok()?;
+    if !matches!(url.scheme(), "http" | "https")
+        || !url.username().is_empty()
+        || url.password().is_some()
+    {
+        return None;
+    }
+    if url.path_segments()?.next_back()? != "get.php" {
+        return None;
+    }
+    let parameter = |key| {
+        let mut values = url.query_pairs().filter(|(name, _)| name == key);
+        let (_, value) = values.next()?;
+        (values.next().is_none() && !value.is_empty()).then(|| value.into_owned())
+    };
+    let username = parameter("username")?;
+    let password = parameter("password")?;
+    url.set_query(None);
+    url.set_fragment(None);
+    url.path_segments_mut().ok()?.pop().pop_if_empty();
+    let mut profile = profile.clone();
+    profile.kind = ProfileKind::Xtream;
+    profile.host = url.as_str().trim_end_matches('/').to_owned();
+    profile.username = username;
+    profile.password = password;
+    profile.m3u_url.clear();
+    profile.m3u_upgraded = true;
+    Some(profile)
+}
+
+/// Only accept a URL using this account's Xtream path. A numeric filename on
+/// an unrelated provider or an episode cannot be a movie/channel identifier.
+pub(crate) fn migrated_stream_id(profile: &Profile, address: &str, movie: bool) -> Option<u32> {
+    let host = reqwest::Url::parse(&profile.host).ok()?;
+    let stream = reqwest::Url::parse(address).ok()?;
+    if host.host_str() != stream.host_str() {
+        return None;
+    }
+    let prefix = host.path().trim_end_matches('/');
+    let parts: Vec<_> = stream
+        .path()
+        .strip_prefix(prefix)?
+        .strip_prefix('/')?
+        .split('/')
+        .collect();
+    let (user, password, filename) = match parts.as_slice() {
+        [kind, user, password, file] if *kind == if movie { "movie" } else { "live" } => {
+            (user, password, file)
+        }
+        [user, password, file] if !movie => (user, password, file),
+        _ => return None,
+    };
+    if *user != urlencode(&profile.username) || *password != urlencode(&profile.password) {
+        return None;
+    }
+    filename
+        .split('.')
+        .next()?
+        .parse()
+        .ok()
+        .filter(|id| *id != 0)
 }
 
 pub(crate) fn urlencode(s: &str) -> String {
@@ -1198,11 +1626,11 @@ pub(crate) fn urlencode(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::{
-        bare_channel_name, episodes_from_info, first_number, live_stream_url, normalize_host,
-        parse_api_json, parse_m3u, stream_ext, xtream_load_library, Lenient, MovieX, SeriesInfo,
-        SeriesX,
+        bare_channel_name, episodes_from_info, first_number, live_stream_url, load_profile,
+        migrated_stream_id, normalize_host, parse_api_json, parse_m3u, stream_ext,
+        xtream_from_playlist, xtream_load_library, Lenient, MovieX, SeriesInfo, SeriesX,
     };
-    use crate::types::CatalogArea;
+    use crate::types::{CatalogArea, Profile, ProfileKind};
     use std::io::{Read, Write};
     use std::net::TcpListener;
     use std::sync::{Arc, Mutex};
@@ -1236,11 +1664,12 @@ mod tests {
                     let action = line
                         .split("action=")
                         .nth(1)
-                        .and_then(|s| s.split(['&', ' ']).next())
-                        .unwrap_or("");
+                        .and_then(|s| s.split(' ').next())
+                        .unwrap_or_else(|| if line.contains("/get.php?") { "playlist" } else { "" });
                     let (status, body) = routes
                         .iter()
                         .find(|(a, _, _)| *a == action)
+                        .or_else(|| routes.iter().find(|(a, _, _)| Some(*a) == action.split('&').next()))
                         .map(|(_, s, b)| (*s, *b))
                         .unwrap_or((404, "[]"));
                     let reason = match status {
@@ -1446,7 +1875,7 @@ mod tests {
         let routes = vec![
             LIVE_CATS,
             ("get_vod_categories", 200, "[]"),
-            SER_CATS,
+            ("get_series_categories", 200, "[]"),
             LIVE_STREAMS,
             ("get_vod_streams", 200, "[]"),
             ("get_series", 200, "[]"),
@@ -1470,6 +1899,168 @@ mod tests {
             .is_empty());
     }
 
+    #[tokio::test]
+    async fn empty_catalog_is_retried_and_category_results_are_deduplicated() {
+        let mut routes = all_ok_routes();
+        routes.retain(|route| {
+            !matches!(
+                route.0,
+                "get_vod_streams" | "get_vod_categories" | "get_series"
+            )
+        });
+        let films = r#"[{"id":"22","title":"Film","category_id":"vc","stream_type":"live","container_extension":"mkv"}]"#;
+        routes.extend([
+            ("get_vod_categories", 200, r#"[{"category_id":"vc","category_name":"Movies"},{"category_id":"vc2","category_name":"Movies 2"}]"#),
+            ("get_vod_streams", 200, "[]"),
+            ("get_vod_streams&category_id=vc", 200, films),
+            ("get_vod_streams&category_id=vc2", 200, films),
+            ("get_series", 200, "[]"),
+            ("get_series&category_id=sc", 200, "[]"),
+        ]);
+        let (host, server) = mock_xtream_server(routes, 11);
+        let library = xtream_load_library(&host, "", "demo", "demo", 5, "ts")
+            .await
+            .unwrap();
+        let requests = server.join().unwrap();
+        assert_eq!(library.movies.len(), 1);
+        assert_eq!(library.movies[0].name, "Film");
+        assert!(library.series.is_empty());
+        assert_eq!(library.catalog_issues.len(), 1);
+        assert!(library.catalog_issues[0].message.contains("leere Liste"));
+        assert_eq!(
+            requests
+                .iter()
+                .filter(|request| request.contains("action=get_vod_streams "))
+                .count(),
+            2
+        );
+    }
+
+    #[test]
+    fn xtream_playlist_preserves_prefix_and_accepts_reordered_encoded_query() {
+        let mut source = Profile::new("Fixture", ProfileKind::M3u);
+        source.m3u_url =
+            "https://localhost:9000/panel/get.php?type=m3u&password=te%2Bst&username=demo".into();
+        let profile = xtream_from_playlist(&source).unwrap();
+        assert_eq!(profile.id, source.id);
+        assert_eq!(profile.name, source.name);
+        assert_eq!(profile.host, "https://localhost:9000/panel");
+        assert!(profile.password == "te+st");
+        assert_eq!(
+            migrated_stream_id(
+                &profile,
+                "https://localhost:9000/panel/movie/demo/te%2Bst/456.mkv",
+                true
+            ),
+            Some(456)
+        );
+        assert_eq!(
+            migrated_stream_id(
+                &profile,
+                "https://localhost:9000/panel/demo/te%2Bst/123",
+                false
+            ),
+            Some(123)
+        );
+        assert_eq!(
+            migrated_stream_id(
+                &profile,
+                "https://localhost:9000/another/demo/te%2Bst/123",
+                false
+            ),
+            None
+        );
+    }
+
+    #[tokio::test]
+    async fn m3u_login_probes_local_xtream_and_falls_back_to_movie_only_playlist() {
+        let playlist = "#EXTM3U\n#EXTINF:-1,Film\nhttp://localhost/movie/demo/demo/22.mkv";
+        for allowed in [true, false] {
+            let mut routes = all_ok_routes();
+            routes.push(("playlist", 200, playlist));
+            routes.push((
+                "",
+                200,
+                if allowed {
+                    r#"{"user_info":{"auth":"1"}}"#
+                } else {
+                    r#"{"user_info":{"auth":0}}"#
+                },
+            ));
+            let (host, server) = mock_xtream_server(routes, if allowed { 8 } else { 2 });
+            let mut profile = Profile::new("Fixture", ProfileKind::M3u);
+            profile.m3u_url = format!("{host}/test/get.php?password=demo&username=demo");
+            let library = load_profile(&profile, 5, "ts").await.unwrap();
+            let requests = server.join().unwrap();
+            assert!(requests[0].contains("/test/player_api.php?"));
+            assert_eq!(library.movies.len(), 1);
+            assert_eq!(library.m3u_upgrade.is_some(), allowed);
+            if !allowed {
+                assert!(library.channels.is_empty());
+            }
+        }
+    }
+
+    #[test]
+    fn malformed_catalog_envelopes_are_not_empty_lists() {
+        for data in [
+            r#"{"user_info":{"auth":0}}"#,
+            r#"{"error":"unavailable"}"#,
+            r#"{"message":"retry"}"#,
+            r#"{"1":23}"#,
+            "false",
+        ] {
+            assert!(serde_json::from_str::<Lenient<MovieX>>(data).is_err());
+        }
+        for data in ["[]", "{}", "null"] {
+            assert!(serde_json::from_str::<Lenient<MovieX>>(data)
+                .unwrap()
+                .0
+                .is_empty());
+        }
+    }
+
+    #[test]
+    fn mixed_playlist_preserves_original_live_numbers() {
+        let playlist = "#EXTM3U\n#EXTINF:-1,First\nhttp://localhost/live/demo/demo/23.ts\n#EXTINF:-1 group-title=\"Cinema\",Film\nhttp://localhost/media/demo.mkv?fixture=1\n#EXTINF:-1 group-title=\"Shows\",Show S02E03\nhttp://localhost/series/demo/demo/81.mkv\n#EXTINF:-1,Last\nhttp://localhost/live/demo/demo/24.ts";
+        let library = parse_m3u(playlist);
+        assert_eq!(
+            library
+                .channels
+                .iter()
+                .map(|channel| channel.id)
+                .collect::<Vec<_>>(),
+            [1, 4]
+        );
+        assert_eq!(library.movies.len(), 1);
+        assert_eq!(library.movies[0].category_id, "Cinema");
+        assert_eq!(library.series.len(), 1);
+        assert_eq!(library.series[0].name, "Show");
+    }
+
+    #[test]
+    fn records_with_both_name_and_title_or_id_are_kept() {
+        let movies: Lenient<MovieX> = parse_api_json(
+            br#"[{"stream_id":7,"id":99,"name":"Film","title":"Other","stream_type":"movie"},
+                 {"id":8,"title":"Only title"},
+                 {"stream_id":0,"id":"9","name":"","title":"Empty name"}]"#,
+        )
+        .unwrap();
+        let rows: Vec<_> = movies
+            .0
+            .iter()
+            .map(|m| (m.stream_id, m.name.as_str()))
+            .collect();
+        assert_eq!(rows, [(7, "Film"), (8, "Only title"), (9, "Empty name")]);
+        let series: Lenient<SeriesX> =
+            parse_api_json(br#"[{"series_id":5,"id":1,"name":"Show","title":"Show (2024)"}]"#)
+                .unwrap();
+        assert_eq!(
+            (series.0[0].series_id, series.0[0].name.as_str()),
+            (5, "Show")
+        );
+    }
+
     #[test]
     fn catalogue_lists_accept_panel_variants() {
         // Object keyed by index, a broken record, BOM and PHP notice prefix.
@@ -1478,7 +2069,7 @@ mod tests {
         let mut ids: Vec<u32> = list.0.iter().map(|m| m.stream_id).collect();
         ids.sort();
         assert_eq!(ids, vec![7, 8]);
-        for empty in ["null", "{}", "false", "[]"] {
+        for empty in ["null", "{}", "[]"] {
             let list: Lenient<SeriesX> = parse_api_json(empty.as_bytes()).unwrap();
             assert!(list.0.is_empty());
         }

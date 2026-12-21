@@ -13,17 +13,49 @@ fn clicked(ui: &Ui, r: &egui::Response) -> bool {
     crate::ui::mobile::focus::clicked(ui, r)
 }
 impl App {
-    pub fn parental_gate(&mut self, item: &PlayItem, preview: bool) -> bool {
-        let profile = self
+    pub(crate) fn parental_profile(&self) -> std::borrow::Cow<'_, str> {
+        self.active_profile
+            .as_ref()
+            .map(|p| p.data_id())
+            .unwrap_or_default()
+    }
+
+    fn legacy_playlist_locks(&self, key: &str) -> Vec<String> {
+        if !self
             .active_profile
             .as_ref()
-            .map(|p| p.id.as_str())
-            .unwrap_or("");
-        let key = scoped_key(profile, &item.progress_key);
+            .is_some_and(|p| p.kind == crate::types::ProfileKind::M3u)
+        {
+            return Vec::new();
+        }
+        let key = crate::parental::content_key(key);
+        if let Some(id) = key.strip_prefix("vod:") {
+            return vec![format!("live:{id}")];
+        }
+        key.strip_prefix("series:")
+            .and_then(|id| id.parse().ok())
+            .and_then(|id| self.library.m3u_episodes.get(&id))
+            .into_iter()
+            .flatten()
+            .map(|ep| format!("live:{}", ep.id))
+            .collect()
+    }
+
+    pub(crate) fn parental_locked(&self, key: &str) -> bool {
+        let profile = self.parental_profile();
+        self.parental.policy.locked(&profile, key)
+            || self
+                .legacy_playlist_locks(key)
+                .iter()
+                .any(|key| self.parental.policy.locked(&profile, key))
+    }
+
+    pub fn parental_gate(&mut self, item: &PlayItem, preview: bool) -> bool {
+        let key = scoped_key(&self.parental_profile(), &item.progress_key);
         if self.parental.grant.take().as_ref() == Some(&key) {
             return true;
         }
-        if !self.parental.policy.locked(profile, &item.progress_key) {
+        if !self.parental_locked(&item.progress_key) {
             return true;
         }
         if self.current_play.is_some() || self.view == crate::app::View::Player {
@@ -292,13 +324,7 @@ fn pin_panel(app: &mut App, ui: &mut Ui, compact: bool) {
             }
         } else if app.parental.check() {
             if let Some((item, preview)) = app.parental.pending.take() {
-                let key = scoped_key(
-                    app.active_profile
-                        .as_ref()
-                        .map(|p| p.id.as_str())
-                        .unwrap_or(""),
-                    &item.progress_key,
-                );
+                let key = scoped_key(&app.parental_profile(), &item.progress_key);
                 let restart = app.parental.restart;
                 let untracked = app.parental.untracked;
                 app.parental.close();
@@ -442,18 +468,21 @@ fn management_panel(app: &mut App, ui: &mut Ui) {
             "No matching content. Sign in to a provider profile first.",
         ));
     }
-    let profile = app
-        .active_profile
-        .as_ref()
-        .map(|p| p.id.clone())
-        .unwrap_or_default();
+    let profile = app.parental_profile().into_owned();
     egui::ScrollArea::vertical()
         .id_source(("parental-list", app.parental.page, app.parental.kind))
         .max_height(420.0)
         .show(ui, |ui| {
             for (key, name) in &rows {
                 let scoped = scoped_key(&profile, key);
-                let locked = app.parental.policy.blocked.contains(&scoped);
+                let aliases = app.legacy_playlist_locks(key);
+                let locked = app.parental.policy.blocked.contains(&scoped)
+                    || aliases.iter().any(|key| {
+                        app.parental
+                            .policy
+                            .blocked
+                            .contains(&scoped_key(&profile, key))
+                    });
                 if button(
                     ui,
                     &format!(
@@ -469,6 +498,9 @@ fn management_panel(app: &mut App, ui: &mut Ui) {
                     let mut next = app.parental.policy.clone();
                     if locked {
                         next.blocked.remove(&scoped);
+                        for alias in aliases {
+                            next.blocked.remove(&scoped_key(&profile, &alias));
+                        }
                     } else {
                         next.blocked.insert(scoped);
                     }

@@ -438,6 +438,15 @@ impl App {
 
     fn sync_item_key(&self, key: &str, m3u: bool) -> Option<String> {
         if m3u {
+            if let Some(id) = key
+                .strip_prefix("series:")
+                .and_then(|id| id.parse::<u32>().ok())
+            {
+                let series = self.library.series.iter().find(|series| series.id == id)?;
+                let identity =
+                    serde_json::to_string(&("series", &series.category_id, &series.name)).ok()?;
+                return Some(format!("m3u:{}", crate::device_sync::digest(&identity)));
+            }
             let url = reqwest::Url::parse(&self.resolve_play(key)?.url).ok()?;
             return Some(format!("m3u:{}", crate::device_sync::digest(url.as_str())));
         }
@@ -496,7 +505,7 @@ impl App {
         let Some(profile) = self
             .active_profile
             .as_ref()
-            .filter(|profile| self.data_profile.as_ref() == Some(&profile.id))
+            .filter(|profile| self.data_profile.as_deref() == Some(profile.data_id().as_ref()))
         else {
             self.device_sync.poll("");
             return;
@@ -511,15 +520,33 @@ impl App {
             self.device_sync
                 .snapshot_before_apply(&scope, current, self.settings.watch_history);
             let playlist_keys: std::collections::HashMap<_, _> = if m3u && !entries.is_empty() {
-                self.library
+                let live = self
+                    .library
                     .channels
                     .iter()
-                    .filter_map(|channel| {
-                        let url = reqwest::Url::parse(&channel.stream_url).ok()?;
-                        Some((
-                            format!("m3u:{}", crate::device_sync::digest(url.as_str())),
-                            format!("live:{}", channel.id),
-                        ))
+                    .map(|item| format!("live:{}", item.id));
+                let movies = self
+                    .library
+                    .movies
+                    .iter()
+                    .map(|item| format!("vod:{}", item.id));
+                let episodes = self
+                    .library
+                    .m3u_episodes
+                    .values()
+                    .flatten()
+                    .map(|item| format!("ep:{}:{}", item.series_id, item.id));
+                let series = self
+                    .library
+                    .series
+                    .iter()
+                    .map(|item| format!("series:{}", item.id));
+                live.chain(movies)
+                    .chain(episodes)
+                    .chain(series)
+                    .filter_map(|key| {
+                        let remote = self.sync_item_key(&key, true)?;
+                        Some((remote, key))
                     })
                     .collect()
             } else {
@@ -579,7 +606,7 @@ impl App {
             }
             if !changed
                 || store::save_profile_data(
-                    &profile.id,
+                    profile.data_id().as_ref(),
                     &self.favorites,
                     &self.progress,
                     &self.durations,
@@ -1937,15 +1964,25 @@ impl App {
                 self.startup_login = false;
                 match *res {
                     Ok((profile, lib)) => {
-                        if let Some(existing) =
-                            self.profiles.iter_mut().find(|p| p.id == profile.id)
-                        {
-                            *existing = profile.clone();
-                        } else {
-                            self.profiles.push(profile.clone());
+                        let Ok((profile, lib, upgraded)) =
+                            self.incorporate_m3u_upgrade(profile, lib)
+                        else {
+                            return;
+                        };
+                        if !upgraded {
+                            if let Some(existing) =
+                                self.profiles.iter_mut().find(|p| p.id == profile.id)
+                            {
+                                *existing = profile.clone();
+                            } else {
+                                self.profiles.push(profile.clone());
+                            }
+                            let _ = store::save_profiles(&self.profiles);
                         }
-                        let _ = store::save_profiles(&self.profiles);
-                        self.switch_user_profile(&profile.id);
+                        self.switch_user_profile(profile.data_id().as_ref());
+                        if profile.kind == ProfileKind::M3u {
+                            self.reclassify_playlist_data(&lib);
+                        }
                         self.settings.default_profile = Some(profile.id.clone());
                         self.settings.signed_out = false;
                         self.save_settings_now();
@@ -1973,9 +2010,18 @@ impl App {
                 self.catalog_refresh_result = Some((fully_refreshed, std::time::Instant::now()));
                 let language = self.settings.language;
                 match *result {
-                    Ok(mut library) => {
+                    Ok(library) => {
+                        let Some(profile) = self.active_profile.clone() else {
+                            return;
+                        };
+                        let Ok((profile, mut library, upgraded)) =
+                            self.incorporate_m3u_upgrade(profile, library)
+                        else {
+                            self.catalog_refresh_notice = self.error.take();
+                            return;
+                        };
                         use crate::types::CatalogArea::*;
-                        for issue in &library.catalog_issues {
+                        for issue in library.catalog_issues.iter().filter(|_| !upgraded) {
                             match issue.area {
                                 LiveCategories => {
                                     library.live_categories =
@@ -1995,6 +2041,13 @@ impl App {
                                 }
                                 Series => library.series = std::mem::take(&mut self.library.series),
                             }
+                        }
+                        if upgraded {
+                            self.switch_user_profile(profile.data_id().as_ref());
+                            self.active_profile = Some(profile);
+                            self.reset_profile_catalog_state();
+                        } else if profile.kind == ProfileKind::M3u {
+                            self.reclassify_playlist_data(&library);
                         }
                         self.login_generation = self.login_generation.wrapping_add(1);
                         self.library = library;
@@ -2265,6 +2318,11 @@ impl App {
         }
         if let Some(id) = self.editing_profile.as_ref() {
             p.id = id.clone();
+            p.m3u_upgraded = p.kind == ProfileKind::Xtream
+                && self
+                    .profiles
+                    .iter()
+                    .any(|existing| existing.id == *id && existing.m3u_upgraded);
         }
         Some(p)
     }
@@ -2638,8 +2696,7 @@ impl App {
             let series = self.library.series.iter().find(|s| s.id == sid);
             let name = series.map(|s| s.name.clone()).unwrap_or_default();
             let ep = self
-                .series_episodes
-                .get(&sid)
+                .series_episodes_for(sid)
                 .and_then(|v| v.iter().find(|e| e.id == eid));
             let sub = match ep {
                 Some(e) => format!("Staffel {} · Folge {}", e.season, e.episode),
@@ -2678,8 +2735,7 @@ impl App {
             let sid: u32 = it.next()?.parse().ok()?;
             let eid: u32 = it.next()?.parse().ok()?;
             let e = self
-                .series_episodes
-                .get(&sid)?
+                .series_episodes_for(sid)?
                 .iter()
                 .find(|e| e.id == eid)?;
             let name = self
@@ -4346,7 +4402,9 @@ impl App {
     }
 
     pub fn series_episodes_for(&self, series_id: u32) -> Option<&Vec<Episode>> {
-        self.series_episodes.get(&series_id)
+        self.series_episodes
+            .get(&series_id)
+            .or_else(|| self.library.m3u_episodes.get(&series_id))
     }
 
     /// Open a series detail page: select it, fetch its episode list, and switch
@@ -4409,6 +4467,134 @@ impl App {
             let _ = store::save_history(&self.history);
         }
     }
+
+    fn incorporate_m3u_upgrade(
+        &mut self,
+        original: Profile,
+        mut library: Library,
+    ) -> Result<(Profile, Library, bool), ()> {
+        let Some(upgrade) = library.m3u_upgrade.take() else {
+            return Ok((original, library, false));
+        };
+        let client::M3uUpgrade { profile, playlist } = *upgrade;
+        let trusted = self
+            .active_profile
+            .as_ref()
+            .is_some_and(|profile| profile.id == original.id && profile.kind == ProfileKind::M3u);
+        if trusted {
+            self.stop_play();
+            self.close_preview();
+        }
+        let migrate = (|| -> anyhow::Result<_> {
+            let old_id = original.data_id();
+            let mut profile = profile;
+            let new_id = profile.data_id().into_owned();
+            let old = if self.data_profile.as_deref() == Some(old_id.as_ref()) {
+                let old = store::ProfileData {
+                    favorites: self.favorites.clone(),
+                    progress: self.progress.clone(),
+                    durations: self.durations.clone(),
+                    history: self.history.clone(),
+                };
+                store::save_profile_data(
+                    &old_id,
+                    &old.favorites,
+                    &old.progress,
+                    &old.durations,
+                    &old.history,
+                )?;
+                old
+            } else {
+                store::load_profile_data(&old_id, self.settings.default_profile.as_deref())?
+            };
+            let keys = if let Some(source) = if trusted {
+                Some(&self.library)
+            } else {
+                playlist.as_ref()
+            } {
+                crate::profile_migration::keys(source, &library, &profile, &old, trusted)
+            } else {
+                Default::default()
+            };
+            let policy =
+                crate::profile_migration::policy(&self.parental.policy, &old_id, &new_id, &keys)
+                    .ok_or_else(|| anyhow::anyhow!("unknown parental mapping"))?;
+            profile.last_channel = original
+                .last_channel
+                .as_ref()
+                .and_then(|key| keys.get(key))
+                .filter(|key| key.starts_with("live:"))
+                .cloned();
+            let migrated = crate::profile_migration::data(&old, &keys);
+            // Write the new data under its own key before switching the profile.
+            // If either write fails or the app stops, the old M3U data and PIN rules remain usable.
+            store::save_profile_data(
+                &new_id,
+                &migrated.favorites,
+                &migrated.progress,
+                &migrated.durations,
+                &migrated.history,
+            )?;
+            if policy.blocked != self.parental.policy.blocked {
+                store::save_parental(&policy)?;
+            }
+            let mut profiles = self.profiles.clone();
+            if let Some(existing) = profiles.iter_mut().find(|p| p.id == profile.id) {
+                *existing = profile.clone();
+            } else {
+                profiles.push(profile.clone());
+            }
+            store::save_profiles(&profiles)?;
+            self.profiles = profiles;
+            self.parental.policy = policy;
+            self.parental.close();
+            Ok(profile)
+        })();
+        match migrate {
+            Ok(profile) => Ok((profile, library, true)),
+            Err(_) => {
+                let message = self
+                    .settings
+                    .language
+                    .text(
+                        "Das Profil konnte nicht sicher auf Xtream umgestellt werden.",
+                        "Could not safely switch this profile to Xtream.",
+                    )
+                    .to_owned();
+                if let Some(playlist) = playlist {
+                    self.info = Some(message);
+                    Ok((original, playlist, false))
+                } else {
+                    self.error = Some(message);
+                    Err(())
+                }
+            }
+        }
+    }
+
+    fn reclassify_playlist_data(&mut self, library: &Library) {
+        if library.movies.is_empty() && library.m3u_episodes.is_empty() {
+            return;
+        }
+        let old = store::ProfileData {
+            favorites: self.favorites.clone(),
+            progress: self.progress.clone(),
+            durations: self.durations.clone(),
+            history: self.history.clone(),
+        };
+        let keys = crate::profile_migration::playlist_keys(library, &old);
+        if keys.iter().all(|(old, new)| old == new) {
+            return;
+        }
+        let data = crate::profile_migration::data(&old, &keys);
+        self.favorites = data.favorites;
+        self.favorites_version = self.favorites_version.wrapping_add(1);
+        self.progress = data.progress;
+        self.durations = data.durations;
+        self.history = data.history;
+        self.save_user_data();
+    }
+
     fn switch_user_profile(&mut self, id: &str) {
         if self.data_profile.as_deref() == Some(id) {
             return;
