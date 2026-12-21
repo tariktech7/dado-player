@@ -4,6 +4,15 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
+### 1.0.2 Beta 1 · schnellere Bedienung und toter Code raus · Claude (nur Koordination), GPT, Antigravity · `release/v1.0.2-beta.1`
+
+Tariks Auftrag vom 21.12.: Die App reagiert, zumindest am TV mit der Fernbedienung, verzögert; vor ein paar Wochen war sie viel schneller. Ursache finden, alle Versionen beschleunigen, toten Code entfernen, daraus 1.0.2 Beta 1. Aussehen und Funktionen bleiben gleich.
+- [ ] GPT, nur `SmartTV/` und `android/google-tv/`: Tastenverzögerung alt gegen neu messen, Ursache beheben, toten Code entfernen
+- [ ] Antigravity, nur `src/`, `ios/`, `android/app/`, `Cargo.toml`, `build.rs`: Frame-Zeiten und Eingabe untersuchen, beschleunigen, toten Code entfernen
+- [ ] Claude: Diffs, Messwerte und Tests prüfen, committen
+- [ ] GPT: Version 1.0.2 Beta 1 setzen (`release_beta.py bump`) und Pakete bauen
+- [ ] Veröffentlichen erst nach Tariks Ja
+
 ### Store 1.0.61 · Fehler, Auto-Update, Gleichstand mit Portable · Claude (Koordination), Antigravity, GPT
 
 Ziel: Store-Version verhält sich wie die portable Version. Tariks Auftrag vom 20.12.: Filme/Serien werden nicht bei allen Nutzern korrekt geladen; im Multiview laufen beide Töne statt nur der gewählte; neu: Auto-Update aus dem Microsoft Store beim Start, abschaltbar in den Einstellungen (wie bei der GitHub-Version).
