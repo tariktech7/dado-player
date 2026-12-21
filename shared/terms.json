@@ -1,0 +1,293 @@
+{
+  "version": 1,
+  "de": {
+    "title": "Nutzungsbedingungen",
+    "intro": "Bitte lies diesen Text bis zum Ende und bestätige ihn, bevor du Dado Player nutzt.",
+    "accept": "Ich habe alles gelesen und stimme zu",
+    "decline": "Ablehnen und beenden",
+    "scroll": "Bitte bis zum Ende scrollen",
+    "menu": "Nutzungsbedingungen",
+    "sections": [
+      {
+        "title": "1. Anbieter und Geltung",
+        "text": "Dado Player wird von Dado IT Solutions, Tarik Ciftci, angeboten (Kontakt: dado7player@gmail.com, Anschrift im Impressum der Website). Diese Bedingungen gelten für die App auf allen Geräten."
+      },
+      {
+        "title": "2. Nur ein Player, keine Inhalte",
+        "text": "Dado Player ist ein reines Abspielprogramm. Die App enthält keine Sender, Filme, Serien, Playlists oder Zugangsdaten. Wir verkaufen, vermitteln, hosten und empfehlen keine solchen Inhalte und keine IPTV-Anbieter. Alles, was du siehst, kommt aus Quellen, die du selbst einträgst. Auf diese Quellen haben wir keinen Einfluss, und wir prüfen sie nicht."
+      },
+      {
+        "title": "3. Deine Verantwortung",
+        "text": "Du darfst nur Quellen und Inhalte nutzen, für die du die nötigen Rechte oder Erlaubnisse hast. Dafür, dass deine Nutzung an deinem Ort erlaubt ist, bist du selbst verantwortlich. Das gilt besonders für Urheberrecht, Jugendschutz und den Vertrag mit deinem Anbieter."
+      },
+      {
+        "title": "4. Was verboten ist",
+        "text": "Du darfst Dado Player nicht nutzen, um Inhalte ohne Erlaubnis abzurufen, zu verbreiten oder öffentlich vorzuführen, Kopierschutz oder Zugangssperren zu umgehen oder fremde Zugangsdaten unbefugt zu verwenden. Wir unterstützen solche Nutzung nicht und helfen nicht dabei."
+      },
+      {
+        "title": "5. Ansprüche Dritter",
+        "text": "Verletzt du schuldhaft diese Bedingungen oder Rechte anderer und werden wir deshalb in Anspruch genommen, ersetzt du uns den daraus entstehenden Schaden einschließlich angemessener Kosten der Rechtsverteidigung."
+      },
+      {
+        "title": "6. Verfügbarkeit",
+        "text": "Ob ein Sender oder Film läuft, hängt von deiner Quelle, deinem Netz und deinem Gerät ab. Wir können nicht zusagen, dass jede Quelle, jedes Format oder jede Funktion jederzeit funktioniert. Beta-Versionen können Fehler enthalten. Gesetzliche Gewährleistungsrechte bleiben bestehen."
+      },
+      {
+        "title": "7. Haftung",
+        "text": "Wir haften unbeschränkt bei Vorsatz und grober Fahrlässigkeit, bei Verletzung von Leben, Körper oder Gesundheit, nach dem Produkthaftungsgesetz und soweit wir eine Garantie übernommen haben. Bei leichter Fahrlässigkeit haften wir nur für die Verletzung wesentlicher Vertragspflichten und nur für den typischen, vorhersehbaren Schaden. Im Übrigen ist unsere Haftung ausgeschlossen. Für Inhalte, Ausfälle und Rechtsverstöße der von dir eingetragenen Quellen sind wir nicht verantwortlich, soweit das Gesetz nichts anderes vorschreibt."
+      },
+      {
+        "title": "8. Kinder und Jugendliche",
+        "text": "Die App kann Inhalte aus deinen Quellen nicht nach Alter prüfen. Eltern sollten die Elternsperre nutzen. Wer minderjährig ist, braucht die Zustimmung der Eltern."
+      },
+      {
+        "title": "9. Daten",
+        "text": "Profile, Zugangsdaten, Favoriten und Verlauf speichert die App auf deinem Gerät. Beim Abspielen erhalten die Server deiner Quellen Verbindungsdaten wie deine IP-Adresse. Nutzt du die optionale Profilübertragung oder Synchronisierung, werden die dafür nötigen Daten über unsere Dienste übertragen. Auf Geräten mit Testzeit oder Lizenz wird dafür eine Gerätekennung verarbeitet. Einzelheiten stehen in den Datenschutzhinweisen auf der Website. Diese Bestätigung ist keine Einwilligung in weitere Datenverarbeitung."
+      },
+      {
+        "title": "10. Kosten und Lizenz",
+        "text": "Je nach Gerät ist die App kostenlos oder nach einer Testzeit kostenpflichtig. Eine Lizenz gilt nur für die App, nie für Sender oder Filme. Kosten deines Anbieters und deiner Internetverbindung trägst du selbst. Für Käufe gelten zusätzlich die dort angezeigten Bedingungen und deine gesetzlichen Widerrufsrechte."
+      },
+      {
+        "title": "11. Marken und freie Software",
+        "text": "Namen und Logos von Sendern, Filmen und Herstellern gehören ihren Inhabern. Es besteht keine Verbindung zu ihnen. Die App nutzt freie Software wie mpv, FFmpeg und VLC. Dafür gelten deren eigene Lizenzen, die durch diese Bedingungen nicht eingeschränkt werden."
+      },
+      {
+        "title": "12. Änderungen und Recht",
+        "text": "Ändern wir diese Bedingungen wesentlich, fragt dich die App erneut. Es gilt deutsches Recht. Zwingende Verbraucherschutzrechte des Landes, in dem du lebst, bleiben bestehen. Ist eine Regelung unwirksam, gelten die übrigen weiter. Bei Abweichungen zwischen den Sprachen gilt die deutsche Fassung, soweit das zulässig ist."
+      }
+    ]
+  },
+  "en": {
+    "title": "Terms of use",
+    "intro": "Please read this text to the end and confirm it before you use Dado Player.",
+    "accept": "I have read everything and agree",
+    "decline": "Decline and quit",
+    "scroll": "Please scroll to the end",
+    "menu": "Terms of use",
+    "sections": [
+      {
+        "title": "1. Provider and scope",
+        "text": "Dado Player is provided by Dado IT Solutions, Tarik Ciftci (contact: dado7player@gmail.com, postal address in the legal notice on the website). These terms apply to the app on all devices."
+      },
+      {
+        "title": "2. A player only, no content",
+        "text": "Dado Player is purely playback software. The app contains no channels, films, series, playlists or login details. We do not sell, broker, host or recommend any such content or any IPTV providers. Everything you watch comes from sources you add yourself. We have no control over these sources and do not check them."
+      },
+      {
+        "title": "3. Your responsibility",
+        "text": "You may only use sources and content for which you have the necessary rights or permissions. You are responsible for making sure that your use is legal where you are. This applies in particular to copyright, youth protection and the contract with your provider."
+      },
+      {
+        "title": "4. What is prohibited",
+        "text": "You must not use Dado Player to access, distribute or publicly show content without permission, to bypass copy protection or access controls, or to use other people's login details without authorisation. We do not support such use and do not help with it."
+      },
+      {
+        "title": "5. Third-party claims",
+        "text": "If you culpably breach these terms or the rights of others and claims are made against us as a result, you will compensate us for the resulting damage, including reasonable legal defence costs."
+      },
+      {
+        "title": "6. Availability",
+        "text": "Whether a channel or film plays depends on your source, your network and your device. We cannot promise that every source, format or feature will work at all times. Beta versions may contain errors. Statutory warranty rights remain unaffected."
+      },
+      {
+        "title": "7. Liability",
+        "text": "We are liable without limitation for intent and gross negligence, for injury to life, body or health, under product liability law and to the extent that we have given a guarantee. In cases of slight negligence we are only liable for breach of essential contractual obligations, and only for typical, foreseeable damage. Otherwise our liability is excluded. We are not responsible for content, outages or legal violations of the sources you add, unless the law provides otherwise."
+      },
+      {
+        "title": "8. Children and young people",
+        "text": "The app cannot check content from your sources for age suitability. Parents should use the parental lock. Minors need their parents' consent."
+      },
+      {
+        "title": "9. Data",
+        "text": "The app stores profiles, login details, favourites and history on your device. During playback, the servers of your sources receive connection data such as your IP address. If you use the optional profile transfer or sync, the data needed for this is transmitted through our services. On devices with a trial or licence, a device identifier is processed for that purpose. Details are in the privacy notice on the website. This confirmation is not consent to any further data processing."
+      },
+      {
+        "title": "10. Costs and licence",
+        "text": "Depending on the device, the app is free or requires payment after a trial. A licence only covers the app, never channels or films. You pay the costs of your provider and your internet connection yourself. Purchases are also subject to the terms shown there and to your statutory right of withdrawal."
+      },
+      {
+        "title": "11. Trademarks and free software",
+        "text": "Names and logos of channels, films and manufacturers belong to their owners. There is no affiliation with them. The app uses free software such as mpv, FFmpeg and VLC. Their own licences apply and are not restricted by these terms."
+      },
+      {
+        "title": "12. Changes and law",
+        "text": "If we make significant changes to these terms, the app will ask you again. German law applies. Mandatory consumer protection rights of the country where you live remain unaffected. If one provision is invalid, the others remain in force. If the language versions differ, the German version applies where this is permitted."
+      }
+    ]
+  },
+  "tr": {
+    "title": "Kullanım koşulları",
+    "intro": "Dado Player'ı kullanmadan önce lütfen bu metni sonuna kadar oku ve onayla.",
+    "accept": "Hepsini okudum ve kabul ediyorum",
+    "decline": "Reddet ve çık",
+    "scroll": "Lütfen sonuna kadar kaydır",
+    "menu": "Kullanım koşulları",
+    "sections": [
+      {
+        "title": "1. Sağlayıcı ve kapsam",
+        "text": "Dado Player, Dado IT Solutions, Tarik Ciftci tarafından sunulur (iletişim: dado7player@gmail.com, posta adresi web sitesindeki künyede yer alır). Bu koşullar uygulama için tüm cihazlarda geçerlidir."
+      },
+      {
+        "title": "2. Yalnızca oynatıcı, içerik yok",
+        "text": "Dado Player yalnızca bir oynatma programıdır. Uygulamada kanal, film, dizi, oynatma listesi veya giriş bilgisi bulunmaz. Bu tür içerikleri veya IPTV sağlayıcılarını satmıyor, aracılık etmiyor, barındırmıyor ve önermiyoruz. İzlediğin her şey kendi eklediğin kaynaklardan gelir. Bu kaynaklar üzerinde hiçbir etkimiz yoktur ve onları denetlemiyoruz."
+      },
+      {
+        "title": "3. Senin sorumluluğun",
+        "text": "Yalnızca gerekli haklara veya izinlere sahip olduğun kaynakları ve içerikleri kullanabilirsin. Kullanımının bulunduğun yerde yasal olmasından sen sorumlusun. Bu özellikle telif hakkı, gençlerin korunması ve sağlayıcınla olan sözleşmen için geçerlidir."
+      },
+      {
+        "title": "4. Yasak olanlar",
+        "text": "Dado Player'ı izinsiz içeriklere erişmek, bunları yaymak veya halka açık göstermek, kopya korumasını veya erişim engellerini aşmak ya da başkalarının giriş bilgilerini yetkisiz kullanmak için kullanamazsın. Böyle bir kullanımı desteklemiyor ve buna yardımcı olmuyoruz."
+      },
+      {
+        "title": "5. Üçüncü kişilerin talepleri",
+        "text": "Bu koşulları veya başkalarının haklarını kusurlu olarak ihlal edersen ve bu nedenle bize karşı talepte bulunulursa, makul hukuki savunma masrafları dahil doğan zararı karşılarsın."
+      },
+      {
+        "title": "6. Kullanılabilirlik",
+        "text": "Bir kanalın veya filmin çalışması kaynağına, ağına ve cihazına bağlıdır. Her kaynağın, biçimin veya işlevin her zaman çalışacağına söz veremeyiz. Beta sürümleri hata içerebilir. Yasal garanti hakların saklıdır."
+      },
+      {
+        "title": "7. Sorumluluk",
+        "text": "Kasıt ve ağır ihmal hallerinde, yaşam, beden veya sağlığın zarar görmesinde, ürün sorumluluğu yasasına göre ve garanti verdiğimiz ölçüde sınırsız sorumluyuz. Hafif ihmalde yalnızca temel sözleşme yükümlülüklerinin ihlalinden ve yalnızca tipik, öngörülebilir zarardan sorumluyuz. Bunun dışında sorumluluğumuz yoktur. Yasa aksini öngörmedikçe, eklediğin kaynakların içeriklerinden, kesintilerinden ve hukuka aykırılıklarından sorumlu değiliz."
+      },
+      {
+        "title": "8. Çocuklar ve gençler",
+        "text": "Uygulama, kaynaklarındaki içeriklerin yaşa uygunluğunu denetleyemez. Ebeveynler ebeveyn kilidini kullanmalıdır. Reşit olmayanların ebeveyn iznine ihtiyacı vardır."
+      },
+      {
+        "title": "9. Veriler",
+        "text": "Uygulama profilleri, giriş bilgilerini, favorileri ve geçmişi cihazında saklar. Oynatma sırasında kaynaklarının sunucuları IP adresin gibi bağlantı verilerini alır. İsteğe bağlı profil aktarımını veya eşitlemeyi kullanırsan, bunun için gereken veriler hizmetlerimiz üzerinden iletilir. Deneme süresi veya lisans olan cihazlarda bu amaçla bir cihaz kimliği işlenir. Ayrıntılar web sitesindeki gizlilik bildiriminde yer alır. Bu onay, başka bir veri işlemeye rıza anlamına gelmez."
+      },
+      {
+        "title": "10. Ücretler ve lisans",
+        "text": "Uygulama cihaza göre ücretsizdir veya deneme süresinden sonra ücretlidir. Lisans yalnızca uygulama için geçerlidir, asla kanallar veya filmler için değil. Sağlayıcının ve internet bağlantının ücretlerini kendin ödersin. Satın almalarda ayrıca orada gösterilen koşullar ve yasal cayma hakların geçerlidir."
+      },
+      {
+        "title": "11. Markalar ve özgür yazılım",
+        "text": "Kanalların, filmlerin ve üreticilerin adları ve logoları sahiplerine aittir. Onlarla bir bağlantımız yoktur. Uygulama mpv, FFmpeg ve VLC gibi özgür yazılımlar kullanır. Bunlar için kendi lisansları geçerlidir ve bu koşullar o lisansları kısıtlamaz."
+      },
+      {
+        "title": "12. Değişiklikler ve hukuk",
+        "text": "Bu koşulları önemli ölçüde değiştirirsek uygulama sana yeniden sorar. Alman hukuku geçerlidir. Yaşadığın ülkenin emredici tüketici koruma hakları saklıdır. Bir hüküm geçersizse diğerleri geçerli kalır. Diller arasında fark olursa, izin verildiği ölçüde Almanca metin geçerlidir."
+      }
+    ]
+  },
+  "fr": {
+    "title": "Conditions d'utilisation",
+    "intro": "Lis ce texte jusqu'au bout et confirme-le avant d'utiliser Dado Player.",
+    "accept": "J'ai tout lu et j'accepte",
+    "decline": "Refuser et quitter",
+    "scroll": "Fais défiler jusqu'à la fin",
+    "menu": "Conditions d'utilisation",
+    "sections": [
+      {
+        "title": "1. Éditeur et champ d'application",
+        "text": "Dado Player est proposé par Dado IT Solutions, Tarik Ciftci (contact : dado7player@gmail.com, adresse postale dans les mentions légales du site). Ces conditions s'appliquent à l'application sur tous les appareils."
+      },
+      {
+        "title": "2. Un simple lecteur, aucun contenu",
+        "text": "Dado Player est uniquement un logiciel de lecture. L'application ne contient ni chaînes, ni films, ni séries, ni playlists, ni identifiants. Nous ne vendons, ne proposons par intermédiaire, n'hébergeons et ne recommandons aucun contenu de ce type ni aucun fournisseur IPTV. Tout ce que tu regardes provient de sources que tu ajoutes toi-même. Nous n'avons aucune influence sur ces sources et ne les vérifions pas."
+      },
+      {
+        "title": "3. Ta responsabilité",
+        "text": "Tu ne peux utiliser que des sources et des contenus pour lesquels tu disposes des droits ou autorisations nécessaires. Il t'appartient de t'assurer que ton utilisation est légale là où tu te trouves. Cela vaut en particulier pour le droit d'auteur, la protection des mineurs et le contrat avec ton fournisseur."
+      },
+      {
+        "title": "4. Ce qui est interdit",
+        "text": "Tu ne dois pas utiliser Dado Player pour consulter, diffuser ou montrer en public des contenus sans autorisation, pour contourner une protection contre la copie ou un contrôle d'accès, ni pour utiliser sans autorisation les identifiants d'autrui. Nous ne soutenons pas de telles utilisations et n'y aidons pas."
+      },
+      {
+        "title": "5. Réclamations de tiers",
+        "text": "Si tu enfreins par ta faute ces conditions ou les droits d'autrui et que nous sommes mis en cause pour cette raison, tu nous indemnises du dommage qui en résulte, y compris les frais raisonnables de défense juridique."
+      },
+      {
+        "title": "6. Disponibilité",
+        "text": "La lecture d'une chaîne ou d'un film dépend de ta source, de ton réseau et de ton appareil. Nous ne pouvons pas garantir que chaque source, format ou fonction marche à tout moment. Les versions bêta peuvent contenir des erreurs. Les garanties légales restent applicables."
+      },
+      {
+        "title": "7. Responsabilité",
+        "text": "Notre responsabilité est illimitée en cas d'intention ou de faute lourde, d'atteinte à la vie, au corps ou à la santé, selon la loi sur la responsabilité du fait des produits et dans la mesure où nous avons donné une garantie. En cas de faute légère, nous ne répondons que de la violation d'obligations contractuelles essentielles et uniquement du dommage typique et prévisible. Pour le reste, notre responsabilité est exclue. Nous ne sommes pas responsables des contenus, pannes ou infractions des sources que tu ajoutes, sauf si la loi en dispose autrement."
+      },
+      {
+        "title": "8. Enfants et adolescents",
+        "text": "L'application ne peut pas vérifier si les contenus de tes sources conviennent à un âge donné. Les parents devraient utiliser le contrôle parental. Les mineurs ont besoin de l'accord de leurs parents."
+      },
+      {
+        "title": "9. Données",
+        "text": "L'application enregistre les profils, identifiants, favoris et l'historique sur ton appareil. Pendant la lecture, les serveurs de tes sources reçoivent des données de connexion comme ton adresse IP. Si tu utilises le transfert de profil ou la synchronisation facultatifs, les données nécessaires passent par nos services. Sur les appareils avec période d'essai ou licence, un identifiant d'appareil est traité à cette fin. Les détails figurent dans la politique de confidentialité du site. Cette confirmation ne vaut pas consentement à d'autres traitements de données."
+      },
+      {
+        "title": "10. Coûts et licence",
+        "text": "Selon l'appareil, l'application est gratuite ou payante après une période d'essai. Une licence ne concerne que l'application, jamais des chaînes ou des films. Les frais de ton fournisseur et de ta connexion Internet sont à ta charge. Pour les achats s'appliquent aussi les conditions affichées à cet endroit et ton droit légal de rétractation."
+      },
+      {
+        "title": "11. Marques et logiciels libres",
+        "text": "Les noms et logos des chaînes, films et fabricants appartiennent à leurs titulaires. Nous n'avons aucun lien avec eux. L'application utilise des logiciels libres comme mpv, FFmpeg et VLC. Leurs propres licences s'appliquent et ne sont pas limitées par ces conditions."
+      },
+      {
+        "title": "12. Modifications et droit applicable",
+        "text": "Si nous modifions ces conditions de façon importante, l'application te demandera à nouveau ton accord. Le droit allemand s'applique. Les droits impératifs des consommateurs du pays où tu vis restent applicables. Si une clause est nulle, les autres restent valables. En cas de différence entre les langues, la version allemande prévaut dans la mesure permise."
+      }
+    ]
+  },
+  "it": {
+    "title": "Condizioni d'uso",
+    "intro": "Leggi questo testo fino in fondo e confermalo prima di usare Dado Player.",
+    "accept": "Ho letto tutto e accetto",
+    "decline": "Rifiuta ed esci",
+    "scroll": "Scorri fino alla fine",
+    "menu": "Condizioni d'uso",
+    "sections": [
+      {
+        "title": "1. Fornitore e ambito",
+        "text": "Dado Player è offerto da Dado IT Solutions, Tarik Ciftci (contatto: dado7player@gmail.com, indirizzo postale nelle note legali del sito). Queste condizioni valgono per l'app su tutti i dispositivi."
+      },
+      {
+        "title": "2. Solo un player, nessun contenuto",
+        "text": "Dado Player è esclusivamente un programma di riproduzione. L'app non contiene canali, film, serie, playlist o credenziali. Non vendiamo, non procuriamo, non ospitiamo e non consigliamo contenuti di questo tipo né fornitori IPTV. Tutto ciò che guardi proviene da fonti che aggiungi tu. Non abbiamo alcuna influenza su queste fonti e non le controlliamo."
+      },
+      {
+        "title": "3. La tua responsabilità",
+        "text": "Puoi usare solo fonti e contenuti per i quali hai i diritti o i permessi necessari. Sei responsabile del fatto che il tuo utilizzo sia legale nel luogo in cui ti trovi. Questo vale in particolare per il diritto d'autore, la tutela dei minori e il contratto con il tuo fornitore."
+      },
+      {
+        "title": "4. Cosa è vietato",
+        "text": "Non puoi usare Dado Player per accedere a contenuti senza permesso, diffonderli o mostrarli in pubblico, per aggirare protezioni anticopia o blocchi di accesso, né per usare senza autorizzazione le credenziali di altri. Non sosteniamo questi utilizzi e non forniamo aiuto per essi."
+      },
+      {
+        "title": "5. Pretese di terzi",
+        "text": "Se violi in modo colpevole queste condizioni o i diritti di altri e per questo vengono avanzate pretese contro di noi, ci risarcisci il danno che ne deriva, comprese le spese ragionevoli di difesa legale."
+      },
+      {
+        "title": "6. Disponibilità",
+        "text": "La riproduzione di un canale o di un film dipende dalla tua fonte, dalla tua rete e dal tuo dispositivo. Non possiamo promettere che ogni fonte, formato o funzione funzioni in ogni momento. Le versioni beta possono contenere errori. Restano validi i diritti di garanzia previsti dalla legge."
+      },
+      {
+        "title": "7. Responsabilità",
+        "text": "Rispondiamo senza limiti in caso di dolo e colpa grave, di lesioni alla vita, al corpo o alla salute, secondo la legge sulla responsabilità per danno da prodotti e nella misura in cui abbiamo prestato una garanzia. In caso di colpa lieve rispondiamo solo della violazione di obblighi contrattuali essenziali e solo del danno tipico e prevedibile. Per il resto la nostra responsabilità è esclusa. Non siamo responsabili di contenuti, interruzioni o violazioni di legge delle fonti che aggiungi, salvo diversa disposizione di legge."
+      },
+      {
+        "title": "8. Bambini e ragazzi",
+        "text": "L'app non può verificare se i contenuti delle tue fonti sono adatti a una certa età. I genitori dovrebbero usare il blocco parentale. I minorenni hanno bisogno del consenso dei genitori."
+      },
+      {
+        "title": "9. Dati",
+        "text": "L'app salva profili, credenziali, preferiti e cronologia sul tuo dispositivo. Durante la riproduzione i server delle tue fonti ricevono dati di connessione come il tuo indirizzo IP. Se usi il trasferimento dei profili o la sincronizzazione facoltativi, i dati necessari passano dai nostri servizi. Sui dispositivi con periodo di prova o licenza viene trattato a questo scopo un identificativo del dispositivo. I dettagli sono nell'informativa sulla privacy del sito. Questa conferma non è un consenso ad altri trattamenti di dati."
+      },
+      {
+        "title": "10. Costi e licenza",
+        "text": "A seconda del dispositivo l'app è gratuita o a pagamento dopo un periodo di prova. Una licenza vale solo per l'app, mai per canali o film. I costi del tuo fornitore e della connessione Internet sono a tuo carico. Per gli acquisti valgono anche le condizioni mostrate in quella sede e il tuo diritto di recesso previsto dalla legge."
+      },
+      {
+        "title": "11. Marchi e software libero",
+        "text": "Nomi e loghi di canali, film e produttori appartengono ai rispettivi titolari. Non abbiamo alcun legame con loro. L'app usa software libero come mpv, FFmpeg e VLC. Per questi valgono le rispettive licenze, che non sono limitate da queste condizioni."
+      },
+      {
+        "title": "12. Modifiche e diritto applicabile",
+        "text": "Se modifichiamo queste condizioni in modo sostanziale, l'app te lo chiederà di nuovo. Si applica il diritto tedesco. Restano validi i diritti inderogabili dei consumatori del Paese in cui vivi. Se una clausola non è valida, le altre restano in vigore. In caso di differenze tra le lingue vale la versione tedesca, nella misura consentita."
+      }
+    ]
+  }
+}
