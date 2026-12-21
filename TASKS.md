@@ -6,7 +6,7 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ### Abmelden und Profile entfernen im Menü „Profile“, alle Versionen · Claude (Plan, Prüfung), GPT/Antigravity (Umsetzung) · `fix/tv-home-scroll`
 
-Wunsch von Tarik und seinem Vater vom 21.12.: Im Menü „Profile“ abmelden können, auch so, dass kein Profil mehr übrig ist. Stand im Code: `App::logout` gibt es, ist aber im Profilmenü nicht erreichbar; `App::delete_profile` wird von keiner Oberfläche aufgerufen; die TV-App hat weder Abmelden noch Entfernen.
+Wunsch von Tarik und seinem Vater vom 21.12.: Im Menü „Profile“ abmelden können, auch so, dass kein Profil mehr übrig ist. Stand im Code: `App::logout` gibt es, ist aber im Profilmenü nicht erreichbar; `App::delete_profile` nur auf der Anmeldeseite, die man angemeldet nicht erreicht; die TV-App hat weder Abmelden noch Entfernen.
 - [ ] Windows, Store, Android, iPhone: „Abmelden“ und je Profil „Entfernen“ mit Rückfrage (nach GPTs laufender Arbeit an `src/`)
 - [ ] Samsung, LG, Google TV: dasselbe (nach Antigravitys laufender Arbeit an `SmartTV/client`)
 - [ ] Claude: prüfen, committen; kommt mit der nächsten Beta und dem nächsten Store-Update
