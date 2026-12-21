@@ -7,10 +7,11 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 ### 1.0.2 Beta 1 · schnellere Bedienung und toter Code raus · Claude (nur Koordination), GPT, Antigravity · `release/v1.0.2-beta.1`
 
 Tariks Auftrag vom 21.12.: Die App reagiert, zumindest am TV mit der Fernbedienung, verzögert; vor ein paar Wochen war sie viel schneller. Ursache finden, alle Versionen beschleunigen, toten Code entfernen, daraus 1.0.2 Beta 1. Aussehen und Funktionen bleiben gleich.
-- [ ] GPT, nur `SmartTV/` und `android/google-tv/`: Tastenverzögerung alt gegen neu messen, Ursache beheben, toten Code entfernen
-- [ ] Antigravity, nur `src/`, `ios/`, `android/app/`, `Cargo.toml`, `build.rs`: Frame-Zeiten und Eingabe untersuchen, beschleunigen, toten Code entfernen
-- [ ] Claude: Diffs, Messwerte und Tests prüfen, committen
-- [ ] GPT: Version 1.0.2 Beta 1 setzen (`release_beta.py bump`) und Pakete bauen
+- [x] GPT: Live-TV baute bei jeder Taste alle Zeilen neu auf; jetzt 84 → 37 ms (Klassisch) und 86 → 56 ms (Modern) bei 6-facher CPU-Drosselung, 121 UI-Tests grün (`f6cc625`)
+- [ ] Antigravity statt GPT (5-Stunden-Limit leer): Filmraster beschleunigen (Median 60–100 ms), Grafiklast messen, Abschlussmessung
+- [x] Antigravity: Favoriten, Startseite, Suche und Kataloglisten werden zwischengespeichert statt pro Bild neu gefiltert (Startseite 3,9 → 0,3 ms), Handy-Senderliste virtualisiert, `sidebar.rs` entfernt; alle Rust-Prüfungen grün (`30da2fc`)
+- [ ] Claude: Filmraster-Diff und Tests prüfen, committen
+- [ ] Version 1.0.2 Beta 1 setzen (`release_beta.py bump`) und Pakete bauen
 - [ ] Veröffentlichen erst nach Tariks Ja
 
 ### Store 1.0.61 · Fehler, Auto-Update, Gleichstand mit Portable · Claude (Koordination), Antigravity, GPT
