@@ -130,7 +130,7 @@ pub(crate) fn display_error(language: crate::types::AppLanguage, message: &str) 
     error_part(language, message).to_owned()
 }
 
-fn error_part<'a>(language: crate::types::AppLanguage, message: &'a str) -> &'a str {
+fn error_part(language: crate::types::AppLanguage, message: &str) -> &str {
     match message {
         "Host ist leer" => language.text("Host ist leer", "Enter the server address."),
         "Zeitüberschreitung. Bitte Verbindung und Timeout-Einstellung prüfen." => language.text(

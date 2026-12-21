@@ -210,7 +210,20 @@ try {
     await save(name, screenshot);
   }
   const back = () => adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
+  // First start: read the terms to the end and accept them with the remote control.
+  await visible('[data-terms-gate] .terms-body');
+  assert.equal(await page.evaluate(query('[data-terms-accept]') + '.disabled'), true);
+  assert.equal(await page.evaluate('!!' + query('[data-license-gate]')), false);
+  await capture('nutzungsbedingungen');
+  await waitFor(async () => {
+    if (await page.evaluate('!!document.activeElement?.matches("[data-terms-accept]")')) return true;
+    await adb('shell', 'input', 'keyevent', 'KEYCODE_DPAD_DOWN');
+    return false;
+  }, 'terms accept button', 60_000);
+  await adb('shell', 'input', 'keyevent', 'KEYCODE_DPAD_CENTER');
   await visible('[data-license-gate] .license-actions');
+  const {termsAccepted} = await page.evaluate('JSON.parse(localStorage.getItem("dado.tv.v1")).settings');
+  assert.ok(termsAccepted >= 1);
   assert.equal(await page.evaluate('typeof window.DadoGoogleTv.postMessage'), 'function');
   const identity = await page.evaluate("fetch('/assets/tv/device-identity.json').then(response => response.json())");
   assert.match(identity.id, /^[a-f0-9]{16}$/);
@@ -235,7 +248,7 @@ try {
     console.log('Opening ' + layout + ' layout');
     const home = layout === 'classic' ? '.classic-dashboard' : '.home-hero';
     const state = {version: 1, profiles: [profile], activeProfile: profile.id,
-      settings: {interfaceLayout: layout, autoplayLast: false}};
+      settings: {interfaceLayout: layout, autoplayLast: false, termsAccepted}};
     await page.evaluate('localStorage.setItem("dado.tv.v1", ' + JSON.stringify(JSON.stringify(state)) + ')');
     const beforeReload = await page.evaluate('performance.timeOrigin');
     await page.evaluate('setTimeout(() => location.reload(), 0)');
