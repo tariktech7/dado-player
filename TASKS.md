@@ -10,7 +10,7 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 Tariks Wunsch vom 21.12.: Version für Box-Geräte wie Dreambox und generell für Linux. Das sind zwei getrennte Produkte: Dreambox, VU+ und ähnliche Boxen laufen mit Enigma2 (Plugin in Python, Player der Box), Linux-PCs bekommen die vorhandene Rust-App. Beginn nach den laufenden Fehlerbehebungen.
 - [x] Antigravity: Recherche und Prototyp 0.1.0 in `Enigma2/` (nur lokal, nicht im öffentlichen Git, bis die GPL-Frage geklärt ist), `.ipk` und `.deb` gebaut, 7 Tests grün. Nächster Schritt: Claude prüft, Test auf der Box des Vaters
-- [ ] Antigravity (GPT hatte nur noch 6 % im 5-Stunden-Fenster): Rust-App unter Linux x86_64 bauen und starten, Paket und CI, ARM-Machbarkeit. Stand: läuft im Worktree `../dado-linux`, Zweig `feature/linux`. Nächster Schritt: Claude prüft das Ergebnis
+- [ ] Antigravity (GPT hatte nur noch 6 % im 5-Stunden-Fenster): Rust-App unter Linux x86_64 bauen und starten, Paket und CI, ARM-Machbarkeit. Stand: baut und startet in WSL mit Demodaten, `.deb` und CI-Ablauf liegen im Worktree `../dado-linux` (Zweig `feature/linux`, 24ac030, nicht gepusht). Nächster Schritt: Bedienleiste liegt noch unter dem Videofenster, Antigravity behebt das und testet echtes Abspielen
 - [ ] Claude: prüfen, Tarik testet auf einer echten Box; Veröffentlichung nach seinem Ja
 
 ### Abmelden und Profile entfernen im Menü „Profile“, alle Versionen · Claude (Plan, Prüfung), GPT/Antigravity (Umsetzung) · `fix/tv-home-scroll`
