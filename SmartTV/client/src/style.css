@@ -1259,6 +1259,8 @@ hr {
   flex-shrink: 0;
   position: relative;
   background: radial-gradient(ellipse at center, #91b9e829, transparent 75%);
+  contain: layout paint;
+  contain: layout style paint;
 }
 .home-hero-art img {
   width: 100%;
@@ -1324,6 +1326,8 @@ hr {
 }
 .home-primary .media-card {
   box-shadow: 0 4px 10px #0003;
+  contain: layout paint;
+  contain: layout style paint;
 }
 .kind-tabs {
   display: flex;

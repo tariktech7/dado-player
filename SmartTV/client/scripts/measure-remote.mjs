@@ -5,17 +5,21 @@ import { mkdtemp, readFile, rmdir, unlink, writeFile } from "node:fs/promises";
 import { extname, join, resolve, sep } from "node:path";
 import { tmpdir } from "node:os";
 import { chromium } from "@playwright/test";
+import { makePosters, measureScrollView } from "./measure-scroll.mjs";
 
 // From SmartTV/client: node scripts/measure-remote.mjs --fixture
+// Add --scroll for the full home fixture and repeat/settling metrics at 6x and 12x.
+// Set DADO_MEASURE_TRACE_DIR to capture Chrome traces for scroll runs.
 // Or pass prebuilt dist directories with licensing disabled via the test config.
 // Use DADO_MEASURE_BROWSER for a local Chromium executable.
-const paths = process.argv.slice(2);
-const fixture = paths[0] === "--fixture";
-if (fixture) paths.shift();
+const args = process.argv.slice(2);
+const fixture = args.includes("--fixture");
+const scroll = args.includes("--scroll");
+const paths = args.filter(arg => arg !== "--fixture" && arg !== "--scroll");
 const samples = Number(process.env.DADO_MEASURE_SAMPLES || 24);
-const throttle = Number(process.env.DADO_MEASURE_THROTTLE || 6);
-const views = new Set((process.env.DADO_MEASURE_VIEWS || "home,live,vod,settings").split(","));
-if (!Number.isInteger(samples) || samples < 6 || !Number.isFinite(throttle) || throttle < 1)
+const rates = (process.env.DADO_MEASURE_THROTTLE || (scroll ? "6,12" : "6")).split(",").map(Number);
+const views = new Set((process.env.DADO_MEASURE_VIEWS || (scroll ? "home,live,vod" : "home,live,vod,settings")).split(","));
+if (!Number.isInteger(samples) || samples < 6 || rates.some(rate => !Number.isFinite(rate) || rate < 1))
   throw new Error("Provide at least 6 samples and a throttle rate of at least 1");
 const profile = {
   id: "benchmark", name: "TV Demo", kind: "Xtream", host: "https://provider.invalid",
@@ -24,11 +28,23 @@ const profile = {
 const rows = Array.from({ length: 4800 }, (_, i) => ({
   stream_id: i + 1, num: i + 1, name: `Demo ${String(i + 1).padStart(4, "0")}`,
   category_id: String(1 + Math.floor(i / 400)),
-  stream_icon: `https://art.invalid/${i % 12}.svg`, container_extension: "mp4",
+  stream_icon: `https://art.invalid/${i % 12}.${scroll ? "jpg" : "svg"}`, container_extension: "mp4",
 }));
 const categories = Array.from({ length: 12 }, (_, i) => ({
   category_id: String(i + 1), category_name: `Gruppe ${i + 1}`,
 }));
+const item = (kind, i) => ({
+  id: String(i + 1), kind, name: `Demo ${kind} ${i + 1}`, category: "1",
+  logo: rows[i].stream_icon, url: `https://provider.invalid/demo/${i + 1}`,
+  ...(kind === "episode" ? { seriesId: String(i + 1), season: 1, episode: 1 } : {}),
+});
+const homeFixture = {
+  favorites: { [profile.id]: Array.from({ length: 24 }, (_, i) => item("live", i)) },
+  history: { [profile.id]: ["live", "episode", "vod"].flatMap(kind =>
+    Array.from({ length: 14 }, (_, i) => ({
+      item: item(kind, i), position: 100, duration: 1800, at: Date.now() - i * 1000,
+    }))) },
+};
 const mime = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css",
   ".json": "application/json", ".svg": "image/svg+xml", ".ttf": "font/ttf" };
 let directory;
@@ -52,7 +68,7 @@ const build = (config) => {
   if (result.status !== 0) throw new Error("TV benchmark build failed");
 };
 
-async function measure(browser, layout, origin) {
+async function measure(browser, layout, origin, throttle, posters) {
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
@@ -62,6 +78,8 @@ async function measure(browser, layout, origin) {
       if (url.origin === origin) return route.continue();
       const headers = { "Access-Control-Allow-Origin": "*" };
       if (url.hostname === "art.invalid") {
+        if (posters) return route.fulfill({ contentType: "image/jpeg",
+          body: posters[Number(url.pathname.slice(1).split(".")[0])] || posters[0] });
         return route.fulfill({ contentType: "image/svg+xml",
           body: '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="240"><rect width="100%" height="100%" fill="#4879aa"/></svg>' });
       }
@@ -70,14 +88,16 @@ async function measure(browser, layout, origin) {
         const json = !action ? { user_info: { auth: 1 } } :
           action.endsWith("_categories") ? categories :
           action === "get_live_streams" || action === "get_vod_streams" ? rows :
+          action === "get_series" && scroll ? rows.slice(0, 40).map(row =>
+            ({ ...row, series_id: row.stream_id, cover: row.stream_icon })) :
           action === "get_short_epg" ? { epg_listings: [] } : [];
         return route.fulfill({ headers, json });
       }
       return route.fulfill({ status: 404, headers });
     });
-    await page.addInitScript(({ layout, profile }) => {
+    await page.addInitScript(({ layout, profile, home }) => {
       localStorage.setItem("dado.tv.v1", JSON.stringify({
-        version: 1, profiles: [profile], activeProfile: profile.id, favorites: {}, history: {},
+        version: 1, profiles: [profile], activeProfile: profile.id, favorites: home?.favorites || {}, history: home?.history || {},
         settings: { interfaceLayout: layout, termsAccepted: 999, autoplayLast: false, automaticUpdates: false },
       }));
       const results = [];
@@ -104,7 +124,7 @@ async function measure(browser, layout, origin) {
           });
         });
       }, true);
-    }, { layout, profile });
+    }, { layout, profile, home: scroll ? homeFixture : null });
     const cdp = await page.context().newCDPSession(page);
     await cdp.send("Emulation.setCPUThrottlingRate", { rate: throttle });
     await cdp.send("Performance.enable");
@@ -121,6 +141,7 @@ async function measure(browser, layout, origin) {
       ["settings", ".settings-sections button", false],
     ]) {
       if (!views.has(view)) continue;
+      if (scroll && layout === "classic" && view !== "home") continue;
       await page.goto(origin, { waitUntil: "load" });
       if (view !== "home") await enter(view);
       if (view === "vod" && await page.locator(".catalog-title-list button.catalog-poster").count() === 0) {
@@ -133,6 +154,14 @@ async function measure(browser, layout, origin) {
       if (process.env.DADO_MEASURE_NO_EFFECTS) await page.addStyleTag({ content:
         "*{backdrop-filter:none!important;box-shadow:none!important;filter:none!important;transition:none!important;animation:none!important}" });
       if (process.env.DADO_MEASURE_CSS) await page.addStyleTag({ content: process.env.DADO_MEASURE_CSS });
+      if (scroll) {
+        if (layout === "modern" && view === "home") {
+          await page.locator(".home-primary .home-section").nth(5).waitFor();
+          await page.locator(".home-favorites .favorite-programs button").nth(19).waitFor();
+        }
+        results[view] = await measureScrollView(page, layout, view);
+        continue;
+      }
       await controls.first().focus();
       await page.evaluate(() => new Promise(requestAnimationFrame));
       const step = async (i) => {
@@ -184,10 +213,13 @@ try {
   const origin = `http://127.0.0.1:${server.address().port}`;
   const browser = await chromium.launch({ executablePath: process.env.DADO_MEASURE_BROWSER });
   try {
+    const posters = scroll ? await makePosters(browser) : null;
     for (const path of paths.length ? paths : ["dist"]) {
       directory = resolve(path);
-      console.log(JSON.stringify({ path, throttle, classic: await measure(browser, "classic", origin),
-        modern: await measure(browser, "modern", origin) }));
+      for (const throttle of rates) {
+        console.log(JSON.stringify({ path, throttle, classic: await measure(browser, "classic", origin, throttle, posters),
+          modern: await measure(browser, "modern", origin, throttle, posters) }));
+      }
     }
   } finally {
     await browser.close();

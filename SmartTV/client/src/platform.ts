@@ -350,16 +350,17 @@ export function moveFocus(
     if (section) move(nearest(section.querySelectorAll<HTMLElement>(selector)));
   }
 }
-let pendingFocus:HTMLElement|null=null, focusFrame=0;
+let pendingFocus:HTMLElement|null=null, pendingFocusAt=0, focusFrame=0;
 export function scrollFocused(target: HTMLElement): void {
   pendingFocus=target;
+  pendingFocusAt=performance.now();
   if(focusFrame)return;
   focusFrame=requestAnimationFrame(()=>{
     focusFrame=0;const next=pendingFocus;pendingFocus=null;
-    if(next?.isConnected && document.activeElement===next)revealFocused(next);
+    if(next?.isConnected && document.activeElement===next)revealFocused(next,pendingFocusAt);
   });
 }
-function revealFocused(target: HTMLElement): void {
+function revealFocused(target: HTMLElement, requestedAt: number): void {
   // Native scrollIntoView also scrolls hidden canvas/document ancestors and
   // destroys the TV safe-area placement. Only scroll our actual content panes.
   for (
@@ -382,7 +383,7 @@ function revealFocused(target: HTMLElement): void {
       if (parent.querySelector(selector) === target) left = 0;
       else if (rect.left-shift < box.left + pad) left -= (box.left+pad-rect.left+shift)/scale;
       else if (rect.right-shift > box.right-pad) left += (rect.right-shift-box.right+pad)/scale;
-      moveScroll(parent,left,dest.top);
+      moveScroll(parent,left,dest.top,requestedAt);
     }
     if (
       !/(auto|scroll)/.test(style.overflowY) ||
@@ -412,7 +413,7 @@ function revealFocused(target: HTMLElement): void {
       const edge = posters ? 8 * scale : pad;
       if (!atStart && rect.top-shift < box.top+edge) top -= (box.top+pad-rect.top+shift)/scale;
       else if (!atStart && rect.bottom-shift > box.bottom-edge) top += (rect.bottom-shift-box.bottom+pad)/scale;
-      moveScroll(parent,scrollDestination(parent).left,top);
+      moveScroll(parent,scrollDestination(parent).left,top,requestedAt);
     }
   }
   const root = document.getElementById("app");
