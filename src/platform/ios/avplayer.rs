@@ -16,6 +16,11 @@ pub struct Mpv {
 }
 
 impl Mpv {
+    /// Shared UI code asks this for the Windows backends; never true on iOS.
+    pub(crate) fn is_vlc(&self) -> bool {
+        false
+    }
+
     /// No window handle exists on iOS; the video view is the host's.
     pub fn new(_wid: isize, s: &Settings) -> Result<Self, String> {
         bridge::attach();
