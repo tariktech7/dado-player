@@ -549,15 +549,16 @@ fn dashboard(app: &mut App, ui: &mut Ui, gap: f32, scale: f32) {
             false,
         ),
     ];
-    let action_count = if app.settings.watch_history { 5.0 } else { 4.0 };
+    let actions: Vec<_> = actions
+        .into_iter()
+        .filter(|(view, _, _, _)| *view != View::Continue || app.settings.watch_history)
+        .filter(|(view, _, _, _)| *view != View::Home || super::multiview::AVAILABLE)
+        .collect();
+    let action_count = actions.len() as f32;
     let action_gap = media_gap * 0.75;
     let width = ((right - left - action_gap * (action_count - 1.0)) / action_count).max(1.0);
     let mut open_profiles = false;
-    for (index, (view, label, icon, profiles)) in actions
-        .into_iter()
-        .filter(|(view, _, _, _)| *view != View::Continue || app.settings.watch_history)
-        .enumerate()
-    {
+    for (index, (view, label, icon, profiles)) in actions.into_iter().enumerate() {
         let rect = Rect::from_min_size(
             pos2(left + index as f32 * (width + action_gap), actions_y),
             vec2(width, action_height),

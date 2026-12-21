@@ -209,11 +209,13 @@ fn show_content(app: &mut App, ui: &mut Ui, inline_favorites: bool) {
             if desktop && !super::desktop::handheld() {ui.label(RichText::new(localized("DEIN PROGRAMM", "YOUR PROGRAMME")).size(18.0*scale).color(theme::muted(ui)));}
             ui.label(RichText::new(localized("Guten Tag, {name}.", "Hello, {name}.").replace("{name}", name)).size(if desktop{super::desktop::handheld_type(44.0*scale, 26.0)}else if app.tv{22.0}else{26.0}).strong());
             if !super::desktop::handheld() { ui.label(RichText::new(localized("Dein Programm. Dein Überblick.", "Your programmes at a glance.")).size(13.0 * grow(ui)).color(theme::muted(ui))); }
-            let multiview = ui.button(RichText::new(localized("Multiview", "Multiview")).size(14.0 * grow(ui)));
-            if crate::ui::mobile::focus::clicked(ui, &multiview) {
-                app.close_preview();
-                app.multiview = Some(super::multiview::Multiview::default());
-                ui.ctx().request_repaint();
+            if super::multiview::AVAILABLE {
+                let multiview = ui.button(RichText::new(localized("Multiview", "Multiview")).size(14.0 * grow(ui)));
+                if crate::ui::mobile::focus::clicked(ui, &multiview) {
+                    app.close_preview();
+                    app.multiview = Some(super::multiview::Multiview::default());
+                    ui.ctx().request_repaint();
+                }
             }
             ui.add_space(10.0);
             let featured = featured_item(app);

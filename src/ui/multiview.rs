@@ -32,6 +32,9 @@ use std::{
     time::{Duration, Instant},
 };
 
+/// Off on Linux: tiles stay black there and a second one can end the app.
+pub(crate) const AVAILABLE: bool = !cfg!(target_os = "linux");
+
 struct Tile {
     item: PlayItem,
     player: Option<TilePlayer>,
