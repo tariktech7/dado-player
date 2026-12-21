@@ -231,8 +231,8 @@
   z-index: 2;
 }
 
-.multiview-picker-list { min-height: 0; overflow-y: auto; padding: 4px; }
-.multiview-picker-list button { display: block; width: 100%; margin-bottom: 8px; text-align: left; }
+.multiview-picker-list { min-height: 0; overflow-y: auto; padding: 4px; contain: layout paint; overflow-anchor: none; }
+.multiview-picker-list button { display: block; width: 100%; margin-bottom: 8px; text-align: left; contain: layout paint; contain: layout style paint; transition: none; }
 .multiview-picker-list button span { float: right; }
 .multiview-picker .channel-list { flex: 0 1 auto; height: auto; min-height: 0; padding: 4px 18px 4px 4px; }
 .multiview-picker .channel-list[data-empty] { min-height: 160px; }

@@ -217,12 +217,95 @@ function Logo({ item, large = false }: { item: Item; large?: boolean }) {
           src={tvMediaUrl(item.logo)}
           alt=""
           loading="lazy"
+          decoding="async"
           onError={() => setFailed(true)}
         />
       ) : (
         <span>{item.name.slice(0, 2).toUpperCase()}</span>
       )}
     </span>
+  );
+}
+function PersonalGrid({
+  items,
+  poster,
+  renderCard,
+}: {
+  items: Item[];
+  poster: boolean;
+  renderCard: (item: Item) => ComponentChildren;
+}) {
+  const className = poster ? "media-grid poster-grid" : "media-grid";
+  const columns = poster ? 7 : 5;
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
+  const [scrollTop, setScrollTop] = useState(0);
+  const [viewportH, setViewportH] = useState(900);
+  const [rowHeight, setRowHeight] = useState(poster ? 380 : 172);
+  const active = items.length > columns * 4;
+
+  useLayoutEffect(() => {
+    if (!active) return;
+    const scroller = wrapRef.current?.closest("main") as HTMLElement | null;
+    if (!scroller) return;
+    const update = () => {
+      const nextH = scroller.clientHeight || 900;
+      setViewportH((old) => (old === nextH ? old : nextH));
+      const base = wrapRef.current ? wrapRef.current.offsetTop : 0;
+      const rel = Math.max(0, scroller.scrollTop - base);
+      const nextTop = Math.floor(rel / rowHeight) * rowHeight;
+      setScrollTop((old) => (old === nextTop ? old : nextTop));
+    };
+    update();
+    scroller.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    return () => {
+      scroller.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, [active, rowHeight, items.length]);
+
+  useLayoutEffect(() => {
+    if (!active || !gridRef.current) return;
+    const first = gridRef.current.children[0] as HTMLElement | undefined;
+    const secondRow = gridRef.current.children[columns] as HTMLElement | undefined;
+    if (first && secondRow) {
+      const measured = secondRow.offsetTop - first.offsetTop;
+      if (measured > 40 && Math.abs(measured - rowHeight) > 1) setRowHeight(measured);
+    } else if (first) {
+      const gap = poster ? 18 : 22;
+      const measured = first.offsetHeight + gap;
+      if (measured > 40 && Math.abs(measured - rowHeight) > 1) setRowHeight(measured);
+    }
+  }, [active, columns, poster, items.length, rowHeight]);
+
+  const totalRows = Math.ceil(items.length / columns);
+  const startRow = active ? Math.max(0, Math.floor(scrollTop / rowHeight) - 3) : 0;
+  const endRow = active ? Math.min(totalRows, startRow + Math.ceil(viewportH / rowHeight) + 6) : totalRows;
+
+  // Not memoised: live cards show the current programme, which arrives later.
+  const children = items.slice(startRow * columns, endRow * columns).map(renderCard);
+
+  if (!active) {
+    return <div class={className}>{children}</div>;
+  }
+  return (
+    <div ref={wrapRef} style={{ height: totalRows * rowHeight, position: "relative", width: "100%", flexShrink: 0 }}>
+      <div
+        ref={gridRef}
+        class={className}
+        style={{
+          position: "absolute",
+          top: 0,
+          left: 0,
+          right: 0,
+          marginBottom: 0,
+          transform: `translate3d(0, ${startRow * rowHeight}px, 0)`,
+        }}
+      >
+        {children}
+      </div>
+    </div>
   );
 }
 function Field({
@@ -1470,13 +1553,25 @@ function App({ initialSaved }: { initialSaved: Saved }) {
   const matchesPersonalQuery = (item: Item) => item.name.toLocaleLowerCase().includes(personalQuery);
   const matchesPersonalKind = (item: Item, kind: string) =>
     item.kind === kind || (kind === "series" && item.kind === "episode");
-  const visibleHistory = view === "history" ? resumeRows.filter(({item}) =>
-    matchesPersonalQuery(item) && matchesPersonalKind(item, historyKind)) : [];
-  const visibleFavorites = view === "favorites" ? favorites.filter((item) =>
-    matchesPersonalQuery(item) && matchesPersonalKind(item, favoriteKind)) : [];
-  const searchResults = view === "search" && personalQuery.length >= 2
-    ? [...catalog.live, ...catalog.vod, ...catalog.series].filter(matchesPersonalQuery).slice(0, 120)
-    : [];
+  const visibleHistory = useMemo(() => view === "history" ? resumeRows.filter(({item}) =>
+    matchesPersonalQuery(item) && matchesPersonalKind(item, historyKind)) : [],
+  [view, resumeRows, personalQuery, historyKind]);
+  const visibleFavorites = useMemo(() => view === "favorites" ? favorites.filter((item) =>
+    matchesPersonalQuery(item) && matchesPersonalKind(item, favoriteKind)) : [],
+  [view, favorites, personalQuery, favoriteKind]);
+  const searchResults = useMemo(() => {
+    if (view !== "search" || personalQuery.length < 2) return [];
+    const results: Item[] = [];
+    for (const list of [catalog.live, catalog.vod, catalog.series]) {
+      for (const item of list) {
+        if (item.name.toLocaleLowerCase().includes(personalQuery)) {
+          results.push(item);
+          if (results.length >= 120) return results;
+        }
+      }
+    }
+    return results;
+  }, [view, catalog.live, catalog.vod, catalog.series, personalQuery]);
   useEffect(() => {
     if (view === "home")
       favoriteRows.slice(0, 20).forEach((i) => void getEpg(i));
@@ -1505,6 +1600,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
   );
   const card = (item: Item, continuing = false) => (
     <button
+      key={itemKey(item)}
       class={`media-card ${item.kind === "live" ? "live-card" : ""}`}
       data-focus-key={itemKey(item)}
       onClick={() =>
@@ -2697,9 +2793,9 @@ function App({ initialSaved }: { initialSaved: Saved }) {
                         </button>
                       ))}
                     </div>
-                    {visibleFavorites.length ? <div class={favoriteKind === "live" ? "media-grid" : "media-grid poster-grid"}>
-                      {visibleFavorites.map((item) => card(item))}
-                    </div> : <p class="empty-view">{personalQuery
+                    {visibleFavorites.length ? (
+                      <PersonalGrid items={visibleFavorites} poster={favoriteKind !== "live"} renderCard={(item) => card(item)} />
+                    ) : <p class="empty-view">{personalQuery
                       ? t("Keine passenden Favoriten.", "No matching favorites.")
                       : t("Hier sind noch keine Favoriten gespeichert.", "No favorites here yet.")}</p>}
                   </>
@@ -2707,9 +2803,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
                   searchResults.length ? (
                     <>
                       <h1>{t("Suchergebnisse", "Search results")}</h1>
-                      <div class={searchResults.some((item) => item.kind === "live") ? "media-grid" : "media-grid poster-grid"}>
-                        {searchResults.map((item) => card(item))}
-                      </div>
+                      <PersonalGrid items={searchResults} poster={!searchResults.some((item) => item.kind === "live")} renderCard={(item) => card(item)} />
                     </>
                   ) : (
                     <div class="empty-view search-empty">

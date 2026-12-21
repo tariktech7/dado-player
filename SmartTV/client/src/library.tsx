@@ -130,7 +130,7 @@ export function EpisodePicker({episodes, history, play, playDirect, t, actions, 
                 onClick={() => { frames.stop(); play(e, saved?.position || 0); }}>
                 <span class="episode-art" aria-hidden="true">
                   <span>▷</span>
-                  {image && <img key={image} src={tvMediaUrl(image)} alt="" loading="lazy"
+                  {image && <img key={image} src={tvMediaUrl(image)} alt="" loading="lazy" decoding="async"
                     onLoad={event => {
                       const img = event.currentTarget;
                       img.hidden = !frame && img.naturalWidth < img.naturalHeight * 1.25;
@@ -419,7 +419,6 @@ export function CatalogBrowser({
     ] : []),
     ...categories,
   ];
-  const count = (id: string) => id === "all" ? items.length : id === "favorites" ? favorites.filter((i) => i.kind === kind).length : categoryCounts.get(id);
   const filtered = useMemo(() => {
     const q = query.trim().toLocaleLowerCase();
     const result = items.filter(
@@ -459,6 +458,39 @@ export function CatalogBrowser({
       request.waiting?.focus({preventScroll: true});
     }
   }, [activation, item, episodes]);
+  const setCategoryRef = useRef(setCategory);
+  setCategoryRef.current = setCategory;
+  const favLabel = t("Favoriten", "Favorites");
+  const allLabel = t("Alle Titel", "All titles");
+  const recentLabel = t("Neu hinzugefügt", "Recently added");
+  const contLabel = t("Fortsetzen", "Continue watching");
+  const categoryButtons = useMemo(() => {
+    const list = [
+      { id: "favorites", name: favLabel },
+      { id: "all", name: allLabel },
+      ...(classic ? [
+        { id: "recent", name: recentLabel },
+        ...(watchHistory ? [{ id: "continue", name: contLabel }] : []),
+      ] : []),
+      ...categories,
+    ];
+    const favCount = favorites.filter((i) => i.kind === kind).length;
+    return list.map((c) => {
+      const n = c.id === "all" ? items.length : c.id === "favorites" ? favCount : categoryCounts.get(c.id);
+      return (
+        <button
+          key={c.id}
+          data-focus-key={`category:${c.id}`}
+          class={`${category === c.id ? "selected" : ""}${classic && n !== undefined ? " with-category-count" : ""}`}
+          title={c.name}
+          onClick={() => setCategoryRef.current(c.id)}
+        >
+          {c.name}
+          {classic && n !== undefined && <small class="category-count">{n}</small>}
+        </button>
+      );
+    });
+  }, [items, categories, category, classic, favorites, watchHistory, kind, categoryCounts, favLabel, allLabel, recentLabel, contLabel]);
   return (
     <div class="catalog-browser">
       <section class="categories" data-focus-zone="categories">
@@ -469,18 +501,7 @@ export function CatalogBrowser({
           </button>
         </div>}
         <div class="category-list">
-          {choices.map((c) => (
-            <button
-              key={c.id}
-              data-focus-key={`category:${c.id}`}
-              class={`${category === c.id ? "selected" : ""}${classic && count(c.id) !== undefined ? " with-category-count" : ""}`}
-              title={c.name}
-              onClick={() => setCategory(c.id)}
-            >
-              {c.name}
-              {classic && count(c.id) !== undefined && <small class="category-count">{count(c.id)}</small>}
-            </button>
-          ))}
+          {categoryButtons}
         </div>
       </section>
       <section class="catalog-titles" data-focus-zone="titles">

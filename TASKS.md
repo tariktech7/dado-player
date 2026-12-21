@@ -36,7 +36,7 @@ Tariks Meldung vom 21.12. zu 1.0.2 Beta 1: Startseite in Modern ist beim Scrolle
 - [x] Verdacht im Code: `scroll-motion.ts` begrenzt nur auf der Startseite die Zeit pro Bild auf 34 ms und den Schritt auf 2,6 px/ms; unter 30 Bildern pro Sekunde wird daraus Zeitlupe
 - [x] GPT: Verdacht belegt und behoben; Scrollende bei gehaltener Taste 633 → 259 ms (6× Drosselung) und 2.104 → 360 ms (12×), Raster pro Taste 117 → 67 ms, 52 Unit- und alle UI-Tests grün, Web-Update-Hashes unverändert
 - [x] Claude: Diff und Messwerte geprüft, committet. Nächster Schritt: Antigravity geht die übrigen Menüs durch
-- [ ] Tariks Zusatz: Hilft der Fix, dieselben Maßnahmen in allen anderen Menüs prüfen und übernehmen (Klassisch und Modern: Live-TV, Filme, Serien, Details, Favoriten, Weiterschauen, Suche, Einstellungen, Multiview), je Ansicht vorher/nachher messen; auch Windows, Android und iPhone auf dieselbe Zeitbremse prüfen
+- [x] Antigravity, alle übrigen Menüs in Klassisch und Modern gemessen und optimiert: Raster pro Taste Favoriten 228 → 50 ms, Suche 140 → 11 ms, Einstellungskacheln 92 → 54 ms, Weiterschauen 27 → 13 ms; Live-TV, Filmraster und übrige Ansichten im Rahmen der Messschwankung unverändert. Claude: Diff geprüft, veraltete Programmtexte auf Senderkarten verhindert. In Windows/Android/iPhone keine solche Zeitbremse gefunden. Nächster Schritt: UI-Tests mit langer Favoritenliste (Antigravity)
 - [ ] Neue Beta nach Tariks Ja veröffentlichen und am Samsung-TV bestätigen
 
 ### 1.0.2 Beta 1 · schnellere Bedienung und toter Code raus · Claude (nur Koordination), GPT, Antigravity · `release/v1.0.2-beta.1`

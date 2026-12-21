@@ -34,10 +34,10 @@ export function moveScroll(el: HTMLElement, left: number, top: number, requested
   const home = !!track && (track.classList.contains("home-dashboard") || track.classList.contains("home-rail-track"));
   const posters = el.classList?.contains("catalog-title-list") ?? false;
   const at = performance.now();
-  const delayedHome = home && at - requestedAt > homeSlowFrameMs;
+  const delayed = at - requestedAt > homeSlowFrameMs;
   const x = el.scrollLeft, y = el.scrollTop;
   const plan: Plan = {
-    left, top, home, posters, frame: 0, at: delayedHome ? requestedAt : at,
+    left, top, home, posters, frame: 0, at: delayed ? requestedAt : at,
     targetAt: requestedAt, slowFrame: false, firstForTarget: true,
     x, y, fx: x, fy: y,
   };
@@ -82,8 +82,8 @@ export function moveScroll(el: HTMLElement, left: number, top: number, requested
     plan.frame=requestAnimationFrame(tick);
   };
   // Focus positioning itself runs in a frame. If that frame was late,
-  // show the bounded first step here instead of waiting for another frame.
-  if (delayedHome) tick(at);
+  // show the first step here instead of waiting for another frame.
+  if (delayed) tick(at);
   else plan.frame=requestAnimationFrame(tick);
 }
 export function cancelScroll(el:HTMLElement) {
