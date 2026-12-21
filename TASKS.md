@@ -18,8 +18,8 @@ Ziel: Store-Version verhält sich wie die portable Version. Tariks Auftrag vom 2
 
 Tariks Ja vom 21.12.: beides veröffentlichen, als voller Release statt Beta.
 - [x] Version 1.0.2 stabil (Windows 66, Android 92, iOS 85, Tizen 66), `bump --stable` ergänzt
-- [ ] Windows- und TV-Pakete bauen, UI-Tests, CI für iOS, Android und Google TV
-- [ ] Auf GitHub veröffentlichen, beide TV-Kanäle prüfen
+- [x] Alle sieben Pakete gebaut; 121 TV-UI-Tests, Rust-Tests und die CI für iOS, Android, Google TV, Samsung und LG sind grün
+- [x] [1.0.2](https://github.com/tariktech7/dado-player/releases/tag/v1.0.2) ist als Latest veröffentlicht; beide TV-Kanäle liefern Build 66, öffentliche Downloads sind identisch mit den geprüften Paketen
 - [x] Store-Paket 1.0.66 gebaut, Start geprüft und am 21.12. eingereicht (Submission 8, Zertifizierung läuft). 1.0.64 ist freigegeben und im Store. Nächster Schritt: Freigabe durch Microsoft abwarten
 
 ### Nutzungsbedingungen beim ersten Start und Türkisch, Französisch, Italienisch · alle Versionen · Claude
@@ -30,7 +30,8 @@ Tarik 21.12.: Beim ersten Start scrollbarer Text, der gelesen und bestätigt wer
 - [x] Rust-App (Windows, Store, Android, iOS): Bestätigungsbildschirm im App-Design, fünf Sprachen, Eintrag in den Einstellungen; Tests 131 (Standard) und 129 (Store) bestanden, `cargo ndk check` und `ios-check` ohne Fehler
 - [x] Gemeinsame Übersetzungsdatei für beide Codebasen, Test auf fehlende Übersetzungen
 - [x] Sichtprüfung Windows portable: Sperre bis Textende, Ablehnen beendet, Zustimmung gespeichert, Oberfläche Türkisch
-- [ ] Echter iOS-Build (nur in der CI), Pakete und Sichtprüfung auf Handy und TV. Nächster Schritt: nach Tariks Ja 1.0.1 Beta 7 und das Store-Update bauen
+- [x] Echter iOS-Build in der CI, Pakete mit 1.0.2 veröffentlicht; Bedingungen im Google-TV-Emulator per Fernbedienung gelesen und bestätigt
+- [ ] Sichtprüfung auf echtem Handy und echtem Fernseher. Nächster Schritt: Tarik schaut beim nächsten Start auf seinen Geräten
 
 ### 1.0.1 Beta 6 · LGPL-mpv für die portable Windows-Version · Claude · `release/v1.0.1-beta.6`
 
