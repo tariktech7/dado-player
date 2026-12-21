@@ -28,7 +28,7 @@ Tariks Meldung vom 21.12.: Bei seinem Vater (Windows 10, Store-Version) stehen F
 - [ ] GPT: alle drei beheben, ehrliche Anzeige mit Neuladen, Tests
 - [ ] Claude: prüfen, committen
 - [ ] Dieselben Fälle in der TV-App beheben (nach Antigravitys Runde, gleiche Dateien)
-- [ ] Store-Update nach Tariks Ja einreichen, beim Vater bestätigen lassen (Xtream-Anmeldung, laut Tarik neueste Version, gleicher Anbieter wie Tarik. Geprüft am 21.12.: Mit Tariks Zugang liefert der Anbieter alle sechs Listen fehlerfrei in unter 1 s, auch bei sechs parallelen Abrufen; die App leert die Listen nach dem Laden nirgends. Ursache beim Vater noch nicht belegt. Nächster Schritt: seinen Zugang in Tariks App testen, das trennt Konto und Rechner)
+- [ ] Store-Update nach Tariks Ja einreichen, beim Vater bestätigen lassen (**Ursache bestätigt am 21.12.:** Der Vater war doch per M3U-Link angemeldet; mit Xtream-Daten sind Filme und Serien da. Es war also Ursache 1. Nächster Schritt: Link-Erkennung in App und TV-App ausliefern)
 
 ### Startseite Modern scrollt am Samsung-TV ruckelig · Claude (Koordination), GPT · `fix/tv-home-scroll`
 
