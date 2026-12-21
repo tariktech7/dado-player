@@ -37,10 +37,6 @@ export function setActiveLanguage(language: unknown): AppLanguage {
   return currentLanguage;
 }
 
-export function activeLanguage(): AppLanguage {
-  return currentLanguage;
-}
-
 export function languageLocale(language: AppLanguage = currentLanguage): string {
   return LOCALE_MAP[language] || "de-DE";
 }

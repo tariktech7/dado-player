@@ -137,6 +137,7 @@ export function exitApp(): void {
 }
 const selector =
   'button:not([disabled]):not([tabindex="-1"]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex="0"]';
+const hidden = '[hidden],[aria-hidden="true"]';
 export function focusables(root: ParentNode = document): HTMLElement[] {
   return [...root.querySelectorAll<HTMLElement>(selector)].filter((el) => {
     const r = el.getBoundingClientRect();
@@ -144,7 +145,7 @@ export function focusables(root: ParentNode = document): HTMLElement[] {
       r.width > 0 &&
       r.height > 0 &&
       getComputedStyle(el).visibility !== "hidden" &&
-      !el.closest('[hidden],[aria-hidden="true"]')
+      !el.closest(hidden)
     );
   });
 }
@@ -293,12 +294,13 @@ export function moveFocus(
     scrollFocused(target);
     return true;
   };
-  const nearest = (controls: HTMLElement[], inRow = false) => {
+  const nearest = (controls: Iterable<HTMLElement>, inRow = false) => {
     let best: HTMLElement | undefined;
     let bestScore = Infinity;
     for (const el of controls) {
       if (el === current) continue;
       const b = el.getBoundingClientRect();
+      if (b.width <= 0 || b.height <= 0) continue;
       const dx = (b.left + b.right - a.left - a.right) / 2;
       const dy = (b.top + b.bottom - a.top - a.bottom) / 2;
       const primary = (horizontal ? dx : dy) * sign;
@@ -314,7 +316,7 @@ export function moveFocus(
       const coveredColumn = !horizontal && inSignIn && overlap >= Math.min(a.width, b.width) - 1;
       const crossAxis = coveredColumn ? 0 : Math.abs(horizontal ? dy : dx);
       const score = primary + crossAxis * (overlap > 0 ? 1 : 3);
-      if (score < bestScore) {
+      if (score < bestScore && !el.closest(hidden) && getComputedStyle(el).visibility !== "hidden") {
         best = el;
         bestScore = score;
       }
@@ -322,7 +324,9 @@ export function moveFocus(
     return best;
   };
   const local = zone && root.contains(zone) ? zone : root;
-  if (move(nearest(focusables(local).filter(el => local === root || el.closest("[data-focus-zone]") === zone), horizontal))) return;
+  const candidates = local.querySelectorAll<HTMLElement>(selector);
+  if (move(nearest(local === root ? candidates :
+    Array.from(candidates).filter(el => el.closest("[data-focus-zone]") === zone), horizontal))) return;
   if (!scope || !zone || !root.contains(scope)) return;
 
   // The classic header and dashboard action row sit above/below the content.
@@ -343,7 +347,7 @@ export function moveFocus(
           ? (sign < 0 ? ".classic-primary" : "")
           : (sign < 0 ? ".classic-header" : "");
     const section = destination && scope.querySelector<HTMLElement>(destination);
-    if (section) move(nearest(focusables(section)));
+    if (section) move(nearest(section.querySelectorAll<HTMLElement>(selector)));
   }
 }
 let pendingFocus:HTMLElement|null=null, focusFrame=0;
@@ -385,14 +389,14 @@ function revealFocused(target: HTMLElement): void {
       parent.scrollHeight <= parent.clientHeight
     )
       continue;
-    const first = parent.querySelector(selector),
-      virtual = parent.classList.contains("channel-list") || parent.classList.contains("catalog-title-list");
+    const posters = parent.classList.contains("catalog-title-list");
+    const virtual = posters || parent.classList.contains("channel-list");
     let top = scrollDestination(parent).top;
     const atStart = (
       (virtual &&
         (target.closest("[data-list-index]")?.getAttribute("data-list-index") ?? target.dataset.gridIndex) ===
           "0") ||
-      (!virtual && first === target)
+      (!virtual && parent.querySelector(selector) === target)
     );
     if (atStart) top = 0;
     {
@@ -403,8 +407,11 @@ function revealFocused(target: HTMLElement): void {
           ? box.height / 4
           : 8 * scale;
       const shift = (top-parent.scrollTop)*scale;
-      if (!atStart && rect.top-shift < box.top+pad) top -= (box.top+pad-rect.top+shift)/scale;
-      else if (!atStart && rect.bottom-shift > box.bottom-pad) top += (rect.bottom-shift-box.bottom+pad)/scale;
+      // Avoid repainting the poster grid while the next card is already fully
+      // visible. When a card needs scrolling, keep the same landing margin.
+      const edge = posters ? 8 * scale : pad;
+      if (!atStart && rect.top-shift < box.top+edge) top -= (box.top+pad-rect.top+shift)/scale;
+      else if (!atStart && rect.bottom-shift > box.bottom-edge) top += (rect.bottom-shift-box.bottom+pad)/scale;
       moveScroll(parent,scrollDestination(parent).left,top);
     }
   }

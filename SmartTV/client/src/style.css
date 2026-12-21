@@ -1147,28 +1147,6 @@ hr {
   min-height: 0;
   padding: 6px;
 }
-.catalog-title {
-  display: flex;
-  align-items: center;
-  text-align: left;
-  width: 100%;
-  height: 72px;
-  margin-bottom: 6px;
-
-  border-radius: 12px;
-}
-.catalog-title img {
-  width: 34px;
-  height: 52px;
-  object-fit: contain;
-  flex-shrink: 0;
-}
-.catalog-title strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 19px;
-}
 .catalog-details {
   padding: 0 22px;
   display: flex;
@@ -2337,8 +2315,6 @@ hr {
 }
 .catalog-heading { display: flex; align-items: center;  }
 .catalog-heading > h1 { flex: 1; margin: 0; }
-.catalog-tools { display: flex;  align-items: center; }
-.catalog-tools > input { flex: 1 1 0; min-width: 0; }
 .catalog-heading .catalog-sort { flex: none; margin-left: 24px; min-height: 48px; padding: 6px 18px; font-size: 22px; }
 .preview-panel > header .shortcut-legend,
 .catalog-heading .shortcut-legend {
@@ -2522,7 +2498,6 @@ hr {
 .transport > * + * { margin-left: 8px; }
 .timeline > * + * { margin-left: 12px; }
 .notification > * + * { margin-left: 20px; }
-.catalog-title > * + * { margin-left: 16px; }
 .catalog-heading > * + * { margin-left: 12px; }
 .catalog-details .catalog-heading > * + * { margin-left: 24px; }
 .home-favorites .favorite-programs button > * + * { margin-left: 12px; }
@@ -2536,7 +2511,6 @@ hr {
 .classic-shell .preview-panel .shortcut-legend > * + * { margin-left: 14px; }
 .live-player .on-air > * + * { margin-left: 26px; }
 .shortcut-legend > * + * { margin-left: 18px; }
-.catalog-tools > * + * { margin-left: 12px; }
 .shortcut-legend li > * + * { margin-left: 6px; }
 .live-player .shortcut-legend > * + * { margin-left: 34px; }
 #app .fullscreen.live-player .player-controls .shortcut-legend button > * + * { margin-left: 12px; }

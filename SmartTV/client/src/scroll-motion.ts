@@ -1,6 +1,6 @@
 // One clock per moving pane. Retarget the running motion instead of restarting
 // Chromium's slow-start smooth-scroll animation on every remote repeat.
-type Plan = {left: number; top: number; frame: number; at: number; x: number; y: number; fx: number; fy: number; home: boolean};
+type Plan = {left: number; top: number; frame: number; at: number; x: number; y: number; fx: number; fy: number; home: boolean; posters: boolean};
 const plans = new WeakMap<HTMLElement, Plan>();
 export function scrollDestination(el: HTMLElement) {
   const plan = plans.get(el);
@@ -17,7 +17,8 @@ export function moveScroll(el: HTMLElement, left: number, top: number) {
   if(Math.abs(el.scrollLeft-left)<0.5 && Math.abs(el.scrollTop-top)<0.5)return;
   const track = el.firstElementChild;
   const home = !!track && (track.classList.contains("home-dashboard") || track.classList.contains("home-rail-track"));
-  const plan:Plan={left,top,home,frame:0,at:performance.now(),x:el.scrollLeft,y:el.scrollTop,fx:el.scrollLeft,fy:el.scrollTop};
+  const posters = el.classList?.contains("catalog-title-list") ?? false;
+  const plan:Plan={left,top,home,posters,frame:0,at:performance.now(),x:el.scrollLeft,y:el.scrollTop,fx:el.scrollLeft,fy:el.scrollTop};
   plans.set(el,plan);
   const tick=(now:number)=>{
     if(!el.isConnected){cancelScroll(el);return;}
@@ -26,19 +27,24 @@ export function moveScroll(el: HTMLElement, left: number, top: number) {
     const elapsed = Math.max(0, now - plan.at);
     plan.at = now;
     const dt = plan.home ? Math.min(elapsed, 34) : elapsed;
-    const fraction = 1 - Math.exp(-dt / (plan.home ? 52 : 32));
+    // Posters are large painted regions. Keep the easing and retargeting,
+    // but spend fewer frames repainting each scroll step.
+    const fraction = 1 - Math.exp(-dt / (plan.home ? 52 : plan.posters ? 18 : 32));
     const maxStep = plan.home ? 2.6 * dt : Infinity;
     const dx = Math.max(-maxStep, Math.min(maxStep, (plan.left - plan.fx) * fraction));
     const dy = Math.max(-maxStep, Math.min(maxStep, (plan.top - plan.fy) * fraction));
     // Retain fractional offsets on TV engines that round scroll coordinates.
     const x = plan.fx += dx, y = plan.fy += dy;
     const done = Math.abs(plan.left - x) < .5 && Math.abs(plan.top - y) < .5;
-    const left = done ? plan.left : plan.home ? Math.round(x) : x;
-    const top = done ? plan.top : plan.home ? Math.round(y) : y;
-    if (!plan.home || left !== plan.x || top !== plan.y) {
+    const quantize = plan.home || plan.posters;
+    const left = done ? plan.left : quantize ? Math.round(x) : x;
+    const top = done ? plan.top : quantize ? Math.round(y) : y;
+    if (!quantize || left !== plan.x || top !== plan.y) {
       el.scrollTo({left, top, behavior: "auto"});
-      plan.x = el.scrollLeft;
-      plan.y = el.scrollTop;
+      // The next frame already checks whether scrolling was interrupted or
+      // clamped. Use the requested integral offsets without a readback here.
+      plan.x = plan.posters ? left : el.scrollLeft;
+      plan.y = plan.posters ? top : el.scrollTop;
     }
     if(done){plans.delete(el);return;}
     plan.frame=requestAnimationFrame(tick);

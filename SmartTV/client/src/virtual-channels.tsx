@@ -1,5 +1,5 @@
 import type { ComponentChildren } from "preact";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { scrollFocused } from "./platform";
 import shellAppearance from "../../../shared/shell-appearance.json" with { type: "json" };
 import type { Item, Settings } from "./types";
@@ -45,6 +45,12 @@ export function VirtualChannels({
   const visibleStart = Math.max(0, Math.floor(top / height) - 5);
   const start = focusIndex === null ? visibleStart : Math.max(0, Math.min(visibleStart, focusIndex-2), focusIndex-32),
     end = Math.min(items.length, Math.max(start + 24, (focusIndex ?? start) + 3));
+  // Most focus steps keep the same window, so keep its rows as well.
+  const rows = useMemo(() => items.slice(start, end).map((item, index) => (
+    <div key={item.id} data-list-index={start + index} style={{ height }}>
+      {row(item)}
+    </div>
+  )), [items, start, end, height, row]);
   useLayoutEffect(() => {
     if (pendingFocus.current === null) return;
     const target = ref.current?.querySelector<HTMLElement>(`[data-list-index="${pendingFocus.current}"] button`);
@@ -90,15 +96,7 @@ export function VirtualChannels({
       ) : (
         <>
           <div style={{ height: start * height }} />
-          {items.slice(start, end).map((item, index) => (
-            <div
-              key={item.id}
-              data-list-index={start + index}
-              style={{ height }}
-            >
-              {row(item)}
-            </div>
-          ))}
+          {rows}
           <div style={{ height: (items.length - end) * height }} />
         </>
       )}

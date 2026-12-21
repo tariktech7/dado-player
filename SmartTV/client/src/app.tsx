@@ -701,6 +701,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
   // A running preload keeps its first closure, so cached rows are read from here.
   epgRows.current = epg;
   const storeEpg = (key: string, rows: Epg[]) => {
+    if (!rows.length && !epgRows.current[key]?.length) return;
     epgRows.current = { ...epgRows.current, [key]: rows };
     setEpg((old) => ({ ...old, [key]: rows }));
   };
