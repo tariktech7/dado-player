@@ -14,12 +14,20 @@ Ziel: Store-Version verhält sich wie die portable Version. Tariks Auftrag vom 2
 - [x] 20.12. Claude: Katalogabruf robuster gemacht (`src/client.rs`): Timeout gilt pro Verbindung/Lesepause statt für den ganzen Download großer Film-/Serienlisten, User-Agent gesetzt, selbstsignierte Zertifikate wie beim Abspielen akzeptiert (folgt `tls_verify`), Listen als Objekt/`null`/mit BOM oder PHP-Hinweis werden gelesen, kaputte Einzeleinträge übersprungen statt ganze Liste verwerfen, Staffeln als Array, `stream_type` ohne Groß/Klein, Serien-Cover/Datum-Fallbacks. 15 Client-Tests grün. Nächster Schritt: `client::set_tls_verify` beim Laden der Einstellungen aufrufen und Fehlerbanner auf Filme/Serien zeigen (nach GPTs Runde, weil `app.rs`).
 - [x] 20.12. Claude: Nachgezogen: Fehlerbanner mit Grund (z. B. „Zeitüberschreitung“, „HTTP 403“) auch auf Filme/Serien, Zertifikats-Einstellung gilt für den Katalog, fehlgeschlagene große Liste wird einmal einzeln wiederholt, VLC verbindet bei Abbruch neu (`:http-reconnect`). GPTs Diff geprüft (Multiview: DirectSound pro Kachel + Mute nach `Playing`; Store-Update über `StoreContext`). 125 Standard- und 123 Store-Tests grün, Store-Release-Build grün. Nächster Schritt: Nach Tariks Ja `bump --store` auf 1.0.61, MSIX bauen, selbst hochladen und einreichen.
 
+### Nutzungsbedingungen beim ersten Start und Türkisch, Französisch, Italienisch · alle Versionen · Claude
+
+Tarik 21.12.: Beim ersten Start scrollbarer Text, der gelesen und bestätigt werden muss (nur Player, keine Inhalte, Haftung, weitere wichtige Punkte); drei neue Sprachen; beides für ALLE Builds (Windows, Store, Android, iOS, Google TV, Samsung, LG).
+- [ ] Bedingungen in Deutsch, Englisch, Türkisch, Französisch, Italienisch schreiben
+- [ ] Bestätigung beim ersten Start in der Rust-App und im TV-Client, später in den Einstellungen nachlesbar
+- [ ] Gemeinsame Übersetzungsdatei für beide Codebasen, Test auf fehlende Übersetzungen
+- [ ] Tests, Builds, Sichtprüfung
+
 ### 1.0.1 Beta 6 · LGPL-mpv für die portable Windows-Version · Claude · `release/v1.0.1-beta.6`
 
 Tariks Ja vom 21.12. („Ja, veröffentlichen“).
-- [ ] Version setzen, Release-Zweig pushen, CI abwarten
-- [ ] TV-Client prüfen, `build` und `collect`
-- [ ] Windows-Portable mit neuem mpv starten und Wiedergabe testen
+- [x] Version 1.0.1 Beta 6 (Windows 65, Android 91, iOS 84, Tizen 65), CI grün. Der iOS-Build war durch die mpv-Umstellung (c2ab92b) kaputt und ist mit 3fa3b40 behoben.
+- [x] TV-Client: `check` grün, UI-Tests 119 bestanden, 2 übersprungen; `build` und `collect` vollständig
+- [x] Windows-Portable aus dem Paket mit Tariks Profil: mpv (LGPL-DLL) spielt Sender und Film
 - [ ] Veröffentlichen und gegen GitHub prüfen
 
 ### mpv lizenzkonform in den Store · Claude
