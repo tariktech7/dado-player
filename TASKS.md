@@ -17,8 +17,9 @@ Ziel: Store-Version verhält sich wie die portable Version. Tariks Auftrag vom 2
 ### Nutzungsbedingungen beim ersten Start und Türkisch, Französisch, Italienisch · alle Versionen · Claude
 
 Tarik 21.12.: Beim ersten Start scrollbarer Text, der gelesen und bestätigt werden muss (nur Player, keine Inhalte, Haftung, weitere wichtige Punkte); drei neue Sprachen; beides für ALLE Builds (Windows, Store, Android, iOS, Google TV, Samsung, LG).
-- [ ] Bedingungen in Deutsch, Englisch, Türkisch, Französisch, Italienisch schreiben
-- [ ] Bestätigung beim ersten Start in der Rust-App und im TV-Client, später in den Einstellungen nachlesbar
+- [x] Bedingungen in Deutsch, Englisch, Türkisch, Französisch, Italienisch schreiben (`shared/terms.json`)
+- [x] TV-Client (Samsung, LG, Google TV): Bestätigung, fünf Sprachen, Eintrag in den Einstellungen; `check` grün, UI-Tests 121 bestanden, 2 übersprungen (0783187)
+- [ ] Rust-App (Windows, Store, Android, iOS): GPT arbeitet daran. Nächster Schritt: Diff prüfen, beide Testvarianten, Sichtprüfung
 - [ ] Gemeinsame Übersetzungsdatei für beide Codebasen, Test auf fehlende Übersetzungen
 - [ ] Tests, Builds, Sichtprüfung
 
@@ -28,7 +29,7 @@ Tariks Ja vom 21.12. („Ja, veröffentlichen“).
 - [x] Version 1.0.1 Beta 6 (Windows 65, Android 91, iOS 84, Tizen 65), CI grün. Der iOS-Build war durch die mpv-Umstellung (c2ab92b) kaputt und ist mit 3fa3b40 behoben.
 - [x] TV-Client: `check` grün, UI-Tests 119 bestanden, 2 übersprungen; `build` und `collect` vollständig
 - [x] Windows-Portable aus dem Paket mit Tariks Profil: mpv (LGPL-DLL) spielt Sender und Film
-- [ ] Veröffentlichen und gegen GitHub prüfen
+- [x] Veröffentlicht, 8 Dateien und beide TV-Profile gegen GitHub geprüft (v1.0.1-beta.6)
 
 ### mpv lizenzkonform in den Store · Claude
 
@@ -37,7 +38,7 @@ Tarik 21.12.: mpv-Lizenz ansehen, alles Notwendige machen, Update hochladen.
 - [x] 21.12. Tarik: Ja. DLL mit passender Prüfsumme getauscht, Lizenztexte im Paket, Hinweis unter Einstellungen > Erweitert, Quellen verlinkt und lokal gesichert ([Nachweis](docs/THIRD-PARTY-DOWNLOADS.md)).
 - [x] Paket 1.0.64 (SHA-256 `9d7398df…5b5c`) gebaut und mit Tariks Profil getestet: VLC mit Sender; mpv mit Sender, Film, Spulen und Multiview (2 Sender). Tests 126 und 124 grün. Ton nicht per Gehör geprüft.
 - [x] 21.12. 1.0.64 eingereicht (Übermittlung 7, Status „Vorverarbeiten“); 1.0.63 war vorher schon live. Nächster Schritt: nach der Freigabe Auto-Update und mpv in der echten Store-App prüfen.
-- [ ] Portable GitHub-Version: Build nutzt jetzt die LGPL-DLL mit Lizenztexten; nächster Schritt: beim nächsten GitHub-Release bauen, testen, veröffentlichen
+- [x] Portable GitHub-Version: LGPL-DLL mit Lizenztexten, veröffentlicht mit 1.0.1 Beta 6
 
 ### Store: mpv wieder als Option · Antigravity (Umsetzung), Claude (Prüfung, Einreichung)
 
