@@ -1,4 +1,5 @@
 import type {Item} from './types';
+import {t} from './i18n';
 export interface ParentalPolicy {salt:number[];hash:number[];blocked:string[]}
 export const emptyPolicy=():ParentalPolicy=>({salt:[],hash:[],blocked:[]});
 export const validPin=(pin:string)=>/^[0-9]{4}$/.test(pin);
@@ -12,7 +13,7 @@ async function derive(pin:string,salt:number[]) {
   return new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',salt:new Uint8Array(salt),iterations:100000,hash:'SHA-256'},key,256));
 }
 export async function withPin(policy:ParentalPolicy,pin:string):Promise<ParentalPolicy> {
-  if(!validPin(pin))throw Error('Bitte genau vier Ziffern eingeben.');
+  if(!validPin(pin))throw Error(t('Bitte genau vier Ziffern eingeben.', 'Please enter exactly four digits.'));
   const salt=Array.from(crypto.getRandomValues(new Uint8Array(16)));
   return {...policy,salt,hash:Array.from(await derive(pin,salt))};
 }
@@ -45,12 +46,12 @@ export class ParentalControls {
   }
   async authenticate(pin:string){
     const revision=this.revision;
-    if(performance.now()<this.cooldown)throw Error('Zu viele Versuche. Bitte 30 Sekunden warten.');
+    if(performance.now()<this.cooldown)throw Error(t('Zu viele Versuche. Bitte 30 Sekunden warten.', 'Too many attempts. Please wait 30 seconds.'));
     const valid=await verifyPin(this.policy,pin);
-    if(revision!==this.revision||!this.open)throw Error('Abgebrochen.');
+    if(revision!==this.revision||!this.open)throw Error(t('Abgebrochen.', 'Canceled'));
     if(!valid){
-      if(++this.attempts>=5){this.attempts=0;this.cooldown=performance.now()+30000;throw Error('Zu viele Versuche. Bitte 30 Sekunden warten.');}
-      throw Error('Falsche PIN.');
+      if(++this.attempts>=5){this.attempts=0;this.cooldown=performance.now()+30000;throw Error(t('Zu viele Versuche. Bitte 30 Sekunden warten.', 'Too many attempts. Please wait 30 seconds.'));}
+      throw Error(t('Falsche PIN.', 'Wrong PIN.'));
     }
     this.attempts=0;
     if(this.resolve){const done=this.resolve;this.resolve=null;this.open=false;this.pending=null;done(true);this.changed();}

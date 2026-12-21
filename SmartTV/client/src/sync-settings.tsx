@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import qrcode from "qrcode-generator";
 import { syncRequest } from "./connect";
 import { TVInput } from "./input";
+import { type AppLanguage, translate } from "./i18n";
 
 type Peer = { id: string; name: string | null; platform: string };
 type Status = { group: string | null; name: string; peers: Peer[]; pending: Peer | null; waiting: boolean };
@@ -16,9 +17,9 @@ export function activeSyncGroup(): string | null {
 export function SyncSettings({ group, setGroup, language }: {
   group: string | null;
   setGroup: (group: string | null) => void;
-  language: "de" | "en";
+  language: AppLanguage;
 }) {
-  const t = (de: string, en: string) => language === "en" ? en : de;
+  const t = (de: string, en: string) => translate(language, de, en);
   const [status, setStatus] = useState<Status>(idle);
   const [started, setStarted] = useState(!!group);
   const [name, setName] = useState("");

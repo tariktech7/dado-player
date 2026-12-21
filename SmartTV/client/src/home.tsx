@@ -2,6 +2,7 @@ import { ComponentChildren } from "preact";
 import { Catalog, Item, Watched, itemKey } from "./types";
 import { tvMediaUrl } from "./google-tv";
 import { MultiviewIcon } from "./multiview";
+import { fmt, t } from "./i18n";
 
 export function Home({
   name,
@@ -20,7 +21,7 @@ export function Home({
   favorites: Item[];
   program: (i: Item) => string;
   play: (i: Item, pos: number) => void;
-  section: (title: string, items: Item[]) => ComponentChildren;
+  section: (title: string, items: Item[], continuing?: boolean) => ComponentChildren;
   logo: (i: Item) => ComponentChildren;
   multiview: () => void;
 }) {
@@ -33,9 +34,9 @@ export function Home({
     <div class={favorites.length ? "home-dashboard has-favorites" : "home-dashboard"}>
       <div class="home-primary" data-focus-zone="home-content">
         <header class="page-title">
-          <span class="eyebrow">DEIN PROGRAMM</span>
-          <h1>Guten Tag, {name}.</h1>
-          <p>Alles an einem Ort. Einfach weiterschauen.</p>
+          <span class="eyebrow">{t("DEIN PROGRAMM", "YOUR PROGRAMME")}</span>
+          <h1>{fmt(t("Guten Tag, {name}.", "Hello, {name}."), { name })}</h1>
+          <p>{t("Alles an einem Ort. Einfach weiterschauen.", "Everything in one place. Just keep watching.")}</p>
           <button class="home-multiview" data-focus-key="multiview" onClick={multiview}>
             <MultiviewIcon />Multiview
           </button>
@@ -44,20 +45,22 @@ export function Home({
           <section class="home-hero glass">
             <div class="home-hero-copy">
               <span class="eyebrow">
-                {featured.position > 1 ? "WEITER ANSEHEN" : "FÜR DICH"}
+                {featured.position > 1 ? t("WEITER ANSEHEN", "CONTINUE WATCHING") : t("FÜR DICH", "FOR YOU")}
               </span>
               <h2>{featured.item.name}</h2>
               <p>
                 {featured.position > 1
-                  ? `Bei ${Math.floor(featured.position / 60)} Minuten`
-                  : "Dein nächster Film wartet schon."}
+                  ? fmt(t("Bei {minutes} Minuten", "At {minutes} minutes"), {
+                      minutes: Math.floor(featured.position / 60),
+                    })
+                  : t("Dein nächster Film wartet schon.", "Your next movie is waiting.")}
               </p>
               <button
                 class="primary"
                 data-focus-key={itemKey(featured.item)}
                 onClick={() => play(featured.item, featured.position)}
               >
-                ▶ {featured.position > 1 ? "Fortsetzen" : "Abspielen"}
+                ▶ {featured.position > 1 ? t("Fortsetzen", "Resume") : t("Abspielen", "Play")}
               </button>
               {featured.duration > 0 && (
                 <progress value={featured.position} max={featured.duration} />
@@ -74,11 +77,13 @@ export function Home({
         ) : (
           <section class="home-hero glass">
             <div class="home-hero-copy">
-              <span class="eyebrow">WILLKOMMEN ZUHAUSE</span>
-              <h2>Dein Programm. Dein Moment.</h2>
+              <span class="eyebrow">{t("WILLKOMMEN ZUHAUSE", "WELCOME HOME")}</span>
+              <h2>{t("Dein Programm. Dein Moment.", "Your programme. Your moment.")}</h2>
               <p>
-                Starte einen Sender oder Titel. Hier kannst du später direkt
-                weiterschauen.
+                {t(
+                  "Starte einen Sender oder Titel. Hier kannst du später direkt weiterschauen.",
+                  "Start a channel or title. You can pick up right where you left off later.",
+                )}
               </p>
             </div>
             <div class="home-hero-art">
@@ -87,25 +92,27 @@ export function Home({
           </section>
         )}
         {section(
-          "Zuletzt gesehene Sender",
+          t("Zuletzt gesehene Sender", "Recently watched channels"),
           history.filter((h) => h.item.kind === "live").map((h) => h.item),
         )}
         {section(
-          "Weiter ansehen · Serien",
+          t("Weiter ansehen · Serien", "Continue watching · Series"),
           history.filter((h) => h.item.kind === "episode").map((h) => h.item),
+          true,
         )}
         {section(
-          "Weiter ansehen · Filme",
+          t("Weiter ansehen · Filme", "Continue watching · Movies"),
           history.filter((h) => h.item.kind === "vod").map((h) => h.item),
+          true,
         )}
-        {section("Live-TV entdecken", catalog.live.slice(0, 20))}
-        {section("Filme entdecken", catalog.vod.slice(0, 20))}
-        {section("Serien entdecken", catalog.series.slice(0, 20))}
+        {section(t("Live-TV entdecken", "Discover Live TV"), catalog.live.slice(0, 20))}
+        {section(t("Filme entdecken", "Discover movies"), catalog.vod.slice(0, 20))}
+        {section(t("Serien entdecken", "Discover series"), catalog.series.slice(0, 20))}
       </div>
       {favorites.length > 0 && (
         <aside class="home-favorites glass" data-focus-zone="home-favorites">
-          <span class="eyebrow">DEINE SENDER · JETZT</span>
-          <h2>Das läuft auf deinen Favoriten</h2>
+          <span class="eyebrow">{t("DEINE SENDER · JETZT", "YOUR CHANNELS · NOW")}</span>
+          <h2>{t("Das läuft auf deinen Favoriten", "Now on your favorites")}</h2>
           <div class="favorite-programs">
             {favorites.slice(0, 30).map((item) => (
               <button key={itemKey(item)} data-focus-key={itemKey(item)} onClick={() => play(item, 0)}>

@@ -1,6 +1,8 @@
 import { test, expect, Page } from "@playwright/test";
 import { fresh } from "../../src/store";
-import {readFileSync} from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import termsData from '../../../../shared/terms.json' with { type: 'json' };
 import {createPrivateKey, sign} from 'node:crypto';
 import qrcode from 'qrcode-generator';
 import {page as connectPage,script as connectScript,css as connectCss} from '../../../../connect/web.mjs';
@@ -37,7 +39,7 @@ async function signedUpdate(page: Page, script: string, offset = 1, beforeBoot =
 test('one saved profile loads without showing the profile picker', async ({page}) => {
   await fixture(page, false);
   await page.addInitScript((profile) => {
-    localStorage.setItem('dado.tv.v1', JSON.stringify({version: 1, profiles: [profile]}));
+    localStorage.setItem('dado.tv.v1', JSON.stringify({version: 1, profiles: [profile], settings: {termsAccepted: 1}}));
     (window as any).profilePickerShown = false;
     new MutationObserver(() => {
       if (document.querySelector('.welcome:not([data-license-gate])')) {
@@ -1048,6 +1050,7 @@ async function fixture(page: Page, seed = true, native = false, licenseKind: 'pe
   );
   const s = fresh();
   s.settings.interfaceLayout = 'modern';
+  s.settings.termsAccepted = termsData.version;
   if (seed) {
     s.profiles = [profile];
     s.activeProfile = profile.id;
@@ -2849,11 +2852,19 @@ for (const target of menuTargets) for (const classic of [false, true]) test(`${t
   const backTop = (await page.locator('.classic-header').boundingBox())!.y;
   const keys = await page.locator('.settings-sections button').evaluateAll(nodes =>
     nodes.map(node => (node as HTMLElement).dataset.focusKey!));
-  expect(keys).toHaveLength(13);
+  expect(keys).toHaveLength(14);
   for (const key of keys) {
     const tile = page.locator(`.settings-sections [data-focus-key="${key}"]`);
     await tile.focus();
     await page.keyboard.press('Enter');
+    if (key === 'terms') {
+      const readOnly = page.locator('[data-terms-gate][data-readonly]');
+      await expect(readOnly).toBeVisible();
+      await readOnly.getByRole('button', { name: 'Schließen' }).click();
+      await expect(readOnly).toHaveCount(0);
+      await expect(tile).toBeFocused();
+      continue;
+    }
     const panel = page.locator(`[data-settings-section="${key}"]`);
     await expect(panel.getByRole('heading', {level:2})).toBeVisible();
     if (key === 'updates') {
@@ -4610,4 +4621,98 @@ test("DadoPay shows the registered-device QR only until the TV is paid", async (
   await page.getByRole("button", {name:"Freischaltung abrufen",exact:true}).click();
   await expect(footer).toHaveCount(0);
   await expect(page.getByRole("img", {name:/QR-Code zur Freischaltung/})).toHaveCount(0);
+});
+
+test("terms gate blocks start until scrolled, switches language, persists acceptance and opens from settings", async ({page}) => {
+  const screenshotDir = resolve(process.cwd(), "../../Releases/Tests/terms");
+  mkdirSync(screenshotDir, {recursive: true});
+
+  await fixture(page, false);
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem("dado-terms-test-seeded")) return;
+    sessionStorage.setItem("dado-terms-test-seeded", "1");
+    const s = JSON.parse(localStorage.getItem("dado.tv.v1") || "null");
+    if (s) {
+      s.settings = {...s.settings, termsAccepted: 0, language: "de"};
+      localStorage.setItem("dado.tv.v1", JSON.stringify(s));
+    }
+  });
+  await page.setViewportSize({width: 1920, height: 1080});
+  await page.goto("/");
+
+  const gate = page.locator("[data-terms-gate]");
+  await expect(gate).toBeVisible();
+  await expect(page.locator(".shell")).toHaveCount(0);
+
+  const accept = gate.locator("[data-terms-accept]");
+  const hint = gate.locator("[data-terms-scroll-hint]");
+  await expect(accept).toBeDisabled();
+  await expect(hint).toBeVisible();
+
+  // Back / Decline opens exit confirmation instead of bypassing the gate.
+  await gate.locator("[data-terms-decline]").click();
+  const exitDialog = page.getByRole("dialog", {name: /Dado Player beenden/});
+  await expect(exitDialog).toBeVisible();
+  await exitDialog.getByRole("button", {name: "Abbrechen"}).click();
+  await expect(exitDialog).toHaveCount(0);
+  await expect(gate).toBeVisible();
+
+  // Switch to Turkish and capture screenshot of the Terms gate.
+  await gate.locator('[data-terms-lang="tr"]').click();
+  await expect(gate.getByRole("heading", {name: termsData.tr.title})).toBeVisible();
+  await expect(accept).toHaveText(termsData.tr.accept);
+  await expect(accept).toBeDisabled();
+  await page.screenshot({path: resolve(screenshotDir, "terms-gate-tr.png"), animations: "disabled"});
+
+  // Language persists across reload before accepting.
+  await page.reload();
+  await expect(gate.getByRole("heading", {name: termsData.tr.title})).toBeVisible();
+  await expect(accept).toBeDisabled();
+
+  // Scroll to bottom to enable Accept.
+  await gate.locator(".terms-body").evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+    el.dispatchEvent(new Event("scroll"));
+  });
+  await expect(hint).toHaveCount(0);
+  await expect(accept).toBeEnabled();
+  await accept.click();
+  await expect(gate).toHaveCount(0);
+
+  // Acceptance stays stored across reload.
+  await page.reload();
+  await expect(page.locator("[data-terms-gate]")).toHaveCount(0);
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("dado.tv.v1")!).settings);
+  expect(stored.termsAccepted).toBe(termsData.version);
+  expect(stored.language).toBe("tr");
+});
+
+test("settings render in French with read-only terms entry", async ({page}) => {
+  const screenshotDir = resolve(process.cwd(), "../../Releases/Tests/terms");
+  mkdirSync(screenshotDir, {recursive: true});
+
+  await fixture(page, true);
+  await page.addInitScript(() => {
+    const s = JSON.parse(localStorage.getItem("dado.tv.v1") || "null");
+    if (s) {
+      s.settings = {...s.settings, language: "fr", termsAccepted: 1};
+      localStorage.setItem("dado.tv.v1", JSON.stringify(s));
+    }
+  });
+  await page.setViewportSize({width: 1920, height: 1080});
+  await page.goto("/");
+
+  await page.locator('[data-focus-key="settings"]').click();
+  const termsTile = page.locator('[data-focus-key="terms"]');
+  await expect(termsTile).toBeVisible();
+  await expect(termsTile).toContainText(termsData.fr.menu);
+  await page.screenshot({path: resolve(screenshotDir, "settings-fr.png"), animations: "disabled"});
+
+  await termsTile.click();
+  const readOnlyGate = page.locator("[data-terms-gate][data-readonly]");
+  await expect(readOnlyGate).toBeVisible();
+  await expect(readOnlyGate.getByRole("heading", {name: termsData.fr.title})).toBeVisible();
+  await readOnlyGate.getByRole("button", {name: "Fermer"}).click();
+  await expect(readOnlyGate).toHaveCount(0);
+  await expect(termsTile).toBeVisible();
 });

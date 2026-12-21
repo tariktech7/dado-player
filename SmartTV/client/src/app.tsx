@@ -71,6 +71,8 @@ import "./keyboard.css";
 import {ParentalControls} from './parental';
 import {ParentalPanel} from './parental-ui';
 import shellAppearance,{installShellAppearance} from './shell-appearance';
+import { LANGUAGES, type AppLanguage, fmt, languageLocale, setActiveLanguage, translate } from "./i18n";
+import { TERMS_VERSION, TermsGate, termsLocale } from "./terms-gate";
 configureGoogleTvViewport();
 installShellAppearance();
 
@@ -136,6 +138,7 @@ function SettingsTileIcon({section}: {section: string}) {
     updates: "M20 9a8 8 0 1 0-1 8m1-13v5h-5",
     "device-sync": "M4 9h14l-4-4m6 10H6l4 4",
     license: "M5 3h14v18H5zm3 6h8m-8 4h8m-8 4h5",
+    terms: "M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm3 5h6m-6 4h6m-6 4h4",
     advanced: "M5 4v16m7-16v16m7-16v16M2 9h6m1 7h6m1-7h6",
   };
   const shape = shapes[section];
@@ -246,7 +249,7 @@ function startupProfile(saved: Saved): Profile | undefined {
     (saved.profiles.length === 1 ? saved.profiles[0] : undefined);
 }
 
-function App() {
+function App({ initialSaved }: { initialSaved: Saved }) {
   useEffect(() => window.dadoTvBoot?.ready(), []);
   const [multiview, setMultiview] = useState(false);
   const multiviewKeys = useRef<((event: KeyboardEvent) => void) | null>(null);
@@ -282,9 +285,10 @@ function App() {
       setMultiview(false);
     }
   }, [license.ready, license.allowed]);
-  const [saved, setSaved] = useState<Saved>(load),
+  const [saved, setSaved] = useState<Saved>(() => initialSaved),
     savedRef = useRef(saved);
   savedRef.current = saved;
+  setActiveLanguage(saved.settings.language);
   const parental = useMemo(()=>new ParentalControls(),[]);
   const [,parentalRepaint]=useState(0);
   const [view, setView] = useState<View>("home"),
@@ -325,7 +329,7 @@ function App() {
     requestAnimationFrame(() => document.querySelector<HTMLElement>(`.settings-sections [data-focus-key="${key}"]`)?.focus());
     return true;
   };
-  const t = (de: string, en: string) => saved.settings.language === "en" ? en : de;
+  const t = (de: string, en: string) => translate(saved.settings.language, de, en);
   const classic = saved.settings.interfaceLayout === "classic";
   const navCollapsed = useRef(false);
   const navHover = useRef(false);
@@ -574,12 +578,12 @@ function App() {
       if (p.kind === "Xtream") {
         p.host = hostUrl(p.host);
         if (!p.username || !p.password)
-          throw new Error("Benutzername und Passwort fehlen.");
+          throw new Error(t("Benutzername und Passwort fehlen.", "Username and password are required."));
       } else {
         p.m3uUrl = httpUrl(p.m3uUrl);
         if (p.epgUrl) p.epgUrl = httpUrl(p.epgUrl);
       }
-      if (!p.name.trim()) throw new Error("Profilname fehlt.");
+      if (!p.name.trim()) throw new Error(t("Profilname fehlt.", "Profile name is required."));
       return {...p, name: p.name.trim()};
   };
   const storeProfile = (profiles: Profile[], profile: Profile) =>
@@ -725,7 +729,7 @@ function App() {
     const profileId=savedRef.current.activeProfile || '', generationAtRequest=generation.current;
     if(parental.locked(profileId,item)) stop();
     if(!await parental.request(profileId,item) || generationAtRequest!==generation.current) return;
-    if(!licenseClient.state.allowed){setView('settings');setMessage('Bitte Testversion starten oder Freischaltung abrufen.');return;}
+    if(!licenseClient.state.allowed){setView('settings');setMessage(t('Bitte Testversion starten oder Freischaltung abrufen.', 'Please start the trial or check activation.'));return;}
     if (item.kind === "live")
       item = catalog.live.find((i) => i.id === item.id) || item;
     if (item.kind === "series") {
@@ -790,7 +794,7 @@ function App() {
             if(gen!==generation.current || request!==continueRequest.current || playing!==loadToken.current)return;
             const target=resumeEpisode(rows,[{...watched,position}]);
             if(target){await start(target.item,true,target.position);return;}
-          } catch {setMessage('Die nächste Folge konnte nicht geladen werden. Bitte erneut versuchen.');return;}
+          } catch {setMessage(t('Die nächste Folge konnte nicht geladen werden. Bitte erneut versuchen.', 'The next episode could not be loaded. Please try again.'));return;}
         }
       }
       position=0;
@@ -1491,8 +1495,8 @@ function App() {
       <span class="channel-copy">
         <strong>{item.name}</strong>
         <span class="epg-pair">
-          <small>Jetzt: {info(item)[0]?.title || "Keine Programmdaten"}</small>
-          <small>Danach: {info(item)[1]?.title || "Keine Programmdaten"}</small>
+          <small>{t("Jetzt", "Now")}: {info(item)[0]?.title || t("Keine Programmdaten", "No programme data")}</small>
+          <small>{t("Danach", "Next")}: {info(item)[1]?.title || t("Keine Programmdaten", "No programme data")}</small>
         </span>
       </span>
       <FavoriteMark marked={isFavorite(item)} />
@@ -1518,11 +1522,11 @@ function App() {
       <Logo item={item} large />
       <strong>{item.name}</strong>
       {item.kind === "live" && (
-        <small>{info(item)[0]?.title || "Live-TV"}</small>
+        <small>{info(item)[0]?.title || t("Live-TV", "Live TV")}</small>
       )}
     </button>
   );
-  const section = (title: string, items: Item[]) =>
+  const section = (title: string, items: Item[], continuing = false) =>
     items.length > 0 && (
       <section class="home-section">
         <h2>{title}</h2>
@@ -1530,7 +1534,7 @@ function App() {
           <div class="home-rail-track">
             {items.slice(0, 30).map((item) => (
               <span key={itemKey(item)}>
-                {card(item, title.startsWith("Weiter ansehen"))}
+                {card(item, continuing)}
               </span>
             ))}
           </div>
@@ -1626,7 +1630,7 @@ function App() {
   const playbackLanguage = (key: "audioLanguage" | "subtitleLanguage", label: string) => {
     const value = saved.settings[key];
     const custom = customLanguage === key || !playbackLanguages.some((option) => option.code === value);
-    const options: [string, string][] = playbackLanguages.map((option) => [option.code, option[saved.settings.language]]);
+    const options: [string, string][] = playbackLanguages.map((option) => [option.code, t(option.de, option.en)]);
     options.push(["custom", t("Andere …", "Other …")]);
     return <>
       <Field label={label}>
@@ -1640,15 +1644,23 @@ function App() {
       </Field>}
     </>;
   };
-  useEffect(() => { document.documentElement.lang = saved.settings.language; }, [saved.settings.language]);
+  useEffect(() => {
+    setActiveLanguage(saved.settings.language);
+    licenseClient.refreshLanguage();
+  }, [saved.settings.language]);
   const manageParental = () => {
     stop();
     parental.manage();
   };
   const settingsView = () => {
-    const active = settingsSections.find((section) => section.id === settingsSection);
+    const termsCopy = termsLocale(saved.settings.language);
+    const allSettingsSections = [
+      ...settingsSections.map((section) => ({ id: section.id, label: t(section.de, section.en) })),
+      { id: "terms", label: termsCopy.menu },
+    ];
+    const active = allSettingsSections.find((section) => section.id === settingsSection);
     const quickChoice = (current: string, choices: [string, string][], commit: (value: string) => void) => <>
-      <div class="settings-choices" role="group" aria-label={active?.[saved.settings.language]}>
+      <div class="settings-choices" role="group" aria-label={active?.label}>
         {choices.map(([value, label]) => <button key={value}
           data-current={value === current ? "" : undefined}
           data-draft={settingsDraft === value && current !== value ? "" : undefined}
@@ -1711,7 +1723,12 @@ function App() {
             {choose(saved.settings.interfaceLayout, (value) => setting("interfaceLayout", value === "classic" ? "classic" : "modern"), [["modern", "Modern"], ["classic", t("Klassisch", "Classic")]], t("Oberfläche", "Interface layout"))}
           </label>
           <Field label={t("App-Sprache", "App language")}>
-            {choose(saved.settings.language, (value) => setting("language", value as Settings["language"]), [["de", "Deutsch"], ["en", "English"]], t("App-Sprache", "App language"))}
+            {choose(
+              saved.settings.language,
+              (value) => setting("language", value as Settings["language"]),
+              LANGUAGES.map(([code, label]) => [code, label]),
+              t("App-Sprache", "App language"),
+            )}
           </Field>
           <Field checkbox label={t("Fortsetzen und Wiedergabeverlauf", "Continue watching and watch history")}>
             <TVInput type="checkbox" checked={saved.settings.watchHistory}
@@ -1734,8 +1751,8 @@ function App() {
               saved.settings.density,
               (v) => setting("density", v as Settings["density"]),
               [
-                ["compact", "Kompakt · 10 Sender"],
-                ["comfortable", "Komfortabel · 8 Sender"],
+                ["compact", t("Kompakt · 10 Sender", "Compact · 10 channels")],
+                ["comfortable", t("Komfortabel · 8 Sender", "Comfortable · 8 channels")],
               ],
             )}
           </Field>
@@ -1750,9 +1767,9 @@ function App() {
                 p?.setAspect(v as Settings["aspect"]);
               },
               [
-                ["fit", "Originalformat · einpassen"],
-                ["fill", "Automatisches Seitenverhältnis"],
-                ["stretch", "Bildschirm ausfüllen · strecken"],
+                ["fit", t("Originalformat · einpassen", "Original · fit")],
+                ["fill", t("Automatisches Seitenverhältnis", "Automatic aspect ratio")],
+                ["stretch", t("Bildschirm ausfüllen · strecken", "Fill screen · stretch")],
               ],
             )}
           </Field>
@@ -1780,16 +1797,18 @@ function App() {
               String(saved.settings.subtitleSize),
               (v) => setting("subtitleSize", Number(v)),
               [
-                ["26", "Klein"],
-                ["32", "Normal"],
-                ["40", "Groß"],
-                ["48", "Sehr groß"],
+                ["26", t("Klein", "Small")],
+                ["32", t("Normal", "Normal")],
+                ["40", t("Groß", "Large")],
+                ["48", t("Sehr groß", "Extra large")],
               ],
             )}
           </Field>
           <p class="muted">
-            Spuren hängen vom Stream ab und sind im Player auswählbar.
-            Tonausgabe und Passthrough verwaltet der Fernseher.
+            {t(
+              "Spuren hängen vom Stream ab und sind im Player auswählbar. Tonausgabe und Passthrough verwaltet der Fernseher.",
+              "Tracks depend on the stream and can be chosen in the player. Audio output and passthrough are managed by the TV.",
+            )}
           </p>
         </>;
         case "profiles": return <div class="settings-profiles" data-settings-ordered>
@@ -1811,8 +1830,12 @@ function App() {
           <ConnectPanel importProfiles={importCloudProfiles} profileList />
         </div>;
         case "parental": return <>
-          <p>{parental.enabled?'Aktiv · gesperrte Inhalte benötigen die Eltern-PIN':'Vierstellige PIN für Sender, Filme und Serien einrichten'}</p>
-          <button onClick={manageParental}>{parental.enabled?'Elternsperre verwalten':'Eltern-PIN einrichten'}</button>
+          <p>{parental.enabled
+            ? t('Aktiv · gesperrte Inhalte benötigen die Eltern-PIN', 'Active · locked content requires the parental PIN')
+            : t('Vierstellige PIN für Sender, Filme und Serien einrichten', 'Set up a four-digit PIN for channels, movies and series')}</p>
+          <button onClick={manageParental}>{parental.enabled
+            ? t('Elternsperre verwalten', 'Manage parental lock')
+            : t('Eltern-PIN einrichten', 'Set up parental PIN')}</button>
         </>;
         case "updates": {
           const versionLabel = t('Versionsliste', 'Version history');
@@ -1865,18 +1888,18 @@ function App() {
         case "license": return <>
           <p class="license-state"><strong>{license.text}</strong></p>
           <dl class="license-identity">
-            <dt>Geräte-ID</dt>
+            <dt>{t("Geräte-ID", "Device ID")}</dt>
             <dd>{license.deviceId}</dd>
-            <dt>MAC-Adresse</dt>
-            <dd>{license.mac || 'Nicht verfügbar'}</dd>
+            <dt>{t("MAC-Adresse", "MAC address")}</dt>
+            <dd>{license.mac || t('Nicht verfügbar', 'Not available')}</dd>
           </dl>
           {license.warning && <p class="muted" data-license-warning>{license.warning}</p>}
           {license.error && <p role="status">{license.error}</p>}
-          <p class="muted">{license.identitySource}. Die Geräte-ID bleibt die Kennung für deine Freischaltung.</p>
+          <p class="muted">{license.identitySource}. {t("Die Geräte-ID bleibt die Kennung für deine Freischaltung.", "The device ID remains the identifier for your activation.")}</p>
           {checkoutUrl && <CheckoutQr url={checkoutUrl} />}
-          {!license.claims && <button disabled={license.busy || !license.subject} onClick={() => void licenseClient.startTrial()}>7 Tage kostenlos testen</button>}
+          {!license.claims && <button disabled={license.busy || !license.subject} onClick={() => void licenseClient.startTrial()}>{t("7 Tage kostenlos testen", "Try free for 7 days")}</button>}
           {!(license.allowed && (license.claims?.kind === 'permanent' || license.claims?.kind === 'purchase')) && <button disabled={license.busy || !license.subject} onClick={() => void licenseClient.refresh()}>
-            {license.busy ? 'Wird abgerufen …' : 'Freischaltung abrufen'}
+            {license.busy ? t('Wird abgerufen …', 'Checking …') : t('Freischaltung abrufen', 'Check activation')}
           </button>}
         </>;
         case "advanced": return <>
@@ -1891,7 +1914,7 @@ function App() {
                 {
                   id: "dado-diagnostic",
                   kind: "vod",
-                  name: "Dado Wiedergabetest",
+                  name: t("Dado Wiedergabetest", "Dado playback test"),
                   category: "",
                   logo: "",
                   url: new URL("test-video.mp4", location.href).href,
@@ -1900,7 +1923,7 @@ function App() {
               )
             }
           >
-            Integriertes Testvideo abspielen
+            {t("Integriertes Testvideo abspielen", "Play built-in test video")}
           </button>
 
           {saved.settings.expertMode && <>
@@ -1910,10 +1933,10 @@ function App() {
               String(saved.settings.bufferSeconds),
               (v) => setting("bufferSeconds", Number(v)),
               [
-                ["5", "5 Sekunden"],
-                ["10", "10 Sekunden"],
-                ["20", "20 Sekunden"],
-                ["45", "45 Sekunden"],
+                ["5", fmt(t("{n} Sekunden", "{n} seconds"), { n: 5 })],
+                ["10", fmt(t("{n} Sekunden", "{n} seconds"), { n: 10 })],
+                ["20", fmt(t("{n} Sekunden", "{n} seconds"), { n: 20 })],
+                ["45", fmt(t("{n} Sekunden", "{n} seconds"), { n: 45 })],
               ],
             )}
           </Field>
@@ -1922,10 +1945,10 @@ function App() {
               String(saved.settings.timeoutSeconds),
               (v) => setting("timeoutSeconds", Number(v)),
               [
-                ["10", "10 Sekunden"],
-                ["20", "20 Sekunden"],
-                ["40", "40 Sekunden"],
-                ["60", "60 Sekunden"],
+                ["10", fmt(t("{n} Sekunden", "{n} seconds"), { n: 10 })],
+                ["20", fmt(t("{n} Sekunden", "{n} seconds"), { n: 20 })],
+                ["40", fmt(t("{n} Sekunden", "{n} seconds"), { n: 40 })],
+                ["60", fmt(t("{n} Sekunden", "{n} seconds"), { n: 60 })],
               ],
             )}
           </Field>
@@ -1933,7 +1956,7 @@ function App() {
             <TVInput
               value={saved.settings.userAgent}
               onInput={(e) => setting("userAgent", e.currentTarget.value)}
-              placeholder="Standard des Fernsehers"
+              placeholder={t("Standard des Fernsehers", "TV default")}
             />
           </Field>
 
@@ -1974,18 +1997,28 @@ function App() {
             "TLS stays enabled. Reload the library to apply network changes.",
           )}</p>
           <button onClick={() => void refreshCatalog()} disabled={refreshing}>
-            Bibliothek neu laden
+            {t("Bibliothek neu laden", "Reload library")}
           </button>
           </>}
         </>;
         default: return null;
       }
     };
+    if (active?.id === "terms") {
+      return (
+        <TermsGate
+          readOnly
+          language={saved.settings.language}
+          onLanguage={(lang) => setting("language", lang)}
+          onClose={() => closeSettingsSection()}
+        />
+      );
+    }
     return (
       <div class={`settings-page${active ? " has-setting" : ""}${active?.id === "updates" ? " has-version" : ""}`}>
         {!active ? <section class="settings-overview"><h1>{t("Einstellungen", "Settings")}</h1>
         <nav class="settings-sections" data-focus-zone="settings-sections" aria-label={t("Bereiche", "Sections")}>
-          {settingsSections.filter(section => !query.trim() || section[saved.settings.language].toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())).map(section => (
+          {allSettingsSections.filter(section => !query.trim() || section.label.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())).map(section => (
             <button key={section.id} data-focus-key={section.id} onClick={() => {
               setSettingsDraft(null);
               setCacheCleared(false);
@@ -1998,14 +2031,14 @@ function App() {
               });
             }}>
               <SettingsTileIcon section={section.id} />
-              <span>{section[saved.settings.language]}</span>
+              <span>{section.label}</span>
             </button>
           ))}
         </nav></section> : <section key={active.id} id="settings-options" class="glass settings-options"
             data-focus-zone="settings-options" data-settings-section={active.id}
             data-expert-layout={active.id === "advanced" && saved.settings.expertMode ? "" : undefined}
             data-license-status={active.id === "license" ? "" : undefined}>
-          <h2 tabindex={-1}>{active[saved.settings.language]}</h2>
+          <h2 tabindex={-1}>{active.label}</h2>
           <div class="settings-content">{renderSection(active.id)}</div>
         </section>}
         {active?.id === "updates" && <small class="version-caption">Version {APP_VERSION}</small>}
@@ -2040,26 +2073,26 @@ function App() {
             onClick={() => setForm({...form, kind})}>{kind === "Xtream" ? "Xtream Codes" : "M3U"}</button>
         ))}
       </div>}
-      <Field label="Profilname">
+      <Field label={t("Profilname", "Profile name")}>
         <TVInput
           value={form.name}
           required
           onInput={(e) => setForm({ ...form, name: e.currentTarget.value })}
         />
       </Field>
-      {!saveOnly && <Field label="Anmeldemethode">
+      {!saveOnly && <Field label={t("Anmeldemethode", "Sign-in method")}>
         {choose(
           form.kind,
           (v) => setForm({ ...form, kind: v as Profile["kind"] }),
           [
             ["Xtream", "Xtream Codes"],
-            ["M3u", "M3U-Wiedergabeliste"],
+            ["M3u", t("M3U-Wiedergabeliste", "M3U playlist")],
           ],
         )}
       </Field>}
       {form.kind === "Xtream" ? (
         <>
-          <Field label="Server-Adresse" wide={!saveOnly}>
+          <Field label={t("Server-Adresse", "Server address")} wide={!saveOnly}>
             <TVInput
               value={form.host}
               required
@@ -2067,7 +2100,7 @@ function App() {
               onInput={(e) => setForm({ ...form, host: e.currentTarget.value })}
             />
           </Field>
-          <Field label="Benutzername">
+          <Field label={t("Benutzername", "Username")}>
             <TVInput
               value={form.username}
               required
@@ -2077,7 +2110,7 @@ function App() {
               }
             />
           </Field>
-          <Field label="Passwort">
+          <Field label={t("Passwort", "Password")}>
             <TVInput
               type="password"
               required
@@ -2091,7 +2124,7 @@ function App() {
         </>
       ) : (
         <>
-          <Field label="M3U-Adresse">
+          <Field label={t("M3U-Adresse", "M3U address")}>
             <TVInput
               value={form.m3uUrl}
               required
@@ -2101,7 +2134,7 @@ function App() {
               }
             />
           </Field>
-          <Field label="XMLTV-EPG-Adresse (optional)">
+          <Field label={t("XMLTV-EPG-Adresse (optional)", "XMLTV EPG address (optional)")}>
             <TVInput
               value={form.epgUrl}
               placeholder="https://anbieter.example/guide.xml"
@@ -2116,7 +2149,7 @@ function App() {
       <div class={saveOnly ? "profile-form-actions profile-button-pair" : "profile-login-actions profile-button-pair"}
         data-three-actions={!saveOnly && saved.profiles.length > 0 ? "" : undefined}>
         <button class="primary" type="submit" disabled={busy}>
-          {saveOnly ? t("Profil speichern", "Save profile") : busy ? "Verbinden …" : "Verbinden & speichern"}
+          {saveOnly ? t("Profil speichern", "Save profile") : busy ? t("Verbinden …", "Connecting …") : t("Verbinden & speichern", "Connect & save")}
         </button>
         {(saveOnly || saved.profiles.length > 0) && (
           <button type="button" onClick={() => {
@@ -2125,60 +2158,60 @@ function App() {
               setMessage("");
               requestAnimationFrame(() => document.querySelector<HTMLElement>(".profile-add")?.focus());
             }
-          }}>{saveOnly ? t("Abbrechen", "Cancel") : "Zurück zu Profilen"}</button>
+          }}>{saveOnly ? t("Abbrechen", "Cancel") : t("Zurück zu Profilen", "Back to profiles")}</button>
         )}
         {!saveOnly && <button type="button" onClick={() => {
           setEditing(false);
           setView("settings");
-          setSession({...emptyProfile(), id: "setup", name: "Einrichtung", kind: "M3u"});
-        }}>Einstellungen & Wiedergabetest</button>}
+          setSession({...emptyProfile(), id: "setup", name: t("Einrichtung", "Setup"), kind: "M3u"});
+        }}>{t("Einstellungen & Wiedergabetest", "Settings & playback test")}</button>}
       </div>
     </form>
   );
   if (!license.allowed) return (
     <div class="welcome" data-license-gate>
-      <div class="welcome-panel license-panel glass" role="region" aria-label="Lizenz & Freischaltung">
+      <div class="welcome-panel license-panel glass" role="region" aria-label={t("Lizenz & Freischaltung", "Licence & activation")}>
         <header class="welcome-header">
           <img class="brand-normal" src="d7.svg" alt="" />
           <img class="brand-dark" src="d7-dark.svg" alt="" />
           <div>
-            <p>Dado Player · Lizenz & Gerät</p>
-          <h1>{!license.ready ? 'Lizenz wird geprüft …' : license.canSkip
-              ? 'Gerätekennung nicht verfügbar' : license.claims?.kind === 'trial'
-              ? 'Deine Testzeit ist abgelaufen' : license.claims?.kind === 'revoked'
-              ? 'Freischaltung gesperrt' : license.claims?.kind === 'purchase'
-              ? 'Kauflizenz derzeit inaktiv' : '7 Tage Testzeit'}</h1>
+            <p>{t("Dado Player · Lizenz & Gerät", "Dado Player · Licence & device")}</p>
+          <h1>{!license.ready ? t('Lizenz wird geprüft …', 'Checking licence …') : license.canSkip
+              ? t('Gerätekennung nicht verfügbar', 'Device ID unavailable') : license.claims?.kind === 'trial'
+              ? t('Deine Testzeit ist abgelaufen', 'Your trial has expired') : license.claims?.kind === 'revoked'
+              ? t('Freischaltung gesperrt', 'Activation blocked') : license.claims?.kind === 'purchase'
+              ? t('Kauflizenz derzeit inaktiv', 'Purchase licence currently inactive') : t('7 Tage Testzeit', '7-day trial')}</h1>
           </div>
         </header>
         <p class="license-intro">{license.canSkip
-          ? 'Der TV meldet weder eine Geräte-ID noch eine MAC-Adresse. Du kannst Dado Player für diese Sitzung nutzen.'
+          ? t('Der TV meldet weder eine Geräte-ID noch eine MAC-Adresse. Du kannst Dado Player für diese Sitzung nutzen.', 'The TV reports neither a device ID nor a MAC address. You can use Dado Player for this session.')
           : license.claims?.kind === 'trial'
-          ? 'Schalte dein Gerät bei DadoPay frei. Wähle anschließend „Freischaltung abrufen“.'
+          ? t('Schalte dein Gerät bei DadoPay frei. Wähle anschließend „Freischaltung abrufen“.', 'Unlock your device on DadoPay. Then select “Check activation”.')
           : license.claims?.kind === 'revoked'
-          ? 'Sobald die Sperre aufgehoben wurde, kannst du die Freischaltung erneut abrufen.'
+          ? t('Sobald die Sperre aufgehoben wurde, kannst du die Freischaltung erneut abrufen.', 'Once the block is lifted, you can check activation again.')
           : license.claims?.kind === 'purchase'
-          ? 'Verbinde den Fernseher mit dem Internet und rufe die Freischaltung erneut ab.'
-          : 'Starte die Testphase einmal online. Danach kannst du Dado Player auch offline nutzen.'}</p>
+          ? t('Verbinde den Fernseher mit dem Internet und rufe die Freischaltung erneut ab.', 'Connect the TV to the internet and check activation again.')
+          : t('Starte die Testphase einmal online. Danach kannst du Dado Player auch offline nutzen.', 'Start the trial once online. Afterwards you can also use Dado Player offline.')}</p>
         <dl class="license-identity">
-          <dt>Geräte-ID</dt>
-          <dd>{license.canSkip ? 'Nicht verfügbar' : license.deviceId}</dd>
-          <dt>MAC-Adresse</dt>
-          <dd>{license.mac || 'Nicht verfügbar'}</dd>
+          <dt>{t("Geräte-ID", "Device ID")}</dt>
+          <dd>{license.canSkip ? t('Nicht verfügbar', 'Not available') : license.deviceId}</dd>
+          <dt>{t("MAC-Adresse", "MAC address")}</dt>
+          <dd>{license.mac || t('Nicht verfügbar', 'Not available')}</dd>
         </dl>
         {!license.canSkip && license.warning && <p class="muted" data-license-warning>{license.warning}</p>}
         {license.error && <p role="status">{license.error}</p>}
         {checkoutUrl && <CheckoutQr url={checkoutUrl} />}
         <div class="license-actions" data-skip-available={license.canSkip ? "" : undefined}>
           {license.canSkip && <button class="primary" onClick={() => licenseClient.continueWithoutIdentity()}>
-            Ohne Gerätekennung fortfahren
+            {t("Ohne Gerätekennung fortfahren", "Continue without device ID")}
           </button>}
           {!license.claims && <button class={license.canSkip ? "" : "primary"} disabled={license.busy || !license.subject}
-            onClick={() => void licenseClient.startTrial()}>7 Tage kostenlos testen</button>}
+            onClick={() => void licenseClient.startTrial()}>{t("7 Tage kostenlos testen", "Try free for 7 days")}</button>}
           <button class={license.claims && !license.canSkip ? "primary" : ""} disabled={license.busy || !license.subject}
             onClick={() => void licenseClient.refresh()}>
-            {license.busy ? 'Wird abgerufen …' : 'Freischaltung abrufen'}
+            {license.busy ? t('Wird abgerufen …', 'Checking …') : t('Freischaltung abrufen', 'Check activation')}
           </button>
-          <button onClick={exitApp}>App schließen</button>
+          <button onClick={exitApp}>{t("App schließen", "Close app")}</button>
         </div>
       </div>
       {license.claims?.kind === "trial" && <a class="checkout-footer" tabIndex={0}
@@ -2198,8 +2231,8 @@ function App() {
               <img class="brand-dark" src="d7-dark.svg" alt="" />
               <div>
                 <h1>{editing || !saved.profiles.length
-                  ? saved.profiles.length ? "Profil verbinden" : "Willkommen bei Dado Player"
-                  : "Deine Profile"}</h1>
+                  ? saved.profiles.length ? t("Profil verbinden", "Connect profile") : t("Willkommen bei Dado Player", "Welcome to Dado Player")
+                  : t("Deine Profile", "Your profiles")}</h1>
                 <p>{googleTv() ? "Google TV" : webosTv() ? "LG TV" : "Samsung TV"}</p>
               </div>
             </header>
@@ -2215,16 +2248,16 @@ function App() {
                         <small>{profile.kind}</small>
                       </button>
                       <button
-                        aria-label={`${profile.name} bearbeiten`}
+                        aria-label={`${profile.name} ${t("bearbeiten", "edit")}`}
                         onClick={() => {
                           setForm(profile);
                           setEditing(true);
                         }}
                       >
-                        Bearbeiten
+                        {t("Bearbeiten", "Edit")}
                       </button>
                       <button
-                        aria-label={`${profile.name} entfernen`}
+                        aria-label={`${profile.name} ${t("entfernen", "remove")}`}
                         onClick={() =>
                           changed({
                             ...savedRef.current,
@@ -2238,7 +2271,7 @@ function App() {
                           })
                         }
                       >
-                        Entfernen
+                        {t("Entfernen", "Remove")}
                       </button>
                     </div>
                   ))}
@@ -2250,14 +2283,14 @@ function App() {
                     setEditing(true);
                   }}
                 >
-                  Neues Profil
+                  {t("Neues Profil", "New profile")}
                 </button>
                 <button
                   onClick={() => {
                     setView("settings");
                     setSession({
                       id: "setup",
-                      name: "Einrichtung",
+                      name: t("Einrichtung", "Setup"),
                       kind: "M3u",
                       host: "",
                       username: "",
@@ -2267,13 +2300,13 @@ function App() {
                     });
                   }}
                 >
-                  Netzwerk einrichten
+                  {t("Netzwerk einrichten", "Set up network")}
                 </button>
               </>
             )}
             <footer class="welcome-footer">
               {(editing || !saved.profiles.length) &&
-                <p>Zugangsdaten werden auf diesem Gerät gespeichert.</p>}
+                <p>{t("Zugangsdaten werden auf diesem Gerät gespeichert.", "Credentials are stored on this device.")}</p>}
               <ConnectPanel compact importProfiles={importCloudProfiles} />
             </footer>
           </div>
@@ -2281,15 +2314,15 @@ function App() {
       ) : busy ? (
         <div class="loading">
           <><img class="brand-normal" src="d7.svg" /><img class="brand-dark" src="d7-dark.svg" /></>
-          <h1>Deine Bibliothek wird geladen</h1>
-          <p>Live-TV, Filme und Serien …</p>
+          <h1>{t("Deine Bibliothek wird geladen", "Loading your library")}</h1>
+          <p>{t("Live-TV, Filme und Serien …", "Live TV, movies and series …")}</p>
           <button
             onClick={() => {
               generation.current++;
               setBusy(false);
             }}
           >
-            Abbrechen
+            {t("Abbrechen", "Cancel")}
           </button>
         </div>
       ) : (
@@ -2313,9 +2346,9 @@ function App() {
               {classic && <><img class="brand-normal" src="d7.svg" alt="" /><img class="brand-dark" src="d7-dark.svg" alt="" />
               <strong>Dado Player</strong></>}
               {!classic && !(view === "settings" && settingsSection) && <span class="header-date">
-                {new Date().toLocaleDateString(t("de-DE", "en-GB"), {weekday: "long", day: "numeric", month: "long"})}
+                {new Date().toLocaleDateString(languageLocale(saved.settings.language), {weekday: "long", day: "numeric", month: "long"})}
               </span>}
-              {classic && license.claims?.kind === 'trial' && <small class="trial-badge" data-trial-badge>Testversion · {license.text.replace(' Testzeit', '').replace('Noch', 'noch')}</small>}
+              {classic && license.claims?.kind === 'trial' && <small class="trial-badge" data-trial-badge>{t("Testversion", "Trial")} · {license.text}</small>}
               <div class="header-search">
                 <button type="button" tabIndex={-1} aria-label={t("Suche", "Search")} onClick={() => {
                   if (view === "home") goShortcut("search");
@@ -2349,10 +2382,10 @@ function App() {
               <div class="brand">
                 <><img class="brand-normal" src="d7.svg" /><img class="brand-dark" src="d7-dark.svg" /></>
                 <div class="brand-copy"><strong>Dado Player</strong>
-                  {license.claims?.kind==='trial' && <small class="trial-badge" data-trial-badge>Testversion · {license.text.replace(' Testzeit','').replace('Noch','noch')}</small>}
+                  {license.claims?.kind==='trial' && <small class="trial-badge" data-trial-badge>{t("Testversion", "Trial")} · {license.text}</small>}
                 </div>
               </div>
-              {license.claims?.kind==='trial' && <small class="trial-badge-compact" title={license.text}>Trial · {license.text.match(/\d+/)?.[0]} T</small>}
+              {license.claims?.kind==='trial' && <small class="trial-badge-compact" title={license.text}>{t("Test", "Trial")} · {license.text.match(/\d+/)?.[0]} {t("T", "d")}</small>}
               <nav>
                 {nav.filter(([id]) => saved.settings.watchHistory || id !== "history").map(([id, icon, de, en]) => (
                   <button
@@ -2423,11 +2456,11 @@ function App() {
                 >
                   <h1>
                     {category === "all"
-                      ? "Alle Sender"
+                      ? t("Alle Sender", "All channels")
                       : category === "favorites"
-                        ? "Favoriten"
+                        ? t("Favoriten", "Favorites")
                         : catalog.categories.live.find((c) => c.id === category)
-                            ?.name || "Sender"}
+                            ?.name || t("Sender", "Channels")}
                   </h1>
                   <VirtualChannels
                     items={filteredLive}
@@ -2463,9 +2496,9 @@ function App() {
                   </div>
                   {preview ? <>
                     <button class="preview-open" onClick={openFullscreen}>
-                      Vollbild öffnen <span>↗</span>
+                      {t("Vollbild öffnen", "Open fullscreen")} <span>↗</span>
                     </button>
-                    <PlayerFeedback status={status} />
+                    <PlayerFeedback status={status} t={t} />
                     <h2>{preview.name}</h2>
                     <div class="epg-detail" tabIndex={0}>
                       {classic ? (
@@ -2484,7 +2517,7 @@ function App() {
                           <p>{now.description}</p>
                         </>
                       ) : (
-                        <p>Keine aktuellen Programmdaten.</p>
+                        <p>{t("Keine aktuellen Programmdaten.", "No current programme data.")}</p>
                       )}
                       {!classic && next && (
                         <>
@@ -2570,7 +2603,7 @@ function App() {
                     history={resumeRows}
                     favorites={favoriteRows}
                     program={(i) =>
-                      info(i)[0]?.title || "Keine Programmdaten verfügbar"
+                      info(i)[0]?.title || t("Keine Programmdaten verfügbar", "No programme data available")
                     }
                     play={(i, pos) => void continueWatching(i, pos)}
                     section={section}
@@ -2585,12 +2618,12 @@ function App() {
                     <div
                       class="kind-tabs"
                       role="tablist"
-                      aria-label="Fortsetzen aufteilen"
+                      aria-label={t("Fortsetzen aufteilen", "Filter continue watching")}
                     >
                       {[
-                        ["live", "Live-TV"],
-                        ["series", "Serien"],
-                        ["vod", "Filme"],
+                        ["live", t("Live-TV", "Live TV")],
+                        ["series", t("Serien", "Series")],
+                        ["vod", t("Filme", "Movies")],
                       ].map(([kind, label]) => (
                         <button
                           role="tab"
@@ -2611,14 +2644,14 @@ function App() {
                                 <strong>{h.item.name}</strong>
                                 <small>
                                   {h.item.kind === "live"
-                                    ? "Live-TV"
-                                    : `Bei ${time(h.position)} · ${time(h.duration)}`}
+                                    ? t("Live-TV", "Live TV")
+                                    : fmt(t("Bei {pos} · {dur}", "At {pos} · {dur}"), { pos: time(h.position), dur: time(h.duration) })}
                                 </small>
                               </span>
                               <span>▷</span>
                             </button>
                             <button
-                              aria-label={`${h.item.name} aus Verlauf entfernen`}
+                              aria-label={`${h.item.name} ${t("aus Verlauf entfernen", "remove from history")}`}
                               onClick={() =>
                                 changed({
                                   ...savedRef.current,
@@ -2632,7 +2665,7 @@ function App() {
                                 })
                               }
                             >
-                              Entfernen
+                              {t("Entfernen", "Remove")}
                             </button>
                           </div>
                         ))}
@@ -2646,12 +2679,12 @@ function App() {
                     <div
                       class="kind-tabs"
                       role="tablist"
-                      aria-label="Favoriten aufteilen"
+                      aria-label={t("Favoriten aufteilen", "Filter favorites")}
                     >
                       {[
-                        ["live", "Live-TV"],
-                        ["series", "Serien"],
-                        ["vod", "Filme"],
+                        ["live", t("Live-TV", "Live TV")],
+                        ["series", t("Serien", "Series")],
+                        ["vod", t("Filme", "Movies")],
                       ].map(([kind, label]) => (
                         <button
                           role="tab"
@@ -2736,7 +2769,7 @@ function App() {
                   <div class="catalog-issues" role="status">
                     {catalog.issues.join(" ")}{" "}
                     <button onClick={() => void refreshCatalog()} disabled={refreshing}>
-                      Erneut laden
+                      {t("Erneut laden", "Reload")}
                     </button>
                   </div>
                 )}
@@ -2785,10 +2818,10 @@ function App() {
                 </button>
               </div>}
               <div class="player-feedback">
-                <PlayerFeedback status={status} />
+                <PlayerFeedback status={status} t={t} />
                 {status?.state === "error" && (
                   <button onClick={() => void startRetry()}>
-                    Erneut versuchen
+                    {t("Erneut versuchen", "Try again")}
                   </button>
                 )}
               </div>
@@ -2948,24 +2981,24 @@ function App() {
       {message && (
         <div class="notification" role="alert">
           <span>{message}</span>
-          <button aria-label="Meldung schließen" onClick={() => setMessage("")}>
+          <button aria-label={t("Meldung schließen", "Dismiss message")} onClick={() => setMessage("")}>
             ×
           </button>
         </div>
       )}
       {exit &&
         modal(
-          "Dado Player beenden?",
+          t("Dado Player beenden?", "Close Dado Player?"),
           <>
-            <p class="modal-copy">Profile und Wiedergabefortschritt bleiben gespeichert.</p>
+            <p class="modal-copy">{t("Profile und Wiedergabefortschritt bleiben gespeichert.", "Profiles and watch progress remain saved.")}</p>
             <div class="modal-actions">
-              <button onClick={() => setExit(false)}>Weitersehen</button>
+              <button onClick={() => setExit(false)}>{t("Weitersehen", "Keep watching")}</button>
               <button onClick={() => {
                 record();
                 p?.stop();
                 exitApp();
               }}>
-                Beenden
+                {t("Beenden", "Quit")}
               </button>
             </div>
           </>,
@@ -2981,18 +3014,93 @@ function App() {
   }
 }
 
-function PlayerFeedback({ status }: { status: Player["status"] | undefined }) {
+function PlayerFeedback({ status, t }: { status: Player["status"] | undefined; t: (de: string, en: string) => string }) {
   if(status?.notice)return <p class="muted" role="status">{status.notice}</p>;
   return status?.state === "loading" ? (
     <p class="muted" role="status">
-      Stream wird geladen … {status.buffer}%
+      {t("Stream wird geladen …", "Loading stream …")} {status.buffer}%
     </p>
   ) : status?.state === "error" ? (
     <p class="error" role="alert">
       {status.error}
     </p>
   ) : status?.state === "ended" ? (
-    <p>Wiedergabe beendet.</p>
+    <p>{t("Wiedergabe beendet.", "Playback ended.")}</p>
   ) : null;
 }
-render(<App />, document.getElementById("app")!);
+
+function Root() {
+  const [initial, setInitial] = useState<Saved>(load);
+  const [exitOpen, setExitOpen] = useState(false);
+  setActiveLanguage(initial.settings.language);
+  useEffect(() => {
+    window.dadoTvBoot?.ready();
+    registerKeys();
+    resizeCanvas();
+  }, []);
+  const t = (de: string, en: string) => translate(initial.settings.language, de, en);
+
+  if (initial.settings.termsAccepted < TERMS_VERSION) {
+    const copy = termsLocale(initial.settings.language);
+    const updateLanguage = (language: AppLanguage) => {
+      const next: Saved = {
+        ...initial,
+        settings: { ...initial.settings, language },
+      };
+      setActiveLanguage(language);
+      setInitial(next);
+      try { save(next); } catch { /* Best effort before entering main app. */ }
+    };
+    const acceptTerms = () => {
+      const next: Saved = {
+        ...initial,
+        settings: { ...initial.settings, termsAccepted: TERMS_VERSION },
+      };
+      try { save(next); } catch { /* Still allow entering this session. */ }
+      setInitial(next);
+    };
+    const declineTerms = () => {
+      if (webosTv()) webosHome();
+      else setExitOpen(true);
+    };
+    return (
+      <>
+        <TermsGate
+          language={initial.settings.language}
+          onLanguage={updateLanguage}
+          onAccept={acceptTerms}
+          onDecline={declineTerms}
+        />
+        {exitOpen && (
+          <div
+            class="scrim"
+            onKeyDown={(e) => {
+              if (isBackKey(e)) {
+                e.preventDefault();
+                e.stopPropagation();
+                setExitOpen(false);
+              } else if (e.key.startsWith("Arrow")) {
+                e.preventDefault();
+                e.stopPropagation();
+                const dialog = e.currentTarget.querySelector(".modal");
+                if (dialog) moveFocus(e.key, dialog);
+              }
+            }}
+          >
+            <section class="modal glass" role="dialog" aria-modal="true" aria-label={t("Dado Player beenden?", "Close Dado Player?")}>
+              <h1>{t("Dado Player beenden?", "Close Dado Player?")}</h1>
+              <p class="modal-copy">{copy.decline}</p>
+              <div class="modal-actions">
+                <button autoFocus onClick={() => setExitOpen(false)}>{t("Abbrechen", "Cancel")}</button>
+                <button onClick={() => exitApp()}>{t("Beenden", "Quit")}</button>
+              </div>
+            </section>
+          </div>
+        )}
+      </>
+    );
+  }
+  return <App initialSaved={initial} />;
+}
+
+render(<Root />, document.getElementById("app")!);

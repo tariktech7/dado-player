@@ -1,15 +1,30 @@
 import config from "../../../licensing/public-config.json";
 import { androidTvIdentity, googleTv } from "./google-tv";
 import { webosTv } from "./platform";
+import { fmt, t } from "./i18n";
 import {
   fingerprint,
   deviceCode,
   normalizeMac,
   macAlias,
   verifyLicense,
-  statusText,
   type Claims,
 } from "../../../licensing/shared/protocol.mjs";
+
+function localizedStatusText(claims: Claims | null, now: number): string {
+  if (!claims) return t("Testzeit noch nicht gestartet", "Trial not started yet");
+  if (claims.kind === "permanent") return "Unlimited";
+  if (claims.kind === "revoked") return t("Freischaltung gesperrt", "Activation blocked");
+  if (claims.kind === "purchase")
+    return now < claims.expires_at!
+      ? t("Freigeschaltet", "Unlocked")
+      : t("Kauflizenz derzeit inaktiv", "Purchase licence currently inactive");
+  const left = Math.max(0, Math.ceil((claims.expires_at! - now) / 86400));
+  if (!left) return t("Testzeit abgelaufen", "Trial expired");
+  return left === 1
+    ? t("Noch 1 Tag Testzeit", "1 day trial left")
+    : fmt(t("Noch {days} Tage Testzeit", "{days} days trial left"), { days: left });
+}
 
 export interface LicenseSnapshot {
   deviceId: string;
@@ -31,6 +46,17 @@ const HOST_ID = "dado.license.host-device";
 const ANDROID_BINDING = "dado.license.android-binding.v1";
 const SAMSUNG_DUID = "dado.license.samsung-duid.v1";
 const PROVISIONAL_SOURCE = "Vorläufige Gerätekennung";
+const provisionalLabel = () => t("Vorläufige Gerätekennung", "Provisional device ID");
+const sourceLabel = (source: string) => {
+  switch (source) {
+    case PROVISIONAL_SOURCE: return provisionalLabel();
+    case "App-Gerätekennung": return t("App-Gerätekennung", "App device ID");
+    case "Android-Gerätekennung": return t("Android-Gerätekennung", "Android device ID");
+    case "Gespeicherte Gerätekennung": return t("Gespeicherte Gerätekennung", "Saved device ID");
+    case "Bisherige Gerätekennung": return t("Bisherige Gerätekennung", "Previous device ID");
+    default: return source;
+  }
+};
 // Clients before 0.8.7 identified Google TV devices by this stored random id.
 const LEGACY_ID = "dado.preview-device";
 type LicenseConfig = {
@@ -68,7 +94,7 @@ async function withDeadline<T>(
         timer = setTimeout(() => {
           expired = true;
           controller?.abort();
-          reject(Error("Zeitüberschreitung beim Lizenzabruf."));
+          reject(Error(t("Zeitüberschreitung beim Lizenzabruf.", "License request timed out.")));
         }, milliseconds);
       }),
     ]);
@@ -78,7 +104,7 @@ async function withDeadline<T>(
 }
 export class LicenseClient {
   state: LicenseSnapshot = {
-    deviceId: "Wird ermittelt …",
+    deviceId: t("Wird ermittelt …", "Detecting …"),
     subject: "",
     mac: null,
     identitySource: "",
@@ -87,7 +113,7 @@ export class LicenseClient {
     ready: false,
     error: "",
     warning: "",
-    text: "Testzeit noch nicht gestartet",
+    text: t("Testzeit noch nicht gestartet", "Trial not started yet"),
     allowed: true,
     canSkip: false,
     temporaryAccess: false,
@@ -145,8 +171,8 @@ export class LicenseClient {
     const now = this.now(),
       c = this.state.claims;
     this.state.text = this.state.temporaryAccess
-      ? "Ohne Gerätekennung fortgesetzt"
-      : statusText(c, now);
+      ? t("Ohne Gerätekennung fortgesetzt", "Continued without device ID")
+      : localizedStatusText(c, now);
     this.state.allowed =
       !this.settings.enabled ||
       this.state.temporaryAccess ||
@@ -251,7 +277,7 @@ export class LicenseClient {
         PROVISIONAL_SOURCE,
         device?.id
           ? ""
-          : "Der Stick meldet derzeit keine native Geräte-ID. Für die Freischaltung gilt die angezeigte Geräte-ID.",
+          : t("Der Stick meldet derzeit keine native Geräte-ID. Für die Freischaltung gilt die angezeigte Geräte-ID.", "The stick does not currently report a native device ID. Use the displayed device ID for activation."),
       );
       // Fire TV and Google TV clients before 0.8.7 registered a stored random id
       // under the Samsung platform. Keeping that candidate preserves approvals.
@@ -344,7 +370,7 @@ export class LicenseClient {
         fingerprintAs: this.platform,
         source: PROVISIONAL_SOURCE,
         mac,
-        warning: "Der TV meldet derzeit keine native Gerätekennung.",
+        warning: t("Der TV meldet derzeit keine native Gerätekennung.", "The TV does not currently report a native device ID."),
       });
     return list;
   }
@@ -353,7 +379,7 @@ export class LicenseClient {
     this.state.subject = identity.subject;
     this.state.deviceId = deviceCode(identity.subject);
     this.state.mac = identity.mac;
-    this.state.identitySource = identity.source;
+    this.state.identitySource = sourceLabel(identity.source);
     this.state.warning = identity.warning;
     if (this.platform === "android-tv" && identity.platform === "android-tv") {
       try {
@@ -417,10 +443,10 @@ export class LicenseClient {
       this.previousLicense = !claims ? saved.token : undefined;
       if (damaged)
         this.state.error =
-          "Gespeicherte Lizenz ist beschädigt. Bitte wiederherstellen.";
+          t("Gespeicherte Lizenz ist beschädigt. Bitte wiederherstellen.", "Saved license is damaged. Please restore it.");
       else if (saved.token && !claims)
         this.state.error =
-          "Lizenz konnte nicht geprüft werden. Bitte wiederherstellen.";
+          t("Lizenz konnte nicht geprüft werden. Bitte wiederherstellen.", "License could not be verified. Please restore it.");
       this.state.ready = true;
       this.update();
       this.emit();
@@ -432,7 +458,7 @@ export class LicenseClient {
           try {
             this.persist();
           } catch {
-            this.state.error = "Lizenzspeicher nicht verfügbar";
+            this.state.error = t("Lizenzspeicher nicht verfügbar", "License storage unavailable");
           }
           this.emit();
           if (this.shouldRecheck() && this.now() >= this.lastCheck + 3600) void this.request("startup");
@@ -444,7 +470,7 @@ export class LicenseClient {
     } catch {
       this.state.ready = true;
       this.state.error =
-        "Die Gerätekennung konnte nicht ermittelt werden. Bitte starte die App neu.";
+        t("Die Gerätekennung konnte nicht ermittelt werden. Bitte starte die App neu.", "The device ID could not be determined. Please restart the app.");
       this.update();
       this.emit();
     }
@@ -482,7 +508,7 @@ export class LicenseClient {
     const binding = this.binding;
     if (this.state.busy || !binding) return;
     if (!this.settings.enabled || !this.settings.apiUrl) {
-      this.state.error = "Der Lizenzdienst ist noch nicht eingerichtet.";
+      this.state.error = t("Der Lizenzdienst ist noch nicht eingerichtet.", "The license service is not configured yet.");
       this.emit();
       return;
     }
@@ -527,7 +553,7 @@ export class LicenseClient {
         startup ? 5000 : 10000,
         async (signal, expired) => {
           for (const { candidate, path: route, missing } of lookup) {
-            if (expired()) throw Error("Zeitüberschreitung beim Lizenzabruf.");
+            if (expired()) throw Error(t("Zeitüberschreitung beim Lizenzabruf.", "License request timed out."));
             const response = await fetch(this.settings.apiUrl + route, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
@@ -551,8 +577,8 @@ export class LicenseClient {
                 continue;
               throw Error(
                 data.code === "TRIAL_NOT_STARTED"
-                  ? "Testversion noch nicht gestartet."
-                  : "Freischaltung derzeit nicht abrufbar. Bitte erneut versuchen.",
+                  ? t("Testversion noch nicht gestartet.", "Trial not started yet.")
+                  : t("Freischaltung derzeit nicht abrufbar. Bitte erneut versuchen.", "Activation currently unavailable. Please try again."),
               );
             }
             const claims = await verifyLicense(
@@ -564,10 +590,10 @@ export class LicenseClient {
               true,
             );
             if (activation && claims.kind === "trial")
-              throw Error("Noch keine Freischaltung vorhanden.");
+              throw Error(t("Noch keine Freischaltung vorhanden.", "No activation available yet."));
             return { candidate, claims, token: data.license as string };
           }
-          throw Error("Noch keine Freischaltung vorhanden.");
+          throw Error(t("Noch keine Freischaltung vorhanden.", "No activation available yet."));
         },
       );
       this.high = Math.max(this.now(), result.claims.issued_at);
@@ -592,6 +618,13 @@ export class LicenseClient {
       this.state.busy = false;
       this.emit();
     }
+  }
+  refreshLanguage() {
+    this.update();
+    if (this.state.identitySource && this.binding) {
+      this.state.identitySource = sourceLabel(this.binding.source);
+    }
+    this.emit();
   }
 }
 export const licenseClient = new LicenseClient();

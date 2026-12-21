@@ -2,6 +2,7 @@ import { createPortal } from "preact/compat";
 import { isBackKey } from "./platform";
 import { cancelScroll } from "./scroll-motion";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { t } from "./i18n";
 export function TVSelect({
   value,
   onChange,
@@ -18,7 +19,7 @@ export function TVSelect({
   disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false),
-    [inferredLabel, setLabel] = useState("Auswahl");
+    [inferredLabel, setLabel] = useState(() => t("Auswahl", "Selection"));
   const label = explicitLabel || inferredLabel;
   const trigger = useRef<HTMLButtonElement>(null),
     popup = useRef<HTMLElement>(null);
@@ -79,7 +80,7 @@ export function TVSelect({
             >
               <h2>{label}</h2>
               <p class="muted">
-                Mit Pfeilen auswählen · OK bestätigen · Zurück abbrechen
+                {t("Mit Pfeilen auswählen · OK bestätigen · Zurück abbrechen", "Select with arrows · OK confirm · Back cancel")}
               </p>
               <div class="selection-options"
                 onWheel={event => cancelScroll(event.currentTarget)}
@@ -104,7 +105,7 @@ export function TVSelect({
                 ))}
               </div>
               <button type="button" onClick={close}>
-                Abbrechen
+                {t("Abbrechen", "Cancel")}
               </button>
             </section>
           </div>,

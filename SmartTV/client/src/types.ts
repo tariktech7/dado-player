@@ -58,8 +58,11 @@ export function resumeHistory(history: Watched[]): Watched[] {
     return true;
   });
 }
+import type { AppLanguage } from "./i18n";
+
 export interface Settings {
-  language: "de" | "en";
+  language: AppLanguage;
+  termsAccepted: number;
   clockFormat: "H24" | "H12";
   theme: "warm" | "dark" | "light" | "system";
   interfaceLayout: "modern" | "classic";

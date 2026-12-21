@@ -1,6 +1,7 @@
 import type { JSX } from "preact";
 import { useRef, useState } from "preact/hooks";
 import { isBackKey, resizeCanvas } from "./platform";
+import { t } from "./i18n";
 
 /** TV focus never opens the IME. OK/click explicitly enters editing mode. */
 export function TVInput(props: JSX.InputHTMLAttributes<HTMLInputElement>) {
@@ -43,7 +44,7 @@ export function TVInput(props: JSX.InputHTMLAttributes<HTMLInputElement>) {
       {...props}
       ref={ref}
       readOnly={!editing || !!props.readOnly}
-      aria-description={editing ? "Eingabe aktiv" : "OK zum Bearbeiten"}
+      aria-description={editing ? t("Eingabe aktiv", "Input active") : t("OK zum Bearbeiten", "OK to edit")}
       onClick={(e) => {
         if (!editing) activate();
         (props.onClick as any)?.(e);

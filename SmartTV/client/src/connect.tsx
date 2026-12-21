@@ -3,6 +3,7 @@ import {Profile} from './types';
 import config from '../../../connect/public-config.json';
 import {googleTv} from './google-tv';
 import {webosTv} from './platform';
+import {t} from './i18n';
 type Device={deviceId:string;address:string;owner:string|null;pairingCode?:string;pairingExpires?:number};
 type Saved=Partial<Device>&{token:string};
 const KEY='dado.connect.v1';
@@ -14,18 +15,18 @@ async function post<T>(secret:string,path:string,data:unknown):Promise<T>{
  const timer=setTimeout(()=>abort?.abort(),25000);
  try{
   const response=await fetch(config.apiUrl+'/v1/device/'+path,{method:'POST',headers:{Authorization:'Bearer '+secret,'Content-Type':'application/json'},body:JSON.stringify(data),signal:abort?.signal,credentials:'omit'});
-  const raw=await response.text();if(raw.length>512*1024)throw Error('Cloud-Antwort zu groß.');
+  const raw=await response.text();if(raw.length>512*1024)throw Error(t('Cloud-Antwort zu groß.', 'Cloud response too large.'));
   const value=JSON.parse(raw);
-  if(!response.ok)throw Object.assign(Error(typeof value.error==='string'?value.error:'Cloud-Anfrage fehlgeschlagen.'),{status:response.status,reset:value.reset,inactive:value.inactive});
+  if(!response.ok)throw Object.assign(Error(typeof value.error==='string'?value.error:t('Cloud-Anfrage fehlgeschlagen.', 'Cloud request failed.')),{status:response.status,reset:value.reset,inactive:value.inactive});
   return value;
  }finally{clearTimeout(timer);}
 }
 export function cloudProfile(value:unknown,id:string):Profile{
  const p=value as Profile&{sourceId?:string};
  const url=(value:string)=>{try{const u=new URL(value);return ['http:','https:'].includes(u.protocol)&&!u.username&&!u.password;}catch{return false;}};
- if(!/^[a-f0-9-]{36}$/.test(id)||!p||typeof p.name!=='string'||!p.name.trim()||p.name.length>80||!['Xtream','M3u'].includes(p.kind))throw Error('Ungültiges Cloud-Profil.');
- if(p.kind==='Xtream'&&(!url(p.host)||typeof p.username!=='string'||!p.username||typeof p.password!=='string'||!p.password)||p.kind==='M3u'&&!url(p.m3uUrl))throw Error('Anbieteradresse oder Zugangsdaten fehlen.');
- if(p.sourceId!==undefined&&!/^[a-f0-9-]{36}$/.test(p.sourceId))throw Error('Ungültige Cloud-Vorlage.');
+ if(!/^[a-f0-9-]{36}$/.test(id)||!p||typeof p.name!=='string'||!p.name.trim()||p.name.length>80||!['Xtream','M3u'].includes(p.kind))throw Error(t('Ungültiges Cloud-Profil.', 'Invalid cloud profile.'));
+ if(p.kind==='Xtream'&&(!url(p.host)||typeof p.username!=='string'||!p.username||typeof p.password!=='string'||!p.password)||p.kind==='M3u'&&!url(p.m3uUrl))throw Error(t('Anbieteradresse oder Zugangsdaten fehlen.', 'Provider address or credentials are missing.'));
+ if(p.sourceId!==undefined&&!/^[a-f0-9-]{36}$/.test(p.sourceId))throw Error(t('Ungültige Cloud-Vorlage.', 'Invalid cloud template.'));
  return {id:p.sourceId?'cloud-profile-'+p.sourceId:'cloud-'+id,name:p.name,kind:p.kind,host:p.kind==='Xtream'?p.host:'',username:p.kind==='Xtream'?p.username:'',password:p.kind==='Xtream'?p.password:'',m3uUrl:p.kind==='M3u'?p.m3uUrl:'',epgUrl:''};
 }
 export function mergeCloudProfiles(existing:Profile[],incoming:Profile[]):{profiles:Profile[];added:number}{
@@ -59,12 +60,12 @@ export function ConnectPanel({importProfiles,compact=false,profileList=false}:{i
    const state=await prepareCloudDevice(true);
    const inbox=await post<Device&{messages:{id:string;profile:unknown}[]}>(state.token,'pull',{});
    const next={...state,...inbox};delete (next as any).messages;persist(next);
-   if(!inbox.messages.length){setMessage('Keine neuen Profile vorhanden.');return;}
+   if(!inbox.messages.length){setMessage(t('Keine neuen Profile vorhanden.', 'No new profiles available.'));return;}
    importProfiles(inbox.messages.map(m=>cloudProfile(m.profile,m.id)));
-   try{await post(state.token,'ack',{ids:inbox.messages.map(m=>m.id)});setMessage(profileList?'Profilliste aktualisiert.':'Profile gespeichert. In der Profilwahl auswählen.');}
-   catch{setMessage('Profile gespeichert. Bitte Aktualisieren erneut drücken.');}
-  }catch(error){setMessage(error instanceof Error&&error.name!=='AbortError'?error.message:'Profile konnten nicht abgerufen werden. Verbindung prüfen.');}
+   try{await post(state.token,'ack',{ids:inbox.messages.map(m=>m.id)});setMessage(profileList?t('Profilliste aktualisiert.', 'Profile list updated.'):t('Profile gespeichert. In der Profilwahl auswählen.', 'Profiles saved. Select one in the profile picker.'));}
+   catch{setMessage(t('Profile gespeichert. Bitte Aktualisieren erneut drücken.', 'Profiles saved. Please press Refresh again.'));}
+  }catch(error){setMessage(error instanceof Error&&error.name!=='AbortError'?error.message:t('Profile konnten nicht abgerufen werden. Verbindung prüfen.', 'Profiles could not be fetched. Check your connection.'));}
   finally{setBusy(false);}
  }
- return <div class={compact?'profile-refresh':'connect-panel'}><button disabled={busy} onClick={()=>void refresh()}>{busy?'Profile werden aktualisiert …':profileList?'Profilliste aktualisieren':'Profile aktualisieren'}</button>{message&&<p role="status">{message}</p>}</div>;
+ return <div class={compact?'profile-refresh':'connect-panel'}><button disabled={busy} onClick={()=>void refresh()}>{busy?t('Profile werden aktualisiert …', 'Updating profiles …'):profileList?t('Profilliste aktualisieren', 'Refresh profile list'):t('Profile aktualisieren', 'Refresh profiles')}</button>{message&&<p role="status">{message}</p>}</div>;
 }

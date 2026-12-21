@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { scrollFocused } from "./platform";
 import shellAppearance from "../../../shared/shell-appearance.json" with { type: "json" };
 import type { Item, Settings } from "./types";
+import { t } from "./i18n";
 
 /** Windowed channel list: renders around the focus and scrolls before it reaches the edge. */
 export function VirtualChannels({
@@ -12,7 +13,7 @@ export function VirtualChannels({
   density,
   returnIndex = -1,
   leaveTop = false,
-  empty = "Keine passenden Sender.",
+  empty = t("Keine passenden Sender.", "No matching channels."),
 }: {
   items: Item[];
   row: (i: Item) => ComponentChildren;

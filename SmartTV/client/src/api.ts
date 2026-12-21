@@ -9,6 +9,7 @@ import {
 } from "./types";
 import { parseXmltv } from "./xmltv";
 import { googleTv, tvProviderUrl } from "./google-tv";
+import { fmt, t } from "./i18n";
 // Match native Xtream extension normalization; preserve real MKV/AVI files.
 export function streamExtension(value: unknown): string {
   const clean = String(value ?? "").trim().replace(/^\.+/, "").toLowerCase();
@@ -20,7 +21,7 @@ export function liveExtension(format: Settings["liveFormat"]): string {
 export function httpUrl(value: string): string {
   const u = new URL(value);
   if (!["http:", "https:"].includes(u.protocol))
-    throw new Error("Nur HTTP- oder HTTPS-Adressen sind möglich.");
+    throw new Error(t("Nur HTTP- oder HTTPS-Adressen sind möglich.", "Only HTTP or HTTPS URLs are supported."));
   return u.href;
 }
 export function hostUrl(value: string): string {
@@ -76,11 +77,11 @@ export class Provider {
       return text ? await response.text() : await response.json();
     } catch (e) {
       if ((e as Error).name === "AbortError")
-        throw new Error("Zeitüberschreitung beim Anbieter.");
+        throw new Error(t("Zeitüberschreitung beim Anbieter.", "Provider request timed out."));
       throw new Error(
         googleTv() && this.settings.networkMode === "direct"
-          ? "Anbieter nicht erreichbar oder Antwort ungültig. Server und Zugang prüfen."
-          : "Anbieter nicht erreichbar oder Antwort ungültig. Server, Zugang und CORS prüfen; gegebenenfalls Companion-Modus verwenden.",
+          ? t("Anbieter nicht erreichbar oder Antwort ungültig. Server und Zugang prüfen.", "Provider unreachable or invalid response. Check server and credentials.")
+          : t("Anbieter nicht erreichbar oder Antwort ungültig. Server, Zugang und CORS prüfen; gegebenenfalls Companion-Modus verwenden.", "Provider unreachable or invalid response. Check server, credentials, and CORS; try companion mode if needed."),
       );
     } finally {
       clearTimeout(timer);
@@ -103,7 +104,7 @@ export class Provider {
       return parseM3u(await this.request(this.profile.m3uUrl, true));
     const auth = await this.request(this.endpoint());
     if (Number(auth?.user_info?.auth) !== 1)
-      throw new Error("Anmeldung abgelehnt. Zugangsdaten prüfen.");
+      throw new Error(t("Anmeldung abgelehnt. Zugangsdaten prüfen.", "Sign-in rejected. Check your credentials."));
     const result = emptyCatalog();
     await Promise.all(
       (["live", "vod", "series"] as const).map(async (kind) => {
@@ -116,12 +117,12 @@ export class Provider {
               if (!Array.isArray(rows)) throw 0;
               result.categories[kind] = rows.map((c) => ({
                 id: String(c.category_id),
-                name: String(c.category_name || "Ohne Kategorie"),
+                name: String(c.category_name || t("Ohne Kategorie", "Uncategorized")),
               }));
             } catch {
               if (previous) result.categories[kind] = previous.categories[kind];
               result.issues.push(
-                `${kind}: Kategorien konnten nicht geladen werden.`,
+                `${kind}: ${t("Kategorien konnten nicht geladen werden.", "Categories could not be loaded.")}`,
               );
             }
           })(),
@@ -144,7 +145,7 @@ export class Provider {
               }).map((row) => ({
                 id: String(kind === "series" ? row.series_id : row.stream_id),
                 kind,
-                name: String(row.name || "Ohne Titel"),
+                name: String(row.name || t("Ohne Titel", "Untitled")),
                 number: kind === "live" ? Number(row.num) || undefined : undefined,
                 added: Number(row.added ?? row.last_modified) || undefined,
                 category: String(row.category_id ?? ""),
@@ -165,7 +166,7 @@ export class Provider {
             } catch {
               if (previous) result[kind] = previous[kind];
               result.issues.push(
-                `${kind}: Inhalte konnten nicht geladen werden.`,
+                `${kind}: ${t("Inhalte konnten nicht geladen werden.", "Content could not be loaded.")}`,
               );
             }
           })(),
@@ -209,7 +210,10 @@ export class Provider {
       .map((e: any) => ({
         id: String(e.id),
         kind: "episode" as const,
-        name: `Staffel ${Number(e.season) || 1} · Folge ${Number(e.episode_num) || 1}`,
+        name: fmt(t("Staffel {season} · Folge {episode}", "Season {season} · Episode {episode}"), {
+          season: Number(e.season) || 1,
+          episode: Number(e.episode_num) || 1,
+        }),
         season: Number(e.season) || 1,
         episode: Number(e.episode_num) || 1,
         seriesId: item.id,
@@ -239,7 +243,7 @@ export function safeImage(value: unknown): string {
 }
 export function parseM3u(input: string): Catalog {
   if (!input.trimStart().startsWith("#EXTM3U"))
-    throw new Error("Keine gültige M3U-Wiedergabeliste.");
+    throw new Error(t("Keine gültige M3U-Wiedergabeliste.", "Not a valid M3U playlist."));
   const result = emptyCatalog(),
     cats = new Map<string, Category>();
   let meta = "",
@@ -256,7 +260,7 @@ export function parseM3u(input: string): Catalog {
       }
       const attr = (key: string) =>
         new RegExp(`${key}="([^"]*)"`).exec(meta)?.[1] || "";
-      const group = attr("group-title") || "Alle Sender";
+      const group = attr("group-title") || t("Alle Sender", "All channels");
       cats.set(group, { id: group, name: group });
       // URL-derived identity remains stable if the playlist is reordered.
       let hash = 2166136261;
@@ -268,7 +272,7 @@ export function parseM3u(input: string): Catalog {
       result.live.push({
         id: `m3u-${hash >>> 0}`,
         kind: "live",
-        name: meta.slice(meta.lastIndexOf(",") + 1) || `Sender ${ordinal}`,
+        name: meta.slice(meta.lastIndexOf(",") + 1) || `${t("Sender", "Channel")} ${ordinal}`,
         category: group,
         logo: safeImage(attr("tvg-logo")),
         epgId: attr("tvg-id"),

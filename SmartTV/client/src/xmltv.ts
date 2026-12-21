@@ -1,4 +1,5 @@
 import { Epg } from "./types";
+import { t } from "./i18n";
 export function xmltvTime(value: string): number {
   const m =
     /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})?(?:\s*([+-])(\d{2})(\d{2})|\s*Z)?$/.exec(
@@ -12,10 +13,10 @@ export function xmltvTime(value: string): number {
 }
 export function parseXmltv(xml: string): Map<string, Epg[]> {
   if (xml.length > 30_000_000)
-    throw new Error("XMLTV-Datei zu groß (maximal 30 MB).");
+    throw new Error(t("XMLTV-Datei zu groß (maximal 30 MB).", "XMLTV file too large (max 30 MB)."));
   const doc = new DOMParser().parseFromString(xml, "text/xml");
   if (doc.querySelector("parsererror") || !doc.querySelector("tv"))
-    throw new Error("XMLTV-Antwort ungültig.");
+    throw new Error(t("XMLTV-Antwort ungültig.", "Invalid XMLTV response."));
   const result = new Map<string, Epg[]>(),
     now = Date.now() / 1000;
   for (const node of doc.querySelectorAll("programme")) {
@@ -35,7 +36,7 @@ export function parseXmltv(xml: string): Map<string, Epg[]> {
       rows.push({
         start,
         end,
-        title: node.querySelector("title")?.textContent || "Ohne Titel",
+        title: node.querySelector("title")?.textContent || t("Ohne Titel", "Untitled"),
         description: node.querySelector("desc")?.textContent || "",
       });
       result.set(id, rows);

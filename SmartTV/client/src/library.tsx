@@ -150,7 +150,7 @@ export function EpisodePicker({episodes, history, play, playDirect, t, actions, 
   );
 }
 
-function Description({ text, action }: { text: string; action?: string }) {
+function Description({ text, action, t }: { text: string; action?: string; t: (de: string, en: string) => string }) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null),
     close = useRef<HTMLButtonElement>(null),
@@ -178,11 +178,11 @@ function Description({ text, action }: { text: string; action?: string }) {
   return (
     <>
       {!action && <p class="description-excerpt">
-        {text || "Informationen werden vom Anbieter bereitgestellt."}
+        {text || t("Informationen werden vom Anbieter bereitgestellt.", "Information is provided by the provider.")}
       </p>}
       {text && (
         <button ref={trigger} class="read-more" onClick={() => setOpen(true)}>
-          {action || "Mehr lesen"}
+          {action || t("Mehr lesen", "Read more")}
         </button>
       )}
       {open &&
@@ -192,16 +192,16 @@ function Description({ text, action }: { text: string; action?: string }) {
               class="modal glass description-dialog"
               role="dialog"
               aria-modal="true"
-              aria-label="Beschreibung"
+              aria-label={t("Beschreibung", "Description")}
             >
-              <h2>Beschreibung</h2>
+              <h2>{t("Beschreibung", "Description")}</h2>
               <p class="modal-copy" ref={copy}>{text}</p>
               <div class="modal-actions">
                 <button ref={close} onClick={() => {
                   setOpen(false);
                   trigger.current?.focus();
                 }}>
-                  Schließen
+                  {t("Schließen", "Close")}
                 </button>
               </div>
             </section>
@@ -537,7 +537,7 @@ export function TitleDetail({item, profileId, t, panel, close, episodes, history
           <div class="series-controls" key={itemKey(item)}>
             <EpisodePicker episodes={episodes} history={history} play={play} playDirect={playDirect} t={t} previews={previews} seriesCover={item.logo} profileId={profileId}
               episodeLoad={episodeLoad} reloadEpisodes={reloadEpisodes}
-              actions={<>{favorite}{item.description && <Description text={item.description}
+              actions={<>{favorite}{item.description && <Description t={t} text={item.description}
                 action={t("Mehr lesen", "Read more")} />}</>} />
           </div>
         )}

@@ -3,6 +3,7 @@ import { screensaver } from "./platform";
 import { licenseClient } from "./licensing";
 import { googleTv, GoogleTvPlayback, tvMediaUrl } from "./google-tv";
 import {languageKey} from './languages';
+import {t} from './i18n';
 import policy from "../../../shared/product-policy.json" with { type: "json" };
 export function resolvePackagedMedia(
   url: string,
@@ -15,7 +16,7 @@ export function resolvePackagedMedia(
     return Promise.resolve(url);
   if (!filesystem?.resolve)
     return Promise.reject(
-      new Error("Der lokale Test benötigt Samsungs Dateisystem-API."),
+      new Error(t("Der lokale Test benötigt Samsungs Dateisystem-API.", "The local test requires Samsung's filesystem API.")),
     );
   return new Promise((resolve, reject) =>
     filesystem.resolve(
@@ -24,7 +25,7 @@ export function resolvePackagedMedia(
       () =>
         reject(
           new Error(
-            "Das mitgelieferte Testvideo wurde im App-Paket nicht gefunden.",
+            t("Das mitgelieferte Testvideo wurde im App-Paket nicht gefunden.", "The bundled test video was not found in the app package."),
           ),
         ),
       "r",
@@ -184,12 +185,12 @@ export class Player {
         error ? reject(error) : resolve();
       };
       const timeout = setTimeout(
-        () => finish(new Error("Der Stream antwortet nicht rechtzeitig.")),
+        () => finish(new Error(t("Der Stream antwortet nicht rechtzeitig.", "The stream did not respond in time."))),
         this.settings.timeoutSeconds * 1000,
       );
-      this.pending = () => finish(new Error("Abgebrochen"));
+      this.pending = () => finish(new Error(t("Abgebrochen", "Canceled")));
       try { start(finish); }
-      catch (error) { finish(error instanceof Error ? error : Error("Der Player antwortet nicht.")); }
+      catch (error) { finish(error instanceof Error ? error : Error(t("Der Player antwortet nicht.", "The player is not responding."))); }
     });
   }
   private clearStall(): void {
@@ -197,7 +198,7 @@ export class Player {
     this.stallTimer = null;
   }
   async open(item: Item, resume = 0, htmlFallback = false, retried = false): Promise<void> {
-    if (!licenseClient.state.allowed) throw new Error('Testzeit abgelaufen oder noch nicht gestartet. Freischaltung in den Einstellungen abrufen.');
+    if (!licenseClient.state.allowed) throw new Error(t('Testzeit abgelaufen oder noch nicht gestartet. Freischaltung in den Einstellungen abrufen.', 'Trial expired or not started yet. Check activation in Settings.'));
     this.stop();
     const gen = ++this.generation;
     this.current = item;
@@ -229,7 +230,7 @@ export class Player {
       this.clearStall();
       if (gen !== this.generation || this.status.state !== "playing" || document.hidden) return;
       if (!retried || Date.now() - openedAt >= 30_000) void this.open(item, 0, htmlFallback, true);
-      else this.fail("Live-Signal unterbrochen. Sender erneut öffnen.");
+      else this.fail(t("Live-Signal unterbrochen. Sender erneut öffnen.", "Live signal interrupted. Reopen the channel."));
     };
     let openedAt = Date.now();
     this.liveSample = () => {
@@ -305,7 +306,7 @@ export class Player {
               : "UNBEKANNTER_FEHLER";
             if (gen === this.generation)
               failed(
-                `${engine}: ${safeCode}. ${item.id === "dado-diagnostic" ? "Lokales Testvideo konnte nicht geöffnet werden." : "Dateiformat, Codec und Anbieter prüfen."}`,
+                `${engine}: ${safeCode}. ${item.id === "dado-diagnostic" ? t("Lokales Testvideo konnte nicht geöffnet werden.", "Local test video could not be opened.") : t("Dateiformat, Codec und Anbieter prüfen.", "Check file format, codec, and provider.")}`,
               );
           },
           onsubtitlechange: (duration: number, text: string) => {
@@ -342,7 +343,7 @@ export class Player {
           }
         await this.prepare((finish) => native.prepareAsync(
           () => finish(),
-          () => finish(new Error(`${engine} konnte den Stream nicht vorbereiten.`)),
+          () => finish(new Error(`${engine} ${t("konnte den Stream nicht vorbereiten.", "could not prepare the stream.")}`)),
         ));
         if (gen !== this.generation) return;
         this.lastNativeRect = "";
@@ -359,7 +360,7 @@ export class Player {
       } else {
         if (!automatic && useNative && (window as any).tizen)
           throw new Error(
-            "Samsung AVPlay ist auf diesem Gerät nicht verfügbar. In Einstellungen HTML-Video versuchen.",
+            t("Samsung AVPlay ist auf diesem Gerät nicht verfügbar. In Einstellungen HTML-Video versuchen.", "Samsung AVPlay is not available on this device. Try HTML video in Settings."),
           );
         const video = document.createElement("video");
         video.playsInline = true;
@@ -370,7 +371,7 @@ export class Player {
         video.addEventListener("error", () => {
           if (gen === this.generation)
             this.fail(
-              "Video kann nicht abgespielt werden. Codec, Format oder Netzwerkzugriff prüfen.",
+              t("Video kann nicht abgespielt werden. Codec, Format oder Netzwerkzugriff prüfen.", "Video cannot be played. Check codec, format, or network access."),
             );
         });
         video.addEventListener("ended", () => {
@@ -389,7 +390,7 @@ export class Player {
         video.addEventListener("playing", () => { if (gen === this.generation) this.clearStall(); });
         video.src = tvMediaUrl(item.url);
         await this.prepare((finish) => {
-          void video.play().then(() => finish(), error => finish(error instanceof Error ? error : Error("Wiedergabe fehlgeschlagen.")));
+          void video.play().then(() => finish(), error => finish(error instanceof Error ? error : Error(t("Wiedergabe fehlgeschlagen.", "Playback failed."))));
         });
         if (gen !== this.generation) return;
         this.status.state = "playing";
@@ -406,7 +407,7 @@ export class Player {
       if (gen === this.generation)
         failed(
           (error as Error).message.includes("http")
-            ? "Wiedergabe fehlgeschlagen."
+            ? t("Wiedergabe fehlgeschlagen.", "Playback failed.")
             : (error as Error).message,
         );
     }
@@ -455,26 +456,26 @@ export class Player {
       this.status.tracks = this.av
         ? this.av
             .getTotalTrackInfo()
-            .filter((t: any) => t.type === "AUDIO" || t.type === "TEXT")
-            .map((t: any) => {
+            .filter((track: any) => track.type === "AUDIO" || track.type === "TEXT")
+            .map((track: any) => {
               let extra: any = {};
               try {
-                extra = JSON.parse(t.extra_info || "{}");
+                extra = JSON.parse(track.extra_info || "{}");
               } catch {
                 /* malformed provider metadata */
               }
               return {
-                type: t.type,
-                index: t.index,
+                type: track.type,
+                index: track.index,
                 language: String(extra.language || extra.track_lang || ''),
-                label: `${extra.language || extra.track_lang || "Spur " + (t.index + 1)}${extra.codec ? ` · ${extra.codec}` : ""}`,
+                label: `${extra.language || extra.track_lang || `${t("Spur", "Track")} ${track.index + 1}`}${extra.codec ? ` · ${extra.codec}` : ""}`,
               };
             })
-        : Array.from(this.video?.textTracks || []).map((t, i) => ({
+        : Array.from(this.video?.textTracks || []).map((tTrack, i) => ({
             type: "TEXT" as const,
             index: i,
-            language: t.language,
-            label: t.label || t.language || `Untertitel ${i + 1}`,
+            language: tTrack.language,
+            label: tTrack.label || tTrack.language || `${t("Untertitel", "Subtitle")} ${i + 1}`,
           }));
     } catch {
       this.status.tracks = [];
@@ -511,7 +512,7 @@ export class Player {
       }
     } catch {
       throw new Error(
-        "Diese Spur lässt sich bei diesem Stream nicht umschalten.",
+        t("Diese Spur lässt sich bei diesem Stream nicht umschalten.", "This track cannot be switched on this stream."),
       );
     }
     if (track.type === "TEXT") {
@@ -545,7 +546,7 @@ export class Player {
           void this.video
             ?.play()
             .catch(() =>
-              this.fail("Wiedergabe konnte nicht fortgesetzt werden."),
+              this.fail(t("Wiedergabe konnte nicht fortgesetzt werden.", "Playback could not be resumed.")),
             );
         this.status.state = "playing";
         screensaver(false);
@@ -553,7 +554,7 @@ export class Player {
       this.emit();
       this.updateClock();
     } catch {
-      this.fail("Player reagiert nicht. Sender erneut öffnen.");
+      this.fail(t("Player reagiert nicht. Sender erneut öffnen.", "Player is not responding. Reopen the channel."));
     }
   }
   seek(delta: number): void {
@@ -584,7 +585,7 @@ export class Player {
         const queued = this.seekTarget !== requested;
         if (queued && !timedOut) { this.flushSeek(); return; }
         this.seekTarget=null;
-        this.status.notice='Diese Position ist nicht erreichbar. Die Wiedergabe läuft weiter.';
+        this.status.notice=t('Diese Position ist nicht erreichbar. Die Wiedergabe läuft weiter.', 'This position cannot be reached. Playback continues.');
         this.emit();return;
       }
       this.status.notice = '';
@@ -640,17 +641,17 @@ export class Player {
             },
             () => {
               if (generation === this.generation)
-                this.fail("Wiederaufnahme fehlgeschlagen. Sender erneut öffnen.");
+                this.fail(t("Wiederaufnahme fehlgeschlagen. Sender erneut öffnen.", "Resume failed. Reopen the channel."));
             },
           );
         } catch {
-          this.fail("Wiederaufnahme fehlgeschlagen.");
+          this.fail(t("Wiederaufnahme fehlgeschlagen.", "Resume failed."));
         }
       } else if (this.hiddenPlaying && this.video) {
         void this.video
           .play()
           .then(() => { if (generation === this.generation) screensaver(false); })
-          .catch(() => { if (generation === this.generation) this.fail("Wiedergabe erneut starten."); });
+          .catch(() => { if (generation === this.generation) this.fail(t("Wiedergabe erneut starten.", "Restart playback.")); });
       }
     }
   }

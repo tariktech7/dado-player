@@ -1,7 +1,9 @@
 import { Saved, Settings, Item, Watched, itemKey } from "./types";
+import { normalizeLanguage, t } from "./i18n";
 import policy from '../../../shared/product-policy.json' with { type: 'json' };
 export const defaults: Settings = {
   language: "de",
+  termsAccepted: 0,
   clockFormat: "H24",
   theme: "warm",
   interfaceLayout: "classic",
@@ -43,7 +45,12 @@ export function load(storage: Pick<Storage, "getItem"> = localStorage): Saved {
     const settings = { ...defaults, ...s.settings };
     if (!s.settings?.appearanceVersion && settings.theme === "system") settings.theme = "warm";
     settings.appearanceVersion = 1;
-    settings.language = settings.language === "en" ? "en" : "de";
+    settings.language = normalizeLanguage(settings.language);
+    settings.termsAccepted =
+      typeof s.settings?.termsAccepted === "number" &&
+      Number.isFinite(s.settings.termsAccepted)
+        ? s.settings.termsAccepted
+        : 0;
     settings.interfaceLayout = settings.interfaceLayout === "modern" ? "modern" : "classic";
     settings.clockFormat = settings.clockFormat === "H12" ? "H12" : "H24";
     if (settings.liveFormat !== "ts" &&
@@ -75,7 +82,10 @@ export function save(
     }));
   } catch {
     throw new Error(
-      "Speicher voll oder nicht verfügbar. Änderungen konnten nicht gespeichert werden.",
+      t(
+        "Speicher voll oder nicht verfügbar. Änderungen konnten nicht gespeichert werden.",
+        "Storage is full or unavailable. Changes could not be saved.",
+      ),
     );
   }
 }
