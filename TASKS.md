@@ -41,7 +41,8 @@ Tariks Meldung vom 21.12. zu 1.0.2 Beta 1: Startseite in Modern ist beim Scrolle
 - [ ] [1.0.2 Beta 2](https://github.com/tariktech7/dado-player/releases/tag/v1.0.2-beta.2) am 21.12. veröffentlicht, Pakete und TV-Update Build 68 öffentlich geprüft. Nächster Schritt: Tarik bestätigt das Scrollen am Samsung-TV
 - [x] Tariks Meldung vom 21.12. abends: Animation hängt weiter, etwa 2 Bilder/s. Nachgestellt mit 20× Drosselung (alt 2 Bilder/s). Ursache: rund 200 Karten ohne eigene Ebene, jedes Animationsbild rechnete und zeichnete die ganze Seite neu; Filme und Sender halten nur sichtbare Karten vor
 - [x] Behoben: Bewegung läuft im Compositor (ein Scrollschritt pro Taste), Reihen laden Karten nach, Senderliste, Kategorien und Einstellungen haben eine eigene Ebene. 20×: 2 → 28–37 Bilder/s, 6×: 17–25 → 48–59
-- [ ] TV-Update Build 69 (1.0.2 Beta 3) veröffentlichen und öffentlich prüfen, danach bestätigt Tarik am Samsung-TV
+- [x] TV-Update Build 69 (1.0.2 Beta 3, e9390ef) auf `tizen-updates` (a3c7047) veröffentlicht, beide Profile öffentlich identisch
+- [ ] Tarik bestätigt das Scrollen am Samsung-TV. Die übrigen Beta-3-Pakete sind noch nicht veröffentlicht; dort ändert sich nur die Version
 
 ### 1.0.2 Beta 1 · schnellere Bedienung und toter Code raus · Claude (nur Koordination), GPT, Antigravity · `release/v1.0.2-beta.1`
 
