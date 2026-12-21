@@ -10,7 +10,7 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 Tariks Wunsch vom 21.12.: Version für Box-Geräte wie Dreambox und generell für Linux. Das sind zwei getrennte Produkte: Dreambox, VU+ und ähnliche Boxen laufen mit Enigma2 (Plugin in Python, Player der Box), Linux-PCs bekommen die vorhandene Rust-App. Beginn nach den laufenden Fehlerbehebungen.
 - [x] Antigravity: Recherche und Prototyp 0.1.0 in `Enigma2/` (nur lokal, nicht im öffentlichen Git, bis die GPL-Frage geklärt ist), `.ipk` und `.deb` gebaut, 7 Tests grün. Nächster Schritt: Claude prüft, Test auf der Box des Vaters
-- [ ] GPT: Rust-App unter Linux x86_64 bauen und starten (libmpv, Datenpfade, X11/Wayland), Paket und CI; Machbarkeit für ARM-Boxen mit Desktop-Linux klären
+- [ ] Antigravity (GPT hatte nur noch 6 % im 5-Stunden-Fenster): Rust-App unter Linux x86_64 bauen und starten, Paket und CI, ARM-Machbarkeit. Stand: läuft im Worktree `../dado-linux`, Zweig `feature/linux`. Nächster Schritt: Claude prüft das Ergebnis
 - [ ] Claude: prüfen, Tarik testet auf einer echten Box; Veröffentlichung nach seinem Ja
 
 ### Abmelden und Profile entfernen im Menü „Profile“, alle Versionen · Claude (Plan, Prüfung), GPT/Antigravity (Umsetzung) · `fix/tv-home-scroll`
@@ -19,7 +19,7 @@ Wunsch von Tarik und seinem Vater vom 21.12.: Im Menü „Profile“ abmelden k�
 - Vorgabe des Vaters: Nach dem Abmelden genügt ein Klick auf das gespeicherte Profil, ohne neue Eingabe. Nach dem Entfernen muss alles neu eingegeben werden. Beides im Menü „Profile“.
 - [x] Windows, Store, Android, iPhone (GPT, geprüft von Claude): Abmelden behält die Daten und meldet mit einem Klick wieder an; Entfernen fragt nach und löscht die Zugangsdaten samt Sicherungskopien; Favoriten, Verlauf und PIN-Sperren kommen bei Neuanmeldung mit demselben Zugang zurück. Standard 140, Store 138 Tests grün, Android- und iOS-Check grün, Bildprüfung Windows ok
 - [x] Samsung, LG, Google TV: dasselbe (Antigravity, geprüft von Claude); 61 Unit-Tests und alle UI-Tests grün, Web-Update-Hashes unverändert
-- [ ] Claude: prüfen, committen; kommt mit der nächsten Beta und dem nächsten Store-Update
+- [x] Claude: geprüft und committet; in 1.0.2 Beta 2 veröffentlicht und als Store-Update 1.0.68 eingereicht
 
 ### Store unter Windows 10: Filme und Serien bleiben leer · Claude (Diagnose, Prüfung), GPT (Umsetzung) · `fix/tv-home-scroll`
 
@@ -28,7 +28,7 @@ Tariks Meldung vom 21.12.: Bei seinem Vater (Windows 10, Store-Version) stehen F
 - [x] GPT: alle drei behoben, M3U-Links werden zu Xtream-Profilen, ehrliche Anzeige mit Neuladen
 - [x] Claude: geprüft; gefundener Fehler behoben (Einträge mit `name` und `title` zugleich wären alle verworfen worden). Standard 138, Store 136 Tests grün, Android- und iOS-Check grün
 - [x] Dieselben Fälle in der TV-App behoben (Antigravity). Claude: Sperren der Kindersicherung gingen beim Umstellen auf Xtream verloren und Folgen konnten einer fremden Serie zugeordnet werden, beides behoben und getestet
-- [ ] Store-Update nach Tariks Ja einreichen, beim Vater bestätigen lassen (**Ursache bestätigt am 21.12.:** Der Vater war doch per M3U-Link angemeldet; mit Xtream-Daten sind Filme und Serien da. Es war also Ursache 1. Nächster Schritt: Link-Erkennung in App und TV-App ausliefern)
+- [ ] Store-Update 1.0.68 am 21.12. eingereicht (Submission 9, Zertifizierung läuft). Nächster Schritt: Freigabe abwarten, dann beim Vater mit dem M3U-Link bestätigen (**Ursache bestätigt am 21.12.:** Der Vater war doch per M3U-Link angemeldet; mit Xtream-Daten sind Filme und Serien da. Es war also Ursache 1. Nächster Schritt: Link-Erkennung in App und TV-App ausliefern)
 
 ### Startseite Modern scrollt am Samsung-TV ruckelig · Claude (Koordination), GPT · `fix/tv-home-scroll`
 
@@ -37,7 +37,7 @@ Tariks Meldung vom 21.12. zu 1.0.2 Beta 1: Startseite in Modern ist beim Scrolle
 - [x] GPT: Verdacht belegt und behoben; Scrollende bei gehaltener Taste 633 → 259 ms (6× Drosselung) und 2.104 → 360 ms (12×), Raster pro Taste 117 → 67 ms, 52 Unit- und alle UI-Tests grün, Web-Update-Hashes unverändert
 - [x] Claude: Diff und Messwerte geprüft, committet. Nächster Schritt: Antigravity geht die übrigen Menüs durch
 - [x] Antigravity, alle übrigen Menüs in Klassisch und Modern gemessen und optimiert: Raster pro Taste Favoriten 228 → 50 ms, Suche 140 → 11 ms, Einstellungskacheln 92 → 54 ms, Weiterschauen 27 → 13 ms; Live-TV, Filmraster und übrige Ansichten im Rahmen der Messschwankung unverändert. Claude: Diff geprüft, veraltete Programmtexte auf Senderkarten verhindert. In Windows/Android/iPhone keine solche Zeitbremse gefunden. Nächster Schritt: UI-Tests mit langer Favoritenliste (Antigravity)
-- [ ] Neue Beta nach Tariks Ja veröffentlichen und am Samsung-TV bestätigen
+- [ ] [1.0.2 Beta 2](https://github.com/tariktech7/dado-player/releases/tag/v1.0.2-beta.2) am 21.12. veröffentlicht, Pakete und TV-Update Build 68 öffentlich geprüft. Nächster Schritt: Tarik bestätigt das Scrollen am Samsung-TV
 
 ### 1.0.2 Beta 1 · schnellere Bedienung und toter Code raus · Claude (nur Koordination), GPT, Antigravity · `release/v1.0.2-beta.1`
 
@@ -66,7 +66,7 @@ Tariks Ja vom 21.12.: beides veröffentlichen, als voller Release statt Beta.
 - [x] Version 1.0.2 stabil (Windows 66, Android 92, iOS 85, Tizen 66), `bump --stable` ergänzt
 - [x] Alle sieben Pakete gebaut; 121 TV-UI-Tests, Rust-Tests und die CI für iOS, Android, Google TV, Samsung und LG sind grün
 - [x] [1.0.2](https://github.com/tariktech7/dado-player/releases/tag/v1.0.2) ist als Latest veröffentlicht; beide TV-Kanäle liefern Build 66, öffentliche Downloads sind identisch mit den geprüften Paketen
-- [x] Store-Paket 1.0.66 gebaut, Start geprüft und am 21.12. eingereicht (Submission 8, Zertifizierung läuft). 1.0.64 ist freigegeben und im Store. Nächster Schritt: Freigabe durch Microsoft abwarten
+- [x] Store-Paket 1.0.66 gebaut, Start geprüft und am 21.12. eingereicht (Submission 8), inzwischen freigegeben und im Store. Nächster Schritt: Freigabe durch Microsoft abwarten
 
 ### Nutzungsbedingungen beim ersten Start und Türkisch, Französisch, Italienisch · alle Versionen · Claude
 
