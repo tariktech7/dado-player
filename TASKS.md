@@ -11,7 +11,7 @@ Tariks Meldung vom 21.12.: Bei seinem Vater (Windows 10, Store-Version) stehen F
 - [ ] GPT: alle drei beheben, ehrliche Anzeige mit Neuladen, Tests
 - [ ] Claude: prüfen, committen
 - [ ] Dieselben Fälle in der TV-App beheben (nach Antigravitys Runde, gleiche Dateien)
-- [ ] Store-Update nach Tariks Ja einreichen, beim Vater bestätigen lassen (offen: meldet er sich per M3U-Link oder mit Xtream-Daten an?)
+- [ ] Store-Update nach Tariks Ja einreichen, beim Vater bestätigen lassen (er nutzt Server und Passwort, also nicht der M3U-Fall; offen: installierte Version, denn vor 1.0.61 fehlten Zeitlimit-Fix und Fehlerbanner bei Filmen/Serien)
 
 ### Startseite Modern scrollt am Samsung-TV ruckelig · Claude (Koordination), GPT · `fix/tv-home-scroll`
 
