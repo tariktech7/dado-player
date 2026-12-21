@@ -66,7 +66,7 @@ Tariks Ja vom 21.12.: beides veröffentlichen, als voller Release statt Beta.
 - [x] Version 1.0.2 stabil (Windows 66, Android 92, iOS 85, Tizen 66), `bump --stable` ergänzt
 - [x] Alle sieben Pakete gebaut; 121 TV-UI-Tests, Rust-Tests und die CI für iOS, Android, Google TV, Samsung und LG sind grün
 - [x] [1.0.2](https://github.com/tariktech7/dado-player/releases/tag/v1.0.2) ist als Latest veröffentlicht; beide TV-Kanäle liefern Build 66, öffentliche Downloads sind identisch mit den geprüften Paketen
-- [x] Store-Paket 1.0.66 gebaut, Start geprüft und am 21.12. eingereicht (Submission 8), inzwischen freigegeben und im Store. Nächster Schritt: Freigabe durch Microsoft abwarten
+- [x] Store-Paket 1.0.66 gebaut, Start geprüft und am 21.12. eingereicht (Submission 8), inzwischen freigegeben und im Store
 
 ### Nutzungsbedingungen beim ersten Start und Türkisch, Französisch, Italienisch · alle Versionen · Claude
 
