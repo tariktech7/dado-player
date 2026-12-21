@@ -16,37 +16,64 @@ fn show_page(app: &mut App, ui: &mut Ui) {
     ui.add_space(14.0);
 
     category_tabs(app, ui);
-    let favs = app.favorites.clone();
     let query = app.search_q.trim().to_lowercase();
-    let matches = |name: &str| query.is_empty() || name.to_lowercase().contains(&query);
-
-    // Collect favorites by type
-    let chans: Vec<Channel> = app
-        .library
-        .channels
-        .iter()
-        .filter(|c| favs.contains(&format!("live:{}", c.id)) && matches(&c.name))
-        .cloned()
-        .collect();
-    let movies: Vec<VodMovie> = app
-        .library
-        .movies
-        .iter()
-        .filter(|m| favs.contains(&format!("vod:{}", m.id)) && matches(&m.name))
-        .cloned()
-        .collect();
-    let series: Vec<Series> = app
-        .library
-        .series
-        .iter()
-        .filter(|s| favs.contains(&format!("series:{}", s.id)) && matches(&s.name))
-        .cloned()
-        .collect();
+    let cache_id = ui.id().with("favorites-filtered");
+    type Sig = (u64, u64, usize, usize, usize, String);
+    type Indices = std::sync::Arc<(Vec<usize>, Vec<usize>, Vec<usize>)>;
+    let sig: Sig = (
+        app.catalog_generation(),
+        app.favorites_version,
+        app.library.channels.len(),
+        app.library.movies.len(),
+        app.library.series.len(),
+        query,
+    );
+    let indices = ui
+        .data(|d| d.get_temp::<(Sig, Indices)>(cache_id))
+        .filter(|(old, _)| *old == sig)
+        .map(|(_, rows)| rows)
+        .unwrap_or_else(|| {
+            let q = sig.5.as_str();
+            let chans = app
+                .library
+                .channels
+                .iter()
+                .enumerate()
+                .filter(|(_, c)| {
+                    app.is_favorite_id("live", c.id) && ui::contains_case_insensitive(&c.name, q)
+                })
+                .map(|(i, _)| i)
+                .collect();
+            let movies = app
+                .library
+                .movies
+                .iter()
+                .enumerate()
+                .filter(|(_, m)| {
+                    app.is_favorite_id("vod", m.id) && ui::contains_case_insensitive(&m.name, q)
+                })
+                .map(|(i, _)| i)
+                .collect();
+            let series = app
+                .library
+                .series
+                .iter()
+                .enumerate()
+                .filter(|(_, s)| {
+                    app.is_favorite_id("series", s.id) && ui::contains_case_insensitive(&s.name, q)
+                })
+                .map(|(i, _)| i)
+                .collect();
+            let rows = std::sync::Arc::new((chans, movies, series));
+            ui.data_mut(|d| d.insert_temp(cache_id, (sig, rows.clone())));
+            rows
+        });
+    let (chan_ids, movie_ids, series_ids) = indices.as_ref();
 
     let active_empty = match app.favorite_section {
-        0 => chans.is_empty(),
-        1 => series.is_empty(),
-        _ => movies.is_empty(),
+        0 => chan_ids.is_empty(),
+        1 => series_ids.is_empty(),
+        _ => movie_ids.is_empty(),
     };
     if active_empty {
         if ui::mobile::components::empty_state(
@@ -64,17 +91,29 @@ fn show_page(app: &mut App, ui: &mut Ui) {
     egui::ScrollArea::vertical()
         .auto_shrink([false, false])
         .show(ui, |ui| {
-            if app.favorite_section == 0 && !chans.is_empty() {
+            if app.favorite_section == 0 && !chan_ids.is_empty() {
+                let chans: Vec<Channel> = chan_ids
+                    .iter()
+                    .filter_map(|&i| app.library.channels.get(i).cloned())
+                    .collect();
                 section_title(ui, "Live-TV Kanäle", chans.len());
                 render_channels(app, ui, &chans);
                 ui.add_space(10.0);
             }
-            if app.favorite_section == 2 && !movies.is_empty() {
+            if app.favorite_section == 2 && !movie_ids.is_empty() {
+                let movies: Vec<VodMovie> = movie_ids
+                    .iter()
+                    .filter_map(|&i| app.library.movies.get(i).cloned())
+                    .collect();
                 section_title(ui, "Filme", movies.len());
                 render_movies(app, ui, &movies);
                 ui.add_space(10.0);
             }
-            if app.favorite_section == 1 && !series.is_empty() {
+            if app.favorite_section == 1 && !series_ids.is_empty() {
+                let series: Vec<Series> = series_ids
+                    .iter()
+                    .filter_map(|&i| app.library.series.get(i).cloned())
+                    .collect();
                 section_title(ui, "Serien", series.len());
                 render_series(app, ui, &series);
             }

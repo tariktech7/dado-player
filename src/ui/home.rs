@@ -242,7 +242,7 @@ fn show_content(app: &mut App, ui: &mut Ui, inline_favorites: bool) {
                 }
             }
 
-            let live = favorite_live_items(app);
+            let live = favorite_live_items(app, ui);
             if inline_favorites {
                 favorite_epg(app,ui);
             } else if !cfg!(target_os="windows") && !live.is_empty() {
@@ -250,7 +250,7 @@ fn show_content(app: &mut App, ui: &mut Ui, inline_favorites: bool) {
             }
 
             crate::ui::mobile::focus::set_zone(1);
-            let favorites = favorite_vod_items(app);
+            let favorites = favorite_vod_items(app, ui);
             if !favorites.is_empty() {
                 poster_rail(app, ui, "Favoriten: Filme & Serien", &favorites, false, Some(View::Favorites));
             }
@@ -571,12 +571,28 @@ fn discover_series_items(app: &App) -> Vec<(String, String, String, String, Play
         .collect()
 }
 
-fn favorite_vod_items(app: &App) -> Vec<(String, String, String, String, PlayKind)> {
-    let mut out: Vec<_> = app
+type HomeVodItem = (String, String, String, String, PlayKind);
+type HomeVodList = std::sync::Arc<Vec<HomeVodItem>>;
+
+fn favorite_vod_items(app: &App, ui: &Ui) -> HomeVodList {
+    type Cached = ((u64, u64, usize, usize), HomeVodList);
+    let cache_id = ui.id().with("home-favorite-vod");
+    let sig = (
+        app.catalog_generation(),
+        app.favorites_version,
+        app.library.movies.len(),
+        app.library.series.len(),
+    );
+    if let Some((old, items)) = ui.data(|d| d.get_temp::<Cached>(cache_id)) {
+        if old == sig {
+            return items;
+        }
+    }
+    let mut out: Vec<HomeVodItem> = app
         .library
         .movies
         .iter()
-        .filter(|m| app.favorites.contains(&format!("vod:{}", m.id)))
+        .filter(|m| app.is_favorite_id("vod", m.id))
         .map(|m| {
             (
                 format!("vod:{}", m.id),
@@ -591,7 +607,7 @@ fn favorite_vod_items(app: &App) -> Vec<(String, String, String, String, PlayKin
         app.library
             .series
             .iter()
-            .filter(|s| app.favorites.contains(&format!("series:{}", s.id)))
+            .filter(|s| app.is_favorite_id("series", s.id))
             .map(|s| {
                 (
                     format!("series:{}", s.id),
@@ -602,6 +618,8 @@ fn favorite_vod_items(app: &App) -> Vec<(String, String, String, String, PlayKin
                 )
             }),
     );
+    let out: HomeVodList = std::sync::Arc::new(out);
+    ui.data_mut(|d| d.insert_temp(cache_id, (sig, out.clone())));
     out
 }
 
@@ -798,21 +816,43 @@ fn poster_art(ui: &Ui, rect: egui::Rect, title: &str, key: &str) {
     );
 }
 
-fn favorite_live_items(app: &App) -> Vec<(String, String, String, String)> {
-    app.library
-        .channels
-        .iter()
-        .filter(|c| app.favorites.contains(&format!("live:{}", c.id)))
-        .take(10)
-        .map(|c| {
-            (
-                format!("live:{}", c.id),
-                c.name.clone(),
-                c.logo.clone(),
-                c.stream_url.clone(),
-            )
-        })
-        .collect()
+fn favorite_live_items(
+    app: &App,
+    ui: &Ui,
+) -> std::sync::Arc<Vec<(String, String, String, String)>> {
+    type Cached = (
+        (u64, u64, usize),
+        std::sync::Arc<Vec<(String, String, String, String)>>,
+    );
+    let cache_id = ui.id().with("home-favorite-live");
+    let sig = (
+        app.catalog_generation(),
+        app.favorites_version,
+        app.library.channels.len(),
+    );
+    if let Some((old, items)) = ui.data(|d| d.get_temp::<Cached>(cache_id)) {
+        if old == sig {
+            return items;
+        }
+    }
+    let out: std::sync::Arc<Vec<(String, String, String, String)>> = std::sync::Arc::new(
+        app.library
+            .channels
+            .iter()
+            .filter(|c| app.is_favorite_id("live", c.id))
+            .take(10)
+            .map(|c| {
+                (
+                    format!("live:{}", c.id),
+                    c.name.clone(),
+                    c.logo.clone(),
+                    c.stream_url.clone(),
+                )
+            })
+            .collect(),
+    );
+    ui.data_mut(|d| d.insert_temp(cache_id, (sig, out.clone())));
+    out
 }
 
 fn live_rail(
@@ -931,13 +971,29 @@ fn favorite_epg(app: &mut App, ui: &mut Ui) {
         .strong(),
     );
     ui.add_space(12.0);
-    let channels: Vec<_> = app
-        .library
-        .channels
-        .iter()
-        .filter(|c| app.favorites.contains(&format!("live:{}", c.id)))
-        .cloned()
-        .collect();
+    let fav_cache_id = ui.id().with("home-favorite-epg-channels");
+    let fav_sig = (
+        app.catalog_generation(),
+        app.favorites_version,
+        app.library.channels.len(),
+    );
+    let channels: std::sync::Arc<Vec<usize>> = ui
+        .data(|d| d.get_temp::<((u64, u64, usize), std::sync::Arc<Vec<usize>>)>(fav_cache_id))
+        .filter(|(old, _)| *old == fav_sig)
+        .map(|(_, list)| list)
+        .unwrap_or_else(|| {
+            let list: std::sync::Arc<Vec<usize>> = std::sync::Arc::new(
+                app.library
+                    .channels
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, c)| app.is_favorite_id("live", c.id))
+                    .map(|(i, _)| i)
+                    .collect(),
+            );
+            ui.data_mut(|d| d.insert_temp(fav_cache_id, (fav_sig, list.clone())));
+            list
+        });
     if channels.is_empty() {
         ui.label(
             RichText::new(localized(
@@ -950,49 +1006,56 @@ fn favorite_epg(app: &mut App, ui: &mut Ui) {
     }
     let now = chrono::Utc::now().timestamp();
     let mut play = None;
-    for channel in channels {
+    for &index in channels.iter() {
+        let Some(channel) = app.library.channels.get(index) else {
+            continue;
+        };
+        let channel_id = channel.id;
         let (rect, resp) =
             ui.allocate_exact_size(Vec2::new(ui.available_width(), 96.0 * grow), Sense::click());
         if !ui.is_rect_visible(rect) {
             continue;
         }
-        app.request_epg(channel.id);
-        if app.epg_pending(channel.id) {
+        let channel_name = channel.name.clone();
+        let channel_logo_url = channel.logo.clone();
+        let channel_url = channel.stream_url.clone();
+        app.request_epg(channel_id);
+        if app.epg_pending(channel_id) {
             ui.ctx()
                 .request_repaint_after(std::time::Duration::from_millis(250));
         }
         let current = app
-            .epg_for(channel.id)
+            .epg_for(channel_id)
             .and_then(|entries| entries.iter().find(|e| e.start <= now && now < e.end))
             .cloned();
-        if current.is_none() && app.epg_for(channel.id).is_some() && !app.epg_pending(channel.id) {
+        if current.is_none() && app.epg_for(channel_id).is_some() && !app.epg_pending(channel_id) {
             let key = ui
                 .id()
-                .with(("favorite-epg-refresh", app.catalog_generation(), channel.id));
+                .with(("favorite-epg-refresh", app.catalog_generation(), channel_id));
             let last = ui.data(|d| d.get_temp::<i64>(key)).unwrap_or(0);
             if now - last >= 60 {
                 ui.data_mut(|d| d.insert_temp(key, now));
-                app.retry_epg(channel.id);
+                app.retry_epg(channel_id);
             }
         }
         theme::glass(ui, rect, 14.0);
         channel_logo(
             app,
             ui,
-            &format!("live:{}", channel.id),
-            &channel.logo,
+            &format!("live:{channel_id}"),
+            &channel_logo_url,
             egui::Rect::from_min_size(
                 rect.min + Vec2::new(12.0, 16.0) * grow,
                 Vec2::splat(40.0 * grow),
             ),
-            &channel.name,
+            &channel_name,
         );
         let text = egui::Rect::from_min_max(
             rect.min + Vec2::new(64.0, 12.0) * grow,
             rect.max - Vec2::splat(12.0 * grow),
         );
         let mut child = ui.child_ui(text, Layout::top_down(Align::Min));
-        ui::one_line(&mut child, &channel.name, 13.0 * grow, true);
+        ui::one_line(&mut child, &channel_name, 13.0 * grow, true);
         if let Some(entry) = current {
             ui::one_line(&mut child, &entry.title, 13.0 * grow, false);
             let local = |ts| app.settings.clock_format.format(ts);
@@ -1014,9 +1077,9 @@ fn favorite_epg(app: &mut App, ui: &mut Ui) {
                 theme::accent(ui),
             );
         } else {
-            let status = if app.epg_pending(channel.id) {
+            let status = if app.epg_pending(channel_id) {
                 "Programm wird geladen …"
-            } else if app.epg_failed(channel.id) {
+            } else if app.epg_failed(channel_id) {
                 "EPG nicht erreichbar"
             } else {
                 "Keine aktuelle EPG-Sendung"
@@ -1029,10 +1092,10 @@ fn favorite_epg(app: &mut App, ui: &mut Ui) {
         }
         if hit(app, ui, &resp) {
             play = Some(PlayItem {
-                title: channel.name,
-                url: channel.stream_url,
+                title: channel_name,
+                url: channel_url,
                 kind: PlayKind::Live,
-                progress_key: format!("live:{}", channel.id),
+                progress_key: format!("live:{channel_id}"),
             });
         }
     }

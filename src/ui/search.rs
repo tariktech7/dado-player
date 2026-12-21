@@ -45,29 +45,67 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])
             .show(ui, |ui| {
-                let chans: Vec<Channel> = app
-                    .library
-                    .channels
+                type Sig = (u64, usize, usize, usize, String);
+                type Cached = std::sync::Arc<(Vec<usize>, Vec<usize>, Vec<usize>)>;
+                let cache_id = ui.id().with("search-results");
+                let sig: Sig = (
+                    app.catalog_generation(),
+                    app.library.channels.len(),
+                    app.library.movies.len(),
+                    app.library.series.len(),
+                    q,
+                );
+                let cached = ui
+                    .data(|d| d.get_temp::<(Sig, Cached)>(cache_id))
+                    .filter(|(old, _)| *old == sig)
+                    .map(|(_, rows)| rows)
+                    .unwrap_or_else(|| {
+                        let needle = sig.4.as_str();
+                        let chans = app
+                            .library
+                            .channels
+                            .iter()
+                            .enumerate()
+                            .filter(|(_, item)| ui::contains_case_insensitive(&item.name, needle))
+                            .take(60)
+                            .map(|(i, _)| i)
+                            .collect();
+                        let movies = app
+                            .library
+                            .movies
+                            .iter()
+                            .enumerate()
+                            .filter(|(_, item)| ui::contains_case_insensitive(&item.name, needle))
+                            .take(60)
+                            .map(|(i, _)| i)
+                            .collect();
+                        let series = app
+                            .library
+                            .series
+                            .iter()
+                            .enumerate()
+                            .filter(|(_, item)| ui::contains_case_insensitive(&item.name, needle))
+                            .take(60)
+                            .map(|(i, _)| i)
+                            .collect();
+                        let rows = std::sync::Arc::new((chans, movies, series));
+                        ui.data_mut(|d| d.insert_temp(cache_id, (sig, rows.clone())));
+                        rows
+                    });
+                let chans: Vec<Channel> = cached
+                    .0
                     .iter()
-                    .filter(|item| item.name.to_lowercase().contains(&q))
-                    .take(60)
-                    .cloned()
+                    .filter_map(|&i| app.library.channels.get(i).cloned())
                     .collect();
-                let movies: Vec<VodMovie> = app
-                    .library
-                    .movies
+                let movies: Vec<VodMovie> = cached
+                    .1
                     .iter()
-                    .filter(|item| item.name.to_lowercase().contains(&q))
-                    .take(60)
-                    .cloned()
+                    .filter_map(|&i| app.library.movies.get(i).cloned())
                     .collect();
-                let series: Vec<Series> = app
-                    .library
-                    .series
+                let series: Vec<Series> = cached
+                    .2
                     .iter()
-                    .filter(|item| item.name.to_lowercase().contains(&q))
-                    .take(60)
-                    .cloned()
+                    .filter_map(|&i| app.library.series.get(i).cloned())
                     .collect();
 
                 if chans.is_empty() && movies.is_empty() && series.is_empty() {

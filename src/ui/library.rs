@@ -782,15 +782,51 @@ fn categories(app: &mut App, ui: &mut Ui, series: bool) {
         }
     }
 }
-type FilterSignature = (u64, usize, String, String, u64, bool);
+type FilterSignature = (u64, usize, String, String, u64, u64, bool);
 type FilterCache = (FilterSignature, Arc<Vec<usize>>);
 fn indices(app: &App, ui: &Ui, series: bool) -> Arc<Vec<usize>> {
     let cat = if series {
-        &app.series_cat
+        app.series_cat.as_str()
     } else {
-        &app.vod_cat
+        app.vod_cat.as_str()
     };
     let query = app.catalog_queries[usize::from(series)].to_lowercase();
+    let favorites_version = if cat == "favorites" {
+        app.favorites_version
+    } else {
+        0
+    };
+    let continued_sig = if cat == "continue" {
+        app.visible_history().iter().fold(0u64, |sum, h| {
+            let mut hasher = std::collections::hash_map::DefaultHasher::new();
+            h.key.hash(&mut hasher);
+            sum ^ hasher.finish()
+        }) ^ ((app.visible_history().len() as u64).rotate_left(17))
+    } else {
+        0
+    };
+    let alphabetic = ui.ctx().data(|data| {
+        data.get_temp::<bool>(egui::Id::new(("classic-catalog-sort", series)))
+            .unwrap_or(false)
+    });
+    let len = if series {
+        app.library.series.len()
+    } else {
+        app.library.movies.len()
+    };
+    let key = ui.id().with(("filtered", series));
+    if let Some((old, rows)) = ui.data(|d| d.get_temp::<FilterCache>(key)) {
+        if old.0 == app.catalog_generation()
+            && old.1 == len
+            && old.2 == cat
+            && old.3 == query
+            && old.4 == favorites_version
+            && old.5 == continued_sig
+            && old.6 == alphabetic
+        {
+            return rows;
+        }
+    }
     let continued: std::collections::HashSet<u32> = if cat == "continue" {
         crate::types::resume_history(app.visible_history())
             .filter_map(|record| {
@@ -807,48 +843,16 @@ fn indices(app: &App, ui: &Ui, series: bool) -> Arc<Vec<usize>> {
     } else {
         Default::default()
     };
-    let source_hash = app.favorites.iter().fold(0, |sum, k| {
-        let mut h = std::collections::hash_map::DefaultHasher::new();
-        k.hash(&mut h);
-        sum ^ h.finish()
-    }) ^ continued.iter().fold(0, |sum, id| {
-        sum ^ u64::from(*id)
-            .wrapping_mul(0x9E3779B97F4A7C15)
-            .rotate_left(*id % 64)
-    });
-    let alphabetic = ui.ctx().data(|data| {
-        data.get_temp::<bool>(egui::Id::new(("classic-catalog-sort", series)))
-            .unwrap_or(false)
-    });
-    let sig = (
-        app.catalog_generation(),
-        if series {
-            app.library.series.len()
-        } else {
-            app.library.movies.len()
-        },
-        cat.clone(),
-        query.clone(),
-        source_hash,
-        alphabetic,
-    );
-    let key = ui.id().with(("filtered", series));
-    if let Some((old, rows)) = ui.data(|d| d.get_temp::<FilterCache>(key)) {
-        if old == sig {
-            return rows;
-        }
-    }
+    let kind_prefix = if series { "series" } else { "vod" };
     let keep = |id: u32, category: &str, name: &str| {
         (!query.is_empty()
-            || (match cat.as_str() {
+            || (match cat {
                 "all" | "recent" => true,
                 "continue" => continued.contains(&id),
-                "favorites" => {
-                    app.is_favorite(&format!("{}:{id}", if series { "series" } else { "vod" }))
-                }
+                "favorites" => app.is_favorite_id(kind_prefix, id),
                 v => v == category,
             }))
-            && (query.is_empty() || name.to_lowercase().contains(&query))
+            && super::contains_case_insensitive(name, &query)
     };
     let mut rows: Vec<_> = if series {
         app.library
@@ -885,6 +889,15 @@ fn indices(app: &App, ui: &Ui, series: bool) -> Arc<Vec<usize>> {
         });
     }
     let rows = Arc::new(rows);
+    let sig = (
+        app.catalog_generation(),
+        len,
+        cat.to_owned(),
+        query,
+        favorites_version,
+        continued_sig,
+        alphabetic,
+    );
     ui.data_mut(|d| d.insert_temp(key, (sig, rows.clone())));
     rows
 }

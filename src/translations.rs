@@ -57,19 +57,35 @@ pub(crate) fn update_message(
 }
 
 pub(crate) fn get(english: &str, language: &str) -> Option<&'static str> {
-    static DICTIONARIES: OnceLock<[Dictionary; 2]> = OnceLock::new();
-    DICTIONARIES
-        .get_or_init(|| {
-            [
-                include_str!("../shared/translations.json"),
-                include_str!("../shared/translations-app.json"),
-            ]
-            .map(|source| serde_json::from_str(source).expect("bundled app translations"))
-        })
-        .iter()
-        .filter_map(|dictionary| dictionary.get(english)?.get(language))
-        .map(String::as_str)
-        .find(|text| !text.trim().is_empty())
+    let slot = match language {
+        "tr" => 0,
+        "fr" => 1,
+        "it" => 2,
+        _ => return None,
+    };
+    static DICTIONARY: OnceLock<HashMap<String, [Option<Box<str>>; 3]>> = OnceLock::new();
+    let table = DICTIONARY.get_or_init(|| {
+        let mut merged: HashMap<String, [Option<Box<str>>; 3]> = HashMap::new();
+        for source in [
+            include_str!("../shared/translations.json"),
+            include_str!("../shared/translations-app.json"),
+        ] {
+            let parsed: Dictionary =
+                serde_json::from_str(source).expect("bundled app translations");
+            for (key, values) in parsed {
+                let entry = merged.entry(key).or_default();
+                for (index, code) in ["tr", "fr", "it"].into_iter().enumerate() {
+                    if entry[index].is_none() {
+                        if let Some(value) = values.get(code).filter(|s| !s.trim().is_empty()) {
+                            entry[index] = Some(value.clone().into_boxed_str());
+                        }
+                    }
+                }
+            }
+        }
+        merged
+    });
+    table.get(english)?.get(slot)?.as_deref()
 }
 
 #[cfg(test)]

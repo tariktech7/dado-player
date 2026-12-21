@@ -273,6 +273,7 @@ pub struct App {
     pub series_page: usize,
 
     pub favorites: HashSet<String>,
+    pub(crate) favorites_version: u64,
     pub progress: HashMap<String, u64>,
     pub durations: HashMap<String, u64>,
     /// Recently watched items (newest first) for the Continue view.
@@ -538,11 +539,15 @@ impl App {
                     entry.key
                 };
                 if entry.kind == "favorite" {
-                    changed |= if entry.value == true {
+                    let entry_changed = if entry.value == true {
                         self.favorites.insert(key)
                     } else {
                         self.favorites.remove(&key)
                     };
+                    if entry_changed {
+                        self.favorites_version = self.favorites_version.wrapping_add(1);
+                        changed = true;
+                    }
                 } else if entry.kind == "history" && self.settings.watch_history {
                     self.history.retain(|row| row.key != key);
                     if let Some(position) = entry.value["position"].as_u64() {
@@ -695,6 +700,7 @@ impl App {
             vod_page: 0,
             series_page: 0,
             favorites: store::load_favorites(),
+            favorites_version: 0,
             progress: store::load_progress(),
             durations: store::load_durations(),
             history: store::load_history(),
@@ -1000,6 +1006,7 @@ impl App {
             for movie in self.library.movies.iter().take(8) {
                 self.favorites.insert(format!("vod:{}", movie.id));
             }
+            self.favorites_version = self.favorites_version.wrapping_add(1);
         }
     }
 
@@ -1279,13 +1286,15 @@ impl App {
             let pos = pl.mpv.position();
             let dur = pl.mpv.duration();
             let paused = pl.mpv.paused();
-            let key = pl.current_key.clone();
-            if let Some(item) = self
+            let is_live_playing = self
                 .current_play
                 .as_ref()
                 .or(self.preview.as_ref())
-                .filter(|item| item.kind == PlayKind::Live && item.progress_key == key && !paused)
-            {
+                .filter(|item| {
+                    item.kind == PlayKind::Live && item.progress_key == pl.current_key && !paused
+                })
+                .map(|item| item.url.clone());
+            if let Some(url) = is_live_playing {
                 let now = Instant::now();
                 if pl
                     .live_last_retry
@@ -1299,11 +1308,11 @@ impl App {
                     pl.live_last_retry = Some(now);
                     pl.live_retries += 1;
                     #[cfg(target_os = "ios")]
-                    pl.mpv.load_live(&item.url, self.current_play.is_none());
+                    pl.mpv.load_live(&url, self.current_play.is_none());
                     #[cfg(target_os = "android")]
-                    pl.mpv.load_live(&item.url);
+                    pl.mpv.load_live(&url);
                     #[cfg(windows)]
-                    pl.mpv.load_at(&item.url, 0.0);
+                    pl.mpv.load_at(&url, 0.0);
                     self.player_error = None;
                 }
                 ctx.request_repaint_after(Duration::from_millis(250));
@@ -1314,35 +1323,39 @@ impl App {
             pl.duration = dur;
             if self.settings.watch_history
                 && !self.untracked_playback
-                && !key.is_empty()
+                && !pl.current_key.is_empty()
                 && dur > 0.0
+                && self.durations.get(&pl.current_key).copied() != Some(dur as u64)
             {
-                self.durations.insert(key.clone(), dur as u64);
+                self.durations.insert(pl.current_key.clone(), dur as u64);
             }
             pl.paused = paused;
             if pl.can_save_progress()
                 && self.settings.watch_history
                 && !self.untracked_playback
-                && !key.is_empty()
+                && !pl.current_key.is_empty()
                 && pos > 1.0
+                && self.progress.get(&pl.current_key).copied() != Some(pos as u64)
             {
-                self.progress.insert(key, pos as u64);
+                self.progress.insert(pl.current_key.clone(), pos as u64);
             }
 
-            // Stream info (cheap per-frame get_property reads).
-            pl.stream = StreamInfo {
-                width: pl.mpv.width(),
-                height: pl.mpv.height(),
-                fps: pl.mpv.fps(),
-                video_codec: pl.mpv.video_codec(),
-                audio_codec: pl.mpv.audio_codec(),
-                container: pl.mpv.container(),
-            };
-
-            // Track list (JSON parse) — only for VOD/Series, throttled so we
-            // don't re-parse every frame. Force a refresh until we have at
-            // least the audio list, then settle to every ~15 frames.
+            // Stream info: dimensions/fps are cheap numeric reads; throttle
+            // string codec/container allocations along with track_list_json.
             self.frame_count = self.frame_count.wrapping_add(1);
+            let refresh_metadata = self.frame_count.is_multiple_of(15)
+                || pl.stream.video_codec.is_empty()
+                || pl.audio_tracks.is_empty();
+            pl.stream.width = pl.mpv.width();
+            pl.stream.height = pl.mpv.height();
+            pl.stream.fps = pl.mpv.fps();
+            if refresh_metadata {
+                pl.stream.video_codec = pl.mpv.video_codec();
+                pl.stream.audio_codec = pl.mpv.audio_codec();
+                pl.stream.container = pl.mpv.container();
+            }
+
+            // Track list (JSON parse) — throttled so we don't re-parse every frame.
             if self.frame_count.is_multiple_of(15) || pl.audio_tracks.is_empty() {
                 if let Some(json) = pl.mpv.track_list_json() {
                     if let Some((a, s, ca, cs)) =
@@ -4065,7 +4078,36 @@ impl App {
     // ---- favorites / progress ----
 
     pub fn is_favorite(&self, key: &str) -> bool {
-        self.favorites.contains(&favorite_key(key))
+        if let Some(sid) = key
+            .strip_prefix("ep:")
+            .and_then(|rest| rest.split(':').next())
+        {
+            let mut buf = [0u8; 40];
+            let prefix = b"series:";
+            let bytes = sid.as_bytes();
+            if prefix.len() + bytes.len() <= buf.len() {
+                buf[..prefix.len()].copy_from_slice(prefix);
+                buf[prefix.len()..prefix.len() + bytes.len()].copy_from_slice(bytes);
+                if let Ok(text) = std::str::from_utf8(&buf[..prefix.len() + bytes.len()]) {
+                    return self.favorites.contains(text);
+                }
+            }
+            return self.favorites.contains(&favorite_key(key));
+        }
+        self.favorites.contains(key)
+    }
+
+    pub(crate) fn is_favorite_id(&self, kind: &str, id: u32) -> bool {
+        use std::io::Write;
+        let mut buf = [0u8; 32];
+        let mut cursor = std::io::Cursor::new(&mut buf[..]);
+        if write!(cursor, "{kind}:{id}").is_ok() {
+            let len = cursor.position() as usize;
+            if let Ok(key) = std::str::from_utf8(&buf[..len]) {
+                return self.favorites.contains(key);
+            }
+        }
+        self.favorites.contains(&format!("{kind}:{id}"))
     }
 
     pub fn toggle_favorite(&mut self, key: &str) {
@@ -4076,6 +4118,7 @@ impl App {
         } else {
             self.favorites.insert(key.to_string());
         }
+        self.favorites_version = self.favorites_version.wrapping_add(1);
         self.save_user_data();
         self.device_sync.favorites_changed(self.tx.context.get());
     }
@@ -4388,6 +4431,7 @@ impl App {
             .into_iter()
             .map(|key| favorite_key(&key))
             .collect();
+        self.favorites_version = self.favorites_version.wrapping_add(1);
         self.progress = data.progress;
         self.durations = data.durations;
         self.history = data.history;
@@ -6634,5 +6678,252 @@ mod tests {
         assert_eq!(app.series_season, 5);
         assert!(all.iter().any(|t| t == "Folge 6"));
         assert!(!all.iter().any(|t| t.contains("avx.raw")));
+    }
+
+    #[test]
+    #[ignore]
+    fn perf_bench_hot_paths() {
+        use super::{App, Context, Duration, Instant, Profile, ProfileKind, View};
+        use crate::types::AppLanguage;
+        use crate::ui;
+        let mut app = App::test_app();
+        app.library = crate::demo::library();
+        let ch_tpl = app.library.channels[0].clone();
+        app.library.channels = (1..=10_000u32)
+            .map(|i| {
+                let mut c = ch_tpl.clone();
+                c.id = i;
+                c.num = i;
+                c.name = format!("Live Sender {i:05}");
+                c.category_id = ((i % 20) + 1).to_string();
+                c.logo.clear();
+                c
+            })
+            .collect();
+        let mv_tpl = app.library.movies[0].clone();
+        app.library.movies = (1..=10_000u32)
+            .map(|i| {
+                let mut m = mv_tpl.clone();
+                m.id = i;
+                m.name = format!("Abenteuer Film {i:05}");
+                m.category_id = ((i % 20) + 1).to_string();
+                m.cover.clear();
+                m.added = Some(i as i64);
+                m
+            })
+            .collect();
+        let sr_tpl = app.library.series[0].clone();
+        app.library.series = (1..=4_000u32)
+            .map(|i| {
+                let mut s = sr_tpl.clone();
+                s.id = i;
+                s.name = format!("Grosse Serie {i:04}");
+                s.category_id = ((i % 20) + 1).to_string();
+                s.cover.clear();
+                s.added = None;
+                s
+            })
+            .collect();
+        app.favorites.clear();
+        for i in (500..=10_000u32).step_by(500) {
+            app.favorites.insert(format!("live:{i}"));
+            app.favorites.insert(format!("vod:{i}"));
+        }
+        for i in (200..=4_000u32).step_by(400) {
+            app.favorites.insert(format!("series:{i}"));
+        }
+        app.history = (1..=20u32)
+            .map(|i| crate::types::HistEntry {
+                key: format!("vod:{i}"),
+                title: format!("Abenteuer Film {i:05}"),
+                sub: String::new(),
+                ts: i as i64,
+            })
+            .collect();
+        for i in 1..=20u32 {
+            app.progress.insert(format!("vod:{i}"), 300);
+            app.durations.insert(format!("vod:{i}"), 5400);
+        }
+        app.active_profile = Some(Profile::new("Perf", ProfileKind::Xtream));
+        app.settings.interface_layout = crate::types::InterfaceLayout::Modern;
+
+        let bench = |name: &str,
+                     app: &mut App,
+                     view: View,
+                     lang: AppLanguage,
+                     frames: usize,
+                     setup: &dyn Fn(&mut App)| {
+            app.view = view;
+            app.settings.language = lang;
+            setup(app);
+            let ctx = Context::default();
+            crate::theme::apply(&ctx, false);
+            crate::theme::apply_warm(&ctx);
+            let mut run_once = |t: f64| {
+                let input = egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        egui::vec2(1440.0, 900.0),
+                    )),
+                    time: Some(t),
+                    ..Default::default()
+                };
+                let _ = ctx.run(input, |ctx| ui::desktop::show(app, ctx));
+            };
+            // Warmup
+            run_once(0.0);
+            run_once(0.016);
+            let mut total = Duration::ZERO;
+            let mut max = Duration::ZERO;
+            for f in 0..frames {
+                let start = Instant::now();
+                run_once(0.032 + f as f64 * 0.016);
+                let dt = start.elapsed();
+                total += dt;
+                if dt > max {
+                    max = dt;
+                }
+            }
+            let avg = total / frames as u32;
+            println!(
+                "PERF {name:<28} avg={:7.3} ms  max={:7.3} ms",
+                avg.as_secs_f64() * 1000.0,
+                max.as_secs_f64() * 1000.0
+            );
+        };
+
+        bench(
+            "home_de",
+            &mut app,
+            View::Home,
+            AppLanguage::De,
+            30,
+            &|_| {},
+        );
+        bench(
+            "home_tr",
+            &mut app,
+            View::Home,
+            AppLanguage::Tr,
+            30,
+            &|_| {},
+        );
+        bench(
+            "live_all_de",
+            &mut app,
+            View::Live,
+            AppLanguage::De,
+            30,
+            &|a| {
+                a.live_cat = "all".into();
+                a.live_q.clear();
+            },
+        );
+        bench(
+            "live_fav_de",
+            &mut app,
+            View::Live,
+            AppLanguage::De,
+            30,
+            &|a| {
+                a.live_cat = "favorites".into();
+                a.live_q.clear();
+            },
+        );
+        bench(
+            "live_search_de",
+            &mut app,
+            View::Live,
+            AppLanguage::De,
+            30,
+            &|a| {
+                a.live_cat = "all".into();
+                a.live_q = "Sender 05".into();
+            },
+        );
+        bench(
+            "movies_all_de",
+            &mut app,
+            View::Movies,
+            AppLanguage::De,
+            30,
+            &|a| {
+                a.vod_cat = "all".into();
+                a.catalog_queries[0].clear();
+            },
+        );
+        bench(
+            "movies_continue_de",
+            &mut app,
+            View::Movies,
+            AppLanguage::De,
+            30,
+            &|a| {
+                a.vod_cat = "continue".into();
+                a.catalog_queries[0].clear();
+            },
+        );
+        bench(
+            "movies_search_de",
+            &mut app,
+            View::Movies,
+            AppLanguage::De,
+            30,
+            &|a| {
+                a.vod_cat = "all".into();
+                a.catalog_queries[0] = "Film 05".into();
+            },
+        );
+        bench(
+            "favorites_de",
+            &mut app,
+            View::Favorites,
+            AppLanguage::De,
+            30,
+            &|a| {
+                a.favorite_section = 0;
+                a.search_q.clear();
+            },
+        );
+        bench(
+            "search_de",
+            &mut app,
+            View::Search,
+            AppLanguage::De,
+            30,
+            &|a| {
+                a.search_q = "050".into();
+            },
+        );
+
+        let keys = [
+            "Settings",
+            "Live TV",
+            "Movies",
+            "Series",
+            "Favorites",
+            "Continue watching",
+            "Home",
+            "Search",
+            "Categories",
+            "Preview",
+        ];
+        // Warmup translations
+        let _ = crate::translations::get("Settings", "tr");
+        let start = Instant::now();
+        let mut hits = 0usize;
+        for _ in 0..10_000 {
+            for k in keys {
+                if crate::translations::get(k, "tr").is_some() {
+                    hits += 1;
+                }
+            }
+        }
+        let dt = start.elapsed();
+        println!(
+            "PERF {:<28} total={:7.3} ms  (hits={hits})",
+            "translations_100k_tr",
+            dt.as_secs_f64() * 1000.0
+        );
     }
 }

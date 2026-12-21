@@ -635,35 +635,28 @@ fn categories(app: &mut App, ui: &mut Ui, heading: bool) {
 }
 
 type LiveFilterCache = (
-    (u64, usize, String, String, u64),
+    (u64, usize, u64, String, String),
     std::sync::Arc<Vec<usize>>,
 );
 fn filtered_channels(app: &mut App, ui: &Ui) -> std::sync::Arc<Vec<usize>> {
-    use std::hash::{Hash, Hasher};
-    let cat = app.live_cat.clone();
     let query = app.live_q.trim().to_lowercase();
-    let favorites = if cat == "favorites" {
-        app.favorites.iter().fold(0, |sum, key| {
-            let mut h = std::collections::hash_map::DefaultHasher::new();
-            key.hash(&mut h);
-            sum ^ h.finish()
-        })
+    let favorites_version = if app.live_cat == "favorites" {
+        app.favorites_version
     } else {
         0
     };
-    let sig = (
-        app.catalog_generation(),
-        app.library.channels.len(),
-        cat.clone(),
-        query.clone(),
-        favorites,
-    );
     let id = ui.id().with("live-filter");
     if let Some((old, rows)) = ui.data(|d| d.get_temp::<LiveFilterCache>(id)) {
-        if old == sig {
+        if old.0 == app.catalog_generation()
+            && old.1 == app.library.channels.len()
+            && old.2 == favorites_version
+            && old.3 == app.live_cat
+            && old.4 == query
+        {
             return rows;
         }
     }
+    let cat = app.live_cat.as_str();
     let rows = std::sync::Arc::new(
         app.library
             .channels
@@ -671,18 +664,32 @@ fn filtered_channels(app: &mut App, ui: &Ui) -> std::sync::Arc<Vec<usize>> {
             .enumerate()
             .filter(|(_, c)| {
                 !query.is_empty()
-                    || match cat.as_str() {
+                    || match cat {
                         "all" => true,
-                        "favorites" => app.is_favorite(&format!("live:{}", c.id)),
+                        "favorites" => app.is_favorite_id("live", c.id),
                         id => c.category_id == id,
                     }
             })
-            .filter(|(_, c)| query.is_empty() || c.name.to_lowercase().contains(&query))
+            .filter(|(_, c)| super::contains_case_insensitive(&c.name, &query))
             .map(|(i, _)| i)
             .collect::<Vec<_>>(),
     );
     app.live_order = rows.iter().map(|&i| app.library.channels[i].id).collect();
-    ui.data_mut(|d| d.insert_temp(id, (sig, rows.clone())));
+    ui.data_mut(|d| {
+        d.insert_temp(
+            id,
+            (
+                (
+                    app.catalog_generation(),
+                    app.library.channels.len(),
+                    favorites_version,
+                    app.live_cat.clone(),
+                    query,
+                ),
+                rows.clone(),
+            ),
+        )
+    });
     rows
 }
 
@@ -817,17 +824,9 @@ fn channels(app: &mut App, ui: &mut Ui, controls: bool) {
     scroll.show_viewport(ui, |ui, viewport| {
         let total = (indices.len() as f32 * stride - ui.spacing().item_spacing.y).max(0.0);
         ui.set_height(total);
-        let start = if desktop {
-            (viewport.min.y / stride).floor().max(0.0) as usize
-        } else {
-            0
-        };
+        let start = (viewport.min.y / stride).floor().max(0.0) as usize;
         let start = start.saturating_sub(2).min(indices.len());
-        let end = if desktop {
-            ((viewport.max.y / stride).ceil() as usize + 2).min(indices.len())
-        } else {
-            indices.len()
-        };
+        let end = ((viewport.max.y / stride).ceil() as usize + 2).min(indices.len());
         let origin = ui.max_rect().min;
         let visible = Rect::from_min_max(
             pos2(origin.x, origin.y + start as f32 * stride),

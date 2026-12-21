@@ -19,7 +19,6 @@ mod screenshot_audit;
 pub mod search;
 pub mod series;
 pub mod settings;
-pub mod sidebar;
 #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
 pub mod support;
 pub(crate) mod terms;
@@ -30,6 +29,25 @@ use crate::theme;
 use egui::{Align2, Color32, FontId, Response, RichText, Rounding, Sense, Stroke, Ui, Vec2};
 
 pub(crate) const TEXT_FIELD_INSET: f32 = 12.0;
+
+/// Case-insensitive substring match without allocating for ASCII inputs.
+pub(crate) fn contains_case_insensitive(haystack: &str, needle_lower: &str) -> bool {
+    if needle_lower.is_empty() {
+        return true;
+    }
+    if haystack.is_ascii() && needle_lower.is_ascii() {
+        let h = haystack.as_bytes();
+        let n = needle_lower.as_bytes();
+        return n.len() <= h.len()
+            && h.windows(n.len()).any(|window| {
+                window
+                    .iter()
+                    .zip(n)
+                    .all(|(a, b)| a.to_ascii_lowercase() == *b)
+            });
+    }
+    haystack.to_lowercase().contains(needle_lower)
+}
 
 pub(super) fn centered_dialog<R>(
     ctx: &egui::Context,
