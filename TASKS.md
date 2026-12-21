@@ -20,7 +20,7 @@ Tarik 21.12.: mpv-Lizenz ansehen, alles Notwendige machen, Update hochladen.
 - [x] Lizenz gelesen: mpv ist standardmäßig GPLv2+, LGPLv2.1+ nur ohne die GPL-Dateien (`-Dgpl=false`). Unsere `dist/libmpv-2.dll` hat keinen LGPL-Nachweis. Fertiger LGPL-Build: `mpv-dev-lgpl-x86_64-20261221-git-af4a2cd749.7z` von zhongfly/mpv-winbuild (von mpv.io verlinkt; mpv LGPLv2.1+, FFmpeg LGPLv3; ohne Garantie des Erstellers; Builds werden nur 30 Tage aufbewahrt).
 - [x] 21.12. Tarik: Ja. DLL mit passender Prüfsumme getauscht, Lizenztexte im Paket, Hinweis unter Einstellungen > Erweitert, Quellen verlinkt und lokal gesichert ([Nachweis](docs/THIRD-PARTY-DOWNLOADS.md)).
 - [x] Paket 1.0.64 (SHA-256 `9d7398df…5b5c`) gebaut und mit Tariks Profil getestet: VLC mit Sender; mpv mit Sender, Film, Spulen und Multiview (2 Sender). Tests 126 und 124 grün. Ton nicht per Gehör geprüft.
-- [ ] 1.0.64 im Partner Center hochladen und einreichen
+- [x] 21.12. 1.0.64 eingereicht (Übermittlung 7, Status „Vorverarbeiten“); 1.0.63 war vorher schon live. Nächster Schritt: nach der Freigabe Auto-Update und mpv in der echten Store-App prüfen.
 - [ ] Portable GitHub-Version: Build nutzt jetzt die LGPL-DLL mit Lizenztexten; nächster Schritt: beim nächsten GitHub-Release bauen, testen, veröffentlichen
 
 ### Store: mpv wieder als Option · Antigravity (Umsetzung), Claude (Prüfung, Einreichung)
