@@ -13,7 +13,7 @@ Tariks Auftrag vom 21.12.: Die App reagiert, zumindest am TV mit der Fernbedienu
 - [x] Claude: alle Diffs geprüft und committet, 121 UI-Tests und Rust-Tests grün
 - [x] Version 1.0.2 Beta 1 gesetzt (Windows 67, Android 93, iOS 86, Tizen 67), alle sieben Pakete gebaut und geprüft
 - [ ] Gefühl auf Tariks echtem Fernseher prüfen, besonders das Filmraster in Modern
-- [x] Nach Tariks Ja vom 21.12. veröffentlicht: [1.0.2 Beta 1](https://github.com/tariktech7/dado-player/releases/tag/v1.0.2-beta.1), TV-Beta-Kanal auf Build 67; stabil bleibt 1.0.2. Nächster Schritt: Tariks Eindruck am Fernseher abwarten
+- [x] Nach Tariks Ja vom 21.12. veröffentlicht: [1.0.2 Beta 1](https://github.com/tariktech7/dado-player/releases/tag/v1.0.2-beta), TV-Beta-Kanal auf Build 67; stabil bleibt 1.0.2. Nächster Schritt: Tariks Eindruck am Fernseher abwarten
 
 ### Store 1.0.61 · Fehler, Auto-Update, Gleichstand mit Portable · Claude (Koordination), Antigravity, GPT
 
