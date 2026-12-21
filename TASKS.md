@@ -10,6 +10,7 @@ Tariks Meldung vom 21.12. zu 1.0.2 Beta 1: Startseite in Modern ist beim Scrolle
 - [x] Verdacht im Code: `scroll-motion.ts` begrenzt nur auf der Startseite die Zeit pro Bild auf 34 ms und den Schritt auf 2,6 px/ms; unter 30 Bildern pro Sekunde wird daraus Zeitlupe
 - [ ] GPT: mit starker Drosselung messen, Scrollregel und Zeichenaufwand beheben, UI-Tests
 - [ ] Claude: Diff und Messwerte prüfen, committen
+- [ ] Tariks Zusatz: Hilft der Fix, dieselben Maßnahmen in allen anderen Menüs prüfen und übernehmen (Klassisch und Modern: Live-TV, Filme, Serien, Details, Favoriten, Weiterschauen, Suche, Einstellungen, Multiview), je Ansicht vorher/nachher messen; auch Windows, Android und iPhone auf dieselbe Zeitbremse prüfen
 - [ ] Neue Beta nach Tariks Ja veröffentlichen und am Samsung-TV bestätigen
 
 ### 1.0.2 Beta 1 · schnellere Bedienung und toter Code raus · Claude (nur Koordination), GPT, Antigravity · `release/v1.0.2-beta.1`
