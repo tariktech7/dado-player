@@ -21,6 +21,7 @@ import subprocess
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from prepare_windows_mpv import LIBRARY as MPV_LIBRARY, prepare as prepare_mpv
 from prepare_windows_vlc import prepare as prepare_vlc
 import zlib
 
@@ -164,6 +165,11 @@ def build_package():
         entries.append((name, data, zlib.compress(data, 9)))
     with TemporaryDirectory(prefix="dado-portable-vlc-") as temporary:
         runtime = Path(temporary)
+        for name in prepare_mpv(runtime):
+            if name == MPV_LIBRARY:
+                continue  # already packed from dist through FILES
+            data = (runtime / name).read_bytes()
+            entries.append((name, data, zlib.compress(data, 9)))
         for name in prepare_vlc(runtime, os.environ.get("DADO_VLC_WIN_ARCHIVE")):
             data = (runtime / name).read_bytes()
             entries.append((name, data, zlib.compress(data, 9)))

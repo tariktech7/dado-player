@@ -8,6 +8,22 @@ pub fn license(ui: &mut egui::Ui) {
     });
 }
 
+/// Notices for the players shipped in the Windows packages.
+#[cfg(windows)]
+pub fn player_licenses(ui: &mut egui::Ui) {
+    ui.collapsing("Lizenzen · mpv, FFmpeg, VLC", |ui| {
+        ui.label(
+            "Dado Player nutzt libmpv (LGPL 2.1+) mit FFmpeg (LGPL 3+) und VLC (LGPL 2.1+, einzelne Module GPL 2+) \
+             als getrennte Bibliotheken. Die Lizenztexte und Quellenangaben liegen im Programmordner in \
+             MPV-Notices.txt und VLC-Notices.txt.\n\n\
+             Dado Player uses libmpv, FFmpeg and VLC as separate libraries under these licenses.",
+        );
+        ui.hyperlink_to("mpv", "https://github.com/mpv-player/mpv");
+        ui.hyperlink_to("FFmpeg", "https://ffmpeg.org/legal.html");
+        ui.hyperlink_to("VLC", "https://www.videolan.org/legal.html");
+    });
+}
+
 pub fn ready(ctx: &Context) -> bool {
     !ctx.data_mut(|d| {
         d.remove_temp::<bool>(egui::Id::new("dado-fonts-pending"))

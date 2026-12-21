@@ -1495,6 +1495,8 @@ fn panel(
                     }
                     ui.add_space(ui.spacing().item_spacing.y);
                     crate::fonts::license(ui);
+                    #[cfg(windows)]
+                    crate::fonts::player_licenses(ui);
                 }
                 _ => {}
             }

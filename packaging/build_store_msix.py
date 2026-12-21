@@ -9,21 +9,19 @@ from tempfile import TemporaryDirectory
 
 from PIL import Image
 
+from prepare_windows_mpv import prepare as prepare_mpv
 from prepare_windows_vlc import prepare as prepare_vlc
 
 
 ROOT = Path(__file__).resolve().parents[1]
-# The Store build plays through VLC. The app also offers mpv when
-# libmpv-2.dll sits beside it, but the Windows libmpv build is GPL and its
-# origin and sources are not documented yet (docs/THIRD-PARTY-DOWNLOADS.md),
-# so it goes into the package only with --with-mpv, never by default.
+# VLC is the default player; mpv comes from the pinned LGPL build.
 RUNTIME = (
     "concrt140.dll", "msvcp140.dll", "msvcp140_1.dll", "msvcp140_2.dll",
     "VCRUNTIME140.dll", "VCRUNTIME140_1.dll", "vulkan-1.dll",
 )
 
 
-def build(executable, makeappx, output, with_mpv=False):
+def build(executable, makeappx, output):
     release = json.loads((ROOT / "release.json").read_text(encoding="utf-8"))
     major, minor, _patch = release["version"].split(".")
     version = f"{major}.{minor}.{release['windowsBuild']}.0"
@@ -35,8 +33,7 @@ def build(executable, makeappx, output, with_mpv=False):
         shutil.copy2(executable, stage / "Dado-Player.exe")
         for name in RUNTIME:
             shutil.copy2(ROOT / "dist" / name, stage / name)
-        if with_mpv:
-            shutil.copy2(ROOT / "dist" / "libmpv-2.dll", stage / "libmpv-2.dll")
+        prepare_mpv(stage)
         prepare_vlc(stage)
 
         logos = stage / "Assets"
@@ -49,7 +46,8 @@ def build(executable, makeappx, output, with_mpv=False):
         package = stage.parent / target.name
         required = (
             "Dado-Player.exe",
-            *(("libmpv-2.dll",) if with_mpv else ()),
+            "libmpv-2.dll",
+            "MPV-Notices.txt",
             "libvlc.dll",
             "libvlccore.dll",
             "plugins/access/libhttp_plugin.dll",
@@ -69,7 +67,5 @@ if __name__ == "__main__":
                         help="Windows executable built with cargo --features windows-store")
     parser.add_argument("--makeappx", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--with-mpv", action="store_true",
-                        help="also ship libmpv-2.dll (GPL, see docs/THIRD-PARTY-DOWNLOADS.md)")
     args = parser.parse_args()
-    build(args.executable, args.makeappx, args.output, args.with_mpv)
+    build(args.executable, args.makeappx, args.output)

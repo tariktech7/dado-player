@@ -18,16 +18,17 @@ Ziel: Store-Version verhält sich wie die portable Version. Tariks Auftrag vom 2
 
 Tarik 21.12.: mpv-Lizenz ansehen, alles Notwendige machen, Update hochladen.
 - [x] Lizenz gelesen: mpv ist standardmäßig GPLv2+, LGPLv2.1+ nur ohne die GPL-Dateien (`-Dgpl=false`). Unsere `dist/libmpv-2.dll` hat keinen LGPL-Nachweis. Fertiger LGPL-Build: `mpv-dev-lgpl-x86_64-20261221-git-af4a2cd749.7z` von zhongfly/mpv-winbuild (von mpv.io verlinkt; mpv LGPLv2.1+, FFmpeg LGPLv3; ohne Garantie des Erstellers; Builds werden nur 30 Tage aufbewahrt).
-- [ ] Nach Tariks Ja zum Download: Prüfsumme prüfen, DLL tauschen, Lizenztexte, Hinweis in der App und passende Quellen bereitstellen
-- [ ] mpv und VLC in der App testen (mpv im Store-Build wurde noch nie abgespielt), Store-Nummer erhöhen, bauen, einreichen
-- [ ] Portable GitHub-Version enthält dieselbe bisherige DLL: ebenfalls auf den LGPL-Build umstellen
+- [x] 21.12. Tarik: Ja. DLL mit passender Prüfsumme getauscht, Lizenztexte im Paket, Hinweis unter Einstellungen > Erweitert, Quellen verlinkt und lokal gesichert ([Nachweis](docs/THIRD-PARTY-DOWNLOADS.md)).
+- [x] Paket 1.0.64 (SHA-256 `9d7398df…5b5c`) gebaut und mit Tariks Profil getestet: VLC mit Sender; mpv mit Sender, Film, Spulen und Multiview (2 Sender). Tests 126 und 124 grün. Ton nicht per Gehör geprüft.
+- [ ] 1.0.64 im Partner Center hochladen und einreichen
+- [ ] Portable GitHub-Version: Build nutzt jetzt die LGPL-DLL mit Lizenztexten; nächster Schritt: beim nächsten GitHub-Release bauen, testen, veröffentlichen
 
 ### Store: mpv wieder als Option · Antigravity (Umsetzung), Claude (Prüfung, Einreichung)
 
 Tarik 20.12. nachts: mpv als wählbarer Player zurück in die Store-Version, VLC bleibt Standard; danach selbstständig einreichen.
 - [x] 20.12. Antigravity: Store-Build (`windows-store`) bietet `mpv` und `VLC` über `settings.effective_player_backend()` an (Standard bleibt `VLC`, automatischer Rückfall auf `VLC` bei fehlendem/defektem `libmpv`, `Store`-Auto-Update/`%TEMP%`-Log/`http`-Basis unverändert; Expertenoptionen, Codec-/Pufferanzeige, Episoden-Standbilder, `preferred_track` und Multiview folgen der gewählten Engine). `cargo fmt --check`, 126 normale Tests, 124 Store-Tests und Store-Release-Build grün; MSIX `Releases/Tests/Dado-Store/Dado-Player-1.0.63.0-x64.msix` (123.591.040 Byte, SHA-256 `a86c3a0e6877d62a421d40fd383b2c40a8120ff033534a0ecf050c55c059810e`, 379 Einträge, inkl. `libmpv-2.dll` + VLC 3.0.24 mit 360 Plugins; altes Paket als `…-ohne-mpv.msix` gesichert). Nächster Schritt: Claude prüft Diff und Paket, testet mpv und VLC mit Tariks Profil und reicht nach Versions-Bump ein.
 - [x] 20.12. Claude: Code von Antigravity (c2ab92b) geprüft: mpv wird dynamisch geladen, fehlt `libmpv-2.dll`, bietet die Store-Version nur VLC an und startet normal. Store-Tests 124 grün, Format sauber. Lokal ohne mpv mit Tariks Profil: Sender (Das Erste HD) und Film laufen über VLC.
-- [ ] **Nicht eingereicht, Tarik entscheidet:** Die Windows-`libmpv-2.dll` ist ein GPL-Build mit ungeklärter Herkunft und fehlendem Quellnachweis ([THIRD-PARTY-DOWNLOADS.md](docs/THIRD-PARTY-DOWNLOADS.md)). Im Microsoft Store verteilt, wäre das ein Lizenzrisiko für eine nicht quelloffene App. Deshalb packt `build_store_msix.py` mpv nur mit `--with-mpv` ein. Testpaket mit mpv: `Releases/Tests/Dado-Store/Dado-Player-1.0.63.0-x64-mpv-test-nicht-einreichen.msix` (nicht einreichen, gleiche Nummer wie die eingereichte 1.0.63). Nächster Schritt: Tarik entscheidet, ob mpv im Store sein soll; dann Herkunft und Lizenz klären oder mpv weglassen.
+- [x] Damals nicht eingereicht, weil die alte DLL keinen LGPL-Nachweis hatte; gelöst im Abschnitt „mpv lizenzkonform in den Store“.
 
 ### Store 1.0.63 · Sender starten nicht · Claude
 
