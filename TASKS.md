@@ -11,7 +11,7 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 Tariks Wunsch vom 21.12.: Version für Box-Geräte wie Dreambox und generell für Linux. Das sind zwei getrennte Produkte: Dreambox, VU+ und ähnliche Boxen laufen mit Enigma2 (Plugin in Python, Player der Box), Linux-PCs bekommen die vorhandene Rust-App. Beginn nach den laufenden Fehlerbehebungen.
 - [x] Antigravity: Recherche und Prototyp 0.1.0 in `Enigma2/` (nur lokal, nicht im öffentlichen Git, bis die GPL-Frage geklärt ist), `.ipk` und `.deb` gebaut, 7 Tests grün. Nächster Schritt: Claude prüft, Test auf der Box des Vaters
 - [ ] Antigravity (GPT hatte nur noch 6 % im 5-Stunden-Fenster): Rust-App unter Linux x86_64 bauen und starten, Paket und CI, ARM-Machbarkeit. Stand: Zweig `feature/linux` im Worktree `../dado-linux` (dd4e48c, nicht gepusht), `.deb` unter `../dado-linux/Releases/Linux`; Sender, Player und Bedienleiste laufen in WSL, Multiview ist unter Linux aus (Versuche im Git-Stash). Nächster Schritt: auf einem echten Linux-PC mit Grafikkarte testen, dort Multiview weiter untersuchen
-- [ ] Claude: prüfen, Tarik testet auf einer echten Box; Veröffentlichung nach seinem Ja
+- [ ] Claude: Plugin für die Box des Vaters prüfen (OpenATV 8.1, `.ipk`, laut Tarik am 21.12.), danach Test auf der Box; Veröffentlichung nach Tariks Ja
 
 ### Abmelden und Profile entfernen im Menü „Profile“, alle Versionen · Claude (Plan, Prüfung), GPT/Antigravity (Umsetzung) · `fix/tv-home-scroll`
 
