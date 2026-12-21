@@ -8,10 +8,11 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 Tariks Auftrag vom 21.12.: Die App reagiert, zumindest am TV mit der Fernbedienung, verzögert; vor ein paar Wochen war sie viel schneller. Ursache finden, alle Versionen beschleunigen, toten Code entfernen, daraus 1.0.2 Beta 1. Aussehen und Funktionen bleiben gleich.
 - [x] GPT: Live-TV baute bei jeder Taste alle Zeilen neu auf; jetzt 84 → 37 ms (Klassisch) und 86 → 56 ms (Modern) bei 6-facher CPU-Drosselung, 121 UI-Tests grün (`f6cc625`)
-- [ ] Antigravity statt GPT (5-Stunden-Limit leer): Filmraster beschleunigen (Median 60–100 ms), Grafiklast messen, Abschlussmessung
+- [x] Antigravity statt GPT (5-Stunden-Limit leer): Filmraster Klassisch rund 110 → 74 ms, Modern ohne messbaren Gewinn bis zum sichtbaren Bild, Zeichenaufwand laut Trace auf rund ein Drittel gesenkt (`6681c22`). Schatten und Verläufe kosten nichts Messbares
 - [x] Antigravity: Favoriten, Startseite, Suche und Kataloglisten werden zwischengespeichert statt pro Bild neu gefiltert (Startseite 3,9 → 0,3 ms), Handy-Senderliste virtualisiert, `sidebar.rs` entfernt; alle Rust-Prüfungen grün (`30da2fc`)
-- [ ] Claude: Filmraster-Diff und Tests prüfen, committen
-- [ ] Version 1.0.2 Beta 1 setzen (`release_beta.py bump`) und Pakete bauen
+- [x] Claude: alle Diffs geprüft und committet, 121 UI-Tests und Rust-Tests grün
+- [ ] Version 1.0.2 Beta 1 gesetzt (Windows 67, Android 93, iOS 86, Tizen 67); Windows, Samsung, LG, Android und Google TV gebaut. Nächster Schritt: iPhone-Paket, GitHub hatte keinen freien Mac, der Lauf wird wiederholt
+- [ ] Gefühl auf Tariks echtem Fernseher prüfen, besonders das Filmraster in Modern
 - [ ] Veröffentlichen erst nach Tariks Ja
 
 ### Store 1.0.61 · Fehler, Auto-Update, Gleichstand mit Portable · Claude (Koordination), Antigravity, GPT
