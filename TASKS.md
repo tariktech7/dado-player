@@ -11,9 +11,9 @@ Tariks Auftrag vom 21.12.: Die App reagiert, zumindest am TV mit der Fernbedienu
 - [x] Antigravity statt GPT (5-Stunden-Limit leer): Filmraster Klassisch rund 110 → 74 ms, Modern ohne messbaren Gewinn bis zum sichtbaren Bild, Zeichenaufwand laut Trace auf rund ein Drittel gesenkt (`6681c22`). Schatten und Verläufe kosten nichts Messbares
 - [x] Antigravity: Favoriten, Startseite, Suche und Kataloglisten werden zwischengespeichert statt pro Bild neu gefiltert (Startseite 3,9 → 0,3 ms), Handy-Senderliste virtualisiert, `sidebar.rs` entfernt; alle Rust-Prüfungen grün (`30da2fc`)
 - [x] Claude: alle Diffs geprüft und committet, 121 UI-Tests und Rust-Tests grün
-- [ ] Version 1.0.2 Beta 1 gesetzt (Windows 67, Android 93, iOS 86, Tizen 67); Windows, Samsung, LG, Android und Google TV gebaut. Nächster Schritt: iPhone-Paket, GitHub hatte keinen freien Mac, der Lauf wird wiederholt
+- [x] Version 1.0.2 Beta 1 gesetzt (Windows 67, Android 93, iOS 86, Tizen 67), alle sieben Pakete gebaut und geprüft
 - [ ] Gefühl auf Tariks echtem Fernseher prüfen, besonders das Filmraster in Modern
-- [ ] Veröffentlichen erst nach Tariks Ja
+- [x] Nach Tariks Ja vom 21.12. veröffentlicht: [1.0.2 Beta 1](https://github.com/tariktech7/dado-player/releases/tag/v1.0.2-beta.1), TV-Beta-Kanal auf Build 67; stabil bleibt 1.0.2. Nächster Schritt: Tariks Eindruck am Fernseher abwarten
 
 ### Store 1.0.61 · Fehler, Auto-Update, Gleichstand mit Portable · Claude (Koordination), Antigravity, GPT
 
