@@ -4,6 +4,15 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
+### Store unter Windows 10: Filme und Serien bleiben leer · Claude (Diagnose, Prüfung), GPT (Umsetzung) · `fix/tv-home-scroll`
+
+Tariks Meldung vom 21.12.: Bei seinem Vater (Windows 10, Store-Version) stehen Filme und Serien auf 0, Anzeige „Keine passenden Titel“, keine Fehlermeldung.
+- [x] Claude: drei stille Ursachen im Code gefunden (`src/client.rs`): M3U-Link legt alles unter Live-TV ab; Antworten wie `{"user_info":…}`, `{"error":…}`, `false` gelten als leere Liste; leere Filmliste trotz vorhandener Kategorien wird weder wiederholt noch pro Kategorie geladen noch gemeldet
+- [ ] GPT: alle drei beheben, ehrliche Anzeige mit Neuladen, Tests
+- [ ] Claude: prüfen, committen
+- [ ] Dieselben Fälle in der TV-App beheben (nach Antigravitys Runde, gleiche Dateien)
+- [ ] Store-Update nach Tariks Ja einreichen, beim Vater bestätigen lassen (offen: meldet er sich per M3U-Link oder mit Xtream-Daten an?)
+
 ### Startseite Modern scrollt am Samsung-TV ruckelig · Claude (Koordination), GPT · `fix/tv-home-scroll`
 
 Tariks Meldung vom 21.12. zu 1.0.2 Beta 1: Startseite in Modern ist beim Scrollen sehr langsam und ruckelig, alle anderen Ansichten sind schnell und flüssig.
