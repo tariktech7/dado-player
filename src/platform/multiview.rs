@@ -1,14 +1,14 @@
-#[cfg(any(windows, target_os = "android"))]
+#[cfg(any(windows, target_os = "linux", target_os = "android"))]
 use crate::types::DesktopAspect;
 use crate::types::Settings;
 use egui::{Rect, Ui};
 
 pub(crate) struct TilePlayer {
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     playback: crate::playback::Playback,
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     surface: super::VideoSurface,
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     output: std::cell::Cell<Option<[i32; 4]>>,
     #[cfg(target_os = "android")]
     playback: super::vlc::Vlc,
@@ -58,6 +58,21 @@ impl TilePlayer {
                 output: std::cell::Cell::new(None),
             })
         }
+        #[cfg(target_os = "linux")]
+        {
+            let surface = super::VideoSurface::create(_window as *mut std::ffi::c_void)
+                .ok_or("Das Videofenster konnte nicht geöffnet werden.")?;
+            let playback = crate::playback::Playback::new(surface.native_handle(), _settings)?;
+            playback.set_volume(0);
+            playback.set_desktop_aspect(DesktopAspect::Fit);
+            playback.disable_sub();
+            playback.load_at(&item.url, 0.0);
+            Ok(Self {
+                playback,
+                surface,
+                output: std::cell::Cell::new(None),
+            })
+        }
         #[cfg(target_os = "android")]
         {
             let playback = super::vlc::Vlc::new_multiview(_settings)?;
@@ -82,26 +97,28 @@ impl TilePlayer {
     pub(crate) fn failed(&self) -> bool {
         #[cfg(any(windows, target_os = "android"))]
         return self.playback.error() || self.playback.ended();
+        #[cfg(target_os = "linux")]
+        return self.playback.eof();
         #[cfg(target_os = "ios")]
         return unsafe { dado_host_multiview_failed(self.slot) != 0 };
     }
 
     pub(crate) fn ready(&self) -> bool {
-        #[cfg(any(windows, target_os = "android"))]
+        #[cfg(any(windows, target_os = "linux", target_os = "android"))]
         return self.playback.width() > 0 || self.playback.position() > 0.0;
         #[cfg(target_os = "ios")]
         return unsafe { dado_host_multiview_ready(self.slot) != 0 };
     }
 
     pub(crate) fn time(&self) -> f64 {
-        #[cfg(any(windows, target_os = "android"))]
+        #[cfg(any(windows, target_os = "linux", target_os = "android"))]
         return self.playback.position();
         #[cfg(target_os = "ios")]
         return unsafe { dado_host_multiview_time(self.slot) };
     }
 
     pub(crate) fn volume(&self, value: i64) {
-        #[cfg(any(windows, target_os = "android"))]
+        #[cfg(any(windows, target_os = "linux", target_os = "android"))]
         self.playback.set_volume(value);
         #[cfg(target_os = "ios")]
         unsafe {
@@ -110,9 +127,9 @@ impl TilePlayer {
     }
 
     pub(crate) fn draw(&self, _ui: &Ui, rect: Option<Rect>) {
-        #[cfg(windows)]
+        #[cfg(any(windows, target_os = "linux"))]
         {
-            #[cfg(feature = "windows-store")]
+            #[cfg(all(windows, feature = "windows-store"))]
             if let crate::playback::Playback::Vlc(player) = &self.playback {
                 player.set_tile_repaint_context(_ui.ctx());
             }
@@ -124,6 +141,7 @@ impl TilePlayer {
             if self.output.replace(frame) != frame {
                 if let Some([x, y, width, height]) = frame {
                     self.surface.position(x, y, width, height);
+                    #[cfg(windows)]
                     self.playback
                         .set_video_size(width.max(0) as u32, height.max(0) as u32);
                 } else {
@@ -186,7 +204,7 @@ fn open_windows_tile(
 
 impl Drop for TilePlayer {
     fn drop(&mut self) {
-        #[cfg(windows)]
+        #[cfg(any(windows, target_os = "linux"))]
         self.playback.stop();
         #[cfg(target_os = "ios")]
         unsafe {

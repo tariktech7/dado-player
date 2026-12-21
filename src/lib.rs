@@ -50,10 +50,15 @@ pub mod ui;
 #[path = "platform/ios/avplayer.rs"]
 pub mod mpv_ios;
 
-/// Desktop entry (Windows). Other desktop OSes are not a target.
+/// Desktop entry (Windows and Linux).
 #[cfg(target_os = "windows")]
 pub fn run() -> eframe::Result<()> {
     crate::platform::windows::entry::run()
+}
+
+#[cfg(target_os = "linux")]
+pub fn run() -> eframe::Result<()> {
+    crate::platform::linux::entry::run()
 }
 
 /// iOS entry. Called from the Swift host (`ios/Sources/DadoPlayer/main.swift`)

@@ -105,7 +105,9 @@ pub fn appearance() -> &'static Appearance {
 }
 pub fn active(ctx: &Context) -> bool {
     ctx.data(|data| data.get_temp::<bool>(Id::new("shared-landscape-shell")))
-        .unwrap_or_else(|| cfg!(windows) && !ui::mobile::active(ctx))
+        .unwrap_or_else(|| {
+            cfg!(any(target_os = "windows", target_os = "linux")) && !ui::mobile::active(ctx)
+        })
 }
 pub fn scale(ctx: &Context) -> f32 {
     let screen = safe_rect(ctx, false);
@@ -231,7 +233,7 @@ pub(super) fn browse_shortcuts(
         .with_clip_rect(header.intersect(ui.clip_rect()));
     let mut x = header.right();
     for (shortcut, label) in appearance().remote_shortcuts.iter().zip(labels).rev() {
-        let label = if cfg!(windows) {
+        let label = if cfg!(any(target_os = "windows", target_os = "linux")) {
             format!("{} {label}", shortcut.key)
         } else {
             label.into()
@@ -642,7 +644,7 @@ pub(crate) fn remember_favorite_target(response: &egui::Response, key: &str) {
     }
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 pub(crate) fn handle_color_shortcut(app: &mut App, ctx: &Context) -> bool {
     let Some(key) = ctx.input(|input| {
         input.events.iter().find_map(|event| match event {
@@ -664,6 +666,7 @@ pub(crate) fn handle_color_shortcut(app: &mut App, ctx: &Context) -> bool {
     }) else {
         return false;
     };
+    #[cfg(any(target_os = "windows", target_os = "android"))]
     if crate::licensing::enabled() && !crate::licensing::allowed() {
         return false;
     }

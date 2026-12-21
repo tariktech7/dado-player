@@ -1342,7 +1342,7 @@ impl App {
                     pl.mpv.load_live(&url, self.current_play.is_none());
                     #[cfg(target_os = "android")]
                     pl.mpv.load_live(&url);
-                    #[cfg(windows)]
+                    #[cfg(any(windows, target_os = "linux"))]
                     pl.mpv.load_at(&url, 0.0);
                     self.player_error = None;
                 }
@@ -3530,7 +3530,7 @@ impl App {
         if self.multiview.is_some() {
             return;
         }
-        #[cfg(windows)]
+        #[cfg(any(windows, target_os = "linux"))]
         if crate::ui::desktop::handle_color_shortcut(self, ctx) {
             return;
         }
@@ -4211,7 +4211,10 @@ impl App {
                 #[cfg(target_os = "ios")]
                 let frame = crate::platform::ios::bridge::episode_frame(&url, &settings, &cancel);
                 #[cfg(not(any(target_os = "windows", target_os = "android", target_os = "ios")))]
-                let frame: Option<egui::ColorImage> = None;
+                let frame: Option<egui::ColorImage> = {
+                    let _ = &settings;
+                    None
+                };
                 if let Some(frame) = &frame {
                     let rgb: Vec<u8> = frame
                         .pixels

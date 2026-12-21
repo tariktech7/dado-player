@@ -139,6 +139,7 @@ fn action(ui: &mut Ui, label: &str) -> bool {
     activate(ui, &response)
 }
 
+#[cfg_attr(target_os = "linux", allow(dead_code))]
 pub(crate) fn update_actions(
     ui: &mut Ui,
     enabled: bool,
@@ -1511,6 +1512,20 @@ fn panel(
                 "license" => {
                     #[cfg(target_os = "windows")]
                     super::support::settings(ui, app.settings.language);
+                    #[cfg(target_os = "linux")]
+                    ui.label(match app.settings.language {
+                        AppLanguage::De => {
+                            "Kostenlos auf Linux – keine Lizenzprüfung erforderlich."
+                        }
+                        AppLanguage::Tr => "Linux'ta ücretsiz – lisans kontrolü gerekmez.",
+                        AppLanguage::Fr => {
+                            "Gratuit sous Linux – aucune vérification de licence requise."
+                        }
+                        AppLanguage::It => {
+                            "Gratuito su Linux – nessuna verifica della licenza richiesta."
+                        }
+                        _ => "Free on Linux – no license check required.",
+                    });
                     #[cfg(target_os = "android")]
                     crate::licensing::settings(ui, app.settings.language);
                     #[cfg(target_os = "ios")]
@@ -1556,7 +1571,7 @@ fn panel(
                     }
                     ui.add_space(ui.spacing().item_spacing.y);
                     crate::fonts::license(ui, language);
-                    #[cfg(windows)]
+                    #[cfg(any(windows, target_os = "linux"))]
                     crate::fonts::player_licenses(ui, language);
                 }
                 _ => {}

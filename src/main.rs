@@ -4,10 +4,10 @@
 // crate. On Android the library is built as a `cdylib` and `android_main`
 // (in `platform::android::entry`) is the real entry point instead.
 
-#[cfg(target_os = "windows")]
+#[cfg(any(target_os = "windows", target_os = "linux"))]
 fn main() -> eframe::Result<()> {
     dadoplayer::run()
 }
 
-#[cfg(not(target_os = "windows"))]
+#[cfg(not(any(target_os = "windows", target_os = "linux")))]
 fn main() {}

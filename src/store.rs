@@ -239,6 +239,11 @@ fn write_json<T: serde::Serialize + ?Sized>(path: &PathBuf, value: &T) -> Result
 fn write_json_inner<T: serde::Serialize + ?Sized>(path: &PathBuf, value: &T) -> Result<()> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
+        #[cfg(target_os = "linux")]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = std::fs::set_permissions(parent, std::fs::Permissions::from_mode(0o700));
+        }
     }
     let data = serde_json::to_vec_pretty(value)?;
     // Write-then-rename: a crash, a killed process or a full disk must never
@@ -247,6 +252,12 @@ fn write_json_inner<T: serde::Serialize + ?Sized>(path: &PathBuf, value: &T) -> 
     // overwrite the previous file atomically.
     let tmp = path.with_extension("json.tmp");
     std::fs::write(&tmp, data)?;
+    #[cfg(target_os = "linux")]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        // Restrict credential/profile files to the owning user only.
+        let _ = std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o600));
+    }
     match std::fs::rename(&tmp, path) {
         Ok(()) => Ok(()),
         Err(e) => {

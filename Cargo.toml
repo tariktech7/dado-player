@@ -76,6 +76,11 @@ eframe = { version = "0.27", features = ["android-game-activity", "glow", "wgpu"
 # the downcast with "Unsupported render callback" and draw nothing.
 egui_glow = "0.27"
 
+[target.'cfg(target_os = "linux")'.dependencies]
+eframe = { version = "0.27", features = ["glow", "wgpu"] }
+ring = "0.17"
+wgpu = { version = "0.19.1", default-features = false, features = ["vulkan-portability", "wgsl", "webgpu", "fragile-send-sync-non-atomic-wasm"] }
+
 # On Windows, force wgpu to compile a real D3D12/Vulkan backend. eframe's own
 # `wgpu` feature disables wgpu default features and only enables `metal`+`webgpu`
 # (neither is a Windows GPU backend), which leaves wgpu with no adapter on

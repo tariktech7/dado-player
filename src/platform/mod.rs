@@ -5,7 +5,7 @@
 //! System-Helfer. Die Zielplattform wählt per `cfg` den passenden Adapter.
 
 use std::sync::atomic::{AtomicBool, Ordering};
-#[cfg(any(windows, target_os = "android", target_os = "ios"))]
+#[cfg(any(windows, target_os = "linux", target_os = "android", target_os = "ios"))]
 pub(crate) mod multiview;
 
 /// A login text field currently owns the keyboard.
@@ -40,6 +40,8 @@ pub mod android;
 // `pub use` block below).
 #[cfg(any(target_os = "ios", feature = "ios-check"))]
 pub mod ios;
+#[cfg(target_os = "linux")]
+pub mod linux;
 #[cfg(any(target_os = "android", target_os = "windows"))]
 pub(crate) mod vlc;
 #[cfg(target_os = "windows")]
@@ -55,13 +57,19 @@ pub mod sys;
 pub use android::acquire_surface;
 #[cfg(target_os = "ios")]
 pub use ios::acquire_surface;
+#[cfg(target_os = "linux")]
+pub use linux::acquire_surface;
 #[cfg(target_os = "windows")]
 pub use windows::acquire_surface;
+
+#[cfg(target_os = "linux")]
+pub use linux::video_surface::VideoSurface;
 
 /// Plattform-neutrale Beschreibung der nativen Video-Ausgabefläche.
 ///
 /// Pro Zielplattform existiert nur die jeweils passende Variante (die anderen
 /// sind per `cfg` auskommentiert, damit sie off-target nicht kompilieren).
+#[cfg(not(target_os = "linux"))]
 pub enum VideoSurface {
     #[cfg(target_os = "windows")]
     Hwnd(isize),

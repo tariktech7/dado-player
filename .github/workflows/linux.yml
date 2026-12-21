@@ -1,0 +1,73 @@
+name: Linux
+
+on:
+  push:
+    branches: [main, feature/linux]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build-linux-x86_64:
+    runs-on: ubuntu-22.04
+    env:
+      CARGO_BUILD_JOBS: 6
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install system build and runtime dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential \
+            pkg-config \
+            libmpv1 \
+            libx11-dev \
+            libx11-xcb-dev \
+            libxkbcommon-dev \
+            libwayland-dev \
+            libgl1-mesa-dev \
+            libegl1-mesa-dev \
+            libssl-dev \
+            xvfb
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Format check
+        run: cargo fmt --all -- --check
+
+      - name: Clippy
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Unit tests
+        run: cargo test --locked --all-targets
+
+      - name: Build release binary
+        run: cargo build --release --locked --bin Dado-Player
+
+      - name: Headless demo startup smoke test (Xvfb)
+        run: |
+          tmp_data="$(mktemp -d)"
+          ready_file="$(mktemp)"
+          rm -f "$ready_file"
+          IPTV_DEMO=1 DADO_QA_DATA_DIR="$tmp_data" DADO_READY_FILE="$ready_file" \
+            DADO_EXIT_AFTER_READY=1 timeout 30 \
+            xvfb-run -a ./target/release/Dado-Player
+          test -f "$ready_file"
+          rm -rf "$tmp_data" "$ready_file"
+
+      - name: Build .deb package
+        run: |
+          python3 packaging/linux/build_deb.py \
+            --binary target/release/Dado-Player \
+            --arch amd64 \
+            --out Releases/Linux
+
+      - name: Upload Linux .deb artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dado-player-linux-amd64
+          path: Releases/Linux/*.deb

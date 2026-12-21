@@ -182,6 +182,8 @@ fn platform() -> &'static str {
         } else {
             "android"
         }
+    } else if cfg!(target_os = "linux") {
+        "linux"
     } else {
         "windows"
     }

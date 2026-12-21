@@ -1,0 +1,21 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: dado-player
+Source: https://github.com/tariktech7/dado-player
+
+Files: *
+Copyright: Tarik Ciftci
+License: Proprietary
+ Dado Player binary distributed for Linux desktop use.
+
+Files: assets/fonts/SourceSans3-*.ttf
+Copyright: Adobe Systems Incorporated
+License: SIL-OFL-1.1
+ Bundled Source Sans 3 static font weights under the SIL Open Font License 1.1.
+ See assets/fonts/LICENSE.md in the repository for the full license text.
+
+Comment: System runtime libraries
+ Dado Player does NOT bundle libmpv or FFmpeg on Linux. At runtime it loads
+ the distribution-provided shared library (libmpv.so.2 or libmpv.so.1) via
+ libloading/dlopen:
+  - mpv / libmpv: https://github.com/mpv-player/mpv (LGPL-2.1+ / GPL depending on distro build)
+  - FFmpeg: https://ffmpeg.org/legal.html (LGPL-2.1+ / LGPL-3+ / GPL depending on distro build)

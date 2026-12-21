@@ -14,15 +14,45 @@ pub fn license(ui: &mut egui::Ui, language: crate::types::AppLanguage) {
     );
 }
 
-/// Notices for the players shipped in the Windows packages.
-#[cfg(windows)]
+/// Notices for the players used on desktop packages.
+#[cfg(any(windows, target_os = "linux"))]
 pub fn player_licenses(ui: &mut egui::Ui, language: crate::types::AppLanguage) {
-    ui.collapsing(language.text("Lizenzen · mpv, FFmpeg, VLC", "Licenses · mpv, FFmpeg, VLC"), |ui| {
-        ui.label(
-            language.text("Dado Player nutzt libmpv (LGPL 2.1+) mit FFmpeg (LGPL 3+) und VLC (LGPL 2.1+, einzelne Module GPL 2+) als getrennte Bibliotheken. Die Lizenztexte und Quellenangaben liegen im Programmordner in MPV-Notices.txt und VLC-Notices.txt.", "Dado Player uses libmpv (LGPL 2.1+) with FFmpeg (LGPL 3+) and VLC (LGPL 2.1+, some modules GPL 2+) as separate libraries. License texts and sources are in MPV-Notices.txt and VLC-Notices.txt in the program folder."),
-        );
+    #[cfg(windows)]
+    let (title, body) = (
+        language.text("Lizenzen · mpv, FFmpeg, VLC", "Licenses · mpv, FFmpeg, VLC"),
+        language.text("Dado Player nutzt libmpv (LGPL 2.1+) mit FFmpeg (LGPL 3+) und VLC (LGPL 2.1+, einzelne Module GPL 2+) als getrennte Bibliotheken. Die Lizenztexte und Quellenangaben liegen im Programmordner in MPV-Notices.txt und VLC-Notices.txt.", "Dado Player uses libmpv (LGPL 2.1+) with FFmpeg (LGPL 3+) and VLC (LGPL 2.1+, some modules GPL 2+) as separate libraries. License texts and sources are in MPV-Notices.txt and VLC-Notices.txt in the program folder."),
+    );
+    #[cfg(target_os = "linux")]
+    let (title, body) = {
+        use crate::types::AppLanguage;
+        match language {
+            AppLanguage::De => (
+                "Lizenzen · mpv, FFmpeg",
+                "Dado Player lädt die auf dem System installierte Bibliothek libmpv (LGPL 2.1+ / GPL je nach Distributionspaket) mit FFmpeg dynamisch über libloading. Die Lizenzhinweise liegen unter /usr/share/doc/dado-player/copyright.",
+            ),
+            AppLanguage::Tr => (
+                "Lisanslar · mpv, FFmpeg",
+                "Dado Player, sistemde kurulu libmpv (dağıtım paketine göre LGPL 2.1+ / GPL) ve FFmpeg kütüphanesini libloading ile dinamik olarak yükler. Lisans bilgileri /usr/share/doc/dado-player/copyright dosyasındadır.",
+            ),
+            AppLanguage::Fr => (
+                "Licences · mpv, FFmpeg",
+                "Dado Player charge dynamiquement la bibliothèque système libmpv (LGPL 2.1+ / GPL selon le paquet de la distribution) avec FFmpeg via libloading. Les mentions de licence se trouvent dans /usr/share/doc/dado-player/copyright.",
+            ),
+            AppLanguage::It => (
+                "Licenze · mpv, FFmpeg",
+                "Dado Player carica dinamicamente la libreria di sistema libmpv (LGPL 2.1+ / GPL a seconda del pacchetto della distribuzione) con FFmpeg tramite libloading. Le note di licenza si trovano in /usr/share/doc/dado-player/copyright.",
+            ),
+            _ => (
+                "Licenses · mpv, FFmpeg",
+                "Dado Player dynamically loads the system libmpv library (LGPL 2.1+ / GPL depending on your distro package) with FFmpeg via libloading. License notices are in /usr/share/doc/dado-player/copyright.",
+            ),
+        }
+    };
+    ui.collapsing(title, |ui| {
+        ui.label(body);
         ui.hyperlink_to("mpv", "https://github.com/mpv-player/mpv");
         ui.hyperlink_to("FFmpeg", "https://ffmpeg.org/legal.html");
+        #[cfg(windows)]
         ui.hyperlink_to("VLC", "https://www.videolan.org/legal.html");
     });
 }

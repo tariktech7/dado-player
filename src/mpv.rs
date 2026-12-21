@@ -128,6 +128,11 @@ impl Mpv {
         self.ctx
     }
 
+    #[cfg(target_os = "linux")]
+    pub fn is_vlc(&self) -> bool {
+        false
+    }
+
     #[cfg(target_os = "android")]
     fn new_android(s: &crate::types::Settings) -> Result<Self, String> {
         let lib = load_library()?;
@@ -272,9 +277,8 @@ impl Mpv {
             }
             me.set_opt_str("deband", if s.deband { "yes" } else { "no" });
 
-            // Audio: exclusive WASAPI is the biggest "does it work here?" switch.
-            // WASAPI is Windows-only, so skip it on Android.
-            #[cfg(not(target_os = "android"))]
+            // Audio: exclusive WASAPI is Windows-only.
+            #[cfg(target_os = "windows")]
             if s.audio_exclusive {
                 me.set_opt_str("ao", "wasapi");
                 me.set_opt_str("audio-exclusive", "yes");
@@ -335,7 +339,7 @@ impl Mpv {
                 return Err(format!("mpv_initialize: {}", e));
             }
 
-            #[cfg(target_os = "windows")]
+            #[cfg(any(target_os = "windows", target_os = "linux"))]
             me.set_desktop_aspect(s.desktop_aspect);
             me.set_volume(100);
             Ok(me)
@@ -678,12 +682,12 @@ impl Drop for Mpv {
     }
 }
 
-#[cfg(target_os = "windows")]
+#[cfg(any(target_os = "windows", target_os = "linux"))]
 pub fn check_library_available() -> Result<(), String> {
     load_library().and_then(|lib| load_fns(&lib).map(drop))
 }
 
-#[cfg(target_os = "windows")]
+#[cfg(any(target_os = "windows", target_os = "linux"))]
 pub fn library_available() -> bool {
     static AVAILABLE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *AVAILABLE.get_or_init(|| check_library_available().is_ok())
@@ -692,7 +696,9 @@ pub fn library_available() -> bool {
 fn load_library() -> Result<Library, String> {
     #[cfg(target_os = "android")]
     let names = ["libmpv.so"];
-    #[cfg(not(target_os = "android"))]
+    #[cfg(target_os = "linux")]
+    let names = ["libmpv.so.2", "libmpv.so.1", "libmpv.so"];
+    #[cfg(not(any(target_os = "android", target_os = "linux")))]
     let names = ["libmpv-2.dll", "mpv-1.dll", "libmpv.dll", "mpv-2.dll"];
     // `dist/` ist der einzige Ort, an dem die DLLs liegen (portable Auslieferung).
     // Der cwd-Fallback hält `cargo run` aus dem Projektwurzelverzeichnis lauffähig.
@@ -730,6 +736,8 @@ fn load_library() -> Result<Library, String> {
     }
     let msg = if cfg!(target_os = "android") {
         "libmpv.so nicht gefunden (in die APK jniLibs legen)".to_string()
+    } else if cfg!(target_os = "linux") {
+        "libmpv.so.2 / libmpv.so.1 nicht gefunden – bitte libmpv installieren (z. B. sudo apt install libmpv2).".to_string()
     } else {
         "libmpv-2.dll nicht gefunden – bitte neben die .exe legen.".to_string()
     };
