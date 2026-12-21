@@ -1330,6 +1330,16 @@ hr {
 .home-primary .card-rail {
   contain: layout paint;
 }
+/* Panes moved by the remote need their own layer. Over the page gradient the TV
+   engine otherwise redraws the whole pane for every single scroll step. */
+.shell[data-focus-scope="settings"] > main,
+.shell > main.personal-main,
+.category-list,
+.channel-list,
+.episode-list,
+.multiview-picker-list {
+  will-change: scroll-position, transform;
+}
 .home-rail-track {
   display: flex;
   flex: 0 0 auto;
@@ -1338,6 +1348,11 @@ hr {
 }
 .home-rail-track > span {
   flex: 0 0 auto;
+}
+/* Painted once, then only moved: scroll-motion.ts slides these two. */
+.home-dashboard,
+.home-rail-track {
+  will-change: transform;
 }
 .home-primary .media-card {
   box-shadow: 0 4px 10px #0003;

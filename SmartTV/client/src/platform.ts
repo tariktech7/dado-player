@@ -1,4 +1,4 @@
-import { moveScroll, scrollDestination } from './scroll-motion';
+import { glideOffset, moveScroll, scrollDestination } from './scroll-motion';
 import { googleTv, tvCommand } from './google-tv';
 export const samsung = () =>
   typeof window !== "undefined" && !!(window as any).webapis?.avplay;
@@ -378,7 +378,7 @@ function revealFocused(target: HTMLElement, requestedAt: number): void {
         rect = target.getBoundingClientRect(),
         scale = innerWidth / 1920,
         pad = 8 * scale;
-      const dest = scrollDestination(parent), shift = (dest.left-parent.scrollLeft)*scale;
+      const dest = scrollDestination(parent), shift = (dest.left-parent.scrollLeft+glideOffset(parent).left)*scale;
       let left = dest.left;
       if (parent.querySelector(selector) === target) left = 0;
       else if (rect.left-shift < box.left + pad) left -= (box.left+pad-rect.left+shift)/scale;
@@ -407,7 +407,7 @@ function revealFocused(target: HTMLElement, requestedAt: number): void {
         pad = (virtual || parent.matches(".category-list,.multiview-picker-list")) && rect.height <= box.height / 2
           ? box.height / 4
           : 8 * scale;
-      const shift = (top-parent.scrollTop)*scale;
+      const shift = (top-parent.scrollTop+glideOffset(parent).top)*scale;
       // Avoid repainting the poster grid while the next card is already fully
       // visible. When a card needs scrolling, keep the same landing margin.
       const edge = posters ? 8 * scale : pad;

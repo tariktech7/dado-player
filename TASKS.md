@@ -11,7 +11,8 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 Tariks Wunsch vom 21.12.: Version für Box-Geräte wie Dreambox und generell für Linux. Das sind zwei getrennte Produkte: Dreambox, VU+ und ähnliche Boxen laufen mit Enigma2 (Plugin in Python, Player der Box), Linux-PCs bekommen die vorhandene Rust-App. Beginn nach den laufenden Fehlerbehebungen.
 - [x] Antigravity: Recherche und Prototyp 0.1.0 in `Enigma2/` (nur lokal, nicht im öffentlichen Git, bis die GPL-Frage geklärt ist), `.ipk` und `.deb` gebaut, 7 Tests grün. Nächster Schritt: Claude prüft, Test auf der Box des Vaters
 - [ ] Antigravity (GPT hatte nur noch 6 % im 5-Stunden-Fenster): Rust-App unter Linux x86_64 bauen und starten, Paket und CI, ARM-Machbarkeit. Stand: Zweig `feature/linux` im Worktree `../dado-linux` (dd4e48c, nicht gepusht), `.deb` unter `../dado-linux/Releases/Linux`; Sender, Player und Bedienleiste laufen in WSL, Multiview ist unter Linux aus (Versuche im Git-Stash). Nächster Schritt: auf einem echten Linux-PC mit Grafikkarte testen, dort Multiview weiter untersuchen
-- [ ] Claude: Plugin für die Box des Vaters prüfen (OpenATV 8.1, `.ipk`, laut Tarik am 21.12.), danach Test auf der Box; Veröffentlichung nach Tariks Ja
+- [x] Claude: Plugin 0.2.0 für OpenATV 8.1 geprüft: Absturz bei offenen Dialogen behoben, Spulen, Weiterschauen, Umschalten, Anmeldung per dado.txt; 17 Tests grün, Installation mit echtem opkg geprüft
+- [ ] Vater testet `.ipk` 0.2.0 auf der Box; Veröffentlichung nach Tariks Ja und Klärung der GPL-Frage
 
 ### Abmelden und Profile entfernen im Menü „Profile“, alle Versionen · Claude (Plan, Prüfung), GPT/Antigravity (Umsetzung) · `fix/tv-home-scroll`
 
@@ -38,6 +39,9 @@ Tariks Meldung vom 21.12. zu 1.0.2 Beta 1: Startseite in Modern ist beim Scrolle
 - [x] Claude: Diff und Messwerte geprüft, committet. Nächster Schritt: Antigravity geht die übrigen Menüs durch
 - [x] Antigravity, alle übrigen Menüs in Klassisch und Modern gemessen und optimiert: Raster pro Taste Favoriten 228 → 50 ms, Suche 140 → 11 ms, Einstellungskacheln 92 → 54 ms, Weiterschauen 27 → 13 ms; Live-TV, Filmraster und übrige Ansichten im Rahmen der Messschwankung unverändert. Claude: Diff geprüft, veraltete Programmtexte auf Senderkarten verhindert. In Windows/Android/iPhone keine solche Zeitbremse gefunden. Nächster Schritt: UI-Tests mit langer Favoritenliste (Antigravity)
 - [ ] [1.0.2 Beta 2](https://github.com/tariktech7/dado-player/releases/tag/v1.0.2-beta.2) am 21.12. veröffentlicht, Pakete und TV-Update Build 68 öffentlich geprüft. Nächster Schritt: Tarik bestätigt das Scrollen am Samsung-TV
+- [x] Tariks Meldung vom 21.12. abends: Animation hängt weiter, etwa 2 Bilder/s. Nachgestellt mit 20× Drosselung (alt 2 Bilder/s). Ursache: rund 200 Karten ohne eigene Ebene, jedes Animationsbild rechnete und zeichnete die ganze Seite neu; Filme und Sender halten nur sichtbare Karten vor
+- [x] Behoben: Bewegung läuft im Compositor (ein Scrollschritt pro Taste), Reihen laden Karten nach, Senderliste, Kategorien und Einstellungen haben eine eigene Ebene. 20×: 2 → 28–37 Bilder/s, 6×: 17–25 → 48–59
+- [ ] TV-Update Build 69 (1.0.2 Beta 3) veröffentlichen und öffentlich prüfen, danach bestätigt Tarik am Samsung-TV
 
 ### 1.0.2 Beta 1 · schnellere Bedienung und toter Code raus · Claude (nur Koordination), GPT, Antigravity · `release/v1.0.2-beta.1`
 

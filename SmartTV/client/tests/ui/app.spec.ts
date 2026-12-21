@@ -2186,14 +2186,10 @@ test("all home rails scroll horizontally with remote focus and both menus split 
     const native = HTMLElement.prototype.getBoundingClientRect;
     (window as any).homeCardReads = 0;
     (window as any).homeScrollWrites = 0;
-    (window as any).homeScrollSteps = new Set<number>();
     const scrollTo = HTMLElement.prototype.scrollTo;
     HTMLElement.prototype.scrollTo = function (...args: any[]) {
       if (this.matches(".home-primary .card-rail,.shell[data-focus-scope='home'] > main")) {
         (window as any).homeScrollWrites++;
-        if (this.matches(".card-rail") && args[0]?.left !== undefined) {
-          (window as any).homeScrollSteps.add(args[0].left);
-        }
       }
       Reflect.apply(scrollTo, this, args);
     };
@@ -2210,13 +2206,14 @@ test("all home rails scroll horizontally with remote focus and both menus split 
   await expect(rail.locator("button").nth(7)).toBeFocused();
   expect(await page.evaluate(() => (window as any).homeCardReads)).toBeLessThan(45);
   await expect.poll(() => rail.evaluate((e) => e.scrollLeft)).toBeGreaterThan(0);
-  await expect.poll(() => page.evaluate(() => (window as any).homeScrollSteps.size)).toBeGreaterThan(1);
-  const scroll = await page.evaluate(() => ({
-    total: (window as any).homeScrollWrites,
-    transformed: [...document.querySelectorAll(".home-dashboard,.home-rail-track")].some(el => getComputedStyle(el).transform !== "none"),
-  }));
-  expect(scroll.total).toBeGreaterThan(0);
-  expect(scroll.transformed).toBe(false);
+  // Without their own layer the TV redraws the whole pane for every scroll step.
+  expect(await page.evaluate(() => [".home-dashboard", ".home-rail-track"].map(
+    selector => getComputedStyle(document.querySelector(selector)!).willChange))).toEqual(["transform", "transform"]);
+  // A page this size takes the TV up to half a second per scroll write, so
+  // each of the nine keys may write at most once per pane.
+  const writes = await page.evaluate(() => (window as any).homeScrollWrites);
+  expect(writes).toBeGreaterThan(0);
+  expect(writes).toBeLessThanOrEqual(18);
   await page.locator(".shell").evaluate(async el => {
     await Promise.all(el.getAnimations({subtree:true}).map(a=>a.finished.catch(()=>{})));
   });
@@ -2228,6 +2225,18 @@ test("all home rails scroll horizontally with remote focus and both menus split 
   await page.keyboard.up("ArrowLeft");
   await expect(rail.locator("button").first()).toBeFocused();
   await expect.poll(() => rail.evaluate((e) => e.scrollLeft)).toBe(0);
+  // Rails mount more cards as the focus moves on, also with a held key.
+  const channels = page.locator(".home-section").filter({hasText:"Live-TV entdecken"}).locator(".card-rail");
+  await channels.locator("button").first().focus();
+  const mounted = await channels.locator("button").count();
+  expect(mounted).toBeLessThan(20);
+  for (let i = 0; i < 19; i++) await page.keyboard.down("ArrowRight");
+  await page.keyboard.up("ArrowRight");
+  await expect(channels.locator("button").nth(19)).toBeFocused();
+  await expect.poll(async()=>{
+    const last=await channels.locator('button').nth(19).boundingBox(),box=await channels.boundingBox();
+    return last!.x+last!.width-box!.x-box!.width;
+  }).toBeLessThanOrEqual(1);
   await expect(page.locator(".home-hero")).toBeVisible();
   await expect(page.locator(".home-favorites")).toHaveCount(0);
   const primary = (await page.locator(".home-primary").boundingBox())!;

@@ -27,17 +27,17 @@ Dado Player ist ein IPTV-Player für deine eigenen **M3U-Playlists** und **Xtrea
 
 ## Download
 
-Aktuelle TV-Pakete für Samsung Tizen, Google TV und LG webOS: [**1.0.2 Beta 2**](https://github.com/tariktech7/dado-player/releases/tag/v1.0.2-beta.2).
+Aktuelle TV-Pakete für Samsung Tizen, Google TV und LG webOS: [**1.0.2 Beta 3**](https://github.com/tariktech7/dado-player/releases/tag/v1.0.2-beta.3).
 
 | Gerät | Paket | Installation |
 | --- | --- | --- |
 | **Windows** | [Dado-Player.exe](https://github.com/tariktech7/dado-player/releases/latest/download/Dado-Player.exe) | Herunterladen und direkt starten |
 | **Android** ab 7.0 | [Dado-Player-arm64-debug.apk](https://github.com/tariktech7/dado-player/releases/latest/download/Dado-Player-arm64-debug.apk) | APK auf dem Handy oder Tablet öffnen |
-| **Google TV, Android TV, Fire TV** ab Android 5.1 | [Dado-Player-Google-TV.apk](https://github.com/tariktech7/dado-player/releases/download/v1.0.2-beta.2/Dado-Player-Google-TV.apk) | APK auf dem Fernseher oder Stick installieren. [Anleitung](docs/BUILD.md#google-tv-und-android-tv) |
+| **Google TV, Android TV, Fire TV** ab Android 5.1 | [Dado-Player-Google-TV.apk](https://github.com/tariktech7/dado-player/releases/download/v1.0.2-beta.3/Dado-Player-Google-TV.apk) | APK auf dem Fernseher oder Stick installieren. [Anleitung](docs/BUILD.md#google-tv-und-android-tv) |
 | **iPhone und iPad** ab iOS 15 | [AltStore-Quelle](https://raw.githubusercontent.com/tariktech7/dado-player/altstore/altstore.json) oder [IPA](https://github.com/tariktech7/dado-player/releases/latest/download/Dado-Player-unsigned.ipa) | In AltStore Classic unter **Sources → +** die Adresse der Quelle hinzufügen |
-| **Samsung** ab Tizen 6.5 | [WGT für Tizen](https://github.com/tariktech7/dado-player/releases/download/v1.0.2-beta.2/Dado-Player-Tizen-1.0.2-unsigned.wgt) | Mit eigenem Samsung-Zertifikat signieren. [Anleitung](SmartTV/client/README.md#signierung-und-installation) |
-| **Samsung** ab Tizen 5.0 (2019) | [WGT für Tizen 5](https://github.com/tariktech7/dado-player/releases/download/v1.0.2-beta.2/Dado-Player-Tizen5-1.0.2-unsigned.wgt) | Mit eigenem Samsung-Zertifikat signieren. [Anleitung](SmartTV/client/README.md#signierung-und-installation) |
-| **LG** ab webOS 5.0 | [Dado-Player-LG-TV.ipk](https://github.com/tariktech7/dado-player/releases/download/v1.0.2-beta.2/Dado-Player-LG-TV.ipk) | Im Developer Mode installieren. [Anleitung](SmartTV/webos/README.md) |
+| **Samsung** ab Tizen 6.5 | [WGT für Tizen](https://github.com/tariktech7/dado-player/releases/download/v1.0.2-beta.3/Dado-Player-Tizen-1.0.2-unsigned.wgt) | Mit eigenem Samsung-Zertifikat signieren. [Anleitung](SmartTV/client/README.md#signierung-und-installation) |
+| **Samsung** ab Tizen 5.0 (2019) | [WGT für Tizen 5](https://github.com/tariktech7/dado-player/releases/download/v1.0.2-beta.3/Dado-Player-Tizen5-1.0.2-unsigned.wgt) | Mit eigenem Samsung-Zertifikat signieren. [Anleitung](SmartTV/client/README.md#signierung-und-installation) |
+| **LG** ab webOS 5.0 | [Dado-Player-LG-TV.ipk](https://github.com/tariktech7/dado-player/releases/download/v1.0.2-beta.3/Dado-Player-LG-TV.ipk) | Im Developer Mode installieren. [Anleitung](SmartTV/webos/README.md) |
 
 Die neueste stabile Version steht immer unter [Latest Release](https://github.com/tariktech7/dado-player/releases/latest). Installierte Apps finden neue Versionen unter **Einstellungen → App-Updates**.
 
