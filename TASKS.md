@@ -14,6 +14,14 @@ Ziel: Store-Version verhält sich wie die portable Version. Tariks Auftrag vom 2
 - [x] 20.12. Claude: Katalogabruf robuster gemacht (`src/client.rs`): Timeout gilt pro Verbindung/Lesepause statt für den ganzen Download großer Film-/Serienlisten, User-Agent gesetzt, selbstsignierte Zertifikate wie beim Abspielen akzeptiert (folgt `tls_verify`), Listen als Objekt/`null`/mit BOM oder PHP-Hinweis werden gelesen, kaputte Einzeleinträge übersprungen statt ganze Liste verwerfen, Staffeln als Array, `stream_type` ohne Groß/Klein, Serien-Cover/Datum-Fallbacks. 15 Client-Tests grün. Nächster Schritt: `client::set_tls_verify` beim Laden der Einstellungen aufrufen und Fehlerbanner auf Filme/Serien zeigen (nach GPTs Runde, weil `app.rs`).
 - [x] 20.12. Claude: Nachgezogen: Fehlerbanner mit Grund (z. B. „Zeitüberschreitung“, „HTTP 403“) auch auf Filme/Serien, Zertifikats-Einstellung gilt für den Katalog, fehlgeschlagene große Liste wird einmal einzeln wiederholt, VLC verbindet bei Abbruch neu (`:http-reconnect`). GPTs Diff geprüft (Multiview: DirectSound pro Kachel + Mute nach `Playing`; Store-Update über `StoreContext`). 125 Standard- und 123 Store-Tests grün, Store-Release-Build grün. Nächster Schritt: Nach Tariks Ja `bump --store` auf 1.0.61, MSIX bauen, selbst hochladen und einreichen.
 
+### 1.0.2 · voller Release für alle Plattformen und Store-Update · Claude · `release/v1.0.2`
+
+Tariks Ja vom 21.12.: beides veröffentlichen, als voller Release statt Beta.
+- [x] Version 1.0.2 stabil (Windows 66, Android 92, iOS 85, Tizen 66), `bump --stable` ergänzt
+- [ ] Windows- und TV-Pakete bauen, UI-Tests, CI für iOS, Android und Google TV
+- [ ] Auf GitHub veröffentlichen, beide TV-Kanäle prüfen
+- [ ] Store-Paket 1.0.66 bauen, prüfen, einreichen
+
 ### Nutzungsbedingungen beim ersten Start und Türkisch, Französisch, Italienisch · alle Versionen · Claude
 
 Tarik 21.12.: Beim ersten Start scrollbarer Text, der gelesen und bestätigt werden muss (nur Player, keine Inhalte, Haftung, weitere wichtige Punkte); drei neue Sprachen; beides für ALLE Builds (Windows, Store, Android, iOS, Google TV, Samsung, LG).

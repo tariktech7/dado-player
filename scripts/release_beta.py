@@ -2,6 +2,7 @@
 
     python scripts/release_beta.py bump      next version and build numbers, then commit and push
     python scripts/release_beta.py bump --store  increment only the Windows build number
+    python scripts/release_beta.py bump --stable  end the beta series early with the next stable version
     python scripts/release_beta.py build     Windows, Samsung, LG and signed TV updates (local)
     python scripts/release_beta.py collect   wait for CI, then sign Android and Google TV, take the IPA
     python scripts/release_beta.py publish NOTES.md
@@ -81,13 +82,18 @@ def previous_stage(release):
     return max(candidates)[1]
 
 
-def next_release(release):
-    """Tarik's rule: after Beta 9 comes the next patch version, then its Beta 1."""
+def next_release(release, *, stable=False):
+    """Tarik's rule: after Beta 9 comes the next patch version, then its Beta 1.
+
+    With stable, the same version jump happens before Beta 9.
+    """
     result = {key: value + 1 if key.endswith("Build") else value for key, value in release.items()}
     result.pop("revision", None)
     if release["channel"] == "stable":
+        if stable:
+            sys.exit("Die aktuelle Version ist schon stabil")
         result.update(channel="beta", betaNumber=1)
-    elif release["betaNumber"] < 9:
+    elif release["betaNumber"] < 9 and not stable:
         result["betaNumber"] += 1
     else:
         major, minor, patch = release["version"].split(".")
@@ -96,12 +102,12 @@ def next_release(release):
     return result
 
 
-def bump(*, store=False):
+def bump(*, store=False, stable=False):
     release = read_release()
     if store:
         release["windowsBuild"] += 1
     else:
-        release = next_release(release)
+        release = next_release(release, stable=stable)
     (ROOT / "release.json").write_text(json.dumps(release, indent=2) + "\n", encoding="utf-8")
     run("python", "scripts/release_version.py")
     run("python", "scripts/release_version.py", "--check")
@@ -319,6 +325,8 @@ if __name__ == "__main__":
         steps[sys.argv[1]]()
     elif sys.argv[1:] == ["bump", "--store"]:
         bump(store=True)
+    elif sys.argv[1:] == ["bump", "--stable"]:
+        bump(stable=True)
     elif len(sys.argv) == 3 and sys.argv[1] in {"publish", "publish-tv"}:
         publish(Path(sys.argv[2]).resolve(), tv_only=(sys.argv[1] == "publish-tv"))
     else:
