@@ -171,6 +171,16 @@ fn warn_fallback() {
 /// The app was renamed twice. Copy any existing data forward once so saved
 /// profiles, favorites and resume points are not lost.
 #[cfg(not(test))]
+fn legacy_profile_dirs() -> impl Iterator<Item = PathBuf> {
+    [
+        ProjectDirs::from("com", "Tarik", "Tarik-IPTV").map(|d| d.config_dir().to_path_buf()),
+        ProjectDirs::from("com", "iptvapp", "iptvapp").map(|d| d.config_dir().join("iptv-app")),
+    ]
+    .into_iter()
+    .flatten()
+}
+
+#[cfg(not(test))]
 fn migrate_legacy(new_dir: &PathBuf) {
     const FILES: [&str; 4] = [
         "profiles.json",
@@ -181,11 +191,7 @@ fn migrate_legacy(new_dir: &PathBuf) {
     if new_dir.join("profiles.json").exists() {
         return;
     }
-    let candidates = [
-        ProjectDirs::from("com", "Tarik", "Tarik-IPTV").map(|d| d.config_dir().to_path_buf()),
-        ProjectDirs::from("com", "iptvapp", "iptvapp").map(|d| d.config_dir().join("iptv-app")),
-    ];
-    for legacy in candidates.into_iter().flatten() {
+    for legacy in legacy_profile_dirs() {
         if !legacy.join("profiles.json").exists() {
             continue;
         }
@@ -260,6 +266,47 @@ pub fn save_profiles(profiles: &[Profile]) -> Result<()> {
     let mut dir = app_dir();
     dir.push("profiles.json");
     write_json(&dir, profiles)
+}
+
+pub(crate) fn remove_profile(id: &str, remaining: &[Profile]) -> Result<()> {
+    let dir = app_dir();
+    #[cfg(not(test))]
+    if std::env::var_os("IPTV_DEMO").is_none() {
+        for legacy in legacy_profile_dirs().filter(|legacy| legacy != &dir) {
+            scrub_profile_files(&legacy, id, true)?;
+        }
+    }
+    scrub_profile_files(&dir, id, false)?;
+    // Keep an empty file when the last profile is removed so legacy migration
+    // cannot mistake this for an untouched installation.
+    write_json(&dir.join("profiles.json"), remaining)
+}
+
+fn scrub_profile_files(dir: &std::path::Path, id: &str, legacy: bool) -> Result<()> {
+    let tmp = dir.join("profiles.json.tmp");
+    match std::fs::remove_file(tmp) {
+        Ok(()) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => return Err(error.into()),
+    }
+    for name in ["profiles.json", "profiles.json.bak", "profiles.bak"] {
+        if name == "profiles.json" && !legacy {
+            continue;
+        }
+        let path = dir.join(name);
+        let bytes = match std::fs::read(&path) {
+            Ok(bytes) => bytes,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(error) => return Err(error.into()),
+        };
+        let mut profiles: Vec<Profile> = serde_json::from_slice(&bytes)?;
+        let old_len = profiles.len();
+        profiles.retain(|p| p.id != id);
+        if profiles.len() != old_len {
+            write_json(&path, &profiles)?;
+        }
+    }
+    Ok(())
 }
 
 #[derive(serde::Serialize, serde::Deserialize, Default)]

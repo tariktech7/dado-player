@@ -917,6 +917,7 @@ fn profiles(app: &mut App, ui: &mut Ui) {
     let row_inset = 14.0;
     let row_width = ui.available_width();
     let mut select = None;
+    let mut remove = None;
     for (index, profile) in app.profiles.iter().enumerate() {
         ui.push_id(&profile.id, |ui| {
             let active = app
@@ -931,11 +932,11 @@ fn profiles(app: &mut App, ui: &mut Ui) {
                     ui.set_width((row_width - 2.0 * row_inset).max(1.0));
                     ui.horizontal(|ui| {
                         let select_width =
-                            (184.0 * scale).max(112.0).min(ui.available_width() * 0.45);
+                            (184.0 * scale).max(112.0).min(ui.available_width() * 0.34);
                         let height = row_height - 2.0 * padding;
-                        let name_width =
-                            (ui.available_width() - select_width - ui.spacing().item_spacing.x)
-                                .max(1.0);
+                        let name_width = (ui.available_width()
+                            - 2.0 * (select_width + ui.spacing().item_spacing.x))
+                            .max(1.0);
                         ui.allocate_ui_with_layout(
                             egui::vec2(name_width, height),
                             egui::Layout::left_to_right(egui::Align::Center),
@@ -963,9 +964,36 @@ fn profiles(app: &mut App, ui: &mut Ui) {
                         if focus::clicked(ui, &response) {
                             select = Some(index);
                         }
+                        let response = ui.add_sized(
+                            [select_width, height],
+                            egui::Button::new(t.text("Entfernen", "Remove")),
+                        );
+                        focus_option(ui, &response);
+                        if focus::clicked(ui, &response) {
+                            remove = Some(profile.id.clone());
+                        }
                     });
                 });
         });
+    }
+    if remove.is_some() {
+        app.pending_delete = remove;
+        return;
+    }
+    if app.active_profile.is_some() {
+        let response = ui.add_sized(
+            [ui.available_width(), row_height],
+            egui::Button::new(t.text("Abmelden", "Sign out")),
+        );
+        focus_option(ui, &response);
+        ui.label(t.text(
+            "Deine Zugangsdaten bleiben gespeichert.",
+            "Your sign-in details stay saved.",
+        ));
+        if focus::clicked(ui, &response) {
+            app.logout();
+            return;
+        }
     }
     if let Some(index) = select {
         app.start_login(app.profiles[index].clone());

@@ -24,7 +24,10 @@ pub fn show(app: &mut App, ctx: &Context) {
                             .inner_margin(egui::Margin::same(26.0))
                             .show(ui, |ui| {
                                 ui.set_width(card_w);
-                                ui.with_layout(Layout::top_down(Align::Min), |ui| form(app, ui));
+                                ui.with_layout(Layout::top_down(Align::Min), |ui| {
+                                    ui.set_enabled(app.pending_delete.is_none());
+                                    form(app, ui);
+                                });
                             });
                     });
                 });
@@ -35,7 +38,7 @@ pub fn show(app: &mut App, ctx: &Context) {
 fn form(app: &mut App, ui: &mut Ui) {
     let language = app.settings.language;
     let localized = |de, en| language.text(de, en);
-    if app.cloud_profiles_entry(ui) {
+    if app.profiles.is_empty() && app.cloud_profiles_entry(ui) {
         return;
     }
     ui.add_space(12.0);
@@ -133,13 +136,18 @@ fn form(app: &mut App, ui: &mut Ui) {
                 ),
                 Layout::right_to_left(Align::Center),
             );
-            if right_ui
+            let remove = right_ui
                 .button("🗑")
-                .on_hover_text(localized("Profil löschen", "Delete profile"))
-                .clicked()
-            {
+                .on_hover_text(localized("Entfernen", "Remove"));
+            let remove_clicked = if app.tv {
+                super::mobile::focus::clicked(&right_ui, &remove)
+            } else {
+                remove.clicked()
+            };
+            if remove_clicked {
                 if let Some(pid) = app.profiles.get(idx).map(|p| p.id.clone()) {
-                    app.delete_profile(&pid);
+                    app.pending_delete = Some(pid);
+                    return;
                 }
             }
             right_ui.add_space(4.0);
@@ -150,7 +158,17 @@ fn form(app: &mut App, ui: &mut Ui) {
             )
             .fill(theme::accent_fill(ui))
             .rounding(Rounding::same(6.0));
-            if right_ui.add(login_btn).clicked() || resp.clicked() {
+            let sign_in = right_ui.add_enabled(!app.busy, login_btn);
+            if app.pending_delete.is_none() {
+                let id = app.profiles[idx].id.clone();
+                app.focus_saved_login(&sign_in, &id);
+            }
+            let sign_in_clicked = if app.tv {
+                super::mobile::focus::clicked(&right_ui, &sign_in)
+            } else {
+                sign_in.clicked()
+            };
+            if (sign_in_clicked || resp.clicked()) && !app.busy {
                 if let Some(p) = app.profiles.get(idx).cloned() {
                     app.start_login(p);
                 }
@@ -160,6 +178,9 @@ fn form(app: &mut App, ui: &mut Ui) {
         ui.add_space(8.0);
         ui.separator();
         ui.add_space(10.0);
+        if app.cloud_profiles_entry(ui) {
+            return;
+        }
     }
 
     ui.add(egui::Label::new(

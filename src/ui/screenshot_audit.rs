@@ -166,6 +166,7 @@ fn windows_catalogue_evidence() {
         for size in [[1280, 720], [1920, 1080]] {
             for (name, view) in [
                 ("login", View::Login),
+                ("login-saved", View::Login),
                 ("home", View::Home),
                 ("live", View::Live),
                 ("live-selected", View::Live),
@@ -208,6 +209,13 @@ fn windows_catalogue_evidence() {
                 }
                 match name {
                     "login" => app.active_profile = None,
+                    "login-saved" => {
+                        app.active_profile = None;
+                        app.profiles = vec![
+                            crate::types::Profile::new("Wohnzimmer", ProfileKind::Xtream),
+                            crate::types::Profile::new("Zweites Profil", ProfileKind::M3u),
+                        ];
+                    }
                     "live-selected" => app.live_selected = Some(1),
                     "movie-detail" => app.selected_movie = Some(1000),
                     "movie-description" => {

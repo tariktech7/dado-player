@@ -130,16 +130,6 @@ pub fn show(app: &mut App, ctx: &Context, l: &Layout) {
                     });
                 });
         });
-
-    if blocked {
-        confirm_delete(app, ctx);
-    } else {
-        // Back dismisses the dialog by clearing `pending_delete` in `App`, which
-        // this module never sees. Clearing the focus flag here rather than only
-        // on the two button paths keeps a back-dismissed dialog from re-opening
-        // without focus the next time it is shown.
-        ctx.data_mut(|d| d.remove::<bool>(confirm_shown_key()));
-    }
 }
 
 fn page_color(ctx: &Context) -> Color32 {
@@ -269,7 +259,7 @@ fn action(app: &mut App, ui: &mut Ui, l: &Layout, content: Rect, blocked: bool) 
 fn body(app: &mut App, ui: &mut Ui, l: &Layout, blocked: bool, viewport: Rect) {
     let language = app.settings.language;
     let localized = |de, en| language.text(de, en);
-    if app.cloud_profiles_entry(ui) {
+    if app.profiles.is_empty() && app.cloud_profiles_entry(ui) {
         return;
     }
     ui.add_space(10.0);
@@ -348,17 +338,12 @@ fn body(app: &mut App, ui: &mut Ui, l: &Layout, blocked: bool, viewport: Rect) {
                 muted(ui),
                 w - 130.0,
             );
+            if !blocked && !app.busy {
+                app.focus_saved_login(&resp, &p.id);
+            }
             let row_hit = focus::clicked(ui, &resp);
 
             // Delete has its own 48 dp hit area, so a tap there never logs in.
-            //
-            // This is the only destructive control in the app that lives inside
-            // another control's tap area: the row's job is "sign in", and this
-            // sits at its right edge where a thumb lands while scrolling. It is
-            // therefore routed through a confirm, and it is the reason
-            // `delete_profile` is never called from a pointer handler anywhere
-            // else. Do not add a second one — put a "Profile verwalten" row
-            // under the list instead.
             let del = Rect::from_center_size(
                 egui::pos2(rect.right() - 24.0, rect.center().y),
                 egui::Vec2::splat(TOUCH),
@@ -373,9 +358,12 @@ fn body(app: &mut App, ui: &mut Ui, l: &Layout, blocked: bool, viewport: Rect) {
             let del_hit = focus::clicked(ui, &dr);
             if del_hit && !blocked {
                 app.pending_delete = Some(p.id.clone());
-            } else if row_hit && !blocked {
+            } else if row_hit && !blocked && !app.busy {
                 app.start_login(p.clone());
             }
+        }
+        if app.cloud_profiles_entry(ui) {
+            return;
         }
     }
 
@@ -572,18 +560,10 @@ fn follow_focus(
 
 // ------------------------------------------------------- delete confirm ----
 
-/// Has the "Profil löschen" dialog already taken focus this time round?
-pub(super) fn confirm_shown_key() -> egui::Id {
+fn confirm_shown_key() -> egui::Id {
     egui::Id::new("m-confirm-shown")
 }
 
-/// Confirmation for deleting a saved profile.
-///
-/// `delete_profile` rewrites `profiles.json` and cannot be undone, and the
-/// trigger is a 48 dp target sitting inside the row whose job is to sign in
-/// with that profile. One deliberate second tap is the whole point of this
-/// dialog; the destructive action is the *text* button and "Abbrechen" is the
-/// filled one, so the visually dominant control is the harmless one.
 /// The profile name as it may appear *inside a sentence*.
 ///
 /// Bounded on the variable, not on the sentence. The galley still carries a
@@ -605,10 +585,11 @@ fn dialog_name(name: &str) -> String {
     out
 }
 
-pub(super) fn confirm_delete(app: &mut App, ctx: &Context) {
+pub(crate) fn confirm_delete(app: &mut App, ctx: &Context) {
     let language = app.settings.language;
     let localized = |de, en| language.text(de, en);
     let Some(id) = app.pending_delete.clone() else {
+        ctx.data_mut(|d| d.remove::<bool>(confirm_shown_key()));
         return;
     };
     let name = app
@@ -639,34 +620,25 @@ pub(super) fn confirm_delete(app: &mut App, ctx: &Context) {
             ui.painter()
                 .rect_filled(screen, 0.0, Color32::from_black_alpha(160));
 
-            // Copy is specified, not improvised. Title, both body sentences and
-            // both button labels were given verbatim by design; the next person
-            // to "tidy up" the wording should know it was chosen. Two things in
-            // it are deliberate: the destructive button says "Löschen" rather
-            // than repeating the title, and the second sentence names what
-            // *survives* — `delete_profile` rewrites `profiles.json` only and
-            // never touches favourites or progress, so that sentence is true.
-            //
-            // Body first: the card is centred, so its height has to be known
-            // before its top edge can be placed.
-            let shown = dialog_name(&name);
             let body_1 = localized(
-                "Zugangsdaten für „{shown}“ werden von diesem Gerät entfernt.",
-                "Sign-in details for ‘{shown}’ will be removed from this device.",
-            )
-            .replace("{shown}", &shown);
+                "Die Zugangsdaten werden von diesem Gerät gelöscht.",
+                "The sign-in details will be deleted from this device.",
+            );
             let body_2 = localized(
-                "Favoriten und Fortschritt bleiben erhalten.",
-                "Your favorites and progress are kept.",
+                "Du musst sie danach neu eingeben.",
+                "You’ll need to enter them again.",
             );
             // Two galleys, not one string with a newline: `wrap` lays out with
             // `simple_singleline`, which has `break_on_newline = false`. Stacking
             // them at the first one's exact height keeps them line-spaced, so the
             // sentence break is guaranteed without looking like a paragraph gap.
-            let g1 = components::wrap(ui, &body_1, reg(FS_SUB), muted(ui), inner_w, 3);
+            let g1 = components::wrap(ui, body_1, reg(FS_SUB), muted(ui), inner_w, 3);
             let g2 = components::wrap(ui, body_2, reg(FS_SUB), muted(ui), inner_w, 2);
+            let title = localized("Profil {name} entfernen?", "Remove profile {name}?")
+                .replace("{name}", &dialog_name(&name));
+            let title = components::wrap(ui, &title, bold(FS_HEAD), text(ui), inner_w, 2);
             let body_h = g1.size().y + g2.size().y;
-            let card_h = 24.0 + 24.0 + 8.0 + body_h + 20.0 + 48.0 + 8.0 + 52.0 + 24.0;
+            let card_h = 24.0 + title.size().y + 8.0 + body_h + 20.0 + 48.0 + 8.0 + 52.0 + 24.0;
 
             let card = Rect::from_center_size(
                 screen.center(),
@@ -677,15 +649,9 @@ pub(super) fn confirm_delete(app: &mut App, ctx: &Context) {
             let x = card.left() + 24.0;
             let mut y = card.top() + 24.0;
 
-            let title = components::fit(
-                ui,
-                localized("Profil löschen?", "Delete profile?"),
-                bold(FS_HEAD),
-                text(ui),
-                inner_w,
-            );
+            let title_h = title.size().y;
             ui.painter().galley(egui::pos2(x, y), title, text(ui));
-            y += 24.0 + 8.0;
+            y += title_h + 8.0;
 
             ui.painter().galley(egui::pos2(x, y), g1.clone(), muted(ui));
             y += g1.size().y;
@@ -701,7 +667,7 @@ pub(super) fn confirm_delete(app: &mut App, ctx: &Context) {
             }
             let dl = components::fit(
                 ui,
-                localized("Löschen", "Delete"),
+                localized("Entfernen", "Remove"),
                 bold(FS_BODY),
                 danger(),
                 inner_w - 16.0,
@@ -742,7 +708,10 @@ pub(super) fn confirm_delete(app: &mut App, ctx: &Context) {
         cancel = true;
     }
 
-    if confirm {
+    if cancel {
+        app.pending_delete = None;
+        ctx.data_mut(|d| d.remove::<bool>(confirm_shown_key()));
+    } else if confirm {
         app.pending_delete = None;
         app.delete_profile(&id);
         ctx.data_mut(|d| d.remove::<bool>(confirm_shown_key()));
@@ -750,9 +719,6 @@ pub(super) fn confirm_delete(app: &mut App, ctx: &Context) {
         if let Some(f) = focused {
             ctx.memory_mut(|m| m.surrender_focus(f));
         }
-    } else if cancel {
-        app.pending_delete = None;
-        ctx.data_mut(|d| d.remove::<bool>(confirm_shown_key()));
     }
 }
 

@@ -229,6 +229,7 @@ pub struct App {
     /// `update()`, which has no `Context` to read memory from — and back has to
     /// cancel the dialog, not close the activity.
     pub pending_delete: Option<String>,
+    login_profile_focus_pending: bool,
     pub busy: bool,
     startup_login: bool,
     /// Monotonic login request ID; stale completions after logout/new login are ignored.
@@ -689,6 +690,7 @@ impl App {
             tv_series: None,
             tv_search: String::new(),
             pending_delete: None,
+            login_profile_focus_pending: true,
             parental: crate::parental::Controls::load(),
             busy: false,
             startup_login: false,
@@ -1255,7 +1257,9 @@ impl App {
             }
 
             if jni_bridge::take_back() {
-                if self.view == View::Settings && ui::settings::close_dropdown(ctx) {
+                if self.pending_delete.is_some() {
+                    self.mobile_back();
+                } else if self.view == View::Settings && ui::settings::close_dropdown(ctx) {
                     ctx.request_repaint();
                 } else if crate::platform::text_focus()
                     || if self.view == View::Settings {
@@ -1456,6 +1460,10 @@ impl App {
             data.remove::<Vec<crate::platform::RemoteKey>>(id);
             keys
         }));
+        if self.pending_delete.is_some() && keys.contains(&crate::platform::RemoteKey::Back) {
+            self.mobile_back();
+            keys.clear();
+        }
         if !crate::platform::text_focus() && !ctx.wants_keyboard_input() {
             keys.retain(|key| {
                 use crate::platform::RemoteKey;
@@ -1597,7 +1605,7 @@ impl App {
                 }
             }
         }
-        if self.view == View::Settings {
+        if self.view == View::Settings && self.pending_delete.is_none() {
             ui::settings::dropdown_keys(ctx, &mut keys);
         } else {
             ui::settings::close_dropdown(ctx);
@@ -1669,6 +1677,7 @@ impl App {
         let returning_to_catalog = self.desktop_return_item.is_some() && self.view != View::Player;
         let mobile = cfg!(any(target_os = "android", target_os = "ios"))
             || self.shared_remote_navigation()
+            || self.pending_delete.is_some()
             || (cfg!(windows) && (self.view == View::Player || self.parental.open));
         if mobile {
             // Screen fingerprint: a new screen restarts focus at its first
@@ -1689,8 +1698,7 @@ impl App {
                 | (self.parental.open as u64) << 1
                 | self.catalog_detail().is_some() as u64;
             let pointer_used = ctx.input(|i| i.pointer.any_pressed() || i.pointer.any_down());
-            let in_shell = self.active_profile.is_some() && self.view != View::Player;
-            let modal = (!in_shell && self.pending_delete.is_some())
+            let modal = self.pending_delete.is_some()
                 || self.parental.open
                 || self.pending_resume.is_some()
                 || self.description_open.is_some()
@@ -1932,6 +1940,10 @@ impl App {
             crate::ui::parental::show(self, ctx);
             return;
         }
+        crate::ui::mobile::login::confirm_delete(self, ctx);
+        if self.pending_delete.is_some() {
+            return;
+        }
 
         if let Some(series_id) = self.catalog_resume_series {
             if self.catalog_detail() != Some((true, series_id)) || self.series_failed(series_id) {
@@ -1964,6 +1976,7 @@ impl App {
                 self.startup_login = false;
                 match *res {
                     Ok((profile, lib)) => {
+                        let (profile, lib) = self.restore_removed_profile(profile, lib);
                         let Ok((profile, lib, upgraded)) =
                             self.incorporate_m3u_upgrade(profile, lib)
                         else {
@@ -2378,14 +2391,111 @@ impl App {
         }
     }
 
-    pub fn delete_profile(&mut self, id: &str) {
-        if self.settings.default_profile.as_deref() == Some(id) {
-            self.settings.default_profile = None;
-            self.settings.signed_out = true;
-            self.save_settings_now();
+    fn restore_removed_profile(
+        &self,
+        mut profile: Profile,
+        mut library: Library,
+    ) -> (Profile, Library) {
+        if self.profiles.iter().any(|saved| saved.id == profile.id) {
+            return (profile, library);
         }
-        self.profiles.retain(|p| p.id != id);
-        let _ = store::save_profiles(&self.profiles);
+        let find = |candidate: &Profile| {
+            let scope = crate::device_sync::scope_key(candidate)?;
+            self.settings.removed_profiles.iter().rev().find(|entry| {
+                entry.scope.as_ref() == Some(&scope)
+                    && !self.profiles.iter().any(|saved| saved.id == entry.id)
+            })
+        };
+        if let Some(entry) = library
+            .m3u_upgrade
+            .as_ref()
+            .and_then(|upgrade| find(&upgrade.profile))
+            .filter(|entry| entry.m3u_upgraded)
+        {
+            if let Some(upgrade) = library.m3u_upgrade.take() {
+                profile = upgrade.profile;
+                profile.id.clone_from(&entry.id);
+            }
+        } else if let Some(entry) = find(&profile) {
+            profile.id.clone_from(&entry.id);
+            profile.m3u_upgraded = entry.m3u_upgraded;
+            if let Some(upgrade) = &mut library.m3u_upgrade {
+                upgrade.profile.id.clone_from(&entry.id);
+            }
+        }
+        (profile, library)
+    }
+
+    pub fn delete_profile(&mut self, id: &str) {
+        let Some(profile) = self.profiles.iter().find(|profile| profile.id == id) else {
+            return;
+        };
+        let entry = RemovedProfile::new(profile);
+        let remaining: Vec<_> = self
+            .profiles
+            .iter()
+            .filter(|profile| profile.id != id)
+            .cloned()
+            .collect();
+        let active = self
+            .active_profile
+            .as_ref()
+            .is_some_and(|profile| profile.id == id);
+        let mut settings = self.settings.clone();
+        settings.removed_profiles.retain(|entry| entry.id != id);
+        settings.removed_profiles.push(entry);
+        if settings.default_profile.as_deref() == Some(id) {
+            settings.default_profile = None;
+        }
+        settings.signed_out |= active || remaining.is_empty();
+        let result = store::save_settings(&settings).and_then(|()| {
+            let result = store::remove_profile(id, &remaining);
+            if result.is_err() {
+                let _ = store::save_settings(&self.settings);
+            }
+            result
+        });
+        if result.is_err() {
+            self.error = Some(
+                self.settings
+                    .language
+                    .text(
+                        "Das Profil konnte nicht entfernt werden. Versuche es erneut.",
+                        "Could not remove the profile. Try again.",
+                    )
+                    .into(),
+            );
+            return;
+        }
+        self.settings = settings;
+        self.profiles = remaining;
+        self.error = None;
+        if active || self.active_profile.is_none() {
+            self.logout();
+        } else if self.editing_profile.as_deref() == Some(id) {
+            self.invalidate_login();
+            self.clear_login_form();
+        }
+    }
+
+    pub(crate) fn focus_saved_login(&mut self, response: &egui::Response, id: &str) {
+        if !self.login_profile_focus_pending {
+            return;
+        }
+        let preferred = self
+            .settings
+            .default_profile
+            .as_deref()
+            .filter(|id| self.profiles.iter().any(|profile| profile.id == *id))
+            .or_else(|| self.profiles.first().map(|profile| profile.id.as_str()));
+        if preferred == Some(id) {
+            self.login_profile_focus_pending = false;
+            response.request_focus();
+            if self.tv {
+                ui::mobile::focus::request_id(response.id);
+            }
+            response.scroll_to_me(Some(egui::Align::Center));
+        }
     }
 
     /// Enter a TV section and remember where we came from.
@@ -2597,7 +2707,7 @@ impl App {
         false
     }
 
-    pub fn logout(&mut self) {
+    fn clear_login_form(&mut self) {
         self.editing_profile = None;
         self.f_name.clear();
         self.f_host.clear();
@@ -2605,13 +2715,51 @@ impl App {
         self.f_pass.clear();
         self.f_m3u_url.clear();
         self.f_m3u_file.clear();
-        self.settings.signed_out = true;
-        self.save_settings_now();
+    }
+
+    pub fn logout(&mut self) {
+        if !self.settings.signed_out {
+            self.settings.signed_out = true;
+            if store::save_settings(&self.settings).is_err() {
+                self.settings.signed_out = false;
+                self.error = Some(
+                    self.settings
+                        .language
+                        .text(
+                            "Abmelden fehlgeschlagen. Versuche es erneut.",
+                            "Could not sign out. Try again.",
+                        )
+                        .into(),
+                );
+                return;
+            }
+        }
+        self.multiview = None;
+        if self.current_play.is_some() {
+            self.stop_play();
+        }
+        self.close_preview();
+        self.parental.close();
+        self.clear_login_form();
+        self.adding_profile = false;
+        self.pending_delete = None;
+        self.login_profile_focus_pending = true;
+        self.error = None;
+        self.info = None;
         #[cfg(target_os = "android")]
         crate::platform::android::render::cancel_load();
         self.invalidate_login();
         self.reset_profile_catalog_state();
         self.active_profile = None;
+        if self.data_profile.is_some() {
+            self.save_user_data();
+            self.data_profile = None;
+            self.favorites.clear();
+            self.favorites_version = self.favorites_version.wrapping_add(1);
+            self.history.clear();
+            self.progress.clear();
+            self.durations.clear();
+        }
         self.library = Library::default();
         self.view = View::Login;
         self.current_play = None;
@@ -3370,6 +3518,9 @@ impl App {
     }
 
     fn handle_keys(&mut self, ctx: &Context) {
+        if self.pending_delete.is_some() {
+            return;
+        }
         if self.parental.open {
             if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
                 self.parental.close();
@@ -5882,6 +6033,7 @@ mod tests {
     use crate::types::{
         EpgEntry, Episode, Library, PlayItem, PlayKind, Profile, ProfileKind, Track,
     };
+    use crate::{store, ui};
 
     #[test]
     fn old_profile_images_do_not_overwrite_the_new_provider() {
@@ -6201,12 +6353,18 @@ mod tests {
     #[test]
     fn logout_during_inflight_login_rejects_the_late_result() {
         let mut app = App::test_app();
+        let saved = Profile::new("Recent", ProfileKind::M3u);
+        app.profiles = vec![Profile::new("Other", ProfileKind::M3u), saved.clone()];
+        app.settings.default_profile = Some(saved.id.clone());
+        app.active_profile = Some(saved.clone());
+        app.parental.grant = Some("live:1".into());
+        store::save_profiles(&app.profiles).unwrap();
         let old_generation = app.login_generation;
         app.busy = true;
         app.library.loaded = true;
         app.view = View::Movies;
 
-        app.invalidate_login();
+        app.logout();
         app.handle_event(AppEvent::LoginDone(
             old_generation,
             Box::new(Ok((
@@ -6216,12 +6374,159 @@ mod tests {
         ));
 
         assert!(!app.busy);
-        assert!(app.view == View::Movies);
+        assert!(app.view == View::Login);
+        assert!(app.parental.grant.is_none());
         assert_eq!(app.active_profile.as_ref().map(|p| p.name.as_str()), None);
         assert!(
             app.library.channels.is_empty(),
             "a late result must not silently install a catalogue after logout"
         );
+
+        let mut restarted = App::test_app();
+        assert!(restarted
+            .settings
+            .startup_profile(&restarted.profiles)
+            .is_none());
+        assert_eq!(restarted.profiles.len(), 2);
+        assert_eq!(
+            restarted.settings.default_profile.as_deref(),
+            Some(saved.id.as_str())
+        );
+        let ctx = egui::Context::default();
+        let input = |events| egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(1280.0, 720.0),
+            )),
+            events,
+            ..Default::default()
+        };
+        let _ = ctx.run(input(vec![]), |ctx| {
+            crate::ui::login::show(&mut restarted, ctx)
+        });
+        assert!(!restarted.login_profile_focus_pending);
+        let _ = ctx.run(
+            input(vec![egui::Event::Key {
+                key: egui::Key::Enter,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            }]),
+            |ctx| crate::ui::login::show(&mut restarted, ctx),
+        );
+        assert_eq!(
+            restarted.editing_profile.as_deref(),
+            Some(saved.id.as_str())
+        );
+        assert!(restarted.busy);
+    }
+
+    #[test]
+    fn remove_inactive_active_and_last_profiles_preserves_scoped_data() {
+        let mut app = App::test_app();
+        let mut first = Profile::new("First", ProfileKind::Xtream);
+        first.host = "http://127.0.0.1:12345".into();
+        first.username = "test-user".into();
+        first.password = "test-only-remove-this-password".into();
+        first.m3u_upgraded = true;
+        let other = Profile::new("Other", ProfileKind::M3u);
+        app.profiles = vec![first.clone(), other.clone()];
+        app.active_profile = Some(first.clone());
+        app.settings.default_profile = Some(first.id.clone());
+        app.view = View::Settings;
+        app.switch_user_profile(&first.data_id());
+        app.favorites.insert("live:1".into());
+        app.history = crate::demo::seed_history(&crate::demo::library());
+        let expected_history = app.history.len();
+        app.parental.policy.set_pin("1234").unwrap();
+        app.parental
+            .policy
+            .blocked
+            .insert(crate::parental::scoped_key(&first.data_id(), "live:1"));
+        store::save_parental(&app.parental.policy).unwrap();
+        store::save_profiles(&app.profiles).unwrap();
+        let path = store::license_path().with_file_name("profiles.json");
+        let backup = path.with_extension("json.bak");
+        let tmp = path.with_extension("json.tmp");
+        std::fs::copy(&path, &backup).unwrap();
+        std::fs::copy(&path, &tmp).unwrap();
+
+        app.delete_profile(&other.id);
+        assert!(app.view == View::Settings);
+        assert_eq!(store::load_profiles()[0].id, first.id);
+        assert!(!tmp.exists());
+        let remaining_in_backup: Vec<Profile> =
+            serde_json::from_slice(&std::fs::read(&backup).unwrap()).unwrap();
+        assert_eq!(remaining_in_backup.len(), 1);
+        assert_eq!(remaining_in_backup[0].id, first.id);
+
+        app.f_pass.clone_from(&first.password);
+        app.delete_profile(&first.id);
+        assert!(app.view == View::Login);
+        assert!(app.active_profile.is_none());
+        assert!(app.f_pass.is_empty());
+        assert!(store::load_profiles().is_empty());
+        assert_eq!(std::fs::read_to_string(backup).unwrap(), "[]");
+
+        let mut restarted = App::test_app();
+        assert!(restarted.profiles.is_empty());
+        assert!(restarted.settings.signed_out);
+        assert!(
+            restarted.f_host.is_empty()
+                && restarted.f_user.is_empty()
+                && restarted.f_pass.is_empty()
+        );
+        let mut reentered = first.clone();
+        reentered.id = "newly-entered-profile".into();
+        reentered.password = "new-test-password".into();
+        reentered.m3u_upgraded = false;
+        // A successful sign-in result is injected so no provider is contacted.
+        restarted.handle_event(AppEvent::LoginDone(
+            restarted.login_generation,
+            Box::new(Ok((reentered, crate::demo::library()))),
+        ));
+        let restored = restarted.active_profile.as_ref().unwrap();
+        assert_eq!(restored.data_id(), first.data_id());
+        assert!(restarted.favorites.contains("live:1"));
+        assert_eq!(restarted.history.len(), expected_history);
+        assert!(restarted
+            .parental
+            .policy
+            .locked(&restored.data_id(), "live:1"));
+    }
+
+    #[test]
+    fn cancel_profile_removal_keeps_the_profile() {
+        let mut app = App::test_app();
+        let profile = Profile::new("Keep", ProfileKind::M3u);
+        app.profiles = vec![profile.clone()];
+        store::save_profiles(&app.profiles).unwrap();
+        app.pending_delete = Some(profile.id.clone());
+        assert!(app.mobile_back());
+        assert!(app.pending_delete.is_none());
+        app.pending_delete = Some(profile.id.clone());
+        let ctx = egui::Context::default();
+        crate::fonts::install(&ctx);
+        let _ = ctx.run(
+            egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(800.0, 480.0),
+                )),
+                events: vec![egui::Event::Key {
+                    key: egui::Key::Escape,
+                    physical_key: None,
+                    pressed: true,
+                    repeat: false,
+                    modifiers: egui::Modifiers::NONE,
+                }],
+                ..Default::default()
+            },
+            |ctx| ui::mobile::login::confirm_delete(&mut app, ctx),
+        );
+        assert!(app.pending_delete.is_none());
+        assert_eq!(store::load_profiles()[0].id, profile.id);
     }
 
     #[test]

@@ -17,7 +17,7 @@ Tariks Wunsch vom 21.12.: Version für Box-Geräte wie Dreambox und generell fü
 
 Wunsch von Tarik und seinem Vater vom 21.12.: Im Menü „Profile“ abmelden können, auch so, dass kein Profil mehr übrig ist. Stand im Code: `App::logout` gibt es, ist aber im Profilmenü nicht erreichbar; `App::delete_profile` nur auf der Anmeldeseite, die man angemeldet nicht erreicht; die TV-App hat weder Abmelden noch Entfernen.
 - Vorgabe des Vaters: Nach dem Abmelden genügt ein Klick auf das gespeicherte Profil, ohne neue Eingabe. Nach dem Entfernen muss alles neu eingegeben werden. Beides im Menü „Profile“.
-- [ ] Windows, Store, Android, iPhone: „Abmelden“ und je Profil „Entfernen“ mit Rückfrage (nach GPTs laufender Arbeit an `src/`)
+- [x] Windows, Store, Android, iPhone (GPT, geprüft von Claude): Abmelden behält die Daten und meldet mit einem Klick wieder an; Entfernen fragt nach und löscht die Zugangsdaten samt Sicherungskopien; Favoriten, Verlauf und PIN-Sperren kommen bei Neuanmeldung mit demselben Zugang zurück. Standard 140, Store 138 Tests grün, Android- und iOS-Check grün, Bildprüfung Windows ok
 - [ ] Samsung, LG, Google TV: dasselbe (nach Antigravitys laufender Arbeit an `SmartTV/client`)
 - [ ] Claude: prüfen, committen; kommt mit der nächsten Beta und dem nächsten Store-Update
 

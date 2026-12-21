@@ -671,6 +671,9 @@ pub(crate) fn handle_color_shortcut(app: &mut App, ctx: &Context) -> bool {
 }
 
 pub(crate) fn color_shortcut(app: &mut App, ctx: &Context, key: egui::Key) -> bool {
+    if app.pending_delete.is_some() {
+        return true;
+    }
     let player = app.view == View::Player;
     let live_player = player
         && app
@@ -918,7 +921,7 @@ pub fn show(app: &mut App, ctx: &Context) {
         .frame(egui::Frame::none())
         .show(ctx, |ui| {
             let backdrop = ui.painter().add(egui::Shape::Noop);
-            ui.set_enabled(!app.parental.open);
+            ui.set_enabled(!app.parental.open && app.pending_delete.is_none());
             if classic {
                 let edge = handheld_size(22.0 * s, 8.0);
                 let canvas = screen.shrink(edge);

@@ -1,4 +1,29 @@
 {
+  "Could not remove the profile. Try again.": {
+    "fr": "Impossible de supprimer le profil. Réessaie.",
+    "it": "Impossibile rimuovere il profilo. Riprova.",
+    "tr": "Profil kaldırılamadı. Tekrar dene."
+  },
+  "Could not sign out. Try again.": {
+    "fr": "Impossible de te déconnecter. Réessaie.",
+    "it": "Impossibile disconnetterti. Riprova.",
+    "tr": "Oturum kapatılamadı. Tekrar dene."
+  },
+  "The sign-in details will be deleted from this device.": {
+    "fr": "Les identifiants seront supprimés de cet appareil.",
+    "it": "I dati di accesso verranno eliminati da questo dispositivo.",
+    "tr": "Giriş bilgileri bu cihazdan silinecek."
+  },
+  "You’ll need to enter them again.": {
+    "fr": "Tu devras les saisir à nouveau.",
+    "it": "Dovrai inserirli di nuovo.",
+    "tr": "Daha sonra bunları yeniden girmen gerekecek."
+  },
+  "Your sign-in details stay saved.": {
+    "fr": "Tes identifiants restent enregistrés.",
+    "it": "I tuoi dati di accesso restano salvati.",
+    "tr": "Giriş bilgilerin kayıtlı kalır."
+  },
   "A custom player user agent requires iOS 16 or later.": {
     "fr": "Un agent utilisateur personnalisé nécessite iOS 16 ou une version ultérieure.",
     "it": "Per uno user agent personalizzato serve iOS 16 o una versione successiva.",

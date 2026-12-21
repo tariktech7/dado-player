@@ -14,7 +14,11 @@ pub(super) fn show(app: &mut App, ctx: &Context) {
     let height = ctx
         .data(|data| data.get_temp::<f32>(height_key))
         .unwrap_or(270.0);
-    let top = body.top() + ((body.height() - height) * 0.5).max(0.0).floor();
+    let top = if app.profiles.is_empty() {
+        body.top() + ((body.height() - height) * 0.5).max(0.0).floor()
+    } else {
+        body.top()
+    };
     let form_rect = Rect::from_min_max(pos2(left, body.top()), pos2(split - 8.0, body.bottom()));
     let device_rect = Rect::from_min_max(
         pos2(split + 8.0, body.top()),
@@ -43,12 +47,6 @@ pub(super) fn show(app: &mut App, ctx: &Context) {
                 ctx.request_repaint();
             }
         });
-
-    if blocked {
-        login::confirm_delete(app, ctx);
-    } else {
-        ctx.data_mut(|data| data.remove::<bool>(login::confirm_shown_key()));
-    }
 }
 
 fn pane(ui: &mut Ui, rect: Rect, top: f32, name: &str, render: impl FnOnce(&mut Ui)) -> f32 {
@@ -211,52 +209,44 @@ fn provider(app: &mut App, ui: &mut Ui, viewport: Rect) {
 fn device(app: &mut App, ui: &mut Ui) {
     let language = app.settings.language;
     let t = |de, en| language.text(de, en);
-    ui.label(RichText::new(t("Gerät und Profile", "Device and profiles")).font(tokens::bold(19.0)));
-    app.cloud_profiles_entry(ui);
-
     if !app.profiles.is_empty() {
-        ui.separator();
         ui.label(t("Gespeicherte Profile", "Saved profiles"));
-        let id = Id::new("handheld-saved-profile");
-        let mut selected = ui.data(|d| d.get_temp::<String>(id)).unwrap_or_default();
-        if !app.profiles.iter().any(|p| p.id == selected) {
-            selected.clone_from(&app.profiles[0].id);
-        }
-        if let Some(profile) = app.profiles.iter().find(|p| p.id == selected) {
-            egui::ComboBox::from_id_source(id)
-                .width(ui.available_width())
-                .wrap(true)
-                .selected_text(&profile.name)
-                .show_ui(ui, |ui| {
-                    for profile in &app.profiles {
-                        ui.selectable_value(&mut selected, profile.id.clone(), &profile.name);
+        for index in 0..app.profiles.len() {
+            let id = app.profiles[index].id.clone();
+            ui.push_id(&id, |ui| {
+                ui.horizontal(|ui| {
+                    let width = ui.available_width();
+                    let remove_width = width * 0.4;
+                    let (rect, _) = ui.allocate_exact_size(
+                        vec2(
+                            (width - remove_width - ui.spacing().item_spacing.x).max(1.0),
+                            44.0,
+                        ),
+                        egui::Sense::hover(),
+                    );
+                    let sign_in =
+                        components::button_at(ui, rect, &app.profiles[index].name, true, !app.busy);
+                    if sign_in.enabled() && !app.busy {
+                        app.focus_saved_login(&sign_in, &id);
+                    }
+                    let remove =
+                        ui.add_sized([remove_width, 44.0], Button::new(t("Entfernen", "Remove")));
+                    if super::focus::clicked(ui, &remove) {
+                        app.pending_delete = Some(id.clone());
+                    } else if !app.busy && super::focus::clicked(ui, &sign_in) {
+                        app.start_login(app.profiles[index].clone());
                     }
                 });
+            });
+            if app.pending_delete.is_some() && ui.is_enabled() {
+                return;
+            }
         }
-        ui.horizontal_wrapped(|ui| {
-            if ui
-                .add_enabled(
-                    !app.busy,
-                    Button::new(t("Öffnen", "Open")).min_size(vec2(0.0, 44.0)),
-                )
-                .clicked()
-            {
-                if let Some(profile) = app.profiles.iter().find(|p| p.id == selected) {
-                    app.start_login(profile.clone());
-                }
-            }
-            if ui
-                .add_enabled(
-                    !app.busy,
-                    Button::new(t("Löschen", "Delete")).min_size(vec2(0.0, 44.0)),
-                )
-                .clicked()
-            {
-                app.pending_delete = Some(selected.clone());
-            }
-        });
-        ui.data_mut(|d| d.insert_temp(id, selected));
+        ui.separator();
     }
+
+    ui.label(RichText::new(t("Gerät und Profile", "Device and profiles")).font(tokens::bold(19.0)));
+    app.cloud_profiles_entry(ui);
 
     let popup_width = ui.available_width().min(224.0);
     let try_button = ui.add_enabled(!app.busy, Button::new(t("Ausprobieren", "Try the app")));

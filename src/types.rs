@@ -73,6 +73,23 @@ impl Profile {
     }
 }
 
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct RemovedProfile {
+    pub id: String,
+    pub scope: Option<String>,
+    pub m3u_upgraded: bool,
+}
+
+impl RemovedProfile {
+    pub(crate) fn new(profile: &Profile) -> Self {
+        Self {
+            id: profile.id.clone(),
+            scope: crate::device_sync::scope_key(profile),
+            m3u_upgraded: profile.m3u_upgraded,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, Default, PartialEq, Eq)]
 pub enum Theme {
     /// Follow the operating system setting.
@@ -539,6 +556,8 @@ pub struct Settings {
     pub default_profile: Option<String>,
     #[serde(default)]
     pub signed_out: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) removed_profiles: Vec<RemovedProfile>,
 
     // ---- advanced playback (mpv) ----
     #[serde(default)]
@@ -640,6 +659,7 @@ impl Default for Settings {
             watch_history: true,
             default_profile: None,
             signed_out: false,
+            removed_profiles: Vec::new(),
             automatic_updates: true,
             beta_updates: true,
             multiview_notice_seen: false,
