@@ -154,14 +154,17 @@ fn check(
     });
 }
 
-pub fn show(ui: &mut egui::Ui, beta_updates: bool) {
+pub fn show(ui: &mut egui::Ui, beta_updates: bool, language: crate::types::AppLanguage) {
     let Some(dir) = std::env::var_os("DADO_UPDATE_DIR").map(std::path::PathBuf::from) else {
-        ui.label("Updates sind in der portablen Dado-Player.exe verfügbar.");
+        ui.label(language.text(
+            "Updates sind in der portablen Dado-Player.exe verfügbar.",
+            "Updates are available in the portable Dado-Player.exe.",
+        ));
         return;
     };
     let mut state = state().lock().unwrap();
     state.beta_excluded = !beta_updates;
-    if let Some(previous) = crate::ui::settings::update_actions(ui, !state.busy, true) {
+    if let Some(previous) = crate::ui::settings::update_actions(ui, !state.busy, true, language) {
         state.busy = true;
         state.message = "Version wird gesucht, geladen und geprüft …".into();
         check(
@@ -180,6 +183,7 @@ pub fn show(ui: &mut egui::Ui, beta_updates: bool) {
         "windows-build-",
         BUILD,
         beta_updates,
+        language,
     ) {
         state.busy = true;
         state.message = "Ausgewählte Version wird geladen und geprüft …".into();
@@ -196,7 +200,10 @@ pub fn show(ui: &mut egui::Ui, beta_updates: bool) {
         ui.spinner();
     }
     if !state.message.is_empty() {
-        ui.label(&state.message);
+        ui.label(crate::translations::update_message(
+            language,
+            &state.message,
+        ));
     }
 }
 

@@ -163,6 +163,8 @@ fn action_height(_app: &App, l: &Layout) -> f32 {
 /// Anchored from the bottom edge of `content` so the primary button never moves
 /// when the error line appears or the keyboard changes height.
 fn action(app: &mut App, ui: &mut Ui, l: &Layout, content: Rect, blocked: bool) {
+    let language = app.settings.language;
+    let localized = |de, en| language.text(de, en);
     let w = (content.width() - 2.0 * l.pad).clamp(80.0, 496.0);
     let x = content.center().x - w * 0.5;
 
@@ -178,7 +180,7 @@ fn action(app: &mut App, ui: &mut Ui, l: &Layout, content: Rect, blocked: bool) 
         }
         let g = components::fit(
             ui,
-            "Ohne Anbieter testen",
+            localized("Ohne Anbieter testen", "Test without a provider"),
             medium(FS_BODY),
             accent_text(ui),
             w - 16.0,
@@ -214,7 +216,11 @@ fn action(app: &mut App, ui: &mut Ui, l: &Layout, content: Rect, blocked: bool) 
             .galley(egui::pos2(x, y), g, Color32::from_rgb(0xFF, 0xB4, 0xB4));
     }
 
-    let label = if app.busy { "Verbinde…" } else { "Anmelden" };
+    let label = if app.busy {
+        localized("Verbinde…", "Connecting…")
+    } else {
+        localized("Anmelden", "Sign in")
+    };
     let r = components::button_at(ui, br, label, true, !app.busy && !blocked);
     if focus::clicked(ui, &r) && !blocked && !app.busy {
         // Drop focus first: the form is about to be replaced by the library and
@@ -238,7 +244,10 @@ fn action(app: &mut App, ui: &mut Ui, l: &Layout, content: Rect, blocked: bool) 
         }
         let g = components::fit(
             ui,
-            "Oberfläche ohne Anbieter ansehen",
+            localized(
+                "Oberfläche ohne Anbieter ansehen",
+                "Explore the interface without a provider",
+            ),
             medium(FS_BODY - 1.0),
             accent_text(ui),
             w - 16.0,
@@ -258,6 +267,8 @@ fn action(app: &mut App, ui: &mut Ui, l: &Layout, content: Rect, blocked: bool) 
 }
 
 fn body(app: &mut App, ui: &mut Ui, l: &Layout, blocked: bool, viewport: Rect) {
+    let language = app.settings.language;
+    let localized = |de, en| language.text(de, en);
     if app.cloud_profiles_entry(ui) {
         return;
     }
@@ -279,16 +290,19 @@ fn body(app: &mut App, ui: &mut Ui, l: &Layout, blocked: bool, viewport: Rect) {
         ui.vertical(|ui| {
             ui.label(RichText::new("Dado-Player").font(bold(FS_DISPLAY)));
             ui.label(
-                RichText::new("Mit deinem Anbieter anmelden")
-                    .font(reg(FS_SUB))
-                    .color(muted(ui)),
+                RichText::new(localized(
+                    "Mit deinem Anbieter anmelden",
+                    "Sign in with your provider",
+                ))
+                .font(reg(FS_SUB))
+                .color(muted(ui)),
             );
         });
     });
 
     // ---- saved profiles ----
     if !app.profiles.is_empty() {
-        components::section(ui, "Gespeicherte Profile");
+        components::section(ui, localized("Gespeicherte Profile", "Saved profiles"));
         let profiles = app.profiles.clone();
         for p in profiles {
             let kind = match p.kind {
@@ -407,9 +421,9 @@ fn body(app: &mut App, ui: &mut Ui, l: &Layout, blocked: bool, viewport: Rect) {
             ui.add_space(10.0);
             gained = field(
                 ui,
-                "Benutzer",
+                localized("Benutzer", "User"),
                 &mut app.f_user,
-                "Benutzername",
+                localized("Benutzername", "Username"),
                 Kb::Text,
                 &mut focused_rect,
                 &mut false, // show_password not used for User field
@@ -418,9 +432,9 @@ fn body(app: &mut App, ui: &mut Ui, l: &Layout, blocked: bool, viewport: Rect) {
             ui.add_space(10.0);
             gained = field(
                 ui,
-                "Passwort",
+                localized("Passwort", "Password"),
                 &mut app.f_pass,
-                "Passwort",
+                localized("Passwort", "Password"),
                 Kb::Password,
                 &mut focused_rect,
                 &mut app.show_password,
@@ -458,7 +472,7 @@ fn body(app: &mut App, ui: &mut Ui, l: &Layout, blocked: bool, viewport: Rect) {
             ui.spinner();
             ui.add_space(6.0);
             ui.label(
-                RichText::new("Lade Senderliste…")
+                RichText::new(localized("Lade Senderliste…", "Loading channels…"))
                     .font(reg(FS_LABEL))
                     .color(muted(ui)),
             );
@@ -592,6 +606,8 @@ fn dialog_name(name: &str) -> String {
 }
 
 pub(super) fn confirm_delete(app: &mut App, ctx: &Context) {
+    let language = app.settings.language;
+    let localized = |de, en| language.text(de, en);
     let Some(id) = app.pending_delete.clone() else {
         return;
     };
@@ -634,8 +650,15 @@ pub(super) fn confirm_delete(app: &mut App, ctx: &Context) {
             // Body first: the card is centred, so its height has to be known
             // before its top edge can be placed.
             let shown = dialog_name(&name);
-            let body_1 = format!("Zugangsdaten für „{shown}“ werden von diesem Gerät entfernt.");
-            let body_2 = "Favoriten und Fortschritt bleiben erhalten.";
+            let body_1 = localized(
+                "Zugangsdaten für „{shown}“ werden von diesem Gerät entfernt.",
+                "Sign-in details for ‘{shown}’ will be removed from this device.",
+            )
+            .replace("{shown}", &shown);
+            let body_2 = localized(
+                "Favoriten und Fortschritt bleiben erhalten.",
+                "Your favorites and progress are kept.",
+            );
             // Two galleys, not one string with a newline: `wrap` lays out with
             // `simple_singleline`, which has `break_on_newline = false`. Stacking
             // them at the first one's exact height keeps them line-spaced, so the
@@ -654,7 +677,13 @@ pub(super) fn confirm_delete(app: &mut App, ctx: &Context) {
             let x = card.left() + 24.0;
             let mut y = card.top() + 24.0;
 
-            let title = components::fit(ui, "Profil löschen?", bold(FS_HEAD), text(ui), inner_w);
+            let title = components::fit(
+                ui,
+                localized("Profil löschen?", "Delete profile?"),
+                bold(FS_HEAD),
+                text(ui),
+                inner_w,
+            );
             ui.painter().galley(egui::pos2(x, y), title, text(ui));
             y += 24.0 + 8.0;
 
@@ -670,7 +699,13 @@ pub(super) fn confirm_delete(app: &mut App, ctx: &Context) {
             if dresp.is_pointer_button_down_on() {
                 ui.painter().rect_filled(dr, RADIUS_SM, pressed(ui));
             }
-            let dl = components::fit(ui, "Löschen", bold(FS_BODY), danger(), inner_w - 16.0);
+            let dl = components::fit(
+                ui,
+                localized("Löschen", "Delete"),
+                bold(FS_BODY),
+                danger(),
+                inner_w - 16.0,
+            );
             ui.painter().galley(
                 egui::pos2(
                     dr.center().x - dl.size().x * 0.5,
@@ -685,7 +720,7 @@ pub(super) fn confirm_delete(app: &mut App, ctx: &Context) {
             y += 48.0 + 8.0;
 
             let cr = Rect::from_min_size(egui::pos2(x, y), egui::vec2(inner_w, 52.0));
-            let cresp = components::button_at(ui, cr, "Abbrechen", true, true);
+            let cresp = components::button_at(ui, cr, localized("Abbrechen", "Cancel"), true, true);
             // Focus the safe button once, on the frame the dialog appears.
             if ui
                 .data(|d| d.get_temp::<bool>(confirm_shown_key()))

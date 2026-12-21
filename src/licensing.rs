@@ -170,30 +170,35 @@ impl State {
     fn allowed(&self) -> bool {
         !enabled() || claims_allow_access(self.claims.as_ref(), self.now())
     }
-    fn text(&self) -> String {
+    fn text(&self, language: crate::types::AppLanguage) -> String {
         match &self.claims {
-            Some(c) if c.kind == "permanent" => "Unlimited".into(),
-            Some(c) if c.kind == "revoked" => "Freischaltung gesperrt".into(),
+            Some(c) if c.kind == "permanent" => language.text("Unlimited", "Unlimited").into(),
+            Some(c) if c.kind == "revoked" => language
+                .text("Freischaltung gesperrt", "Activation blocked")
+                .into(),
             Some(c) if c.kind == "purchase" => {
                 if claims_allow_access(Some(c), self.now()) {
-                    "Freigeschaltet".into()
+                    language.text("Freigeschaltet", "Unlocked").into()
                 } else {
-                    "Kauflizenz derzeit inaktiv".into()
+                    language
+                        .text("Kauflizenz derzeit inaktiv", "Purchased license inactive")
+                        .into()
                 }
             }
             Some(c) => {
                 let left = (c.expires_at.unwrap_or(0) - self.now()).max(0);
                 if left == 0 {
-                    "Testzeit abgelaufen".into()
+                    language.text("Testzeit abgelaufen", "Trial expired").into()
                 } else {
                     let days = (left + 86399) / 86400;
-                    format!(
-                        "Noch {days} {} Testzeit",
-                        if days == 1 { "Tag" } else { "Tage" }
-                    )
+                    language
+                        .text("Testzeit: noch {days} Tage", "Trial: {days} days left")
+                        .replace("{days}", &days.to_string())
                 }
             }
-            None => "Testzeit noch nicht gestartet".into(),
+            None => language
+                .text("Testzeit noch nicht gestartet", "Trial not started")
+                .into(),
         }
     }
     fn save(&mut self) -> Result<(), String> {
@@ -242,7 +247,7 @@ fn state() -> &'static Mutex<State> {
                     .join("-")
             )
         } else {
-            "Nicht verfügbar".into()
+            String::new()
         };
         let saved: Saved = std::fs::read(crate::store::license_path())
             .ok()
@@ -503,7 +508,7 @@ fn checkout_url() -> Option<String> {
         .then(|| format!("{}#device={}", config().checkout_url, state.code))
 }
 
-pub fn checkout_footer(ui: &mut Ui, region: egui::Rect) {
+pub fn checkout_footer(ui: &mut Ui, region: egui::Rect, language: crate::types::AppLanguage) {
     let active_trial = {
         let state = state().lock().unwrap();
         state.claims.as_ref().is_some_and(|claims| {
@@ -516,13 +521,19 @@ pub fn checkout_footer(ui: &mut Ui, region: egui::Rect) {
     let Some(url) = checkout_url() else { return };
     let size = egui::vec2(222.0, 29.0);
     let rect = egui::Rect::from_min_size(region.right_bottom() - size, size);
-    let response = ui.put(rect, egui::Link::new("Freischalten: dadopay.pages.dev"));
+    let response = ui.put(
+        rect,
+        egui::Link::new(language.text(
+            "Freischalten: dadopay.pages.dev",
+            "Unlock at dadopay.pages.dev",
+        )),
+    );
     if response.clicked() {
         ui.ctx().open_url(egui::OpenUrl::new_tab(url));
     }
 }
 
-fn checkout_qr(ui: &mut Ui) {
+fn checkout_qr(ui: &mut Ui, language: crate::types::AppLanguage) {
     static QR: OnceLock<Option<qrcodegen::QrCode>> = OnceLock::new();
     let Some(url) = checkout_url() else { return };
     let Some(qr) =
@@ -553,16 +564,16 @@ fn checkout_qr(ui: &mut Ui) {
                 }
             }
         }
-        ui.hyperlink_to("Gerät freischalten", &url);
+        ui.hyperlink_to(language.text("Gerät freischalten", "Unlock device"), &url);
     });
 }
 
-pub fn settings(ui: &mut Ui) {
+pub fn settings(ui: &mut Ui, language: crate::types::AppLanguage) {
     let compact = ui.clip_rect().height() < 430.0;
-    license_controls(ui, true, compact);
+    license_controls(ui, true, compact, language);
 }
 
-pub fn trial_badge(ui: &mut Ui, compact: bool) {
+pub fn trial_badge(ui: &mut Ui, compact: bool, language: crate::types::AppLanguage) {
     if !enabled() {
         return;
     }
@@ -574,13 +585,12 @@ pub fn trial_badge(ui: &mut Ui, compact: bool) {
     if let Some(c) = &s.claims {
         if c.kind == "trial" {
             let days = ((c.expires_at.unwrap_or(0) - s.now()).max(0) + 86399) / 86400;
-            let full = format!(
-                "Testversion · noch {days} {}",
-                if days == 1 { "Tag" } else { "Tage" }
-            );
+            let full = language
+                .text("Testzeit: noch {days} Tage", "Trial: {days} days left")
+                .replace("{days}", &days.to_string());
             ui.label(
                 egui::RichText::new(if compact {
-                    format!("{days} T")
+                    days.to_string()
                 } else {
                     full.clone()
                 })
@@ -592,7 +602,12 @@ pub fn trial_badge(ui: &mut Ui, compact: bool) {
     }
 }
 
-fn license_controls(ui: &mut Ui, in_settings: bool, compact: bool) {
+fn license_controls(
+    ui: &mut Ui,
+    in_settings: bool,
+    compact: bool,
+    language: crate::types::AppLanguage,
+) {
     let clicked = |ui: &Ui, response: &egui::Response| {
         if in_settings {
             crate::ui::settings::activate(ui, response)
@@ -603,7 +618,7 @@ fn license_controls(ui: &mut Ui, in_settings: bool, compact: bool) {
     let (text, code, macs, error, busy, started, permanent) = {
         let s = state().lock().unwrap();
         (
-            s.text(),
+            s.text(language),
             s.code.clone(),
             s.macs.clone(),
             s.error.clone(),
@@ -618,9 +633,11 @@ fn license_controls(ui: &mut Ui, in_settings: bool, compact: bool) {
     #[cfg(target_os = "android")]
     if crate::platform::android::purchase::entitled(utc()) {
         ui.label(
-            egui::RichText::new("In Google Play freigeschaltet")
-                .color(crate::theme::accent(ui))
-                .strong(),
+            egui::RichText::new(
+                language.text("In Google Play freigeschaltet", "Unlocked on Google Play"),
+            )
+            .color(crate::theme::accent(ui))
+            .strong(),
         );
         return;
     }
@@ -630,12 +647,16 @@ fn license_controls(ui: &mut Ui, in_settings: bool, compact: bool) {
             .strong(),
     );
     ui.add_space(if compact { 2.0 } else { 6.0 });
-    let mut rows = vec![("Geräte-ID", Some(code.as_str()), "ID kopieren")];
+    let mut rows = vec![(
+        language.text("Geräte-ID", "Device ID"),
+        (!code.is_empty()).then_some(code.as_str()),
+        language.text("ID kopieren", "Copy ID"),
+    )];
     if cfg!(target_os = "windows") {
         rows.push((
-            "MAC-Adresse",
+            language.text("MAC-Adresse", "MAC address"),
             macs.first().map(String::as_str),
-            "MAC kopieren",
+            language.text("MAC kopieren", "Copy MAC"),
         ));
     }
     let row = |ui: &mut Ui, (label, value, action): (&str, Option<&str>, &str)| {
@@ -649,13 +670,17 @@ fn license_controls(ui: &mut Ui, in_settings: bool, compact: bool) {
             let copy_size = if compact { [84.0, 32.0] } else { [118.0, 34.0] };
             let copy = ui.add_sized(
                 copy_size,
-                egui::Button::new(if compact { "Kopieren" } else { action }),
+                egui::Button::new(if compact {
+                    language.text("Kopieren", "Copy")
+                } else {
+                    action
+                }),
             );
             if clicked(ui, &copy) {
                 ui.output_mut(|output| output.copied_text = value.to_owned());
             }
         } else {
-            ui.label("Nicht verfügbar");
+            ui.label(language.text("Nicht verfügbar", "Unavailable"));
         }
     };
     let grid_min = if compact { 386.0 } else { 500.0 };
@@ -679,16 +704,19 @@ fn license_controls(ui: &mut Ui, in_settings: bool, compact: bool) {
         ui.colored_label(crate::theme::DANGER, error);
     }
     if !config().enabled {
-        ui.label("Lizenzdienst wird eingerichtet. Noch keine Testzeit gestartet.");
+        ui.label(language.text(
+            "Lizenzdienst wird eingerichtet. Noch keine Testzeit gestartet.",
+            "The license service is being set up. Your trial has not started yet.",
+        ));
     }
     let label = if busy {
-        "Wird abgerufen …"
+        language.text("Wird abgerufen …", "Checking…")
     } else if permanent {
-        "Lizenz wiederherstellen"
+        language.text("Lizenz wiederherstellen", "Restore license")
     } else if started {
-        "Freischaltung abrufen"
+        language.text("Freischaltung abrufen", "Check activation")
     } else {
-        "7 Tage kostenlos testen"
+        language.text("7 Tage kostenlos testen", "Start 7-day free trial")
     };
     let actions = |ui: &mut Ui, width: f32| {
         let control = egui::vec2(width, if compact { 38.0 } else { 42.0 });
@@ -699,8 +727,14 @@ fn license_controls(ui: &mut Ui, in_settings: bool, compact: bool) {
                     egui::Button::new(egui::RichText::new(label).color(egui::Color32::WHITE))
                         .fill(crate::theme::accent_fill(ui)),
                 );
-                let activation = (!started)
-                    .then(|| ui.add_sized(control, egui::Button::new("Freischaltung abrufen")));
+                let activation = (!started).then(|| {
+                    ui.add_sized(
+                        control,
+                        egui::Button::new(
+                            language.text("Freischaltung abrufen", "Check activation"),
+                        ),
+                    )
+                });
                 (primary, activation)
             })
             .inner;
@@ -729,15 +763,16 @@ fn license_controls(ui: &mut Ui, in_settings: bool, compact: bool) {
     }
     #[cfg(target_os = "android")]
     if !permanent && !crate::platform::android::purchase::entitled(utc()) {
-        crate::platform::android::purchase::controls(ui);
+        crate::platform::android::purchase::controls(ui, language);
     }
-    checkout_qr(ui);
+    checkout_qr(ui, language);
     if in_settings && !compact {
         ui.add_space(8.0);
         ui.label(
-            egui::RichText::new(
+            egui::RichText::new(language.text(
                 "Nach der Freischaltung bleibt die App auf diesem Gerät dauerhaft nutzbar.",
-            )
+                "Once unlocked, you can keep using the app on this device.",
+            ))
             .small()
             .color(crate::theme::muted(ui)),
         );
@@ -745,7 +780,7 @@ fn license_controls(ui: &mut Ui, in_settings: bool, compact: bool) {
 }
 
 /// Runs before login, navigation or player rendering.
-pub fn blocked_screen(ctx: &Context) {
+pub fn blocked_screen(ctx: &Context, language: crate::types::AppLanguage) {
     let kind = state()
         .lock()
         .unwrap()
@@ -755,23 +790,32 @@ pub fn blocked_screen(ctx: &Context) {
     let safe = crate::ui::desktop::safe_rect(ctx, false);
     let (title, intro) = if kind.as_deref() == Some("revoked") {
         (
-            "Freischaltung gesperrt",
-            "Sobald die Sperre aufgehoben wurde, kannst du die Freischaltung erneut abrufen.",
+            language.text("Freischaltung gesperrt", "Activation blocked"),
+            language.text(
+                "Sobald die Sperre aufgehoben wurde, kannst du die Freischaltung erneut abrufen.",
+                "Once the block is lifted, you can check activation again.",
+            ),
         )
     } else if kind.as_deref() == Some("purchase") {
         (
-            "Kauflizenz derzeit inaktiv",
-            "Verbinde das Gerät mit dem Internet und rufe die Freischaltung erneut ab.",
+            language.text("Kauflizenz derzeit inaktiv", "Purchased license inactive"),
+            language.text(
+                "Verbinde das Gerät mit dem Internet und rufe die Freischaltung erneut ab.",
+                "Connect your device to the internet and check activation again.",
+            ),
         )
     } else if kind.as_deref() == Some("trial") {
         (
-            "Deine Testzeit ist abgelaufen",
-            "Lass dein Gerät freischalten und rufe die Freigabe mit deiner Geräte-ID ab.",
+            language.text("Deine Testzeit ist abgelaufen", "Your trial has expired"),
+            language.text(
+                "Lass dein Gerät freischalten und rufe die Freigabe mit deiner Geräte-ID ab.",
+                "Unlock your device and check activation with your device ID.",
+            ),
         )
     } else {
         (
-            "7 Tage Testzeit",
-            "Starte die Testphase einmal online. Danach kannst du Dado Player auch offline nutzen.",
+            language.text("7 Tage Testzeit", "7-day trial"),
+            language.text("Starte die Testphase einmal online. Danach kannst du Dado Player auch offline nutzen.", "Start the trial online. Then you can also use Dado Player offline."),
         )
     };
     egui::CentralPanel::default().show(ctx, |ui| {
@@ -820,7 +864,7 @@ pub fn blocked_screen(ctx: &Context) {
                                     );
                                     ui.label(intro);
                                     ui.separator();
-                                    license_controls(ui, false, compact);
+                                    license_controls(ui, false, compact, language);
                                 });
                             });
                         });

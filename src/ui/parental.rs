@@ -46,17 +46,25 @@ pub(super) fn open_management(app: &mut App) {
 }
 
 pub fn entry(app: &mut App, ui: &mut Ui) {
+    let language = app.settings.language;
+    let localized = |de, en| language.text(de, en);
     ui.label(if app.parental.policy.enabled() {
-        "Aktiv · gesperrte Inhalte benötigen die Eltern-PIN"
+        localized(
+            "Aktiv · gesperrte Inhalte benötigen die Eltern-PIN",
+            "Active · locked content requires the parental PIN",
+        )
     } else {
-        "Vierstellige PIN für Sender, Filme und Serien einrichten"
+        localized(
+            "Vierstellige PIN für Sender, Filme und Serien einrichten",
+            "Set a four-digit PIN for channels, movies and series",
+        )
     });
     if button(
         ui,
         if app.parental.policy.enabled() {
-            "Elternsperre verwalten"
+            localized("Elternsperre verwalten", "Manage parental controls")
         } else {
-            "Eltern-PIN einrichten"
+            localized("Eltern-PIN einrichten", "Set up parental PIN")
         },
     ) {
         open_management(app);
@@ -112,17 +120,22 @@ pub fn show(app: &mut App, ctx: &Context) {
 }
 
 fn pin_panel(app: &mut App, ui: &mut Ui, compact: bool) {
-    ui.heading("Elternsperre");
+    let language = app.settings.language;
+    let localized = |de, en| language.text(de, en);
+    ui.heading(localized("Elternsperre", "Parental controls"));
     ui.add_space(if compact { 1.0 } else { 5.0 });
     let setup = !app.parental.policy.enabled() || app.parental.changing;
     ui.label(if setup {
         if app.parental.first_pin.is_empty() {
-            "Neue vierstellige PIN eingeben"
+            localized(
+                "Neue vierstellige PIN eingeben",
+                "Enter a new four-digit PIN",
+            )
         } else {
-            "Neue PIN bestätigen"
+            localized("Neue PIN bestätigen", "Confirm new PIN")
         }
     } else {
-        "Eltern-PIN eingeben"
+        localized("Eltern-PIN eingeben", "Enter parental PIN")
     });
     if let Some((item, _)) = &app.parental.pending {
         ui.add(egui::Label::new(&item.title).truncate(true));
@@ -137,7 +150,17 @@ fn pin_panel(app: &mut App, ui: &mut Ui, compact: bool) {
         .color(crate::theme::accent_text(ui)),
     );
     if !app.parental.error.is_empty() {
-        ui.colored_label(egui::Color32::from_rgb(240, 120, 138), &app.parental.error);
+        ui.colored_label(
+            egui::Color32::from_rgb(240, 120, 138),
+            match app.parental.error.as_str() {
+                "Falsche PIN." => localized("Falsche PIN.", "Incorrect PIN."),
+                "Zu viele Versuche. Bitte 30 Sekunden warten." => localized(
+                    "Zu viele Versuche. Bitte 30 Sekunden warten.",
+                    "Too many attempts. Wait 30 seconds.",
+                ),
+                _ => &app.parental.error,
+            },
+        );
     }
     let keypad_width = ui.available_width().min(324.0);
     let spacing = if compact { 4.0 } else { 8.0 };
@@ -154,7 +177,18 @@ fn pin_panel(app: &mut App, ui: &mut Ui, compact: bool) {
                 .spacing(egui::vec2(spacing, spacing))
                 .show(ui, |ui| {
                     for (i, n) in [
-                        "1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "Löschen",
+                        "1",
+                        "2",
+                        "3",
+                        "4",
+                        "5",
+                        "6",
+                        "7",
+                        "8",
+                        "9",
+                        "",
+                        "0",
+                        localized("Löschen", "Delete"),
                     ]
                     .iter()
                     .enumerate()
@@ -164,7 +198,7 @@ fn pin_panel(app: &mut App, ui: &mut Ui, compact: bool) {
                         } else {
                             let r = ui.add_sized(key_size, egui::Button::new(*n));
                             if clicked(ui, &r) {
-                                if *n == "Löschen" {
+                                if *n == localized("Löschen", "Delete") {
                                     app.parental.pin.pop();
                                 } else if app.parental.pin.len() < 4 {
                                     app.parental.pin.push_str(n);
@@ -181,12 +215,12 @@ fn pin_panel(app: &mut App, ui: &mut Ui, compact: bool) {
     ui.add_space(spacing);
     let caption = if setup {
         if app.parental.first_pin.is_empty() {
-            "Weiter"
+            language.text("Weiter", "Continue")
         } else {
-            "PIN speichern"
+            language.text("PIN speichern", "Save PIN")
         }
     } else {
-        "Entsperren"
+        language.text("Entsperren", "Unlock")
     };
     let action_gap = ui.spacing().item_spacing.x;
     let action_size = [(keypad_width - action_gap) * 0.5, key_size[1]];
@@ -204,7 +238,10 @@ fn pin_panel(app: &mut App, ui: &mut Ui, compact: bool) {
                     )
                     .fill(crate::theme::accent_fill(ui)),
                 );
-                let cancel = ui.add_sized(action_size, egui::Button::new("Abbrechen"));
+                let cancel = ui.add_sized(
+                    action_size,
+                    egui::Button::new(localized("Abbrechen", "Cancel")),
+                );
                 (clicked(ui, &confirm), clicked(ui, &cancel))
             },
         )
@@ -214,14 +251,22 @@ fn pin_panel(app: &mut App, ui: &mut Ui, compact: bool) {
     } else if actions.0 {
         if setup {
             if !crate::parental::valid_pin(&app.parental.pin) {
-                app.parental.error = "Bitte genau vier Ziffern eingeben.".into();
+                app.parental.error = localized(
+                    "Bitte genau vier Ziffern eingeben.",
+                    "Enter exactly four digits.",
+                )
+                .into();
             } else if app.parental.first_pin.is_empty() {
                 app.parental.first_pin = std::mem::take(&mut app.parental.pin);
                 app.parental.error.clear();
             } else if app.parental.first_pin != app.parental.pin {
                 app.parental.pin.clear();
                 app.parental.first_pin.clear();
-                app.parental.error = "PINs stimmen nicht überein. Bitte erneut einrichten.".into();
+                app.parental.error = localized(
+                    "PINs stimmen nicht überein. Bitte erneut einrichten.",
+                    "The PINs do not match. Set them up again.",
+                )
+                .into();
             } else {
                 let mut policy = app.parental.policy.clone();
                 let result = policy
@@ -236,7 +281,13 @@ fn pin_panel(app: &mut App, ui: &mut Ui, compact: bool) {
                         app.parental.authenticated = true;
                         app.parental.error.clear();
                     }
-                    Err(_) => app.parental.error = "PIN konnte nicht gespeichert werden.".into(),
+                    Err(_) => {
+                        app.parental.error = localized(
+                            "PIN konnte nicht gespeichert werden.",
+                            "Could not save your PIN.",
+                        )
+                        .into()
+                    }
                 }
             }
         } else if app.parental.check() {
@@ -276,31 +327,57 @@ fn pin_panel(app: &mut App, ui: &mut Ui, compact: bool) {
 }
 
 fn management_panel(app: &mut App, ui: &mut Ui) {
-    ui.heading("Elternsperre");
-    if button(ui, "Schließen") {
+    let language = app.settings.language;
+    let localized = |de, en| language.text(de, en);
+    ui.heading(localized("Elternsperre", "Parental controls"));
+    if button(ui, localized("Schließen", "Close")) {
         app.parental.close();
         return;
     }
     if !app.parental.error.is_empty() {
-        ui.colored_label(egui::Color32::from_rgb(240, 120, 138), &app.parental.error);
+        ui.colored_label(
+            egui::Color32::from_rgb(240, 120, 138),
+            match app.parental.error.as_str() {
+                "Falsche PIN." => localized("Falsche PIN.", "Incorrect PIN."),
+                "Zu viele Versuche. Bitte 30 Sekunden warten." => localized(
+                    "Zu viele Versuche. Bitte 30 Sekunden warten.",
+                    "Too many attempts. Wait 30 seconds.",
+                ),
+                _ => &app.parental.error,
+            },
+        );
     }
-    ui.label("Gesperrte Serien schützen alle Staffeln und Folgen. Auswahl gilt für das jeweilige Anbieterprofil auf diesem Gerät.");
-    if button(ui, "PIN ändern") {
+    ui.label(localized("Gesperrte Serien schützen alle Staffeln und Folgen. Auswahl gilt für das jeweilige Anbieterprofil auf diesem Gerät.", "Locking a series protects all its seasons and episodes. The selection applies to this provider profile on this device."));
+    if button(ui, localized("PIN ändern", "Change PIN")) {
         app.parental.changing = true;
         return;
     }
-    if button(ui, "Elternsperre ausschalten") {
+    if button(
+        ui,
+        localized("Elternsperre ausschalten", "Turn off parental controls"),
+    ) {
         let policy = Default::default();
         if crate::store::save_parental(&policy).is_ok() {
             app.parental.policy = policy;
             app.parental.close();
         } else {
-            app.parental.error = "Änderung konnte nicht gespeichert werden.".into();
+            app.parental.error = localized(
+                "Änderung konnte nicht gespeichert werden.",
+                "Could not save the change.",
+            )
+            .into();
         }
         return;
     }
     ui.horizontal_wrapped(|ui| {
-        for (i, label) in ["Sender", "Filme", "Serien"].iter().enumerate() {
+        for (i, label) in [
+            localized("Sender", "Channels"),
+            localized("Filme", "Movies"),
+            localized("Serien", "Series"),
+        ]
+        .iter()
+        .enumerate()
+        {
             let r = ui.selectable_label(app.parental.kind == i, *label);
             if clicked(ui, &r) {
                 app.parental.kind = i;
@@ -309,7 +386,7 @@ fn management_panel(app: &mut App, ui: &mut Ui) {
     });
     ui.add(super::text_field(
         &mut app.parental.query,
-        "Inhalte suchen …",
+        localized("Inhalte suchen …", "Search content …"),
         None,
         |edit| edit,
     ));
@@ -360,7 +437,10 @@ fn management_panel(app: &mut App, ui: &mut Ui) {
         .cloned()
         .collect::<Vec<_>>();
     if rows.is_empty() {
-        ui.label("Keine passenden Inhalte. Zuerst ein Anbieterprofil anmelden.");
+        ui.label(localized(
+            "Keine passenden Inhalte. Zuerst ein Anbieterprofil anmelden.",
+            "No matching content. Sign in to a provider profile first.",
+        ));
     }
     let profile = app
         .active_profile
@@ -379,9 +459,9 @@ fn management_panel(app: &mut App, ui: &mut Ui) {
                     &format!(
                         "{} {}",
                         if locked {
-                            "Gesperrt ·"
+                            localized("Gesperrt ·", "Locked ·")
                         } else {
-                            "Freigegeben ·"
+                            localized("Freigegeben ·", "Unlocked ·")
                         },
                         name
                     ),
@@ -395,15 +475,19 @@ fn management_panel(app: &mut App, ui: &mut Ui) {
                     if crate::store::save_parental(&next).is_ok() {
                         app.parental.policy = next;
                     } else {
-                        app.parental.error = "Sperre konnte nicht gespeichert werden.".into();
+                        app.parental.error = localized(
+                            "Sperre konnte nicht gespeichert werden.",
+                            "Could not save the lock.",
+                        )
+                        .into();
                     }
                 }
             }
         });
-    if app.parental.page > 0 && button(ui, "Vorherige Inhalte") {
+    if app.parental.page > 0 && button(ui, localized("Vorherige Inhalte", "Previous items")) {
         app.parental.page -= 1;
     }
-    if start + rows.len() < count && button(ui, "Weitere Inhalte") {
+    if start + rows.len() < count && button(ui, localized("Weitere Inhalte", "More items")) {
         app.parental.page += 1;
     }
 }

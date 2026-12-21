@@ -19,9 +19,10 @@ Ziel: Store-Version verhält sich wie die portable Version. Tariks Auftrag vom 2
 Tarik 21.12.: Beim ersten Start scrollbarer Text, der gelesen und bestätigt werden muss (nur Player, keine Inhalte, Haftung, weitere wichtige Punkte); drei neue Sprachen; beides für ALLE Builds (Windows, Store, Android, iOS, Google TV, Samsung, LG).
 - [x] Bedingungen in Deutsch, Englisch, Türkisch, Französisch, Italienisch schreiben (`shared/terms.json`)
 - [x] TV-Client (Samsung, LG, Google TV): Bestätigung, fünf Sprachen, Eintrag in den Einstellungen; `check` grün, UI-Tests 121 bestanden, 2 übersprungen (0783187)
-- [ ] Rust-App (Windows, Store, Android, iOS): GPT arbeitet daran. Nächster Schritt: Diff prüfen, beide Testvarianten, Sichtprüfung
-- [ ] Gemeinsame Übersetzungsdatei für beide Codebasen, Test auf fehlende Übersetzungen
-- [ ] Tests, Builds, Sichtprüfung
+- [x] Rust-App (Windows, Store, Android, iOS): Bestätigungsbildschirm im App-Design, fünf Sprachen, Eintrag in den Einstellungen; Tests 131 (Standard) und 129 (Store) bestanden, `cargo ndk check` und `ios-check` ohne Fehler
+- [x] Gemeinsame Übersetzungsdatei für beide Codebasen, Test auf fehlende Übersetzungen
+- [x] Sichtprüfung Windows portable: Sperre bis Textende, Ablehnen beendet, Zustimmung gespeichert, Oberfläche Türkisch
+- [ ] Echter iOS-Build (nur in der CI), Pakete und Sichtprüfung auf Handy und TV. Nächster Schritt: nach Tariks Ja 1.0.1 Beta 7 und das Store-Update bauen
 
 ### 1.0.1 Beta 6 · LGPL-mpv für die portable Windows-Version · Claude · `release/v1.0.1-beta.6`
 

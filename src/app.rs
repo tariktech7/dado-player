@@ -353,6 +353,7 @@ pub struct App {
     pub fullscreen: bool,
     pub volume: i64,
     pub autostart_test: bool,
+    terms_gate: ui::terms::Gate,
 
     /// Open the audio-track selector popover in the player corner overlay.
     pub audio_menu_open: bool,
@@ -614,6 +615,7 @@ impl App {
             &mut self.profiles,
             remote,
             Some(row_height),
+            self.settings.language,
         );
     }
     pub fn cloud_profiles_entry(&mut self, ui: &mut egui::Ui) -> bool {
@@ -624,6 +626,7 @@ impl App {
             &mut self.profiles,
             self.tv,
             None,
+            self.settings.language,
         );
         self.connect.expanded()
     }
@@ -746,6 +749,7 @@ impl App {
             fullscreen: false,
             volume: 100,
             autostart_test: std::env::var("IPTV_TEST_STREAM").is_ok(),
+            terms_gate: ui::terms::Gate::default(),
             audio_menu_open: false,
             sub_menu_open: false,
             frame_count: 0,
@@ -761,12 +765,6 @@ impl App {
             settings_q: String::new(),
         };
         app.favorites = app.favorites.iter().map(|key| favorite_key(key)).collect();
-        // VLC reads every plugin on its first start in a process. Do that
-        // while the user is still choosing, not when the first channel opens.
-        #[cfg(target_os = "windows")]
-        if app.settings.effective_player_backend() == crate::types::PlayerBackend::Vlc {
-            crate::platform::vlc::prewarm();
-        }
         // Layout check without a provider account (never persisted).
         let env_demo = std::env::var("IPTV_DEMO").is_ok();
         let env_view = std::env::var("IPTV_DEMO_VIEW").ok();
@@ -907,14 +905,71 @@ impl App {
                 app.palette_q = q;
             }
         }
-        if !env_demo && !cfg!(test) {
-            if let Some(profile) = app.settings.startup_profile(&app.profiles).cloned() {
-                app.startup_login = true;
-                app.start_login(profile);
-            }
+        if !app.terms_required() {
+            app.resume_startup();
         }
         app.tv = app.settings.tv_mode.resolve(crate::platform::tv_device());
         app
+    }
+
+    /// Applies the chosen theme; also used by the terms screen before anything else runs.
+    fn apply_appearance(&mut self, ctx: &Context, now: f64) {
+        // Theme: "System" follows Windows, polled so a live OS switch is picked up.
+        if now - self.last_theme_poll > 1.5 {
+            self.last_theme_poll = now;
+            let dark = crate::platform::sys::system_dark();
+            if dark != self.system_dark {
+                self.system_dark = dark;
+                ctx.request_repaint();
+            }
+        }
+        // Allow overriding the theme via environment for QA purposes.
+        let want_dark = self
+            .dark_mode_override
+            .unwrap_or_else(|| self.settings.theme.resolve(self.system_dark));
+        let appearance = (
+            self.settings.theme,
+            want_dark,
+            ui::mobile::active(ctx),
+            self.tv,
+        );
+        if self.applied_dark != Some(appearance) {
+            self.applied_dark = Some(appearance);
+            crate::theme::apply(ctx, want_dark);
+            if self.settings.theme == crate::types::Theme::Warm && self.dark_mode_override.is_none()
+            {
+                crate::theme::apply_warm(ctx);
+            }
+            ctx.request_repaint();
+        }
+    }
+
+    fn terms_required(&self) -> bool {
+        ui::terms::required(self.settings.terms_accepted)
+            && !cfg!(test)
+            && [
+                "IPTV_DEMO",
+                "DADO_LAYOUT_SMOKE",
+                "IPTV_TEST_STREAM",
+                "IPTV_SELFTEST",
+            ]
+            .iter()
+            .all(|variable| std::env::var_os(variable).is_none())
+    }
+
+    fn resume_startup(&mut self) {
+        // VLC reads every plugin on its first start in a process. Do that
+        // while the user is still choosing, not when the first channel opens.
+        #[cfg(windows)]
+        if self.settings.effective_player_backend() == crate::types::PlayerBackend::Vlc {
+            crate::platform::vlc::prewarm();
+        }
+        if !cfg!(test) && std::env::var_os("IPTV_DEMO").is_none() {
+            if let Some(profile) = self.settings.startup_profile(&self.profiles).cloned() {
+                self.startup_login = true;
+                self.start_login(profile);
+            }
+        }
     }
 
     /// Load the bundled sample library without a provider account.
@@ -954,6 +1009,14 @@ impl App {
 
     pub fn update(&mut self, ctx: &Context, frame: &mut eframe::Frame) {
         let _ = self.tx.context.set(ctx.clone());
+        if self.terms_required() {
+            self.apply_appearance(ctx, ctx.input(|input| input.time));
+            if self.terms_gate.show(ctx, &mut self.settings) {
+                self.resume_startup();
+                ctx.request_repaint();
+            }
+            return;
+        }
         crate::client::set_tls_verify(self.settings.tls_verify);
         #[cfg(any(windows, target_os = "android", target_os = "ios"))]
         if std::env::var_os("IPTV_DEMO").is_none() && std::env::var_os("IPTV_TEST_STREAM").is_none()
@@ -992,12 +1055,17 @@ impl App {
                     idle,
                     self.settings.automatic_updates,
                     self.settings.beta_updates,
+                    self.settings.language,
                 );
             }
         }
         if std::env::var_os("IPTV_DEMO").is_none() {
-            self.connect
-                .prepare(ctx, self.rt.handle(), &mut self.profiles);
+            self.connect.prepare(
+                ctx,
+                self.rt.handle(),
+                &mut self.profiles,
+                self.settings.language,
+            );
             self.tick_device_sync(ctx);
         }
         #[cfg(any(target_os = "windows", target_os = "android"))]
@@ -1064,34 +1132,7 @@ impl App {
         }
         self.tv = tv;
 
-        // Theme: "System" follows Windows, polled so a live OS switch is picked up.
-        if now - self.last_theme_poll > 1.5 {
-            self.last_theme_poll = now;
-            let dark = crate::platform::sys::system_dark();
-            if dark != self.system_dark {
-                self.system_dark = dark;
-                ctx.request_repaint();
-            }
-        }
-        // Allow overriding the theme via environment for QA purposes.
-        let want_dark = self
-            .dark_mode_override
-            .unwrap_or_else(|| self.settings.theme.resolve(self.system_dark));
-        let appearance = (
-            self.settings.theme,
-            want_dark,
-            ui::mobile::active(ctx),
-            self.tv,
-        );
-        if self.applied_dark != Some(appearance) {
-            self.applied_dark = Some(appearance);
-            crate::theme::apply(ctx, want_dark);
-            if self.settings.theme == crate::types::Theme::Warm && self.dark_mode_override.is_none()
-            {
-                crate::theme::apply_warm(ctx);
-            }
-            ctx.request_repaint();
-        }
+        self.apply_appearance(ctx, now);
 
         // Command palette: Ctrl/Cmd+K toggles it from anywhere.
         let toggle_palette =
@@ -1784,7 +1825,7 @@ impl App {
             if self.preview.is_some() {
                 self.close_preview();
             }
-            crate::platform::ios::purchase::blocked(ctx);
+            crate::platform::ios::purchase::blocked(ctx, self.settings.language);
             return;
         }
         #[cfg(any(target_os = "windows", target_os = "android"))]
@@ -1798,7 +1839,7 @@ impl App {
             }
             #[cfg(target_os = "windows")]
             self.desktop_overlay.hide();
-            crate::licensing::blocked_screen(ctx);
+            crate::licensing::blocked_screen(ctx, self.settings.language);
             return;
         }
         if let Some(mut view) = self.multiview.take() {
@@ -1870,6 +1911,8 @@ impl App {
     }
 
     fn handle_event(&mut self, ev: AppEvent) {
+        let language = self.settings.language;
+        let localized = |de, en| language.text(de, en);
         match ev {
             AppEvent::LoginDone(generation, res) => {
                 // A slow request from before logout or a newer login must never
@@ -1901,7 +1944,7 @@ impl App {
                         self.clear_detail_caches();
                     }
                     Err(e) => {
-                        self.error = Some(redact(&e));
+                        self.error = Some(client::display_error(language, &redact(&e)));
                     }
                 }
             }
@@ -1958,7 +2001,7 @@ impl App {
                         self.catalog_refresh_notice = Some(format!(
                             "{}: {}",
                             language.text("Aktualisierung fehlgeschlagen", "Refresh failed"),
-                            redact(&error)
+                            client::display_error(language, &redact(&error))
                         ));
                     }
                 }
@@ -1981,7 +2024,7 @@ impl App {
                         // An empty Vec used to be stored on failure, which made a
                         // network error indistinguishable from "no EPG available".
                         mark_detail_failed(&mut self.epg_failed, id);
-                        self.epg_error = Some(redact(&e));
+                        self.epg_error = Some(client::display_error(language, &redact(&e)));
                     }
                 }
             }
@@ -2014,7 +2057,7 @@ impl App {
                     }
                     Err(e) => {
                         mark_detail_failed(&mut self.series_failed, id);
-                        self.series_error = Some(redact(&e));
+                        self.series_error = Some(client::display_error(language, &redact(&e)));
                         if self
                             .pending_history_key
                             .as_ref()
@@ -2022,7 +2065,7 @@ impl App {
                         {
                             self.pending_history_key = None;
                             self.info = Some(
-                                "Die Folge konnte nicht geladen werden. Bitte erneut versuchen."
+                                localized("Die Folge konnte nicht geladen werden. Bitte erneut versuchen.", "Could not load the episode. Try again.")
                                     .into(),
                             );
                         }
@@ -2153,12 +2196,15 @@ impl App {
     }
 
     fn form_profile(&mut self) -> Option<Profile> {
+        let language = self.settings.language;
         let name = if self.f_name.trim().is_empty() {
             match self.login_kind {
                 ProfileKind::Xtream => self.f_host.trim().to_string(),
                 ProfileKind::M3u => {
                     if self.f_m3u_url.trim().is_empty() {
-                        format!("Profil {}", self.profiles.len() + 1)
+                        language
+                            .text("Profil {number}", "Profile {number}")
+                            .replace("{number}", &(self.profiles.len() + 1).to_string())
                     } else {
                         self.f_m3u_url.trim().to_string()
                     }
@@ -2174,7 +2220,14 @@ impl App {
                     || self.f_user.trim().is_empty()
                     || self.f_pass.is_empty()
                 {
-                    self.error = Some("Host, Benutzer und Passwort sind erforderlich.".to_string());
+                    self.error = Some(
+                        language
+                            .text(
+                                "Host, Benutzer und Passwort sind erforderlich.",
+                                "Enter a host, username and password.",
+                            )
+                            .to_string(),
+                    );
                     return None;
                 }
                 p.host = self.f_host.trim().to_string();
@@ -2183,7 +2236,14 @@ impl App {
             }
             ProfileKind::M3u => {
                 if self.f_m3u_url.trim().is_empty() && self.f_m3u_file.trim().is_empty() {
-                    self.error = Some("M3U-URL oder Datei angeben.".to_string());
+                    self.error = Some(
+                        language
+                            .text(
+                                "M3U-URL oder Datei angeben.",
+                                "Enter an M3U URL or choose a file.",
+                            )
+                            .to_string(),
+                    );
                     return None;
                 }
                 p.m3u_url = self.f_m3u_url.trim().to_string();
@@ -2221,14 +2281,24 @@ impl App {
     }
 
     pub(crate) fn save_added_profile(&mut self) {
+        let language = self.settings.language;
         if let Some(mut profile) = self.form_profile() {
             if self.f_name.trim().is_empty() {
-                profile.name = format!("Profil {}", self.profiles.len() + 1);
+                profile.name = language
+                    .text("Profil {number}", "Profile {number}")
+                    .replace("{number}", &(self.profiles.len() + 1).to_string());
             }
             self.profiles.push(profile);
             if store::save_profiles(&self.profiles).is_err() {
                 self.profiles.pop();
-                self.error = Some("Profil konnte nicht gespeichert werden.".into());
+                self.error = Some(
+                    language
+                        .text(
+                            "Profil konnte nicht gespeichert werden.",
+                            "Could not save the profile.",
+                        )
+                        .into(),
+                );
                 return;
             }
             self.adding_profile = false;
@@ -3537,8 +3607,15 @@ impl App {
             let surface = match VideoSurface::create(std::ptr::null_mut()) {
                 Some(s) => s,
                 None => {
-                    self.player_error =
-                        Some("Video-Fläche konnte nicht angebunden werden.".to_string());
+                    self.player_error = Some(
+                        self.settings
+                            .language
+                            .text(
+                                "Video-Fläche konnte nicht angebunden werden.",
+                                "Could not attach the video surface.",
+                            )
+                            .to_owned(),
+                    );
                     return false;
                 }
             };
@@ -3576,14 +3653,29 @@ impl App {
         #[cfg(not(any(target_os = "android", target_os = "ios")))]
         {
             if self.main_hwnd == 0 {
-                self.player_error = Some("Kein Fenster-Handle verfügbar.".to_string());
+                self.player_error = Some(
+                    self.settings
+                        .language
+                        .text(
+                            "Kein Fenster-Handle verfügbar.",
+                            "The window handle is unavailable.",
+                        )
+                        .to_owned(),
+                );
                 return false;
             }
             let surface = match VideoSurface::create(self.main_hwnd as *mut std::ffi::c_void) {
                 Some(s) => s,
                 None => {
-                    self.player_error =
-                        Some("Video-Fenster konnte nicht erstellt werden.".to_string());
+                    self.player_error = Some(
+                        self.settings
+                            .language
+                            .text(
+                                "Video-Fenster konnte nicht erstellt werden.",
+                                "Could not create the video window.",
+                            )
+                            .to_owned(),
+                    );
                     return false;
                 }
             };
@@ -4418,6 +4510,9 @@ impl eframe::App for App {
     #[cfg(windows)]
     fn raw_input_hook(&mut self, ctx: &Context, input: &mut egui::RawInput) {
         use crate::platform::RemoteKey;
+        if self.terms_required() {
+            return;
+        }
         crate::platform::windows::player_overlay::read_input(ctx, input, self.view == View::Player);
         if self.view == View::Player
             || !self.shared_remote_navigation()
@@ -5338,7 +5433,7 @@ mod tests {
                         _ => None,
                     })
                     .collect();
-                let expected = if cfg!(windows) { 13 } else { 12 };
+                let expected = if cfg!(windows) { 14 } else { 13 };
                 assert_eq!(tiles.len(), expected);
                 for (tile, clip) in tiles {
                     assert!(

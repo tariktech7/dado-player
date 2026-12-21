@@ -129,6 +129,8 @@ pub fn show_desktop(app: &mut App, ui: &mut Ui, body: Rect, s: f32, offset: f32)
 }
 
 fn preview_desktop(app: &mut App, ui: &mut Ui, s: f32) -> Option<Rect> {
+    let language = app.settings.language;
+    let localized = |de, en| language.text(de, en);
     let classic = super::classic::enabled(app);
     let item = app.preview.clone().or_else(|| {
         app.live_selected
@@ -193,7 +195,10 @@ fn preview_desktop(app: &mut App, ui: &mut Ui, s: f32) -> Option<Rect> {
                 "Choose a channel",
             ),
         );
-        ui.label("Hier erscheinen Vorschau, Programm und Senderinformationen.");
+        ui.label(localized(
+            "Hier erscheinen Vorschau, Programm und Senderinformationen.",
+            "The preview, schedule and channel details appear here.",
+        ));
         return None;
     };
     let open = ui.add_sized(
@@ -282,11 +287,14 @@ fn preview_desktop(app: &mut App, ui: &mut Ui, s: f32) -> Option<Rect> {
                 }
                 if !entries.iter().any(|entry| entry.end > now) {
                     ui.label(if app.epg_pending(id) {
-                        "EPG wird geladen …"
+                        localized("EPG wird geladen …", "Loading TV guide …")
                     } else {
-                        "Keine aktuellen Programmdaten."
+                        localized(
+                            "Keine aktuellen Programmdaten.",
+                            "No current programme data.",
+                        )
                     });
-                    let retry = ui.button("EPG erneut laden");
+                    let retry = ui.button(localized("EPG erneut laden", "Reload TV guide"));
                     if activated(ui, &retry, app.shared_remote_navigation()) {
                         app.retry_epg(id);
                     }
@@ -295,7 +303,7 @@ fn preview_desktop(app: &mut App, ui: &mut Ui, s: f32) -> Option<Rect> {
             if let Some(p) = &app.player {
                 let stream = &p.stream;
                 ui.separator();
-                ui.small("Stream");
+                ui.small(localized("Stream", "Stream"));
                 if stream.width > 0 && stream.height > 0 {
                     ui.label(format!(
                         "{} × {} · {:.0} fps",
@@ -1027,6 +1035,8 @@ fn epg_lines(entries: &[crate::types::EpgEntry], now: i64) -> (Option<String>, O
 }
 
 pub fn preview_panel(app: &mut App, ui: &mut Ui) {
+    let language = app.settings.language;
+    let localized = |de, en| language.text(de, en);
     let active = app.preview.is_some();
     let remembered = app
         .live_selected
@@ -1047,7 +1057,10 @@ pub fn preview_panel(app: &mut App, ui: &mut Ui) {
                 .language
                 .text("Sender auswählen", "Choose a channel"),
         );
-        ui.label("Hier erscheinen Vorschau, Programm und Senderinformationen.");
+        ui.label(localized(
+            "Hier erscheinen Vorschau, Programm und Senderinformationen.",
+            "The preview, schedule and channel details appear here.",
+        ));
         return;
     };
     let tv = app.tv;
@@ -1097,9 +1110,12 @@ pub fn preview_panel(app: &mut App, ui: &mut Ui) {
     ui.add_space(8.0);
     if tv {
         ui.label(
-            RichText::new("OK: Vollbild · Zurück: Schließen")
-                .size(13.0)
-                .color(theme::muted(ui)),
+            RichText::new(localized(
+                "OK: Vollbild · Zurück: Schließen",
+                "OK: Full screen · Back: Close",
+            ))
+            .size(13.0)
+            .color(theme::muted(ui)),
         );
     } else {
         ui.horizontal_wrapped(|ui| {
@@ -1117,7 +1133,7 @@ pub fn preview_panel(app: &mut App, ui: &mut Ui) {
                     app.start_preview(item.clone());
                 }
             }
-            let r = ui.button("Vorschau schließen");
+            let r = ui.button(localized("Vorschau schließen", "Close preview"));
             if activated(ui, &r, app.shared_remote_navigation()) {
                 app.close_preview();
             }
@@ -1213,12 +1229,12 @@ pub fn preview_panel(app: &mut App, ui: &mut Ui) {
                 }
                 if entries.is_empty() {
                     ui.label(if app.epg_pending(channel.id) {
-                        "EPG wird geladen …"
+                        localized("EPG wird geladen …", "Loading TV guide …")
                     } else {
-                        "Keine EPG-Daten verfügbar"
+                        localized("Keine EPG-Daten verfügbar", "No guide data available")
                     });
                     if app.epg_failed(channel.id) {
-                        let r = ui.button("EPG erneut laden");
+                        let r = ui.button(localized("EPG erneut laden", "Reload TV guide"));
                         if activated(ui, &r, app.shared_remote_navigation()) {
                             app.retry_epg(channel.id);
                         }

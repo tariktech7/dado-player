@@ -307,16 +307,12 @@ fn live_hints(
     action
 }
 
-fn aspect_label(value: DesktopAspect, english: bool) -> &'static str {
-    match (value, english) {
-        (DesktopAspect::Auto, false) => "Automatisch",
-        (DesktopAspect::Auto, true) => "Automatic",
-        (DesktopAspect::Fit, false) => "Einpassen",
-        (DesktopAspect::Fill, false) => "Ausfüllen",
-        (DesktopAspect::Stretch, false) => "Strecken",
-        (DesktopAspect::Fit, true) => "Fit",
-        (DesktopAspect::Fill, true) => "Fill",
-        (DesktopAspect::Stretch, true) => "Stretch",
+fn aspect_label(value: DesktopAspect, language: crate::types::AppLanguage) -> &'static str {
+    match value {
+        DesktopAspect::Auto => language.text("Automatisch", "Automatic"),
+        DesktopAspect::Fit => language.text("Einpassen", "Fit"),
+        DesktopAspect::Fill => language.text("Ausfüllen", "Fill"),
+        DesktopAspect::Stretch => language.text("Strecken", "Stretch"),
     }
 }
 
@@ -660,7 +656,6 @@ pub fn show(app: &mut App, ui: &mut Ui) {
 
     let language = app.settings.language;
     let t = |de, en| language.text(de, en);
-    let is_english = t("de", "en") == "en";
     let mut layers = Vec::with_capacity(4);
     {
         let scrim = Color32::from_hex(&a.live_scrim_color).expect("bundled live scrim color");
@@ -1098,7 +1093,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         ];
         let entries = aspects.map(|value| {
             (
-                aspect_label(value, is_english),
+                aspect_label(value, language),
                 140.0,
                 app.settings.desktop_aspect == value,
             )
@@ -1127,7 +1122,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                 ui.painter().text(
                     rect.center(),
                     Align2::CENTER_CENTER,
-                    aspect_label(app.settings.desktop_aspect, is_english),
+                    aspect_label(app.settings.desktop_aspect, language),
                     FontId::proportional((28.0 * s).max(17.0)),
                     Palette::get().text,
                 );

@@ -4,11 +4,20 @@
 //! Hält das `AndroidApp`-Handle in einer `OnceLock`, damit `acquire_surface`
 //! zur Laufzeit die `ANativeWindow` für libmpv beschaffen kann.
 
-use std::sync::OnceLock;
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    OnceLock,
+};
 
 use android_activity::AndroidApp;
 
 static ANDROID_APP: OnceLock<AndroidApp> = OnceLock::new();
+static TERMS_DECLINED: AtomicBool = AtomicBool::new(false);
+
+pub(crate) fn close_after_declining_terms(ctx: &egui::Context) {
+    TERMS_DECLINED.store(true, Ordering::Relaxed);
+    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+}
 
 /// Shared handle for the JNI bridge (keyboard, insets, back).
 pub fn app_handle() -> Option<&'static AndroidApp> {
@@ -69,6 +78,11 @@ fn android_main(app: AndroidApp) {
         }),
     ) {
         eprintln!("dado: eframe::run_native failed: {e:?}");
+    }
+    if TERMS_DECLINED.load(Ordering::Relaxed) {
+        // winit cannot build a second event loop in the same Android process.
+        // eframe has shut down by this point, so let the next launch start fresh.
+        std::process::exit(0);
     }
 }
 

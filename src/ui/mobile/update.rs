@@ -112,7 +112,13 @@ fn hand_off(state: &mut State, previous: bool, automatic: bool) {
     };
 }
 
-pub(crate) fn at_startup(ctx: &egui::Context, idle: bool, enabled: bool, beta_updates: bool) {
+pub(crate) fn at_startup(
+    ctx: &egui::Context,
+    idle: bool,
+    enabled: bool,
+    beta_updates: bool,
+    language: crate::types::AppLanguage,
+) {
     let mut state = state().lock().unwrap();
     state.beta_excluded = !beta_updates;
     if enabled && !state.busy && state.ready.is_none() && state.startup.due(Instant::now()) {
@@ -135,12 +141,15 @@ pub(crate) fn at_startup(ctx: &egui::Context, idle: bool, enabled: bool, beta_up
     {
         egui::TopBottomPanel::bottom("available-ios-update").show(ctx, |ui| {
             ui.horizontal_wrapped(|ui| {
-                ui.label("Ein Update ist bereit. Installiere es mit AltStore.");
-                if ui.button("IPA öffnen").clicked() {
+                ui.label(language.text(
+                    "Ein Update ist bereit. Installiere es mit AltStore.",
+                    "An update is ready. Install it with AltStore.",
+                ));
+                if ui.button(language.text("IPA öffnen", "Open IPA")).clicked() {
                     state.startup_notice = false;
                     hand_off(&mut state, false, false);
                 }
-                if ui.button("Später").clicked() {
+                if ui.button(language.text("Später", "Later")).clicked() {
                     state.startup_notice = false;
                 }
             });
@@ -221,10 +230,10 @@ fn check(
     });
 }
 
-pub fn show(ui: &mut egui::Ui, beta_updates: bool) {
+pub fn show(ui: &mut egui::Ui, beta_updates: bool, language: crate::types::AppLanguage) {
     let mut state = state().lock().unwrap();
     state.beta_excluded = !beta_updates;
-    if let Some(previous) = crate::ui::settings::update_actions(ui, !state.busy, true) {
+    if let Some(previous) = crate::ui::settings::update_actions(ui, !state.busy, true, language) {
         if state.ready.is_some_and(|(ready_previous, beta)| {
             ready_previous == previous && (beta_updates || !beta)
         }) {
@@ -251,6 +260,7 @@ pub fn show(ui: &mut egui::Ui, beta_updates: bool) {
         PACKAGE.1,
         PACKAGE.2,
         beta_updates,
+        language,
     ) {
         state.busy = true;
         state.ready = None;
@@ -282,6 +292,9 @@ pub fn show(ui: &mut egui::Ui, beta_updates: bool) {
             .request_repaint_after(std::time::Duration::from_millis(500));
     }
     if !state.message.is_empty() {
-        ui.label(&state.message);
+        ui.label(crate::translations::update_message(
+            language,
+            &state.message,
+        ));
     }
 }

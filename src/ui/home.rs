@@ -180,6 +180,8 @@ pub fn show(app: &mut App, ui: &mut Ui) {
 }
 
 fn show_content(app: &mut App, ui: &mut Ui, inline_favorites: bool) {
+    let language = app.settings.language;
+    let localized = |de, en| language.text(de, en);
     crate::ui::mobile::focus::set_zone(1);
     let series: Vec<_> = app
         .visible_history()
@@ -204,10 +206,10 @@ fn show_content(app: &mut App, ui: &mut Ui, inline_favorites: bool) {
             ui::catalog_banner(app, ui);
             let name=app.active_profile.as_ref().map(|p|p.name.as_str()).unwrap_or("");
             let desktop=super::desktop::active(ui.ctx());let scale=super::desktop::scale(ui.ctx());
-            if desktop && !super::desktop::handheld() {ui.label(RichText::new("DEIN PROGRAMM").size(18.0*scale).color(theme::muted(ui)));}
-            ui.label(RichText::new(format!("Guten Tag, {name}.")).size(if desktop{super::desktop::handheld_type(44.0*scale, 26.0)}else if app.tv{22.0}else{26.0}).strong());
-            if !super::desktop::handheld() { ui.label(RichText::new("Dein Programm. Dein Überblick.").size(13.0 * grow(ui)).color(theme::muted(ui))); }
-            let multiview = ui.button(RichText::new("Multiview").size(14.0 * grow(ui)));
+            if desktop && !super::desktop::handheld() {ui.label(RichText::new(localized("DEIN PROGRAMM", "YOUR PROGRAMME")).size(18.0*scale).color(theme::muted(ui)));}
+            ui.label(RichText::new(localized("Guten Tag, {name}.", "Hello, {name}.").replace("{name}", name)).size(if desktop{super::desktop::handheld_type(44.0*scale, 26.0)}else if app.tv{22.0}else{26.0}).strong());
+            if !super::desktop::handheld() { ui.label(RichText::new(localized("Dein Programm. Dein Überblick.", "Your programmes at a glance.")).size(13.0 * grow(ui)).color(theme::muted(ui))); }
+            let multiview = ui.button(RichText::new(localized("Multiview", "Multiview")).size(14.0 * grow(ui)));
             if crate::ui::mobile::focus::clicked(ui, &multiview) {
                 app.close_preview();
                 app.multiview = Some(super::multiview::Multiview::default());
@@ -264,7 +266,7 @@ fn show_content(app: &mut App, ui: &mut Ui, inline_favorites: bool) {
             });
             let (movies,series)=rails.as_ref();
             if !movies.is_empty() {
-                poster_rail(app, ui, "Zuletzt hinzugefügt", movies, false, Some(View::Movies));
+                poster_rail(app, ui, localized("Zuletzt hinzugefügt", "Recently added"), movies, false, Some(View::Movies));
             }
 
 
@@ -274,7 +276,7 @@ fn show_content(app: &mut App, ui: &mut Ui, inline_favorites: bool) {
 
             if recent.is_empty() && live.is_empty() && favorites.is_empty() && movies.is_empty() && series.is_empty() {
                 ui.add_space(18.0);
-                ui.label(RichText::new("Deine Playlist ist bereit. Markiere Sender und Titel als Favoriten, damit sie hier erscheinen.")
+                ui.label(RichText::new(localized("Deine Playlist ist bereit. Markiere Sender und Titel als Favoriten, damit sie hier erscheinen.", "Your playlist is ready. Add channels and titles to your favorites to see them here."))
                     .size(12.0).color(theme::muted(ui)));
             }
             // Mobile: the bottom navigation bar is a fixed overlay above the
@@ -420,29 +422,40 @@ fn hero(app: &mut App, ui: &mut Ui, item: &PlayItem) {
 }
 
 fn empty_hero(app: &mut App, ui: &mut Ui) {
+    let language = app.settings.language;
+    let localized = |de, en| language.text(de, en);
     let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 250.0), Sense::hover());
     ui.painter().rect_filled(rect, 0.0, theme::CARD_DARK);
     let mut child = ui.child_ui(rect.shrink(24.0), Layout::top_down(Align::Min));
     child.label(
-        RichText::new("DADO PLAYER  ·  STARTSEITE")
-            .size(10.0)
-            .strong()
-            .color(theme::accent(&child)),
+        RichText::new(localized(
+            "DADO PLAYER  ·  STARTSEITE",
+            "DADO PLAYER  ·  HOME",
+        ))
+        .size(10.0)
+        .strong()
+        .color(theme::accent(&child)),
     );
     child.add_space(28.0);
     child.label(
-        RichText::new("Dein IPTV. Dein Überblick.")
-            .size(25.0)
-            .strong(),
+        RichText::new(localized(
+            "Dein IPTV. Dein Überblick.",
+            "Your IPTV at a glance.",
+        ))
+        .size(25.0)
+        .strong(),
     );
     child.add_space(8.0);
     child.label(
-        RichText::new("Entdecke Live-TV, Filme und Serien aus deiner Playlist.")
-            .size(13.0)
-            .color(theme::muted(&child)),
+        RichText::new(localized(
+            "Entdecke Live-TV, Filme und Serien aus deiner Playlist.",
+            "Explore live TV, movies and series from your playlist.",
+        ))
+        .size(13.0)
+        .color(theme::muted(&child)),
     );
     child.add_space(14.0);
-    let response = child.button("Live-TV öffnen");
+    let response = child.button(localized("Live-TV öffnen", "Open live TV"));
     if hit(app, &child, &response) {
         app.navigate(View::Live);
     }
@@ -844,7 +857,7 @@ fn live_rail(
                         let mut child = ui.child_ui(text_rect, Layout::top_down(Align::Min));
                         ui::one_line(&mut child, name, text_size(ui, 12.0, 16.0), true);
                         child.label(
-                            RichText::new("Live-TV")
+                            RichText::new(app.settings.language.text("Live-TV", "Live TV"))
                                 .size(text_size(ui, 10.0, 14.0))
                                 .color(theme::muted(ui)),
                         );
@@ -904,13 +917,18 @@ fn channel_logo(app: &mut App, ui: &Ui, key: &str, url: &str, rect: egui::Rect, 
 }
 
 fn favorite_epg(app: &mut App, ui: &mut Ui) {
+    let language = app.settings.language;
+    let localized = |de, en| language.text(de, en);
     let grow = grow(ui);
     crate::ui::mobile::focus::set_zone(2);
     ui.add_space(8.0);
     ui.label(
-        RichText::new("Das läuft auf deinen Favoriten")
-            .size(18.0 * grow.min(1.5))
-            .strong(),
+        RichText::new(localized(
+            "Das läuft auf deinen Favoriten",
+            "On your favorite channels",
+        ))
+        .size(18.0 * grow.min(1.5))
+        .strong(),
     );
     ui.add_space(12.0);
     let channels: Vec<_> = app
@@ -922,8 +940,11 @@ fn favorite_epg(app: &mut App, ui: &mut Ui) {
         .collect();
     if channels.is_empty() {
         ui.label(
-            RichText::new("Markiere Live-Sender als Favoriten, um hier ihr Programm zu sehen.")
-                .color(theme::muted(ui)),
+            RichText::new(localized(
+                "Markiere Live-Sender als Favoriten, um hier ihr Programm zu sehen.",
+                "Favorite live channels to see their schedule here.",
+            ))
+            .color(theme::muted(ui)),
         );
         return;
     }
@@ -1023,6 +1044,8 @@ fn favorite_epg(app: &mut App, ui: &mut Ui) {
 }
 
 fn section_title(app: &mut App, ui: &mut Ui, title: &str, count: usize, target: Option<View>) {
+    let language = app.settings.language;
+    let localized = |de, en| language.text(de, en);
     ui.add_space(8.0);
     ui.horizontal(|ui| {
         ui.label(
@@ -1039,7 +1062,7 @@ fn section_title(app: &mut App, ui: &mut Ui, title: &str, count: usize, target: 
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 let btn = ui.add(
                     egui::Button::new(
-                        RichText::new("Alle anzeigen  ›")
+                        RichText::new(localized("Alle anzeigen  ›", "See all  ›"))
                             .size(text_size(ui, 11.0, 15.0))
                             .color(theme::accent(ui)),
                     )

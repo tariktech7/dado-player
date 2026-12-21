@@ -430,7 +430,11 @@ fn shell(app: &mut App, ctx: &Context, l: &Layout) {
             });
             #[cfg(target_os = "android")]
             if app.view == View::Home && !app.mobile_more {
-                crate::licensing::checkout_footer(ui, ui.max_rect().shrink(8.0));
+                crate::licensing::checkout_footer(
+                    ui,
+                    ui.max_rect().shrink(8.0),
+                    app.settings.language,
+                );
             }
         });
 

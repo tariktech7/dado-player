@@ -22,6 +22,7 @@ pub mod settings;
 pub mod sidebar;
 #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
 pub mod support;
+pub(crate) mod terms;
 pub mod vod;
 
 use crate::app::App;
@@ -231,12 +232,15 @@ pub fn contain_rect(bounds: egui::Rect, image_size: Vec2) -> egui::Rect {
 /// offers a one-tap refresh instead of the "log out and back in ten times"
 /// workaround. It also shows the in-flight state while that refresh runs.
 pub fn catalog_banner(app: &mut App, ui: &mut Ui) {
+    let language = app.settings.language;
     let summary = if desktop::active(ui.ctx()) {
-        app.library.catalog_issue_summary()
+        app.library.catalog_issue_summary(language)
     } else if app.catalog_refreshing {
-        "Katalog wird erneut geladen…".to_string()
+        language
+            .text("Katalog wird erneut geladen…", "Reloading catalog…")
+            .to_owned()
     } else {
-        let issues = app.library.catalog_issue_summary();
+        let issues = app.library.catalog_issue_summary(language);
         if issues.is_empty() {
             app.catalog_refresh_notice.clone().unwrap_or_default()
         } else {
@@ -258,7 +262,7 @@ pub fn catalog_banner(app: &mut App, ui: &mut Ui) {
                 ui.add(egui::Label::new(RichText::new(&summary).size(11.5)).wrap(true));
                 if !app.catalog_refreshing
                     && !app.library.catalog_issues.is_empty()
-                    && ui.button("Erneut laden").clicked()
+                    && ui.button(language.text("Erneut laden", "Reload")).clicked()
                 {
                     app.refresh_catalog();
                     ui.ctx().request_repaint();

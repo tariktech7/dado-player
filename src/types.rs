@@ -262,9 +262,9 @@ pub enum LiveFormat {
 }
 
 impl LiveFormat {
-    pub fn label(self) -> &'static str {
+    pub fn label(self, language: AppLanguage) -> &'static str {
         match self {
-            LiveFormat::Automatic => "Standard",
+            LiveFormat::Automatic => language.text("Standard", "Default"),
             LiveFormat::Ts => "MPEG-TS (.ts)",
             LiveFormat::Hls => "HLS (.m3u8)",
         }
@@ -294,11 +294,11 @@ impl HwDec {
             HwDec::Vulkan => "vulkan",
         }
     }
-    pub fn label(self) -> &'static str {
+    pub fn label(self, language: AppLanguage) -> &'static str {
         match self {
-            HwDec::AutoSafe => "Automatisch (empfohlen)",
-            HwDec::Auto => "Automatisch (aggressiv)",
-            HwDec::Off => "Aus (nur CPU)",
+            HwDec::AutoSafe => language.text("Automatisch (empfohlen)", "Automatic (recommended)"),
+            HwDec::Auto => language.text("Automatisch (aggressiv)", "Automatic (aggressive)"),
+            HwDec::Off => language.text("Aus (nur CPU)", "Off (CPU only)"),
             HwDec::D3d11va => "D3D11VA (Windows)",
             HwDec::Nvdec => "NVDEC (NVIDIA)",
             HwDec::Vulkan => "Vulkan",
@@ -323,11 +323,13 @@ impl VideoOut {
             VideoOut::Direct3d => "direct3d",
         }
     }
-    pub fn label(self) -> &'static str {
+    pub fn label(self, language: AppLanguage) -> &'static str {
         match self {
-            VideoOut::Gpu => "GPU (stabil)",
-            VideoOut::GpuNext => "GPU Next (moderner)",
-            VideoOut::Direct3d => "Direct3D (Kompatibilität)",
+            VideoOut::Gpu => language.text("GPU (stabil)", "GPU (stable)"),
+            VideoOut::GpuNext => language.text("GPU Next (moderner)", "GPU Next (newer)"),
+            VideoOut::Direct3d => {
+                language.text("Direct3D (Kompatibilität)", "Direct3D (compatibility)")
+            }
         }
     }
 }
@@ -347,10 +349,13 @@ impl VideoSync {
             VideoSync::DisplayResample => "display-resample",
         }
     }
-    pub fn label(self) -> &'static str {
+    pub fn label(self, language: AppLanguage) -> &'static str {
         match self {
-            VideoSync::Audio => "Audio (Standard)",
-            VideoSync::DisplayResample => "Display-Resample (flüssiger)",
+            VideoSync::Audio => language.text("Audio (Standard)", "Audio (default)"),
+            VideoSync::DisplayResample => language.text(
+                "Display-Resample (flüssiger)",
+                "Display resampling (smoother)",
+            ),
         }
     }
 }
@@ -361,14 +366,87 @@ pub enum AppLanguage {
     #[default]
     De,
     En,
+    Tr,
+    Fr,
+    It,
 }
 
 impl AppLanguage {
+    pub const OPTIONS: [(Self, &'static str); 5] = [
+        (Self::De, "Deutsch"),
+        (Self::En, "English"),
+        (Self::Tr, "Türkçe"),
+        (Self::Fr, "Français"),
+        (Self::It, "Italiano"),
+    ];
+
+    pub(crate) fn code(self) -> &'static str {
+        match self {
+            Self::De => "de",
+            Self::En => "en",
+            Self::Tr => "tr",
+            Self::Fr => "fr",
+            Self::It => "it",
+        }
+    }
+
     pub fn text<'a>(self, german: &'a str, english: &'a str) -> &'a str {
         match self {
             Self::De => german,
             Self::En => english,
+            Self::Tr | Self::Fr | Self::It => {
+                crate::translations::get(english, self.code()).unwrap_or(english)
+            }
         }
+    }
+
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    pub(crate) fn decimal(self, value: &str) -> String {
+        if self == Self::En {
+            value.to_owned()
+        } else {
+            value.replace('.', ",")
+        }
+    }
+}
+
+fn settings_language<'de, D: serde::Deserializer<'de>>(input: D) -> Result<AppLanguage, D::Error> {
+    let value = serde_json::Value::deserialize(input)?;
+    Ok(AppLanguage::OPTIONS
+        .iter()
+        .map(|(language, _)| *language)
+        .find(|language| Some(language.code()) == value.as_str())
+        .unwrap_or_default())
+}
+
+#[cfg(test)]
+#[test]
+fn legacy_settings_keep_other_fields_with_unknown_or_missing_language() {
+    let mut json = serde_json::to_value(Settings::default()).unwrap();
+    json["volume"] = serde_json::json!(42);
+    json["cache_secs"] = serde_json::json!(73);
+    let fields = json.as_object_mut().unwrap();
+    fields.remove("terms_accepted");
+    fields.remove("language");
+    let legacy: Settings = serde_json::from_value(json.clone()).unwrap();
+    assert_eq!(
+        (legacy.language, legacy.terms_accepted, legacy.cache_secs),
+        (AppLanguage::De, 0, 73)
+    );
+    json["language"] = serde_json::json!("pl");
+    let unknown: Settings = serde_json::from_value(json.clone()).unwrap();
+    assert_eq!(
+        (unknown.language, unknown.cache_secs),
+        (AppLanguage::De, 73)
+    );
+    for (language, _) in AppLanguage::OPTIONS {
+        json["language"] = serde_json::json!(language.code());
+        let restored: Settings = serde_json::from_value(json.clone()).unwrap();
+        assert_eq!(restored.language, language);
+        assert_eq!(
+            serde_json::to_string(&language).unwrap(),
+            format!("\"{}\"", language.code())
+        );
     }
 }
 
@@ -415,7 +493,10 @@ pub struct Settings {
     #[serde(default)]
     pub desktop_aspect: DesktopAspect,
     #[serde(default)]
+    #[serde(deserialize_with = "settings_language")]
     pub language: AppLanguage,
+    #[serde(default)]
+    pub terms_accepted: u32,
     #[serde(default)]
     pub clock_format: ClockFormat,
     #[serde(default)]
@@ -532,6 +613,7 @@ impl Default for Settings {
         Settings {
             desktop_aspect: DesktopAspect::default(),
             language: AppLanguage::default(),
+            terms_accepted: 0,
             clock_format: ClockFormat::default(),
             audio_language: String::new(),
             subtitle_language: String::new(),
@@ -726,14 +808,16 @@ pub enum CatalogArea {
 }
 
 impl CatalogArea {
-    pub fn label(self) -> &'static str {
+    pub fn label(self, language: AppLanguage) -> &'static str {
         match self {
-            CatalogArea::LiveCategories => "Live-Kategorien",
-            CatalogArea::LiveStreams => "Senderliste",
-            CatalogArea::MovieCategories => "Film-Kategorien",
-            CatalogArea::Movies => "Filmliste",
-            CatalogArea::SeriesCategories => "Serien-Kategorien",
-            CatalogArea::Series => "Serienliste",
+            CatalogArea::LiveCategories => language.text("Live-Kategorien", "Live categories"),
+            CatalogArea::LiveStreams => language.text("Senderliste", "Channel list"),
+            CatalogArea::MovieCategories => language.text("Film-Kategorien", "Movie categories"),
+            CatalogArea::Movies => language.text("Filmliste", "Movie list"),
+            CatalogArea::SeriesCategories => {
+                language.text("Serien-Kategorien", "Series categories")
+            }
+            CatalogArea::Series => language.text("Serienliste", "Series list"),
         }
     }
 }
@@ -765,7 +849,7 @@ pub struct Library {
 
 impl Library {
     /// Human-readable summary for the UI. Lists only genuinely failed areas.
-    pub fn catalog_issue_summary(&self) -> String {
+    pub fn catalog_issue_summary(&self, language: AppLanguage) -> String {
         if self.catalog_issues.is_empty() {
             return String::new();
         }
@@ -778,16 +862,22 @@ impl Library {
             .map(|i| {
                 let reason = i.message.rsplit(": ").next().unwrap_or("").trim();
                 if reason.is_empty() {
-                    i.area.label().to_string()
+                    i.area.label(language).to_string()
                 } else {
-                    format!("{} ({})", i.area.label(), reason.trim_end_matches('.'))
+                    format!(
+                        "{} ({})",
+                        i.area.label(language),
+                        reason.trim_end_matches('.')
+                    )
                 }
             })
             .collect();
-        format!(
-            "Teile des Katalogs konnten nicht geladen werden: {}.",
-            details.join(", ")
-        )
+        language
+            .text(
+                "Teile des Katalogs konnten nicht geladen werden: {details}.",
+                "Some catalog sections could not load: {details}.",
+            )
+            .replace("{details}", &details.join(", "))
     }
 }
 
@@ -960,7 +1050,7 @@ mod tests {
     fn catalog_issue_summary_names_only_failed_areas() {
         let mut lib = Library::default();
         assert!(
-            lib.catalog_issue_summary().is_empty(),
+            lib.catalog_issue_summary(AppLanguage::De).is_empty(),
             "empty lists are not errors"
         );
 
@@ -969,7 +1059,7 @@ mod tests {
             message: "Zeitüberschreitung".to_string(),
             elapsed_ms: 20000,
         });
-        let summary = lib.catalog_issue_summary();
+        let summary = lib.catalog_issue_summary(AppLanguage::De);
         assert!(summary.contains("Serienliste"), "{summary}");
         assert!(!summary.contains("Senderliste"), "{summary}");
     }

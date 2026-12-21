@@ -79,8 +79,15 @@ struct Section {
 fn sections() -> &'static [Section] {
     static SECTIONS: std::sync::OnceLock<Vec<Section>> = std::sync::OnceLock::new();
     SECTIONS.get_or_init(|| {
-        serde_json::from_str(include_str!("../../shared/settings-sections.json"))
-            .expect("bundled settings sections")
+        let mut sections: Vec<Section> =
+            serde_json::from_str(include_str!("../../shared/settings-sections.json"))
+                .expect("bundled settings sections");
+        sections.push(Section {
+            id: "terms".into(),
+            de: String::new(),
+            en: String::new(),
+        });
+        sections
     })
 }
 
@@ -132,17 +139,28 @@ fn action(ui: &mut Ui, label: &str) -> bool {
     activate(ui, &response)
 }
 
-pub(crate) fn update_actions(ui: &mut Ui, enabled: bool, allow_restore: bool) -> Option<bool> {
+pub(crate) fn update_actions(
+    ui: &mut Ui,
+    enabled: bool,
+    allow_restore: bool,
+    language: AppLanguage,
+) -> Option<bool> {
     let size = [ui.available_width(), ui.spacing().interact_size.y];
     ui.add_enabled_ui(enabled, |ui| {
         let check = ui.add_sized(
             size,
-            egui::Button::new("App-Update prüfen und installieren"),
+            egui::Button::new(language.text(
+                "App-Update prüfen und installieren",
+                "Check for and install app updates",
+            )),
         );
         let restore = allow_restore.then(|| {
             ui.add_sized(
                 size,
-                egui::Button::new("Vorherige Version wiederherstellen"),
+                egui::Button::new(language.text(
+                    "Vorherige Version wiederherstellen",
+                    "Restore previous version",
+                )),
             )
         });
         if activate(ui, &check) {
@@ -580,7 +598,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                         .enumerate()
                         .filter(|(_, section)| section_available(&section.id))
                         .filter(|(_, section)| {
-                            section_title(section, t)
+                            section_title(section, language)
                                 .to_lowercase()
                                 .contains(&app.settings_q.trim().to_lowercase())
                         })
@@ -601,7 +619,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing.x = gap;
                             for &(index, section) in row {
-                                let label = section_title(section, t);
+                                let label = section_title(section, language);
                                 let icon = match section.id.as_str() {
                                     "clock" => Icon::Clock,
                                     "updates" => Icon::Refresh,
@@ -611,7 +629,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                                     "profiles" => Icon::User,
                                     "cache" => Icon::Trash,
                                     "parental" => Icon::EyeOff,
-                                    "license" => Icon::Info,
+                                    "license" | "terms" => Icon::Info,
                                     "device-sync" => Icon::Refresh,
                                     _ => Icon::Settings,
                                 };
@@ -762,11 +780,15 @@ pub(crate) fn section_index(id: &str) -> Option<usize> {
 }
 
 /// On Windows the license tile becomes the voluntary support tile.
-fn section_title<'a>(section: &'a Section, t: impl Fn(&'a str, &'a str) -> &'a str) -> &'a str {
+fn section_title(section: &Section, language: AppLanguage) -> &str {
     if cfg!(target_os = "windows") && section.id == "license" {
-        return t("Unterstützen", "Support");
+        return language.text("Unterstützen", "Support");
     }
-    t(&section.de, &section.en)
+    if section.id == "terms" {
+        super::terms::menu(language)
+    } else {
+        language.text(&section.de, &section.en)
+    }
 }
 
 fn section_available(id: &str) -> bool {
@@ -791,7 +813,7 @@ fn quick_choice<T: Copy + PartialEq>(
     key: egui::Id,
     current: T,
     options: &[(T, &str)],
-    save_label: &str,
+    language: AppLanguage,
     compact: bool,
 ) -> Option<T> {
     let saved_index = options
@@ -852,13 +874,16 @@ fn quick_choice<T: Copy + PartialEq>(
         }
     }
     if index != saved_index {
-        let status = if save_label == "Save changes" {
-            "Selected, not saved"
-        } else {
-            "Ausgewählt, noch nicht gespeichert"
-        };
-        ui.label(format!("{status}: {}", options[index].1));
+        ui.label(
+            language
+                .text(
+                    "Ausgewählt, noch nicht gespeichert: {value}",
+                    "Selected, not saved: {value}",
+                )
+                .replace("{value}", options[index].1),
+        );
     }
+    let save_label = language.text("Änderungen speichern", "Save changes");
     let save = if compact {
         ui.add_sized([width.min(250.0), height], egui::Button::new(save_label))
     } else {
@@ -1103,7 +1128,6 @@ fn panel(
     let mobile = super::mobile::active(ui.ctx());
     let language = app.settings.language;
     let t = |de, en| language.text(de, en);
-    let save = t("Änderungen speichern", "Save changes");
     let scale = super::desktop::scale(ui.ctx());
     let heading_size = (viewport_height * 0.055).clamp(23.0, 45.0);
     let short_phone = super::desktop::handheld() && viewport_height < 420.0;
@@ -1161,7 +1185,7 @@ fn panel(
             let title = if app.adding_profile {
                 t("Profil hinzufügen", "Add profile")
             } else {
-                section_title(section, t)
+                section_title(section, language)
             };
             let heading = ui.heading(egui::RichText::new(title).size(heading_size));
             if !app.adding_profile {
@@ -1187,7 +1211,7 @@ fn panel(
                             (ClockFormat::H24, "24 h · 18:30"),
                             (ClockFormat::H12, "12 h · 06:30 PM"),
                         ],
-                        save,
+                        language,
                         short_phone,
                     ) {
                         app.settings.clock_format = value;
@@ -1211,7 +1235,7 @@ fn panel(
                         draft,
                         app.settings.live_format,
                         &options,
-                        save,
+                        language,
                         short_phone,
                     ) {
                         app.settings.live_format = value;
@@ -1230,7 +1254,7 @@ fn panel(
                             .iter()
                             .map(|&player| (player, player.label()))
                             .collect::<Vec<_>>(),
-                        save,
+                        language,
                         short_phone,
                     ) {
                         app.settings.player_backend = value;
@@ -1254,7 +1278,7 @@ fn panel(
                             ((false, Engine::Vlc), "Dado Player · VLC"),
                         ];
                         if let Some((native, engine)) =
-                            quick_choice(ui, draft, current, &options, save, short_phone)
+                            quick_choice(ui, draft, current, &options, language, short_phone)
                         {
                             app.settings.settings_mode = SettingsMode::Expert;
                             app.settings.ios_native_player = native;
@@ -1332,13 +1356,13 @@ fn panel(
                         ui,
                         t("App-Sprache", "App language"),
                         &mut app.settings.language,
-                        &[(AppLanguage::De, "Deutsch"), (AppLanguage::En, "English")],
+                        &AppLanguage::OPTIONS,
                     );
                     let themes = [
                         (Theme::Warm, t("Blau", "Blue")),
                         (Theme::Dark, t("Dunkel", "Dark")),
                         (Theme::Light, t("Hell", "Light")),
-                        (Theme::System, "System"),
+                        (Theme::System, language.text("System", "System")),
                     ];
                     *changed |= select(
                         ui,
@@ -1436,7 +1460,11 @@ fn panel(
                         );
                     }
                     #[cfg(all(windows, not(feature = "windows-store")))]
-                    crate::platform::windows::update::show(ui, app.settings.beta_updates);
+                    crate::platform::windows::update::show(
+                        ui,
+                        app.settings.beta_updates,
+                        app.settings.language,
+                    );
                     #[cfg(all(windows, feature = "windows-store"))]
                     crate::platform::windows::update::show(
                         ui,
@@ -1444,16 +1472,21 @@ fn panel(
                         app.settings.language,
                     );
                     #[cfg(any(target_os = "ios", target_os = "android"))]
-                    super::mobile::update::show(ui, app.settings.beta_updates);
+                    super::mobile::update::show(
+                        ui,
+                        app.settings.beta_updates,
+                        app.settings.language,
+                    );
                 }
                 "device-sync" => app.device_sync_ui(ui),
+                "terms" => super::terms::read(ui, language),
                 "license" => {
                     #[cfg(target_os = "windows")]
                     super::support::settings(ui, app.settings.language);
                     #[cfg(target_os = "android")]
-                    crate::licensing::settings(ui);
+                    crate::licensing::settings(ui, app.settings.language);
                     #[cfg(target_os = "ios")]
-                    crate::platform::ios::purchase::controls(ui);
+                    crate::platform::ios::purchase::controls(ui, app.settings.language);
                 }
                 "advanced" => {
                     let mut enabled = app.settings.settings_mode == SettingsMode::Expert;
@@ -1478,7 +1511,7 @@ fn panel(
                                 ui,
                                 t("Live-Format", "Live stream format"),
                                 &mut app.settings.live_format,
-                                &crate::types::LiveFormat::all().map(|v| (v, v.label())),
+                                &crate::types::LiveFormat::all().map(|v| (v, v.label(language))),
                             );
                             if before != app.settings.live_format {
                                 app.apply_live_format();
@@ -1494,9 +1527,9 @@ fn panel(
                         }
                     }
                     ui.add_space(ui.spacing().item_spacing.y);
-                    crate::fonts::license(ui);
+                    crate::fonts::license(ui, language);
                     #[cfg(windows)]
-                    crate::fonts::player_licenses(ui);
+                    crate::fonts::player_licenses(ui, language);
                 }
                 _ => {}
             }
@@ -1643,24 +1676,31 @@ fn expert_stepper(
 type Preset = (&'static str, &'static str, fn(&mut crate::types::Settings));
 
 fn expert(app: &mut App, ui: &mut Ui, q: &str, changed: &mut bool) {
+    let language = app.settings.language;
     let store = cfg!(all(windows, feature = "windows-store"))
         && app.settings.effective_player_backend() == crate::types::PlayerBackend::Vlc;
     // ---------- presets ----------
-    if !store && sec(ui, q, "Schnellauswahl") {
+    if !store && sec(ui, q, language.text("Schnellauswahl", "Presets")) {
         let presets: [Preset; 3] = [
             (
-                "Standard",
-                "Ausgewogene Einstellungen",
+                language.text("Standard", "Default"),
+                language.text("Ausgewogene Einstellungen", "Balanced settings"),
                 crate::types::Settings::preset_standard,
             ),
             (
-                "Schonmodus",
-                "Wenig GPU-Last, kleiner Puffer",
+                language.text("Schonmodus", "Low resource mode"),
+                language.text(
+                    "Wenig GPU-Last, kleiner Puffer",
+                    "Low GPU load, smaller buffer",
+                ),
                 crate::types::Settings::preset_light,
             ),
             (
-                "Maximale Qualität",
-                "Interpolation und Debanding, größerer Puffer",
+                language.text("Maximale Qualität", "Maximum quality"),
+                language.text(
+                    "Interpolation und Debanding, größerer Puffer",
+                    "Interpolation and debanding, larger buffer",
+                ),
                 crate::types::Settings::preset_quality,
             ),
         ];
@@ -1696,7 +1736,13 @@ fn expert(app: &mut App, ui: &mut Ui, q: &str, changed: &mut bool) {
     }
 
     // ---------- picture / decoder ----------
-    if !store && sec(ui, q, "Bild & Decoder") {
+    if !store
+        && sec(
+            ui,
+            q,
+            language.text("Bild & Decoder", "Picture and decoder"),
+        )
+    {
         let decoders = [
             HwDec::AutoSafe,
             HwDec::Auto,
@@ -1707,70 +1753,98 @@ fn expert(app: &mut App, ui: &mut Ui, q: &str, changed: &mut bool) {
         ];
         *changed |= select(
             ui,
-            "Hardware-Dekodierung",
+            language.text("Hardware-Dekodierung", "Hardware decoding"),
             &mut app.settings.hwdec,
-            &decoders.map(|mode| (mode, mode.label())),
+            &decoders.map(|mode| (mode, mode.label(language))),
         );
-        expert_hint(ui, "Bei Problemen ist „Aus (nur CPU)“ am kompatibelsten.");
+        expert_hint(
+            ui,
+            language.text(
+                "Bei Problemen ist „Aus (nur CPU)“ am kompatibelsten.",
+                "If you encounter problems, ‘Off (CPU only)’ is the most compatible option.",
+            ),
+        );
         let outputs = [VideoOut::Gpu, VideoOut::GpuNext, VideoOut::Direct3d];
         *changed |= select(
             ui,
-            "Video-Ausgabe",
+            language.text("Video-Ausgabe", "Video output"),
             &mut app.settings.vo,
-            &outputs.map(|mode| (mode, mode.label())),
+            &outputs.map(|mode| (mode, mode.label(language))),
         );
         let syncs = [VideoSync::Audio, VideoSync::DisplayResample];
         *changed |= select(
             ui,
-            "Bildsynchronisation",
+            language.text("Bildsynchronisation", "Video synchronization"),
             &mut app.settings.video_sync,
-            &syncs.map(|mode| (mode, mode.label())),
+            &syncs.map(|mode| (mode, mode.label(language))),
         );
 
         *changed |= switch(
             ui,
-            "Interpolation (flüssigere Bewegung, mehr GPU-Last)",
+            language.text(
+                "Interpolation (flüssigere Bewegung, mehr GPU-Last)",
+                "Interpolation (smoother motion, higher GPU load)",
+            ),
             &mut app.settings.interpolation,
         );
         *changed |= switch(
             ui,
-            "Debanding (weniger Farbstufen)",
+            language.text(
+                "Debanding (weniger Farbstufen)",
+                "Debanding (smoother color gradients)",
+            ),
             &mut app.settings.deband,
         );
     }
 
-    if !store && sec(ui, q, "Ton") {
+    if !store && sec(ui, q, language.text("Ton", "Audio")) {
         *changed |= switch(
             ui,
-            "Exklusiver Audio-Modus (WASAPI)",
+            language.text(
+                "Exklusiver Audio-Modus (WASAPI)",
+                "Exclusive audio mode (WASAPI)",
+            ),
             &mut app.settings.audio_exclusive,
         );
         *changed |= switch(
             ui,
-            "Surround durchreichen (AC3/DTS/TrueHD)",
+            language.text(
+                "Surround durchreichen (AC3/DTS/TrueHD)",
+                "Surround passthrough (AC3/DTS/TrueHD)",
+            ),
             &mut app.settings.audio_passthrough,
         );
         *changed |= switch(
             ui,
-            "Lautstärke normalisieren",
+            language.text("Lautstärke normalisieren", "Normalize volume"),
             &mut app.settings.audio_normalize,
         );
     }
 
-    if sec(ui, q, "Untertitel") {
+    if sec(ui, q, language.text("Untertitel", "Subtitles")) {
         let mut size = app.settings.sub_size.round() as u64;
-        if expert_stepper(ui, "Schriftgröße", &mut size, 20..=120, "") {
+        if expert_stepper(
+            ui,
+            language.text("Schriftgröße", "Font size"),
+            &mut size,
+            20..=120,
+            "",
+        ) {
             app.settings.sub_size = size as f32;
             *changed = true;
         }
     }
 
-    if sec(ui, q, "Netzwerk & Puffer") {
+    if sec(
+        ui,
+        q,
+        language.text("Netzwerk & Puffer", "Network and buffer"),
+    ) {
         #[cfg(not(all(windows, feature = "windows-store")))]
         {
             *changed |= expert_stepper(
                 ui,
-                "Puffer (Sekunden)",
+                language.text("Puffer (Sekunden)", "Buffer (seconds)"),
                 &mut app.settings.cache_secs,
                 5..=180,
                 " s",
@@ -1780,7 +1854,7 @@ fn expert(app: &mut App, ui: &mut Ui, q: &str, changed: &mut bool) {
         if !store {
             *changed |= expert_stepper(
                 ui,
-                "Puffer (Sekunden)",
+                language.text("Puffer (Sekunden)", "Buffer (seconds)"),
                 &mut app.settings.cache_secs,
                 5..=180,
                 " s",
@@ -1793,11 +1867,7 @@ fn expert(app: &mut App, ui: &mut Ui, q: &str, changed: &mut bool) {
                 "VLC startup buffer up to {limit} s. The limit is applied automatically.",
             );
             let limit = format!("{limit:.1}");
-            let limit = if language == AppLanguage::De {
-                limit.replace('.', ",")
-            } else {
-                limit
-            };
+            let limit = language.decimal(&limit);
             expert_hint(ui, &hint.replace("{limit}", &limit));
         }
         *changed |= expert_stepper(
@@ -1808,25 +1878,36 @@ fn expert(app: &mut App, ui: &mut Ui, q: &str, changed: &mut bool) {
                     "Network timeout for catalog and guide",
                 )
             } else {
-                "Netzwerk-Timeout"
+                language.text("Netzwerk-Timeout", "Network timeout")
             },
             &mut app.settings.network_timeout_s,
             5..=60,
             " s",
         );
-        *changed |= expert_field(ui, "User-Agent", &mut app.settings.user_agent, "Standard");
+        *changed |= expert_field(
+            ui,
+            "User-Agent",
+            &mut app.settings.user_agent,
+            language.text("Standard", "Default"),
+        );
         *changed |= switch(
             ui,
-            "TLS-Zertifikat des Anbieters streng prüfen",
+            language.text(
+                "TLS-Zertifikat des Anbieters streng prüfen",
+                "Strictly verify the provider’s TLS certificate",
+            ),
             &mut app.settings.tls_verify,
         );
-        expert_hint(ui, "Bei selbstsignierten Anbieter-Zertifikaten kann die Prüfung die Wiedergabe verhindern.");
+        expert_hint(ui, language.text("Bei selbstsignierten Anbieter-Zertifikaten kann die Prüfung die Wiedergabe verhindern.", "Verification may prevent playback if the provider uses a self-signed certificate."));
     }
 
-    if sec(ui, q, "Allgemein")
+    if sec(ui, q, language.text("Allgemein", "General"))
         && switch(
             ui,
-            "Letzten Kanal beim Start automatisch abspielen",
+            language.text(
+                "Letzten Kanal beim Start automatisch abspielen",
+                "Automatically play the last channel on startup",
+            ),
             &mut app.settings.auto_play_last,
         )
     {
@@ -1883,7 +1964,7 @@ mod tests {
                         id,
                         0,
                         &[(0, "Standard"), (1, "MPEG-TS (.ts)"), (2, "HLS (.m3u8)")],
-                        "Änderungen speichern",
+                        AppLanguage::De,
                         true,
                     );
                     assert!(ui.min_rect().bottom() <= viewport.bottom());

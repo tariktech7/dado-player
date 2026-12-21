@@ -33,6 +33,8 @@ pub fn show(app: &mut App, ctx: &Context) {
 }
 
 fn form(app: &mut App, ui: &mut Ui) {
+    let language = app.settings.language;
+    let localized = |de, en| language.text(de, en);
     if app.cloud_profiles_entry(ui) {
         return;
     }
@@ -45,9 +47,12 @@ fn form(app: &mut App, ui: &mut Ui) {
                 RichText::new("Dado-Player").size(24.0).strong(),
             ));
             ui.add(egui::Label::new(
-                RichText::new("Dein Anbieter. Keine Werbung. Keine Telemetrie.")
-                    .size(11.5)
-                    .weak(),
+                RichText::new(localized(
+                    "Dein Anbieter. Keine Werbung. Keine Telemetrie.",
+                    "Your provider. No ads. No telemetry.",
+                ))
+                .size(11.5)
+                .weak(),
             ));
         });
     });
@@ -58,7 +63,9 @@ fn form(app: &mut App, ui: &mut Ui) {
 
     if !app.profiles.is_empty() {
         ui.add(egui::Label::new(
-            RichText::new("Gespeicherte Profile").size(12.0).weak(),
+            RichText::new(localized("Gespeicherte Profile", "Saved profiles"))
+                .size(12.0)
+                .weak(),
         ));
         ui.add_space(6.0);
         // Snapshot only the three fields the list actually renders. Cloning the
@@ -128,7 +135,7 @@ fn form(app: &mut App, ui: &mut Ui) {
             );
             if right_ui
                 .button("🗑")
-                .on_hover_text("Profil löschen")
+                .on_hover_text(localized("Profil löschen", "Delete profile"))
                 .clicked()
             {
                 if let Some(pid) = app.profiles.get(idx).map(|p| p.id.clone()) {
@@ -136,10 +143,13 @@ fn form(app: &mut App, ui: &mut Ui) {
                 }
             }
             right_ui.add_space(4.0);
-            let login_btn =
-                egui::Button::new(RichText::new("Anmelden").size(12.0).color(Color32::WHITE))
-                    .fill(theme::accent_fill(ui))
-                    .rounding(Rounding::same(6.0));
+            let login_btn = egui::Button::new(
+                RichText::new(localized("Anmelden", "Sign in"))
+                    .size(12.0)
+                    .color(Color32::WHITE),
+            )
+            .fill(theme::accent_fill(ui))
+            .rounding(Rounding::same(6.0));
             if right_ui.add(login_btn).clicked() || resp.clicked() {
                 if let Some(p) = app.profiles.get(idx).cloned() {
                     app.start_login(p);
@@ -153,7 +163,9 @@ fn form(app: &mut App, ui: &mut Ui) {
     }
 
     ui.add(egui::Label::new(
-        RichText::new("Neues Profil").size(12.0).weak(),
+        RichText::new(localized("Neues Profil", "New profile"))
+            .size(12.0)
+            .weak(),
     ));
     ui.add_space(6.0);
 
@@ -200,12 +212,19 @@ fn form(app: &mut App, ui: &mut Ui) {
                 false,
                 None,
             );
-            field(ui, "Benutzer", &mut app.f_user, "Benutzername", false, None);
             field(
                 ui,
-                "Passwort",
+                localized("Benutzer", "User"),
+                &mut app.f_user,
+                localized("Benutzername", "Username"),
+                false,
+                None,
+            );
+            field(
+                ui,
+                localized("Passwort", "Password"),
                 &mut app.f_pass,
-                "Passwort",
+                localized("Passwort", "Password"),
                 true,
                 Some(&mut app.show_password),
             );
@@ -221,7 +240,7 @@ fn form(app: &mut App, ui: &mut Ui) {
             );
             field(
                 ui,
-                "oder lokale Datei",
+                localized("oder lokale Datei", "or a local file"),
                 &mut app.f_m3u_file,
                 "C:\\…\\liste.m3u",
                 false,
@@ -232,10 +251,14 @@ fn form(app: &mut App, ui: &mut Ui) {
 
     ui.add_space(10.0);
     let btn = egui::Button::new(
-        RichText::new(if app.busy { "Verbinde…" } else { "Anmelden" })
-            .size(14.5)
-            .strong()
-            .color(Color32::WHITE),
+        RichText::new(if app.busy {
+            localized("Verbinde…", "Connecting…")
+        } else {
+            localized("Anmelden", "Sign in")
+        })
+        .size(14.5)
+        .strong()
+        .color(Color32::WHITE),
     )
     .fill(theme::accent_fill(ui))
     .rounding(Rounding::same(10.0));
@@ -248,7 +271,9 @@ fn form(app: &mut App, ui: &mut Ui) {
         ui.horizontal(|ui| {
             ui.spinner();
             ui.add(egui::Label::new(
-                RichText::new("Bibliothek wird geladen…").size(12.0).weak(),
+                RichText::new(localized("Bibliothek wird geladen…", "Loading library…"))
+                    .size(12.0)
+                    .weak(),
             ));
         });
     }
@@ -264,9 +289,12 @@ fn form(app: &mut App, ui: &mut Ui) {
                     ui.label(RichText::new("⚠").size(14.0).color(theme::DANGER));
                     ui.add(
                         egui::Label::new(
-                            RichText::new(format!("Fehler: {}", e))
-                                .size(12.0)
-                                .color(theme::DANGER),
+                            RichText::new(
+                                localized("Fehler: {error}", "Error: {error}")
+                                    .replace("{error}", e),
+                            )
+                            .size(12.0)
+                            .color(theme::DANGER),
                         )
                         .wrap(true),
                     );
@@ -279,8 +307,14 @@ fn form(app: &mut App, ui: &mut Ui) {
     ui.add_space(8.0);
     let test_resp = ui.add_sized(
         [ui.available_width(), 32.0],
-        egui::Button::new(RichText::new("🎬  Ohne Anbieter testen: Teststream starten").size(12.5))
-            .rounding(Rounding::same(8.0)),
+        egui::Button::new(
+            RichText::new(language.text(
+                "🎬  Ohne Anbieter testen: Teststream starten",
+                "🎬  Try without a provider: play the test stream",
+            ))
+            .size(12.5),
+        )
+        .rounding(Rounding::same(8.0)),
     );
     if test_resp.clicked() {
         app.play_test_stream();

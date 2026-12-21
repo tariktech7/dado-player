@@ -183,14 +183,18 @@ final class VideoHost {
 
     func showError(_ code: Int) {
         guard let controller=playbackController, controller.presentedViewController == nil else {return}
-        let hint: String
-        switch code {
-        case -1001: hint = "Der Stream hat zu lange zum Laden gebraucht."
-        case -1200, -1202, -1203: hint = "Der Anbieter meldet ein ungültiges HTTPS-Zertifikat."
-        default: hint = "Der Stream konnte nicht geladen werden. Prüfe HLS-Format und Anbieteradresse."
+        var buffer = [UInt8](repeating: 0, count: 1024)
+        let length = buffer.withUnsafeMutableBufferPointer {
+            dado_app_playback_error(Int32(clamping: code), $0.baseAddress, $0.count)
         }
-        let alert=UIAlertController(title:"Wiedergabe fehlgeschlagen",message:"\(hint) Fehler \(code).",preferredStyle:.alert)
-        alert.addAction(UIAlertAction(title:"Zurück",style:.default){[weak self] _ in
+        var text = ["Playback failed", "Error \(code).", "Back"]
+        if length > 0, length <= buffer.count,
+           let localized = try? JSONDecoder().decode([String].self, from: Data(buffer.prefix(length))),
+           localized.count == 3 {
+            text = localized
+        }
+        let alert=UIAlertController(title:text[0],message:text[1],preferredStyle:.alert)
+        alert.addAction(UIAlertAction(title:text[2],style:.default){[weak self] _ in
             self?.view?.stop()
             self?.dismissPlayer()
             dado_app_player_closed()

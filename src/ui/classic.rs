@@ -160,68 +160,38 @@ pub(super) fn back(app: &mut App, ctx: &egui::Context) {
 }
 
 fn today(language: crate::types::AppLanguage) -> String {
+    use crate::types::AppLanguage;
     use chrono::Datelike;
     let now = chrono::Local::now();
-    let day = now.weekday().num_days_from_monday() as usize;
-    let month = now.month0() as usize;
-    language
-        .text(
-            [
-                "Montag",
-                "Dienstag",
-                "Mittwoch",
-                "Donnerstag",
-                "Freitag",
-                "Samstag",
-                "Sonntag",
-            ][day],
-            [
-                "Monday",
-                "Tuesday",
-                "Wednesday",
-                "Thursday",
-                "Friday",
-                "Saturday",
-                "Sunday",
-            ][day],
-        )
-        .to_owned()
-        + &format!(
-            "{} {}{} {}",
-            language.text(",", ""),
-            now.day(),
-            language.text(".", ""),
-            language.text(
-                [
-                    "Januar",
-                    "Februar",
-                    "März",
-                    "April",
-                    "Mai",
-                    "Juni",
-                    "Juli",
-                    "August",
-                    "September",
-                    "Oktober",
-                    "November",
-                    "Dezember",
-                ][month],
-                [
-                    "January",
-                    "February",
-                    "March",
-                    "April",
-                    "May",
-                    "June",
-                    "July",
-                    "August",
-                    "September",
-                    "October",
-                    "November",
-                    "December",
-                ][month],
-            )
-        )
+    let weekday = match now.weekday() {
+        chrono::Weekday::Mon => language.text("Montag", "Monday"),
+        chrono::Weekday::Tue => language.text("Dienstag", "Tuesday"),
+        chrono::Weekday::Wed => language.text("Mittwoch", "Wednesday"),
+        chrono::Weekday::Thu => language.text("Donnerstag", "Thursday"),
+        chrono::Weekday::Fri => language.text("Freitag", "Friday"),
+        chrono::Weekday::Sat => language.text("Samstag", "Saturday"),
+        chrono::Weekday::Sun => language.text("Sonntag", "Sunday"),
+    };
+    let month = match now.month() {
+        1 => language.text("Januar", "January"),
+        2 => language.text("Februar", "February"),
+        3 => language.text("März", "March"),
+        4 => language.text("April", "April"),
+        5 => language.text("Mai", "May"),
+        6 => language.text("Juni", "June"),
+        7 => language.text("Juli", "July"),
+        8 => language.text("August", "August"),
+        9 => language.text("September", "September"),
+        10 => language.text("Oktober", "October"),
+        11 => language.text("November", "November"),
+        _ => language.text("Dezember", "December"),
+    };
+    let day = now.day();
+    match language {
+        AppLanguage::De => format!("{weekday}, {day}. {month}"),
+        AppLanguage::Tr => format!("{day} {month} {weekday}"),
+        _ => format!("{weekday} {day} {month}"),
+    }
 }
 
 pub(super) fn show_header(app: &mut App, ui: &mut Ui, header: Rect, scale: f32, classic: bool) {

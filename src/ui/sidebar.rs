@@ -93,6 +93,7 @@ fn provider_chip(ui: &mut Ui, kind: ProfileKind) {
 }
 
 pub fn show(app: &mut App, ui: &mut Ui) {
+    let language = app.settings.language;
     if app.nav_collapsed {
         if ui.rect_contains_pointer(ui.max_rect()) {
             app.nav_collapsed = false;
@@ -103,14 +104,17 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         super::support::button(ui, true, app.settings.language);
         ui.add_space(18.0);
         for (label, view) in [
-            ("Startseite", View::Home),
-            ("Live TV", View::Live),
-            ("Filme", View::Movies),
-            ("Serien", View::Series),
-            ("Suche", View::Search),
-            ("Favoriten", View::Favorites),
-            ("Fortsetzen", View::Continue),
-            ("Einstellungen", View::Settings),
+            (language.text("Startseite", "Home"), View::Home),
+            (language.text("Live TV", "Live TV"), View::Live),
+            (language.text("Filme", "Movies"), View::Movies),
+            (language.text("Serien", "Series"), View::Series),
+            (language.text("Suche", "Search"), View::Search),
+            (language.text("Favoriten", "Favorites"), View::Favorites),
+            (
+                language.text("Fortsetzen", "Continue watching"),
+                View::Continue,
+            ),
+            (language.text("Einstellungen", "Settings"), View::Settings),
         ] {
             nav(ui, app, label, view);
         }
@@ -152,7 +156,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         ui.add_space(12.0);
         let btn_resp = ui.add_sized(
             [ui.available_width(), 32.0],
-            egui::Button::new(RichText::new("⏻  Abmelden").size(12.5)),
+            egui::Button::new(RichText::new(language.text("⏻  Abmelden", "⏻  Log out")).size(12.5)),
         );
         if btn_resp.clicked() {
             logout = true;
@@ -194,7 +198,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         ui.painter().text(
             egui::pos2(pal_rect.right() - 6.0, pal_rect.center().y),
             Align2::RIGHT_CENTER,
-            "Palette",
+            language.text("Palette", "Quick search"),
             FontId::proportional(10.5),
             theme::muted(ui),
         );
@@ -213,14 +217,29 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])
             .show(ui, |ui| {
-                nav(ui, app, "Startseite", View::Home);
-                nav(ui, app, "Live TV", View::Live);
-                nav(ui, app, "Filme", View::Movies);
-                nav(ui, app, "Serien", View::Series);
-                nav(ui, app, "Suche", View::Search);
-                nav(ui, app, "Favoriten", View::Favorites);
-                nav(ui, app, "Fortsetzen", View::Continue);
-                nav(ui, app, "Einstellungen", View::Settings);
+                nav(ui, app, language.text("Startseite", "Home"), View::Home);
+                nav(ui, app, language.text("Live TV", "Live TV"), View::Live);
+                nav(ui, app, language.text("Filme", "Movies"), View::Movies);
+                nav(ui, app, language.text("Serien", "Series"), View::Series);
+                nav(ui, app, language.text("Suche", "Search"), View::Search);
+                nav(
+                    ui,
+                    app,
+                    language.text("Favoriten", "Favorites"),
+                    View::Favorites,
+                );
+                nav(
+                    ui,
+                    app,
+                    language.text("Fortsetzen", "Continue watching"),
+                    View::Continue,
+                );
+                nav(
+                    ui,
+                    app,
+                    language.text("Einstellungen", "Settings"),
+                    View::Settings,
+                );
             });
     });
 

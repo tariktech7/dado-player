@@ -244,8 +244,9 @@ impl DeviceClient {
         ctx: &egui::Context,
         rt: &tokio::runtime::Handle,
         profiles: &mut Vec<Profile>,
+        language: crate::types::AppLanguage,
     ) {
-        self.poll(ctx, rt, profiles);
+        self.poll(ctx, rt, profiles, language);
         if !cfg!(test) && !self.registration_attempted && self.saved.device_id.is_empty() {
             self.registration_attempted = true;
             self.start(ctx, rt, true, false);
@@ -309,6 +310,7 @@ impl DeviceClient {
         ctx: &egui::Context,
         rt: &tokio::runtime::Handle,
         profiles: &mut Vec<Profile>,
+        language: crate::types::AppLanguage,
     ) {
         while let Ok(event) = self.rx.try_recv() {
             match event {
@@ -325,7 +327,16 @@ impl DeviceClient {
                 }
                 Event::Ack(result) => {
                     self.busy = false;
-                    self.message=match result{Ok(n)=>format!("{n} neue Profile gespeichert. Unter Profile auswählen und anmelden."),Err(e)=>format!("Profile gespeichert. Empfangsbestätigung fehlt: {e} Bitte Aktualisieren erneut drücken.")};
+                    self.message = match result {
+        Ok(count) => language.text(
+            "{count} neue Profile gespeichert. Unter Profile auswählen und anmelden.",
+            "{count} new profile(s) saved. Choose a profile and sign in.",
+        ).replace("{count}", &count.to_string()),
+        Err(error) => language.text(
+            "Profile gespeichert. Empfangsbestätigung fehlt: {error} Bitte Aktualisieren erneut drücken.",
+            "Profiles saved. Delivery could not be confirmed: {error} Select Refresh to try again.",
+        ).replace("{error}", &error),
+    };
                 }
                 Event::Inbox(inbox) => {
                     if let Err(e) = self.apply(inbox.device) {
@@ -414,14 +425,15 @@ pub fn show(
     profiles: &mut Vec<Profile>,
     tv: bool,
     profile_row_height: Option<f32>,
+    language: crate::types::AppLanguage,
 ) {
-    state.prepare(ui.ctx(), rt, profiles);
+    state.prepare(ui.ctx(), rt, profiles, language);
     let label = if state.busy {
-        "Profile werden aktualisiert …"
+        language.text("Profile werden aktualisiert …", "Refreshing profiles…")
     } else if profile_row_height.is_some() {
-        "Profilliste aktualisieren"
+        language.text("Profilliste aktualisieren", "Refresh profile list")
     } else {
-        "Profile aktualisieren"
+        language.text("Profile aktualisieren", "Refresh profiles")
     };
     let refresh = if let Some(height) = profile_row_height {
         let response = ui
@@ -441,7 +453,26 @@ pub fn show(
         state.start(&ui.ctx().clone(), rt, false, false);
     }
     if !state.message.is_empty() && state.message != "Geräteadresse bereit." {
-        ui.small(&state.message);
+        ui.small(match state.message.as_str() {
+            "Geräteadresse kopiert." => {
+                language.text("Geräteadresse kopiert.", "Device address copied.")
+            }
+            "Geräteadresse konnte nicht kopiert werden." => language.text(
+                "Geräteadresse konnte nicht kopiert werden.",
+                "Could not copy the device address.",
+            ),
+            "Sichere Gerätekennung konnte nicht erzeugt werden." => language.text("Sichere Gerätekennung konnte nicht erzeugt werden.", "Could not generate a secure device identifier."),
+            "Profile werden vorbereitet …" => language.text("Profile werden vorbereitet …", "Preparing profiles…"),
+            "Keine neuen Profile vorhanden." => language.text("Keine neuen Profile vorhanden.", "There are no new profiles."),
+            "Profile konnten nicht gespeichert werden. Sendungen bleiben in der Cloud abrufbar." => language.text("Profile konnten nicht gespeichert werden. Sendungen bleiben in der Cloud abrufbar.", "Could not save your profiles. You can still retrieve them from the cloud."),
+            "Cloud-Dienst nicht erreichbar. Verbindung prüfen." => language.text("Cloud-Dienst nicht erreichbar. Verbindung prüfen.", "Could not reach the cloud service. Check your connection."),
+            "Cloud-Antwort unvollständig." => language.text("Cloud-Antwort unvollständig.", "The cloud service sent an incomplete response."),
+            "Cloud-Antwort nicht lesbar." => language.text("Cloud-Antwort nicht lesbar.", "Could not read the cloud service response."),
+            "Geräteverbindung konnte nicht gespeichert werden." => language.text("Geräteverbindung konnte nicht gespeichert werden.", "Could not save the device connection."),
+            "Cloud-Verbindung nicht verfügbar." => language.text("Cloud-Verbindung nicht verfügbar.", "The cloud connection is unavailable."),
+            "Verbindung fehlgeschlagen." => language.text("Verbindung fehlgeschlagen.", "Connection failed."),
+            _ => &state.message,
+        });
     }
     #[cfg(any(target_os = "ios", target_os = "android"))]
     {
@@ -450,24 +481,28 @@ pub fn show(
         if !state.saved.address.is_empty() {
             let address = |ui: &mut egui::Ui| {
                 ui.spacing_mut().item_spacing.y = 2.0;
-                ui.small("Geräteadresse (MAC)");
+                ui.small(language.text("Geräteadresse (MAC)", "Device address (MAC)"));
                 ui.label(&state.saved.address);
                 if inline_id {
-                    ui.small(format!("Geräte-ID: {}", state.saved.device_id));
+                    ui.small(
+                        language
+                            .text("Geräte-ID: {id}", "Device ID: {id}")
+                            .replace("{id}", &state.saved.device_id),
+                    );
                 }
             };
             let copy = if ui.available_width() >= 230.0 {
                 ui.horizontal(|ui| {
                     ui.vertical(address);
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        clicked(ui, "Kopieren", true, tv)
+                        clicked(ui, language.text("Kopieren", "Copy"), true, tv)
                     })
                     .inner
                 })
                 .inner
             } else {
                 ui.vertical(address);
-                clicked(ui, "Kopieren", true, tv)
+                clicked(ui, language.text("Kopieren", "Copy"), true, tv)
             };
             if copy {
                 state.message = match crate::platform::copy_device_address(&state.saved.address) {
@@ -476,10 +511,17 @@ pub fn show(
                 };
             }
         } else if !state.busy {
-            ui.small("Für die erste Geräteadresse online „Profile aktualisieren“ wählen.");
+            ui.small(language.text(
+                "Für die erste Geräteadresse online „Profile aktualisieren“ wählen.",
+                "To get your first device address, select ‘Refresh profiles’ while online.",
+            ));
         }
         if show_id && !inline_id {
-            ui.small(format!("Geräte-ID: {}", state.saved.device_id));
+            ui.small(
+                language
+                    .text("Geräte-ID: {id}", "Device ID: {id}")
+                    .replace("{id}", &state.saved.device_id),
+            );
         }
     }
 }
@@ -517,6 +559,7 @@ mod tests {
                             &mut profiles,
                             false,
                             Some(48.0),
+                            crate::types::AppLanguage::De,
                         );
                         assert!(
                             ui.min_rect().right() <= right + 1.0,
@@ -561,7 +604,12 @@ mod tests {
             .build()
             .unwrap();
         let mut profiles = vec![Profile::new("Existing", ProfileKind::M3u)];
-        state.poll(&egui::Context::default(), rt.handle(), &mut profiles);
+        state.poll(
+            &egui::Context::default(),
+            rt.handle(),
+            &mut profiles,
+            crate::types::AppLanguage::De,
+        );
         assert_eq!(profiles.len(), 1);
         assert_eq!(profiles[0].name, "Existing");
         assert!(!state.busy);

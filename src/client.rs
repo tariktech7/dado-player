@@ -119,6 +119,69 @@ fn network_error(error: &reqwest::Error) -> String {
     }
 }
 
+pub(crate) fn display_error(language: crate::types::AppLanguage, message: &str) -> String {
+    if let Some((context, reason)) = message.split_once(": ") {
+        return format!(
+            "{}: {}",
+            error_part(language, context),
+            error_part(language, reason)
+        );
+    }
+    error_part(language, message).to_owned()
+}
+
+fn error_part<'a>(language: crate::types::AppLanguage, message: &'a str) -> &'a str {
+    match message {
+        "Host ist leer" => language.text("Host ist leer", "Enter the server address."),
+        "Zeitüberschreitung. Bitte Verbindung und Timeout-Einstellung prüfen." => language.text(
+            "Zeitüberschreitung. Bitte Verbindung und Timeout-Einstellung prüfen.",
+            "The request timed out. Check your connection and timeout setting.",
+        ),
+        "Server nicht erreichbar. Host, Port, DNS und Internetverbindung prüfen." => language
+            .text(
+                "Server nicht erreichbar. Host, Port, DNS und Internetverbindung prüfen.",
+                "The server is unreachable. Check the host, port, DNS and internet connection.",
+            ),
+        "Netzwerkfehler beim Anbieter-Aufruf." => language.text(
+            "Netzwerkfehler beim Anbieter-Aufruf.",
+            "Network error while contacting your provider.",
+        ),
+        "Verbindung zum Anbieter fehlgeschlagen" => language.text(
+            "Verbindung zum Anbieter fehlgeschlagen",
+            "Could not connect to your provider",
+        ),
+        "Anbieter-Login abgelehnt" => {
+            language.text("Anbieter-Login abgelehnt", "Provider rejected the sign-in")
+        }
+        "Anbieter antwortet nicht im erwarteten Xtream-Format." => language.text(
+            "Anbieter antwortet nicht im erwarteten Xtream-Format.",
+            "The provider did not respond in the expected Xtream format.",
+        ),
+        "Antwort des Anbieters hat ein unerwartetes Format." => language.text(
+            "Antwort des Anbieters hat ein unerwartetes Format.",
+            "The provider’s reply is in an unexpected format.",
+        ),
+        "EPG konnte nicht geladen werden" => language.text(
+            "EPG konnte nicht geladen werden",
+            "Could not load the TV guide",
+        ),
+        "EPG fehlgeschlagen" => language.text("EPG fehlgeschlagen", "TV guide request failed"),
+        "M3U-Playlist nicht erreichbar" => language.text(
+            "M3U-Playlist nicht erreichbar",
+            "Could not reach the M3U playlist",
+        ),
+        "M3U-Antwort konnte nicht gelesen werden." => language.text(
+            "M3U-Antwort konnte nicht gelesen werden.",
+            "Could not read the M3U response.",
+        ),
+        "Playlist enthält keine Sender. Bitte Link oder Datei prüfen." => language.text(
+            "Playlist enthält keine Sender. Bitte Link oder Datei prüfen.",
+            "The playlist contains no channels. Check the link or file.",
+        ),
+        _ => message,
+    }
+}
+
 /// Measure one catalogue stage. The report contains no URL, user or password —
 /// only a stage name, a row count and a duration — so `DADO_DEBUG=1` logs are
 /// safe to attach to a bug report.
@@ -145,14 +208,18 @@ fn collect_area<T: Default>(
 ) -> T {
     match result {
         Ok(value) => {
-            log::debug!("catalog[{}] ok in {}ms", area.label(), elapsed_ms);
+            log::debug!(
+                "catalog[{}] ok in {}ms",
+                area.label(crate::types::AppLanguage::De),
+                elapsed_ms
+            );
             value
         }
         Err(e) => {
             let message = e.to_string();
             log::debug!(
                 "catalog[{}] failed in {}ms: {}",
-                area.label(),
+                area.label(crate::types::AppLanguage::De),
                 elapsed_ms,
                 message
             );
@@ -1365,7 +1432,9 @@ mod tests {
             .catalog_issues
             .iter()
             .any(|i| i.area == CatalogArea::Series));
-        assert!(library.catalog_issue_summary().contains("Serienliste"));
+        assert!(library
+            .catalog_issue_summary(crate::types::AppLanguage::De)
+            .contains("Serienliste"));
         // Diagnostics must never contain provider credentials.
         let dump = format!("{:?}", library.catalog_issues);
         assert!(!dump.contains("password="));
@@ -1396,7 +1465,9 @@ mod tests {
             library.catalog_issues.is_empty(),
             "empty lists are valid data"
         );
-        assert!(library.catalog_issue_summary().is_empty());
+        assert!(library
+            .catalog_issue_summary(crate::types::AppLanguage::De)
+            .is_empty());
     }
 
     #[test]

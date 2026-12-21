@@ -205,6 +205,7 @@ pub(crate) fn version_picker(
     label: &'static str,
     current_build: u32,
     beta_updates: bool,
+    language: crate::types::AppLanguage,
 ) -> Option<Update> {
     use crate::ui::settings::{activate, select_with_placeholder};
     use std::sync::{Mutex, OnceLock};
@@ -240,7 +241,9 @@ pub(crate) fn version_picker(
                         .iter()
                         .map(|update| {
                             if update.build == current_build {
-                                format!("{} · installiert", update.tag)
+                                language
+                                    .text("{tag} · installiert", "{tag} · installed")
+                                    .replace("{tag}", &update.tag)
                             } else {
                                 update.tag.clone()
                             }
@@ -256,22 +259,27 @@ pub(crate) fn version_picker(
                         "",
                         &mut selected,
                         &options,
-                        Some("Version auswählen"),
+                        Some(language.text("Version auswählen", "Choose version")),
                     );
                     selected
                         .checked_sub(1)
                         .and_then(|index| updates.get(index).copied())
                 }
                 Some(Err(error)) if !list.loading => {
-                    let retry = ui.add_sized(size, egui::Button::new("Versionsliste erneut laden"));
+                    let retry = ui.add_sized(
+                        size,
+                        egui::Button::new(
+                            language.text("Versionsliste erneut laden", "Reload version list"),
+                        ),
+                    );
                     load |= activate(ui, &retry.on_hover_text(error.to_string()));
                     None
                 }
                 _ => {
                     let label = if list.result.is_none() || list.loading {
-                        "Versionen werden geladen …"
+                        language.text("Versionen werden geladen …", "Loading versions…")
                     } else {
-                        "Keine Version verfügbar"
+                        language.text("Keine Version verfügbar", "No version available")
                     };
                     ui.add_enabled_ui(false, |ui| {
                         ui.add_sized(size, egui::Button::new(label));
@@ -281,7 +289,12 @@ pub(crate) fn version_picker(
             };
             let install = ui.add_enabled_ui(
                 chosen.is_some_and(|update| update.build != current_build),
-                |ui| ui.add_sized(size, egui::Button::new("Version installieren")),
+                |ui| {
+                    ui.add_sized(
+                        size,
+                        egui::Button::new(language.text("Version installieren", "Install version")),
+                    )
+                },
             );
             if activate(ui, &install.inner) {
                 chosen.cloned()

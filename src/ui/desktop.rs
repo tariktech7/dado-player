@@ -925,7 +925,11 @@ pub fn show(app: &mut App, ctx: &Context) {
                 let preview = super::classic::show(app, ui, canvas, s);
                 #[cfg(any(windows, target_os = "android"))]
                 if app.view == View::Home {
-                    crate::licensing::checkout_footer(ui, screen.shrink(8.0));
+                    crate::licensing::checkout_footer(
+                        ui,
+                        screen.shrink(8.0),
+                        app.settings.language,
+                    );
                 }
                 ui.painter().set(
                     backdrop,
@@ -1003,7 +1007,7 @@ pub fn show(app: &mut App, ctx: &Context) {
             };
             #[cfg(any(windows, target_os = "android"))]
             if app.view == View::Home {
-                crate::licensing::checkout_footer(ui, screen.shrink(8.0));
+                crate::licensing::checkout_footer(ui, screen.shrink(8.0), app.settings.language);
             }
             ui.painter().set(
                 backdrop,
@@ -1384,6 +1388,7 @@ fn navigation(app: &mut App, ui: &mut Ui, rect: Rect, s: f32, visibility: f32, i
                 }
             }
         });
+    let language = app.settings.language;
     if label_alpha > 0.01 {
         if handheld() {
             let footer = Rect::from_min_max(
@@ -1393,7 +1398,10 @@ fn navigation(app: &mut App, ui: &mut Ui, rect: Rect, s: f32, visibility: f32, i
             let mut controls = nav.child_ui(footer, Layout::top_down(Align::Min));
             controls.set_clip_rect(footer);
             if controls
-                .add_sized(footer.size(), egui::Button::new("Abmelden"))
+                .add_sized(
+                    footer.size(),
+                    egui::Button::new(language.text("Abmelden", "Log out")),
+                )
                 .clicked()
             {
                 app.logout();
@@ -1421,12 +1429,15 @@ fn navigation(app: &mut App, ui: &mut Ui, rect: Rect, s: f32, visibility: f32, i
                 .size(16.0 * s),
         );
         footer_ui.horizontal(|ui| {
-            if ui.small_button("Abmelden").clicked() {
+            if ui
+                .small_button(language.text("Abmelden", "Log out"))
+                .clicked()
+            {
                 app.logout();
             }
             if ui
                 .small_button("⌕")
-                .on_hover_text("Schnellsuche · Strg+K")
+                .on_hover_text(language.text("Schnellsuche · Strg+K", "Quick search · Ctrl+K"))
                 .clicked()
             {
                 app.nav_collapsed = false;

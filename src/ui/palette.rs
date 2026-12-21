@@ -26,9 +26,10 @@ struct Item {
 }
 
 fn collect(app: &App, raw: &str) -> Vec<Item> {
+    let language = app.settings.language;
     let q = raw.trim().to_lowercase();
     // Labels match anywhere; keyword lists match word prefixes, so "fil" finds
-    // "Filme" but not "Abmelden" (whose keyword list contains "profil").
+    // language.text("Filme", "Movies") but not "Abmelden" (whose keyword list contains "profil").
     let hit = |hay: &str| q.is_empty() || hay.to_lowercase().contains(&q);
     let keys = |list: &str| {
         q.is_empty()
@@ -41,21 +42,33 @@ fn collect(app: &App, raw: &str) -> Vec<Item> {
 
     // ---- navigation ----
     let nav: [(&str, &str, View); 8] = [
-        ("⌂", "Startseite", View::Home),
-        ("📺", "Live TV", View::Live),
-        ("🎬", "Filme", View::Movies),
-        ("📚", "Serien", View::Series),
-        ("🔎", "Suche", View::Search),
-        ("⭐", "Favoriten", View::Favorites),
-        ("▶", "Fortsetzen", View::Continue),
-        ("⚙", "Einstellungen", View::Settings),
+        ("⌂", language.text("Startseite", "Home"), View::Home),
+        ("📺", language.text("Live TV", "Live TV"), View::Live),
+        ("🎬", language.text("Filme", "Movies"), View::Movies),
+        ("📚", language.text("Serien", "Series"), View::Series),
+        ("🔎", language.text("Suche", "Search"), View::Search),
+        (
+            "⭐",
+            language.text("Favoriten", "Favorites"),
+            View::Favorites,
+        ),
+        (
+            "▶",
+            language.text("Fortsetzen", "Continue watching"),
+            View::Continue,
+        ),
+        (
+            "⚙",
+            language.text("Einstellungen", "Settings"),
+            View::Settings,
+        ),
     ];
     for (icon, label, v) in nav {
         if hit(label) {
             out.push(Item {
                 icon,
                 label: label.to_string(),
-                hint: "Ansicht".into(),
+                hint: language.text("Ansicht", "View").into(),
                 action: Action::View(v),
             });
         }
@@ -64,23 +77,23 @@ fn collect(app: &App, raw: &str) -> Vec<Item> {
     // ---- actions ----
     let dark = app.want_dark();
     let theme_label = if dark {
-        "Design: auf Hell wechseln"
+        language.text("Design: auf Hell wechseln", "Theme: switch to light")
     } else {
-        "Design: auf Dunkel wechseln"
+        language.text("Design: auf Dunkel wechseln", "Theme: switch to dark")
     };
     if keys("design thema hell dunkel theme") || hit(theme_label) {
         out.push(Item {
             icon: "◐",
             label: theme_label.into(),
-            hint: "Aktion".into(),
+            hint: language.text("Aktion", "Action").into(),
             action: Action::ToggleTheme,
         });
     }
-    if keys("abmelden logout profil konto") {
+    if keys("abmelden logout profil konto") || hit(language.text("Abmelden", "Log out")) {
         out.push(Item {
             icon: "⏻",
-            label: "Abmelden".into(),
-            hint: "Aktion".into(),
+            label: language.text("Abmelden", "Log out").into(),
+            hint: language.text("Aktion", "Action").into(),
             action: Action::Logout,
         });
     }
@@ -116,7 +129,7 @@ fn collect(app: &App, raw: &str) -> Vec<Item> {
             out.push(Item {
                 icon: "🎬",
                 label: m.name.clone(),
-                hint: "Film".into(),
+                hint: language.text("Film", "Movie").into(),
                 action: Action::Play(PlayItem {
                     title: m.name.clone(),
                     url: m.stream_url.clone(),
@@ -135,7 +148,7 @@ fn collect(app: &App, raw: &str) -> Vec<Item> {
             out.push(Item {
                 icon: "📚",
                 label: s.name.clone(),
-                hint: "Serie".into(),
+                hint: language.text("Serie", "Series").into(),
                 action: Action::OpenSeries(s.id),
             });
         }
@@ -167,6 +180,7 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
     if !app.palette_open {
         return;
     }
+    let language = app.settings.language;
     let screen = ctx.screen_rect();
     let mut close = false;
     let mut run: Option<usize> = None;
@@ -219,7 +233,10 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
 
                     ui.add(super::text_field(
                         &mut app.palette_q,
-                        "Ansicht, Sender, Film oder Serie…",
+                        language.text(
+                            "Ansicht, Sender, Film oder Serie…",
+                            "View, channel, movie or series…",
+                        ),
                         None,
                         |edit| edit.desired_width(w),
                     ))
@@ -252,7 +269,7 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
                     if items.is_empty() {
                         ui.add_space(6.0);
                         ui.label(
-                            RichText::new("Nichts gefunden.")
+                            RichText::new(language.text("Nichts gefunden.", "No results."))
                                 .size(13.0)
                                 .color(theme::muted(ui)),
                         );
@@ -337,9 +354,12 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
 
                     ui.add_space(6.0);
                     ui.label(
-                        RichText::new("↑ ↓ wählen   ·   Enter öffnen   ·   Esc schließen")
-                            .size(10.5)
-                            .color(theme::muted(ui)),
+                        RichText::new(language.text(
+                            "↑ ↓ wählen   ·   Enter öffnen   ·   Esc schließen",
+                            "↑ ↓ select   ·   Enter open   ·   Esc close",
+                        ))
+                        .size(10.5)
+                        .color(theme::muted(ui)),
                     );
                 })
         });

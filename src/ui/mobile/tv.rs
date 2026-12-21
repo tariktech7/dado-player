@@ -28,56 +28,115 @@ use super::Layout;
 use crate::app::App;
 use crate::types::{Channel, Series, VodMovie};
 
-/// Left-hand navigation. The third field is the description shown in the hero
-/// while the header itself holds focus.
-pub const HEADERS: [(Icon, &str, &str); 9] = [
-    (Icon::Tv, "Live TV", "Sender, Logos und Jetzt / Danach"),
-    (Icon::Film, "Filme", "Die Filmbibliothek des Anbieters"),
-    (Icon::Series, "Serien", "Serien, Staffeln und Folgen"),
-    (
-        Icon::Play,
-        "Fortsetzen",
-        "Zuletzt gesehen und Wiedergabeposition",
-    ),
-    (Icon::StarOn, "Favoriten", "Gemerkte Sender und Titel"),
-    (
-        Icon::Search,
-        "Suche",
-        "Titel per Buchstaben ohne Tastatur finden",
-    ),
-    (
-        Icon::Settings,
-        "Einstellungen",
-        "Darstellung, TV-Modus und Profil",
-    ),
-    (
-        Icon::Home,
-        "Startseite",
-        "Fortsetzen und das Programm deiner Favoriten",
-    ),
-    (
-        Icon::Refresh,
-        "Liste aktualisieren",
-        "Bibliothek des aktiven Anbieters neu laden",
-    ),
+const HEADERS: [Icon; 9] = [
+    Icon::Tv,
+    Icon::Film,
+    Icon::Series,
+    Icon::Play,
+    Icon::StarOn,
+    Icon::Search,
+    Icon::Settings,
+    Icon::Home,
+    Icon::Refresh,
 ];
 pub const HEADER_COUNT: usize = HEADERS.len();
 const REFRESH_ROW: usize = HEADER_COUNT - 1;
 
-/// Compact labels for the narrow headers column (portrait / split-screen QA).
-/// A real TV is landscape and uses `HEADERS`, but forcing TV mode on a phone
-/// must not turn "Fortsetzen" into "Fort…".
-const SHORT_HEADERS: [&str; HEADER_COUNT] = [
-    "Live",
-    "Filme",
-    "Serien",
-    "Weiter",
-    "Favs",
-    "Suche",
-    "Setup",
-    "Start",
-    "Neu laden",
-];
+fn header_text(
+    index: usize,
+    language: crate::types::AppLanguage,
+    compact: bool,
+) -> (&'static str, &'static str) {
+    match index {
+        0 => (
+            if compact {
+                language.text("Live", "Live")
+            } else {
+                language.text("Live TV", "Live TV")
+            },
+            language.text(
+                "Sender, Logos und Jetzt / Danach",
+                "Channels, logos and now / next",
+            ),
+        ),
+        1 => (
+            language.text("Filme", "Movies"),
+            language.text(
+                "Die Filmbibliothek des Anbieters",
+                "Your provider’s movie library",
+            ),
+        ),
+        2 => (
+            language.text("Serien", "Series"),
+            language.text(
+                "Serien, Staffeln und Folgen",
+                "Series, seasons and episodes",
+            ),
+        ),
+        3 => (
+            if compact {
+                language.text("Weiter", "Continue")
+            } else {
+                language.text("Fortsetzen", "Continue watching")
+            },
+            language.text(
+                "Zuletzt gesehen und Wiedergabeposition",
+                "Recently watched and playback progress",
+            ),
+        ),
+        4 => (
+            if compact {
+                language.text("Favs", "Favorites")
+            } else {
+                language.text("Favoriten", "Favorites")
+            },
+            language.text(
+                "Gemerkte Sender und Titel",
+                "Your saved channels and titles",
+            ),
+        ),
+        5 => (
+            language.text("Suche", "Search"),
+            language.text(
+                "Titel per Buchstaben ohne Tastatur finden",
+                "Find titles by letter without a keyboard",
+            ),
+        ),
+        6 => (
+            if compact {
+                language.text("Setup", "Settings")
+            } else {
+                language.text("Einstellungen", "Settings")
+            },
+            language.text(
+                "Darstellung, TV-Modus und Profil",
+                "Appearance, TV mode and profile",
+            ),
+        ),
+        7 => (
+            if compact {
+                language.text("Start", "Home")
+            } else {
+                language.text("Startseite", "Home")
+            },
+            language.text(
+                "Fortsetzen und das Programm deiner Favoriten",
+                "Continue watching and see what’s on your favorites",
+            ),
+        ),
+        _ => (
+            if compact {
+                language.text("Neu laden", "Refresh")
+            } else {
+                language.text("Liste aktualisieren", "Refresh catalog")
+            },
+            language.text(
+                "Bibliothek des aktiven Anbieters neu laden",
+                "Reload the current provider’s library",
+            ),
+        ),
+    }
+}
 
 // ---- 10-foot scale (§23.4 P1) ----
 /// 5 % safe area on each edge, with a floor for small windows.
@@ -285,7 +344,7 @@ fn paint_brand(ui: &mut Ui, rect: Rect, app: &App) {
             Vec2::new(if app.nav_collapsed { 45.0 } else { 180.0 }, 16.0),
         );
         let mut badge_ui = ui.child_ui(badge_rect, egui::Layout::top_down(Align::Min));
-        crate::licensing::trial_badge(&mut badge_ui, app.nav_collapsed);
+        crate::licensing::trial_badge(&mut badge_ui, app.nav_collapsed, app.settings.language);
     }
     if !app.nav_collapsed {
         components::draw_line(
@@ -327,14 +386,14 @@ fn draw_headers(app: &mut App, ui: &mut Ui, metas: &mut Vec<Meta>) {
     let fs = FS_HEADER;
     ui.spacing_mut().item_spacing.y = 4.0;
     let mut activate: Option<usize> = None;
-    for (i, (ic, label, desc)) in HEADERS.iter().enumerate() {
+    let language = app.settings.language;
+    for (i, ic) in HEADERS.iter().enumerate() {
         let (rect, resp) = ui.allocate_exact_size(vec2(w, HEADER_ROW_H), Sense::click());
         let selected = i == app.tv_nav;
-        let label = if i == REFRESH_ROW && app.catalog_refreshing {
-            "Wird geladen …"
-        } else {
-            label
-        };
+        let (mut label, desc) = header_text(i, language, narrow);
+        if i == REFRESH_ROW && app.catalog_refreshing {
+            label = language.text("Wird geladen …", "Loading …");
+        }
         let focused = focus::next_is_focused();
         let inner = rect.shrink(2.0);
         if selected {
@@ -371,28 +430,7 @@ fn draw_headers(app: &mut App, ui: &mut Ui, metas: &mut Vec<Meta>) {
             components::draw_line(
                 ui,
                 pos2(rect.left() + 32.0, rect.center().y),
-                if i == REFRESH_ROW {
-                    if app.catalog_refreshing {
-                        app.settings.language.text("Lädt …", "Loading …")
-                    } else {
-                        app.settings.language.text("Neu laden", "Refresh")
-                    }
-                } else if app.settings.language == crate::types::AppLanguage::En {
-                    [
-                        "Live TV",
-                        "Movies",
-                        "Series",
-                        "Continue",
-                        "Favorites",
-                        "Search",
-                        "Settings",
-                        "Home",
-                    ][i]
-                } else if narrow {
-                    SHORT_HEADERS[i]
-                } else {
-                    label
-                },
+                label,
                 if selected {
                     tokens::bold(fs)
                 } else {
@@ -617,9 +655,11 @@ fn paint_hero(ui: &Ui, rect: Rect, metas: &[Meta], app: &App) {
     let x = r.left() + 26.0;
     let max_w = (r.width() - 52.0).max(80.0);
 
+    let language = app.settings.language;
+    let (title, description) = header_text(app.tv_nav, language, false);
     let fallback = Meta {
-        title: HEADERS[app.tv_nav].1.to_string(),
-        sub: HEADERS[app.tv_nav].2.to_string(),
+        title: title.to_string(),
+        sub: description.to_string(),
         detail: String::new(),
         progress: None,
     };
@@ -631,7 +671,10 @@ fn paint_hero(ui: &Ui, rect: Rect, metas: &[Meta], app: &App) {
     // are pinned there, and every description line stops before it. With a
     // short band (small TV, big overscan) the old absolute offsets printed the
     // hint directly on top of the subtitle.
-    let hint = "Pfeiltasten: navigieren   ·   OK: auswählen   ·   Zurück: vorheriges Menü";
+    let hint = language.text(
+        "Pfeiltasten: navigieren   ·   OK: auswählen   ·   Zurück: vorheriges Menü",
+        "Arrows: navigate   ·   OK: select   ·   Back: previous menu",
+    );
     let hint_g = components::fit(ui, hint, tokens::reg(FS_META), tokens::muted(ui), max_w);
     let hint_h = hint_g.size().y;
     let hint_y = (r.bottom() - 12.0 - hint_h).max(r.top() + 40.0);

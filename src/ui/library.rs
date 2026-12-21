@@ -620,7 +620,11 @@ fn categories(app: &mut App, ui: &mut Ui, series: bool) {
     if desktop {
         super::desktop::catalog_heading(ui, app.settings.language.text("Kategorien", "Categories"));
     } else {
-        ui.label(RichText::new("Kategorien").strong().size(15.0));
+        ui.label(
+            RichText::new(app.settings.language.text("Kategorien", "Categories"))
+                .strong()
+                .size(15.0),
+        );
     }
     ui.add_space(6.0);
     let cats = if series {

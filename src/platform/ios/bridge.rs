@@ -52,6 +52,44 @@ impl IosEnv {
 
 static ENV: Mutex<IosEnv> = Mutex::new(IosEnv::new());
 
+/// Returns the native player alert as UTF-8 JSON in the host's buffer.
+#[no_mangle]
+pub unsafe extern "C" fn dado_app_playback_error(
+    code: i32,
+    output: *mut u8,
+    capacity: usize,
+) -> usize {
+    let language = crate::store::load_settings().language;
+    let hint = match code {
+        -1001 => language.text(
+            "Der Stream hat zu lange zum Laden gebraucht.",
+            "The stream took too long to load.",
+        ),
+        -1200 | -1202 | -1203 => language.text(
+            "Der Anbieter meldet ein ungültiges HTTPS-Zertifikat.",
+            "The provider reported an invalid HTTPS certificate.",
+        ),
+        _ => language.text(
+            "Der Stream konnte nicht geladen werden. Prüfe HLS-Format und Anbieteradresse.",
+            "The stream could not load. Check the HLS format and provider address.",
+        ),
+    };
+    let message = language
+        .text("{hint} Fehler {code}.", "{hint} Error {code}.")
+        .replace("{code}", &code.to_string())
+        .replace("{hint}", hint);
+    let title = language.text("Wiedergabe fehlgeschlagen", "Playback failed");
+    let back = language.text("Zurück", "Back");
+    let Ok(data) = serde_json::to_vec(&(title, message, back)) else {
+        return 0;
+    };
+    if !output.is_null() && data.len() <= capacity {
+        // Swift supplies a writable, non-overlapping buffer of this capacity.
+        unsafe { std::ptr::copy_nonoverlapping(data.as_ptr(), output, data.len()) };
+    }
+    data.len()
+}
+
 /// Latest environment snapshot. Cheap enough to call per frame.
 pub fn env() -> IosEnv {
     *ENV.lock().unwrap_or_else(|e| e.into_inner())

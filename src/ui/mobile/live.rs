@@ -431,9 +431,11 @@ pub fn epg_sheet(app: &mut App, ctx: &Context, l: &Layout) {
                                 );
                                 if on_now {
                                     ui.label(
-                                        egui::RichText::new("JETZT")
-                                            .font(reg(FS_CAP))
-                                            .color(theme::LIVE),
+                                        egui::RichText::new(
+                                            app.settings.language.text("JETZT", "NOW"),
+                                        )
+                                        .font(reg(FS_CAP))
+                                        .color(theme::LIVE),
                                     );
                                 }
                                 let resp = ui.interact(

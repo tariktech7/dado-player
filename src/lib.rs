@@ -35,6 +35,7 @@ mod playback;
 pub mod store;
 pub mod test_pattern;
 pub mod theme;
+mod translations;
 pub mod types;
 pub mod ui;
 

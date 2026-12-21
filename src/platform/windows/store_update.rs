@@ -205,7 +205,9 @@ pub(crate) fn show(ui: &mut egui::Ui, window: isize, language: AppLanguage) {
         "Updates from Microsoft Store",
     ));
     STATE.with_borrow_mut(|state| {
-        if crate::ui::settings::update_actions(ui, !state.busy() && window != 0, false).is_some() {
+        if crate::ui::settings::update_actions(ui, !state.busy() && window != 0, false, language)
+            .is_some()
+        {
             state.startup_checked = true;
             if let Err(error) = state.begin_check(window, true) {
                 log::warn!("Microsoft Store update: {error:#}");

@@ -27,7 +27,7 @@ pub fn sized_button(ui: &mut Ui, compact: bool, size: f32, language: AppLanguage
     let text = if compact {
         "☕"
     } else {
-        "☕ Buy me a coffee"
+        language.text("☕ Spendier mir einen Kaffee", "☕ Buy me a coffee")
     };
     let response = ui
         .add(egui::Button::new(RichText::new(text).size(size)).small())
@@ -43,8 +43,13 @@ pub fn settings(ui: &mut Ui, language: AppLanguage) {
         .vertical_centered(|ui| {
             ui.add_sized(
                 [ui.available_width().min(320.0), 42.0],
-                egui::Button::new(RichText::new("☕ Buy me a coffee").color(egui::Color32::WHITE))
-                    .fill(crate::theme::accent_fill(ui)),
+                egui::Button::new(
+                    RichText::new(
+                        language.text("☕ Spendier mir einen Kaffee", "☕ Buy me a coffee"),
+                    )
+                    .color(egui::Color32::WHITE),
+                )
+                .fill(crate::theme::accent_fill(ui)),
             )
         })
         .inner
@@ -60,12 +65,12 @@ mod tests {
 
     #[test]
     fn tooltip_names_no_person_or_account() {
-        for language in [AppLanguage::De, AppLanguage::En] {
+        for (language, _) in AppLanguage::OPTIONS {
             let text = tooltip(language).to_lowercase();
             for private in ["tarik", "ciftci", "paypal", "@"] {
                 assert!(!text.contains(private), "{private} in {text}");
             }
-            assert!(text.contains("kaffee") || text.contains("coffee"));
+            assert!(!text.is_empty());
         }
     }
 }

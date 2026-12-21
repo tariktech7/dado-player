@@ -223,7 +223,7 @@ pub fn tick(ctx: &Context) {
     ctx.request_repaint_after(Duration::from_secs(if store.busy { 2 } else { 60 }));
 }
 
-pub fn controls(ui: &mut Ui) {
+pub fn controls(ui: &mut Ui, language: crate::types::AppLanguage) {
     if !enabled() {
         return;
     }
@@ -236,9 +236,16 @@ pub fn controls(ui: &mut Ui) {
         .add_enabled(
             ready && !price.is_empty() && !busy,
             egui::Button::new(if price.is_empty() {
-                "Im Play Store freischalten".into()
+                language
+                    .text("Im Play Store freischalten", "Unlock on the Play Store")
+                    .into()
             } else {
-                format!("Einmalig freischalten · {price}")
+                language
+                    .text(
+                        "Einmalig freischalten · {price}",
+                        "Unlock with one payment · {price}",
+                    )
+                    .replace("{price}", &price)
             }),
         )
         .clicked()
@@ -248,7 +255,10 @@ pub fn controls(ui: &mut Ui) {
     if ui
         .add_enabled(
             !busy,
-            egui::Button::new("Play-Store-Käufe wiederherstellen"),
+            egui::Button::new(language.text(
+                "Play-Store-Käufe wiederherstellen",
+                "Restore Play Store purchases",
+            )),
         )
         .clicked()
     {
@@ -259,10 +269,19 @@ pub fn controls(ui: &mut Ui) {
         call_host(2);
     }
     if busy {
-        ui.label("Google-Play-Kauf wird geprüft …");
+        ui.label(language.text(
+            "Google-Play-Kauf wird geprüft …",
+            "Checking Google Play purchase…",
+        ));
     } else if message == 4 {
-        ui.label("Die Zahlung wartet auf die Bestätigung von Google Play.");
+        ui.label(language.text(
+            "Die Zahlung wartet auf die Bestätigung von Google Play.",
+            "Your payment is waiting for Google Play’s confirmation.",
+        ));
     } else if message == 6 || !ready {
-        ui.label("Google-Play-Freischaltung derzeit nicht verfügbar.");
+        ui.label(language.text(
+            "Google-Play-Freischaltung derzeit nicht verfügbar.",
+            "Google Play activation is currently unavailable.",
+        ));
     }
 }

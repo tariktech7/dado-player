@@ -22,6 +22,7 @@
 #ifndef DADO_BRIDGE_H
 #define DADO_BRIDGE_H
 
+#include <stddef.h>
 #include <stdint.h>
 
 #ifdef __cplusplus
@@ -128,6 +129,8 @@ int64_t dado_host_width(void);
 int64_t dado_host_height(void);
 double  dado_host_fps(void);
 void dado_app_player_closed(void);
+// Writes UTF-8 JSON without a terminator. Returns the required byte count.
+size_t dado_app_playback_error(int32_t code, uint8_t *output, size_t capacity);
 void dado_app_cancel_player_gesture(void);
 void dado_app_step_live_channel(int32_t delta);
 void dado_app_edit_finished(uint64_t id, int32_t next);

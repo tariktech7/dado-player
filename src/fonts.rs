@@ -2,21 +2,24 @@
 //! Source Sans 3 static weights, SIL OFL; see assets/fonts/LICENSE.md.
 use egui::{Context, FontData, FontDefinitions, FontFamily};
 
-pub fn license(ui: &mut egui::Ui) {
-    ui.collapsing("Schriftlizenz · Source Sans 3", |ui| {
-        ui.label(include_str!("../assets/fonts/LICENSE.md"));
-    });
+pub fn license(ui: &mut egui::Ui, language: crate::types::AppLanguage) {
+    ui.collapsing(
+        language.text(
+            "Schriftlizenz · Source Sans 3",
+            "Font license · Source Sans 3",
+        ),
+        |ui| {
+            ui.label(include_str!("../assets/fonts/LICENSE.md"));
+        },
+    );
 }
 
 /// Notices for the players shipped in the Windows packages.
 #[cfg(windows)]
-pub fn player_licenses(ui: &mut egui::Ui) {
-    ui.collapsing("Lizenzen · mpv, FFmpeg, VLC", |ui| {
+pub fn player_licenses(ui: &mut egui::Ui, language: crate::types::AppLanguage) {
+    ui.collapsing(language.text("Lizenzen · mpv, FFmpeg, VLC", "Licenses · mpv, FFmpeg, VLC"), |ui| {
         ui.label(
-            "Dado Player nutzt libmpv (LGPL 2.1+) mit FFmpeg (LGPL 3+) und VLC (LGPL 2.1+, einzelne Module GPL 2+) \
-             als getrennte Bibliotheken. Die Lizenztexte und Quellenangaben liegen im Programmordner in \
-             MPV-Notices.txt und VLC-Notices.txt.\n\n\
-             Dado Player uses libmpv, FFmpeg and VLC as separate libraries under these licenses.",
+            language.text("Dado Player nutzt libmpv (LGPL 2.1+) mit FFmpeg (LGPL 3+) und VLC (LGPL 2.1+, einzelne Module GPL 2+) als getrennte Bibliotheken. Die Lizenztexte und Quellenangaben liegen im Programmordner in MPV-Notices.txt und VLC-Notices.txt.", "Dado Player uses libmpv (LGPL 2.1+) with FFmpeg (LGPL 3+) and VLC (LGPL 2.1+, some modules GPL 2+) as separate libraries. License texts and sources are in MPV-Notices.txt and VLC-Notices.txt in the program folder."),
         );
         ui.hyperlink_to("mpv", "https://github.com/mpv-player/mpv");
         ui.hyperlink_to("FFmpeg", "https://ffmpeg.org/legal.html");
@@ -66,4 +69,21 @@ pub fn install(ctx: &Context) {
         d.insert_temp(installed, true);
         d.insert_temp(egui::Id::new("dado-fonts-pending"), true);
     });
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn ui_fonts_have_turkish_french_and_italian_glyphs() {
+        let ctx = egui::Context::default();
+        super::install(&ctx);
+        let _ = ctx.run(Default::default(), |ctx| {
+            ctx.fonts(|fonts| {
+                for family in ["ui-regular", "ui-medium", "ui-bold"] {
+                    let font = egui::FontId::new(16.0, egui::FontFamily::Name(family.into()));
+                    assert!(fonts.has_glyphs(&font, "ğşıİçöüéèàêœûìòù"), "{family}");
+                }
+            });
+        });
+    }
 }

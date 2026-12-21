@@ -73,58 +73,92 @@ pub unsafe extern "C" fn dado_app_store_state(
     }
 }
 
-pub fn controls(ui: &mut Ui) {
+pub fn controls(ui: &mut Ui, language: crate::types::AppLanguage) {
     let access = ACCESS.lock().unwrap().clone();
     let remaining = (access.until - now()).max(0);
     ui.label(match access.status {
-        3 => "Im App Store freigeschaltet".to_owned(),
-        2 if remaining > 0 => format!("Testzeit · noch {} Tage", (remaining + 86_399) / 86_400),
-        2 => "Deine Testzeit ist abgelaufen".to_owned(),
-        4 => "App-Store-Lizenz momentan nicht verfügbar".to_owned(),
-        5 => "Testzeit noch nicht gestartet".to_owned(),
-        _ => "App-Store-Lizenz wird geprüft …".to_owned(),
+        3 => language
+            .text("Im App Store freigeschaltet", "Unlocked on the App Store")
+            .to_owned(),
+        2 if remaining > 0 => language
+            .text("Testzeit: noch {days} Tage", "Trial: {days} days left")
+            .replace("{days}", &((remaining + 86_399) / 86_400).to_string()),
+        2 => language
+            .text("Deine Testzeit ist abgelaufen", "Your trial has expired")
+            .to_owned(),
+        4 => language
+            .text(
+                "App-Store-Lizenz momentan nicht verfügbar",
+                "App Store license currently unavailable",
+            )
+            .to_owned(),
+        5 => language
+            .text("Testzeit noch nicht gestartet", "Trial not started")
+            .to_owned(),
+        _ => language
+            .text(
+                "App-Store-Lizenz wird geprüft …",
+                "Checking App Store license…",
+            )
+            .to_owned(),
     });
     if access.status == 5 {
-        ui.label(format!(
-            "Sieben Tage kostenlos. Danach endet die Wiedergabe ohne Freischaltung (einmalig {}).",
-            access.price
-        ));
-        if ui.button("7 Tage kostenlos testen").clicked() {
+        ui.label(language.text("Sieben Tage kostenlos. Danach endet die Wiedergabe ohne Freischaltung (einmalig {price}).", "Seven days free. To keep watching afterwards, unlock with a one-time payment of {price}.").replace("{price}", &access.price));
+        if ui
+            .button(language.text("7 Tage kostenlos testen", "Start 7-day free trial"))
+            .clicked()
+        {
             unsafe { dado_host_store_action(3) };
         }
     }
     if access.status != 3 {
         let title = if access.price.is_empty() {
-            "Im App Store freischalten".to_owned()
+            language
+                .text("Im App Store freischalten", "Unlock on the App Store")
+                .to_owned()
         } else {
-            format!("Einmalig freischalten · {}", access.price)
+            language
+                .text(
+                    "Einmalig freischalten · {price}",
+                    "Unlock with one payment · {price}",
+                )
+                .replace("{price}", &access.price)
         };
         if ui.button(title).clicked() {
             unsafe { dado_host_store_action(1) };
         }
     }
-    if ui.button("Käufe wiederherstellen").clicked() {
+    if ui
+        .button(language.text("Käufe wiederherstellen", "Restore purchases"))
+        .clicked()
+    {
         unsafe { dado_host_store_action(2) };
     }
     match access.message {
         2 => {
-            ui.label("Die Freigabe wartet auf die Bestätigung von Apple.");
+            ui.label(language.text(
+                "Die Freigabe wartet auf die Bestätigung von Apple.",
+                "Your purchase is waiting for Apple’s confirmation.",
+            ));
         }
         4 => {
-            ui.label("Der App Store konnte den Vorgang nicht abschließen. Versuche es erneut.");
+            ui.label(language.text(
+                "Der App Store konnte den Vorgang nicht abschließen. Versuche es erneut.",
+                "The App Store couldn’t complete the action. Try again.",
+            ));
         }
         _ => {}
     }
 }
 
-pub fn blocked(ctx: &Context) {
+pub fn blocked(ctx: &Context, language: crate::types::AppLanguage) {
     egui::CentralPanel::default().show(ctx, |ui| {
         ui.add_space((ui.available_height() * 0.2).max(0.0));
         ui.vertical_centered(|ui| {
             crate::ui::brand_mark(ui, 48.0);
-            ui.heading("Dado Player freischalten");
+            ui.heading(language.text("Dado Player freischalten", "Unlock Dado Player"));
             ui.add_space(12.0);
-            controls(ui);
+            controls(ui, language);
         });
     });
 }
