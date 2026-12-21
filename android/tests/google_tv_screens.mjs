@@ -319,10 +319,19 @@ try {
     await viewReady('settings');
     await visible('.settings-overview');
     const sections = await page.evaluate('[...document.querySelectorAll(".settings-sections button")].map(b => b.dataset.focusKey)');
-    assert.equal(sections.length, 13);
+    assert.equal(sections.length, 14);
     await capture(layout + '-einstellungen');
     for (const section of sections) {
       await click('.settings-sections button[data-focus-key="' + section + '"]');
+      if (section === 'terms') {
+        // The terms open as their own full-screen page instead of a settings panel.
+        await visible('[data-terms-gate][data-readonly] .terms-body');
+        await capture(layout + '-settings-terms');
+        await back();
+        await waitFor(() => page.evaluate('!document.querySelector("[data-terms-gate]")'), 'closed terms');
+        await visible('.settings-overview');
+        continue;
+      }
       const panel = '[data-settings-section="' + section + '"]';
       await visible(panel + ' h2');
       await capture(layout + '-settings-' + section);

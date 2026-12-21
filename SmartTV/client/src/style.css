@@ -2714,9 +2714,9 @@ hr {
   border-radius: 14px;
 }
 .terms-langs button.selected {
-  background: var(--accent, #2e7dc4);
+  background: #25689f;
   color: #fff;
-  border-color: var(--accent, #2e7dc4);
+  border-color: #25689f;
 }
 .terms-body {
   flex: 1;
