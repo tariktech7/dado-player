@@ -216,7 +216,8 @@ Ziel: Für jede Version jede Funktion erfassen, unerwünschte Unterschiede der S
 - [ ] Dado Player per USB auf Samsung-TVs (Tarik 22.12.; Recherche: Antigravity, Prüfung: Claude). Bekannt: Samsungs USB-Werkzeug erlaubt nur Entwicklung, 30 Tage Laufzeit, keine Weitergabe ([USB-Status](SmartTV/USB-STATUS.md))
   - [x] Wege geklärt (Antigravity), Beta-Test-Angaben bei Samsung nachgelesen (Claude): USB nur für eigene Tests, 30 Tage; Beta-Test per Code bis 180 Tage braucht Samsungs Freigabe; für den eigenen TV reicht der Entwicklermodus
   - [x] Tarik hat am 22.12. USB gewählt, für beide Varianten, weil das Modell des zweiten TVs unbekannt ist. 1.0.2 Beta 3 als Tizen und Tizen5 mit `DadoPlayerBaba` signiert, sonst dateigleich, lokal in `Releases/Tests/Samsung-USB`
-  - [ ] Nach Tariks Ja zu Samsungs Bedingungen beide Pakete im USB-Werkzeug umwandeln, Dateien herunterladen und je Variante einen Ordner `userwidget` vorbereiten (Claude). Web-Updates erneuern die 30 Tage voraussichtlich nicht
+  - [x] Bedingungen des USB-Werkzeugs am 22.12. mit Tariks Ja angenommen, beide Pakete bei Samsung umgewandelt und nach `Releases/Tests/Samsung-USB/Stick-1-Tizen5` und `Stick-2-Tizen` heruntergeladen (Claude); auf keinem TV getestet
+  - [ ] Ordner `userwidget` auf FAT32-Sticks kopieren und bis etwa 21.01.2027 am zweiten TV installieren (Tarik). Danach 30 Tage lauffähig; Web-Updates erneuern die Frist voraussichtlich nicht
 - [ ] Memory Poker im Samsung Seller Office anbieten (Tarik 22.12.; Unterlagen: GPT, Portal: Claude). Projekt und Paket 1.1.5: `C:/Users/Tarik/Documents/Codex/2026-11-20/er/outputs`
   - [x] Paket, Tests, Bilder und Texte geprüft, englische QA-Präsentation mit 31 Folien erstellt (GPT), auf 1.1.6 gebracht und durchgesehen (Claude): `Samsung-Store/Einreichung-1.1.6`
   - [x] Paket 1.1.6 gebaut: 1.1.5 plus die von Samsung verlangte Bildschirmgröße in `config.xml`, sonst dateigleich (Claude)
