@@ -20,6 +20,7 @@ except ImportError:
     from Screens.VirtualKeyBoard import VirtualKeyBoard as VirtualKeyboard
 
 from .artwork import ImageFiles
+from . import install_update, updater
 from .async_jobs import AsyncJobs
 from .canvas_ui import Artwork, Canvas
 from .catalog_ui import AREAS, START_VIEWS, Catalogue, adjacent, epg_summary, page, seasons
@@ -33,8 +34,14 @@ from .skins import skin
 
 PLAYER_TYPES = ((PLAYER_GSTREAMER, "GStreamer (4097)"), (PLAYER_GSTPLAYER, "GstPlayer (5001)"),
                 (PLAYER_EXTEPLAYER3, "exteplayer3 (5002)"))
-SETTINGS = ("general", "stream", "player", "playback", "profiles", "parental", "cache")
+SETTINGS = ("general", "stream", "player", "playback", "profiles", "parental", "cache", "updates")
 TITLES = {key: (de, en) for key, _, de, en in NAV}
+LIST_VIEWS = AREAS + ("history", "favorites", "search")
+
+try:
+    from . import classic
+except ImportError:
+    classic = None
 
 
 class ModernScreen(Screen):
@@ -52,6 +59,13 @@ class ModernScreen(Screen):
         self.epg_jobs = AsyncJobs()
         self.art_jobs = AsyncJobs()
         self.episode_art_jobs = AsyncJobs()
+        self.update_jobs = AsyncJobs()
+        self.update_offer = None
+        self.update_note = ""
+        self.update_download = None
+        self.update_install = None
+        self.update_restart_prompted = False
+        self.update_start_checked = False
         self["canvas"] = Canvas()
         self.art = Artwork(self, ImageFiles(os.path.join(os.path.dirname(store.path), "dado_player_art")))
         self.timer = eTimer()
@@ -115,6 +129,10 @@ class ModernScreen(Screen):
     def pid(self):
         return self.profile["id"] if self.profile else None
 
+    @property
+    def classic_layout(self):
+        return classic is not None and self.settings.get("layout") == "classic"
+
     def t(self, de, en):
         return translate(self.settings["language"], de, en)
 
@@ -132,12 +150,20 @@ class ModernScreen(Screen):
         if self.epg_key not in self.epg:
             self.epg_key = None
         self._refresh_focus()
+        self._prompt_update_restart()
+        if not self.update_start_checked and self.execing:
+            self.update_start_checked = True
+            if install_update.opkg_path() and updater.auto_due(self.settings, time.time()):
+                self._check_update(automatic=True)
 
     def _close(self):
+        self._cancel_download()
+        if self.update_install:
+            self.update_install.notify = None
         self.timer.stop()
         self.epg_timer.stop()
         self.art.close()
-        for jobs in (self.jobs, self.detail_jobs, self.epg_jobs, self.art_jobs, self.episode_art_jobs):
+        for jobs in (self.jobs, self.detail_jobs, self.epg_jobs, self.art_jobs, self.episode_art_jobs, self.update_jobs):
             jobs.cancel_all()
 
     def _submit(self, jobs, work, done, failed):
@@ -152,7 +178,7 @@ class ModernScreen(Screen):
         # the parent is executing again, including jobs from the same timer tick.
         if not self.execing:
             return
-        jobs = (self.jobs, self.detail_jobs, self.epg_jobs, self.art_jobs, self.episode_art_jobs)
+        jobs = (self.jobs, self.detail_jobs, self.epg_jobs, self.art_jobs, self.episode_art_jobs, self.update_jobs)
         for queue in jobs:
             queue.drain(lambda: self.execing)
         if not any(queue.has_pending() for queue in jobs):
@@ -169,12 +195,19 @@ class ModernScreen(Screen):
                                           MessageBox, text, MessageBox.TYPE_YESNO, default=default, **choices)
 
     def _change(self, view, payload=None, remember=True):
+        self._cancel_download()
         if remember:
             self.stack.append((self.view, self.payload, self.focus, self.number, self.cat_number,
                                self.category, self.query, self.season, self.episode_groups, self.home_rail_offset))
         self.view, self.payload = view, payload
-        self.focus = ("row", 0) if view in ("settings", "setting", "profiles", "login", "context") else (
-            ("action", 0) if view == "detail" else ("nav", view))
+        if view == "detail":
+            self.focus = ("action", 0)
+        elif view not in LIST_VIEWS + ("home",):
+            self.focus = ("row", 0)
+        elif self.classic_layout:
+            self.focus = ("nav", "live") if view == "home" else ("item", 0)
+        else:
+            self.focus = ("nav", view)
         self.number = self.cat_number = 0
         self.category, self.query = "all", ""
         self.season, self.episode_groups = None, {}
@@ -183,6 +216,7 @@ class ModernScreen(Screen):
         self._refresh_focus()
 
     def back(self):
+        self._cancel_download()
         if self.view == "detail":
             self.detail_jobs.cancel_all()
         if self.stack:
@@ -191,7 +225,11 @@ class ModernScreen(Screen):
             self.status = ""
             self._refresh_focus()
         elif self.profile and self.view != "home":
+            previous = self.view
             self._change("home", remember=False)
+            if self.classic_layout and ("nav", previous) in dict(self.targets):
+                self.focus = ("nav", previous)
+                self.render()
         else:
             self.confirm(self.t("Dado Player beenden?", "Quit Dado Player?"), self.close, default=True)
 
@@ -378,6 +416,8 @@ class ModernScreen(Screen):
     def _setting(self, key, value):
         if self._save(lambda: self.store.set_setting(key, value)):
             self.status = ""
+            if key == "layout":
+                self.focus = ("row", 0)
             self.render()
 
     def _option(self, label, setting, values):
@@ -394,6 +434,128 @@ class ModernScreen(Screen):
                 return self.t(section["de"], section["en"])
         return self.t("Info", "About")
 
+    def _update_rows(self):
+        rows = [(self.t("Installierte Version", "Installed version") + " · " + VERSION, None)]
+        if not install_update.opkg_path():
+            return rows + [(self.t("Updates findest du auf GitHub.", "Updates are available on GitHub.") +
+                            " · " + updater.RELEASES_PAGE, None)]
+        rows.append((self.t("Nach Updates suchen", "Check for updates"), self._check_update))
+        automatic = self.settings["auto_update_check"]
+        rows.append((self.t("Automatisch suchen", "Check automatically") + " · " +
+                     (self.t("An", "On") if automatic else self.t("Aus", "Off")),
+                     lambda: self._setting("auto_update_check", not automatic)))
+        if self.update_offer and not install_update.active and not install_update.restart_needed and not self.update_download:
+            rows.append((self.t("Update {version} installieren", "Install update {version}").format(
+                version=self.update_offer["version"]), self._confirm_update))
+        if self.update_note:
+            rows.append((self.update_note, None))
+        return rows
+
+    def _check_update(self, automatic=False):
+        if self.update_jobs.has_pending() or install_update.active or install_update.restart_needed or not self.execing:
+            return
+        if automatic:
+            try:
+                self.store.set_setting("last_update_check", int(time.time()))
+            except (IOError, OSError):
+                return
+        else:
+            self.update_note = self.t("Suche nach Updates…", "Checking for updates…")
+            self.render()
+
+        def loaded(offer):
+            self.update_offer = offer
+            if offer:
+                self.update_note = self.t("Update {version} verfügbar.", "Update {version} available.").format(
+                    version=offer["version"])
+            elif not automatic:
+                self.update_note = self.t("Dado Player ist aktuell.", "Dado Player is up to date.")
+            self.render()
+
+        def failed(error):
+            if not automatic:
+                self.update_note = self._update_error(error)
+                self.render()
+        self._submit(self.update_jobs, updater.check, loaded, failed)
+
+    def _update_error(self, error):
+        messages = {
+            "network": self.t("GitHub ist nicht erreichbar.", "GitHub is unreachable."),
+            "limit": self.t("GitHub-Abfragegrenze erreicht. Versuche es später erneut.", "GitHub rate limit reached. Try again later."),
+            "size": self.t("Die Paketgröße stimmt nicht.", "The package size does not match."),
+            "checksum": self.t("Die Prüfsumme stimmt nicht.", "The checksum does not match."),
+            "digest": self.t("GitHub liefert keine gültige Prüfsumme.", "GitHub did not provide a valid checksum."),
+            "space": self.t("Zu wenig Speicherplatz für das Update.", "Not enough space for the update."),
+            "url": self.t("Die Download-Adresse ist ungültig.", "The download address is invalid."),
+        }
+        return messages.get(getattr(error, "code", None),
+                            self.t("Das Update konnte nicht gelesen werden.", "Could not read the update."))
+
+    def _confirm_update(self):
+        if self.update_offer:
+            self.confirm(self.t("Update herunterladen und installieren?", "Download and install update?"),
+                         self._download_update)
+
+    def _download_update(self):
+        if not self.execing or self.view != "setting" or self.payload != "updates" or self.update_download:
+            return
+        job = updater.DownloadJob(self.update_offer)
+        self.update_download = job
+        self.update_note = self.t("Lade Update…", "Downloading update…")
+        self.render()
+
+        def downloaded(_result):
+            if self.update_download is not job:
+                job.cancel()
+                return
+            self.update_download = None
+            path = job.take()
+            executable = install_update.opkg_path()
+            if not path or not executable or install_update.active:
+                updater.discard(path)
+                self.update_note = self.t("Installation konnte nicht gestartet werden.", "Could not start installation.")
+                self.render()
+                return
+            self.update_note = self.t("Installiere Update…", "Installing update…")
+            self.update_install = install_update.Installation(path, self._update_installed)
+            self.render()
+            self.update_install.start(executable)
+
+        def failed(error):
+            if self.update_download is job:
+                self.update_download = None
+                self.update_note = self._update_error(error)
+                self.render()
+        self._submit(self.update_jobs, job.work, downloaded, failed)
+
+    def _cancel_download(self):
+        if self.update_download:
+            self.update_download.cancel()
+            self.update_download = None
+            self.update_note = ""
+
+    def _update_installed(self, result):
+        self.update_install = None
+        if result == 0:
+            self.update_offer = None
+            self.update_note = self.t("Update installiert.", "Update installed.")
+        else:
+            self.update_note = self.t("Installation fehlgeschlagen (opkg: {code}).",
+                                      "Installation failed (opkg: {code}).").format(code=result)
+        if self.execing:
+            self.render()
+            self._prompt_update_restart()
+
+    def _prompt_update_restart(self):
+        if self.execing and install_update.restart_needed and not self.update_restart_prompted:
+            self.update_restart_prompted = True
+            self.confirm(self.t("Update installiert. Bedienoberfläche jetzt neu starten?",
+                                "Update installed. Restart the interface now?"), self._restart_gui, default=True)
+
+    def _restart_gui(self):
+        from Screens.Standby import TryQuitMainloop
+        self.session.open(TryQuitMainloop, 3)
+
     def _settings_rows(self, section):
         if section == "general":
             rows = [
@@ -401,6 +563,10 @@ class ModernScreen(Screen):
                 (self.t("Startansicht", "Start view"), lambda: self._option(self.t("Startansicht", "Start view"),
                     "start_view", [(key, self.title(key)) for key in START_VIEWS])),
             ]
+            if classic is not None:
+                rows.append((self.t("Layout", "Layout"), lambda: self._option(
+                    self.t("Layout", "Layout"), "layout",
+                    (("modern", "Modern"), ("classic", self.t("Klassisch", "Classic"))))))
             if self.profile:
                 rows.append((self.t("Kategorien ausblenden", "Hide categories"), self._pick_hidden))
             return rows
@@ -426,6 +592,8 @@ class ModernScreen(Screen):
             return [(self.t("Bild-Zwischenspeicher leeren", "Clear image cache"),
                      lambda: self.confirm(self.t("Bild-Zwischenspeicher leeren?", "Clear image cache?"),
                                           self._clear_images))]
+        if section == "updates":
+            return self._update_rows()
         return [("Dado Player " + VERSION, lambda: self.info())]
 
     def _settings_main(self):
@@ -614,14 +782,15 @@ class ModernScreen(Screen):
                        self.t("Filme entdecken", "Discover movies"))
         self.visible_rails = [index for index, items in enumerate(self.rails) if items]
         rails = [(index, rail_titles[index], self.rails[index]) for index in self.visible_rails]
-        offset = min(self.home_rail_offset, max(0, len(rails)-2))
+        rail_count = 2 if self.classic_layout else 1
+        offset = min(self.home_rail_offset, max(0, len(rails)-rail_count))
         self.home_rail_offset = offset
         name = custom_profile_name(self.profile)
         welcome = (self.t("Guten Tag, {name}.", "Hello, {name}.").format(name=name) if name else
                    self.t("Guten Tag.", "Hello."))
         state.update(welcome=welcome, hero=self._with_art(self.hero) if self.hero else None,
                      rails=[(idx, label, [self._with_art(item) for item in items])
-                            for idx, label, items in rails[offset:offset+2]],
+                            for idx, label, items in rails[offset:offset+rail_count]],
                      shortcuts=[(kind, self.title(kind)) for kind in AREAS],
                      channels=[self._with_art(item) for item in self.channels],
                      progress=progress)
@@ -670,8 +839,21 @@ class ModernScreen(Screen):
         categories, items = self._browse_data()
         # Screen is a dict: self.items must stay its method, Enigma2 calls it on close.
         self.listing = items
-        self.cats, self.cat_number, _ = page(categories, self.cat_number, 12)
-        self.slice, self.number, pages = page(items, self.number, 8 if self.view == KIND_LIVE else 12)
+        cat_size = classic.CATEGORY_ROWS if self.classic_layout else 12
+        item_size = (classic.LIVE_ROWS if self.view == KIND_LIVE else classic.GRID_COLUMNS * classic.GRID_ROWS
+                     ) if self.classic_layout else (8 if self.view == KIND_LIVE else 12)
+        self.cats, self.cat_number, _ = page(categories, self.cat_number, cat_size)
+        self.slice, self.number, pages = page(items, self.number, item_size)
+        if self.view in AREAS:
+            counts = self.catalogue.category_counts[self.view]
+            hidden = self.store.hidden(self.pid, self.view)
+            total = len(self.catalogue.data[self.view]) - sum(counts.get(key, 0) for key in hidden)
+            state["category_counts"] = [total if key == "all" else None if key == "favorites" else counts.get(key, 0)
+                                        for key, _ in self.cats]
+        else:
+            state["category_counts"] = [None] * len(self.cats)
+        if self.view == KIND_LIVE:
+            state["numbers"] = [self.catalogue.channel_numbers.get(row["id"]) for row in self.slice]
         rows = self.slice
         if self.favorite_cache[0] != self.filter_revision:
             self.favorite_cache = self.filter_revision, set(item_key(row) for row in self.store.favorites_for(self.pid))
@@ -762,7 +944,10 @@ class ModernScreen(Screen):
     def render(self):
         self.art_series = []
         state = {"view": self.view, "translate": self.t, "focus": self.focus,
-                 "status": self.status, "signed_in": bool(self.profile),
+                 "status": self.status or self.update_note, "signed_in": bool(self.profile),
+                 "clock": time.strftime("%H:%M"),
+                 "profile": custom_profile_name(self.profile) if self.profile else "",
+                 "category_counts": [], "numbers": [],
                  "hints": self.t("OK  Auswählen   ·   Menü  Optionen   ·   CH ±  Seite   ·   Zurück",
                                  "OK  Select   ·   Menu  Options   ·   CH ±  Page   ·   Back")}
         if self.view == "home":
@@ -773,12 +958,13 @@ class ModernScreen(Screen):
             self._detail_state(state)
         else:
             self._row_state(state)
-        scene = compose(state, self.fhd)
+        compositor = classic.compose_classic if self.classic_layout else compose
+        scene = compositor(state, self.fhd)
         self.targets = scene.targets
         if self.focus not in dict(self.targets):
             self.focus = self.targets[0][0] if self.targets else None
             state["focus"] = self.focus
-            scene = compose(state, self.fhd)
+            scene = compositor(state, self.fhd)
         self.scene = scene
         self["canvas"].draw(scene, 1920 if self.fhd else 1280, 1080 if self.fhd else 720)
         self.art.render(scene)
@@ -824,14 +1010,21 @@ class ModernScreen(Screen):
         if old is None:
             return
         kind, index = old
+        if self.classic_layout:
+            self.focus = adjacent(self.targets, old, dx, dy)
+            if self.focus != old:
+                self._refresh_focus()
+            elif dy and kind in ("category", "row", "item", "episode"):
+                self.turn_page(dy)
+            return
         if self.view == "home" and kind.startswith("rail") and dy:
             position = self.visible_rails.index(int(kind[-1])) + dy
             if 0 <= position < len(self.visible_rails):
                 destination = self.visible_rails[position]
                 if position < self.home_rail_offset:
                     self.home_rail_offset = position
-                elif position > self.home_rail_offset + 1:
-                    self.home_rail_offset = position - 1
+                elif position > self.home_rail_offset:
+                    self.home_rail_offset = position
                 self.focus = ("rail%d" % destination, min(index, len(self.rails[destination])-1))
                 self.render()
                 return
@@ -868,7 +1061,11 @@ class ModernScreen(Screen):
 
     def turn_page(self, step):
         if self.view == "home":
-            self.home_rail_offset = max(0, min(len(self.visible_rails)-2, self.home_rail_offset + step))
+            self.home_rail_offset = max(0, min(len(self.visible_rails)-(2 if self.classic_layout else 1),
+                                              self.home_rail_offset + step))
+            if not self.classic_layout and self.focus and self.focus[0].startswith("rail") and self.visible_rails:
+                destination = self.visible_rails[self.home_rail_offset]
+                self.focus = ("rail%d" % destination, min(self.focus[1], len(self.rails[destination])-1))
             self.render()
             return
         key, index = self.focus or ("row", 0)

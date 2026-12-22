@@ -8,7 +8,7 @@ from xml.etree import ElementTree
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "plugin/usr/lib/enigma2/python/Plugins/Extensions"))
 
-from DadoPlayer.presentation import compose, player_scene
+from DadoPlayer.presentation import VERSION, compose, player_scene
 from DadoPlayer.skins import skin
 
 
@@ -36,12 +36,11 @@ def samples():
         "startseite": case("home", focus=("hero", 0), welcome="Guten Tag, Wohnzimmer.",
                            hero=movies[0], progress=.41, channels=channels[:6],
                            shortcuts=[("live", "Live TV"), ("vod", "Filme"), ("series", "Serien")],
-                           rails=[(2, "Weiter ansehen · Filme", movies[:4]), (3, "Favoriten", movies[4:8])]),
+                           rails=[(2, "Weiter ansehen · Filme", movies[:4])]),
         "startseite-verlauf": case("home", focus=("rail0", 0), welcome="Guten Tag, Wohnzimmer.",
                                    hero=movies[0], progress=.41, channels=channels[:6],
                                    shortcuts=[("live", "Live TV"), ("vod", "Filme"), ("series", "Serien")],
-                                   rails=[(0, "Zuletzt gesehene Sender", channels[:4]),
-                                          (1, "Weiter ansehen · Serien", series[:4])]),
+                                   rails=[(0, "Zuletzt gesehene Sender", channels[:4])]),
         "startseite-neu": case("home", focus=("rail4", 0), welcome="Guten Tag.",
                                channels=channels[:6], shortcuts=[("live", "Live TV"), ("vod", "Filme"), ("series", "Serien")],
                                rails=[(4, "Filme entdecken", [{key: value for key, value in item.items() if key != "favorite"}
@@ -89,7 +88,7 @@ def samples():
         "wiedergabe": case("setting", title="Wiedergabe", focus=("row", 0), rows=["Verlauf leeren"]),
         "elternsperre": case("setting", title="Elternsperre", focus=("row", 0), rows=["PIN ändern", "PIN entfernen"]),
         "cache": case("setting", title="Cache leeren", focus=("row", 0), rows=["Bild-Zwischenspeicher leeren"]),
-        "info": case("setting", title="Info", focus=("row", 0), rows=["Dado Player 0.3.1"]),
+        "info": case("setting", title="Info", focus=("row", 0), rows=["Dado Player " + VERSION]),
         "sichtbarkeit": case("visibility", title="Filme", focus=("row", 1),
                              rows=["Abenteuer · Sichtbar", "Kino · Ausgeblendet", "Drama · Sichtbar"]),
         "profile": case("profiles", title="Profile", focus=("row", 2),

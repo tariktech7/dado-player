@@ -17,6 +17,8 @@ class Catalogue(object):
         self.data = data
         self.index = {}
         self.categories = {}
+        self.category_counts = {}
+        self.channel_numbers = {item["id"]: index for index, item in enumerate(data[KIND_LIVE], 1)}
         self.episode_art = OrderedDict()
         for kind in AREAS:
             grouped = {}
@@ -24,6 +26,7 @@ class Catalogue(object):
                 self.index[item_key(item)] = item
                 grouped.setdefault(item["category"], []).append(item)
             self.categories[kind] = grouped
+            self.category_counts[kind] = {key: len(rows) for key, rows in grouped.items()}
 
     def resolve(self, item):
         return self.index.get(item_key(item), item)

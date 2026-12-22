@@ -138,7 +138,7 @@ class Screen(dict):
 
     def __setattr__(self, name, value):
         # A real Screen is a dict and calls items() while closing.
-        if name in dir(dict):
+        if name in dir(Screen):
             raise AttributeError("a screen must not replace dict." + name)
         dict.__setattr__(self, name, value)
 
@@ -300,7 +300,8 @@ class PluginScreenTests(unittest.TestCase):
         shutil.rmtree(self.tmpdir, ignore_errors=True)
 
     def settle(self, screen):
-        queues = (screen.jobs, screen.detail_jobs, screen.epg_jobs, screen.art_jobs, screen.episode_art_jobs)
+        queues = (screen.jobs, screen.detail_jobs, screen.epg_jobs, screen.art_jobs, screen.episode_art_jobs,
+                  screen.update_jobs)
         end = time.time() + 5
         while any(queue.has_pending() for queue in queues) and time.time() < end:
             tick()
@@ -586,7 +587,7 @@ class PluginScreenTests(unittest.TestCase):
         self.assertFalse(os.path.exists(cache_entry))
         self.session.press("cancel")
         self.choose("Info")
-        self.assertIn("0.3.1", screen.rows[0][0])
+        self.assertIn("0.4.0", screen.rows[0][0])
         self.session.press("cancel")
         self.choose("Profile")
         self.assertEqual(screen.view, "profiles")
@@ -755,6 +756,97 @@ class PluginScreenTests(unittest.TestCase):
         self.assertIn("Profil Mein Profil 2 entfernen?", self.session.top.args[0])
         self.assertNotIn("legacy.invalid", self.session.top.args[0])
         self.session.top.close(False)
+
+    def test_layout_switch_navigation_and_restart(self):
+        from DadoPlayer import modern
+        if modern.classic is None:
+            from DadoPlayer.presentation import Scene
+            def placeholder(state, fhd):
+                scene = Scene(fhd)
+                if state["view"] == "home":
+                    scene.target(("nav", "live"), (10, 10, 100, 40))
+                    scene.target(("nav", "settings"), (130, 10, 100, 40))
+                else:
+                    scene.target(("back", 0), (10, 10, 100, 40))
+                    for index, _ in enumerate(state.get("items", state.get("rows", []))):
+                        scene.target(("item" if "items" in state else "row", index), (10, 60 + index*45, 100, 40))
+                return scene
+            modern.classic = types.SimpleNamespace(LIVE_ROWS=9, CATEGORY_ROWS=12, GRID_ROWS=2, GRID_COLUMNS=6,
+                                                   compose_classic=placeholder)
+            self.addCleanup(setattr, modern, "classic", None)
+        screen = self.sign_in()
+        screen.focus = ("nav", "settings")
+        self.session.press("ok")
+        self.choose("Allgemein")
+        self.choose("Layout")
+        self.choose("Klassisch")
+        self.assertEqual(screen.settings["layout"], "classic")
+        screen.back()
+        screen.back()
+        self.assertEqual(screen.focus, ("nav", "settings"))
+        screen.focus = ("nav", "live")
+        self.session.press("ok")
+        self.assertEqual((screen.view, screen.focus), ("live", ("item", 0)))
+        self.assertFalse(any(key[0] == "nav" for key, _ in screen.targets))
+        self.session.press("chplus")
+        self.assertEqual(screen.slice[0]["id"], "10")
+        self.session.press("cancel")
+        self.assertEqual((screen.view, screen.focus), ("home", ("nav", "live")))
+        self.session.close(screen)
+        screen = self.session.open(plugin.DadoMainScreen)
+        self.settle(screen)
+        self.assertEqual(screen.settings["layout"], "classic")
+        self.assertEqual(screen.focus, ("nav", "live"))
+
+    def test_leaving_updates_before_background_result_never_installs(self):
+        import threading
+        from unittest.mock import patch
+        from DadoPlayer import install_update, updater
+        screen = self.sign_in()
+        screen._change("setting", "updates")
+        screen.update_offer = {"version": "0.5.0"}
+        directory = os.path.join(self.tmpdir, "private")
+        os.mkdir(directory)
+        path = os.path.join(directory, "fixture.ipk")
+        ready = threading.Event()
+        finish = threading.Event()
+
+        def delayed(*_args):
+            ready.set()
+            finish.wait(3)
+            with open(path, "wb") as target:
+                target.write(b"synthetic")
+            return path
+
+        with (
+            patch.object(updater, "download", side_effect=delayed),
+            patch.object(install_update, "opkg_path", return_value="/usr/bin/opkg"),
+            patch.object(install_update.Installation, "start") as install,
+        ):
+            screen._confirm_update()
+            self.session.top.close(True)
+            self.assertTrue(ready.wait(1))
+            self.session.press("cancel")
+            finish.set()
+            self.settle(screen)
+            install.assert_not_called()
+        self.assertFalse(os.path.exists(directory))
+
+    def test_auto_check_only_once_across_restart_and_offline_stays_quiet(self):
+        from unittest.mock import patch
+        from DadoPlayer import install_update, updater
+        with (
+            patch.object(install_update, "opkg_path", return_value="/usr/bin/opkg"),
+            patch.object(updater, "check", side_effect=updater.UpdateError("network")) as check,
+        ):
+            first = self.session.open(plugin.DadoMainScreen)
+            self.settle(first)
+            self.assertEqual(first.update_note, "")
+            self.session.close(first)
+            second = self.session.open(plugin.DadoMainScreen)
+            self.settle(second)
+            self.assertEqual(check.call_count, 1)
+            self.assertGreater(second.settings["last_update_check"], 0)
 
 
 if __name__ == "__main__":

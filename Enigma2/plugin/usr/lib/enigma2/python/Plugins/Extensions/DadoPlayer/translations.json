@@ -1,34 +1,4 @@
 {
-  "Discover movies": {
-    "fr": "Découvrir les films",
-    "it": "Scopri i film",
-    "tr": "Filmleri keşfet"
-  },
-  "Hello.": {
-    "fr": "Bonjour.",
-    "it": "Ciao.",
-    "tr": "Merhaba."
-  },
-  "Back": {
-    "fr": "Retour",
-    "it": "Indietro",
-    "tr": "Geri"
-  },
-  "Cancel": {
-    "fr": "Annuler",
-    "it": "Annulla",
-    "tr": "İptal"
-  },
-  "Continue watching · Movies": {
-    "fr": "Reprendre · Films",
-    "it": "Continua a guardare · Film",
-    "tr": "İzlemeye devam et · Filmler"
-  },
-  "Continue watching · Series": {
-    "fr": "Reprendre · Séries",
-    "it": "Continua a guardare · Serie",
-    "tr": "İzlemeye devam et · Diziler"
-  },
   "About": {
     "fr": "À propos",
     "it": "Informazioni",
@@ -69,10 +39,20 @@
     "it": "Audio e sottotitoli",
     "tr": "Ses ve altyazı"
   },
+  "Back": {
+    "fr": "Retour",
+    "it": "Indietro",
+    "tr": "Geri"
+  },
   "Back 30 seconds": {
     "fr": "Reculer de 30 secondes",
     "it": "Indietro di 30 secondi",
     "tr": "30 saniye geri"
+  },
+  "Cancel": {
+    "fr": "Annuler",
+    "it": "Annulla",
+    "tr": "İptal"
   },
   "Categories": {
     "fr": "Catégories",
@@ -83,6 +63,26 @@
     "fr": "Changer le PIN",
     "it": "Cambia PIN",
     "tr": "PIN değiştir"
+  },
+  "Check automatically": {
+    "fr": "Recherche automatique",
+    "it": "Cerca automaticamente",
+    "tr": "Otomatik denetle"
+  },
+  "Check for updates": {
+    "fr": "Rechercher des mises à jour",
+    "it": "Cerca aggiornamenti",
+    "tr": "Güncellemeleri denetle"
+  },
+  "Checking for updates…": {
+    "fr": "Recherche de mises à jour…",
+    "it": "Ricerca aggiornamenti…",
+    "tr": "Güncellemeler denetleniyor…"
+  },
+  "Classic": {
+    "fr": "Classique",
+    "it": "Classico",
+    "tr": "Klasik"
   },
   "Clear cache": {
     "fr": "Vider le cache",
@@ -124,6 +124,16 @@
     "it": "Continua a guardare",
     "tr": "İzlemeye devam et"
   },
+  "Continue watching · Movies": {
+    "fr": "Reprendre · Films",
+    "it": "Continua a guardare · Film",
+    "tr": "İzlemeye devam et · Filmler"
+  },
+  "Continue watching · Series": {
+    "fr": "Reprendre · Séries",
+    "it": "Continua a guardare · Serie",
+    "tr": "İzlemeye devam et · Diziler"
+  },
   "Could not clear the image cache.": {
     "fr": "Impossible de vider le cache des images.",
     "it": "Impossibile svuotare la cache delle immagini.",
@@ -139,15 +149,50 @@
     "it": "Impossibile leggere dado.txt.",
     "tr": "dado.txt okunamadı."
   },
+  "Could not read the update.": {
+    "fr": "Impossible de lire la mise à jour.",
+    "it": "Impossibile leggere l’aggiornamento.",
+    "tr": "Güncelleme okunamadı."
+  },
   "Could not save.": {
     "fr": "Impossible d’enregistrer.",
     "it": "Impossibile salvare.",
     "tr": "Kaydedilemedi."
   },
+  "Could not start installation.": {
+    "fr": "Impossible de démarrer l’installation.",
+    "it": "Impossibile avviare l’installazione.",
+    "tr": "Kurulum başlatılamadı."
+  },
+  "Dado Player is up to date.": {
+    "fr": "Dado Player est à jour.",
+    "it": "Dado Player è aggiornato.",
+    "tr": "Dado Player güncel."
+  },
   "Device sync": {
     "fr": "Synchronisation",
     "it": "Sincronizzazione",
     "tr": "Cihaz eşitleme"
+  },
+  "Discover movies": {
+    "fr": "Découvrir les films",
+    "it": "Scopri i film",
+    "tr": "Filmleri keşfet"
+  },
+  "Update installed. Restart the interface now?": {
+    "fr": "Mise à jour installée. Redémarrer l’interface maintenant ?",
+    "it": "Aggiornamento installato. Riavviare l’interfaccia ora?",
+    "tr": "Güncelleme yüklendi. Arayüz şimdi yeniden başlatılsın mı?"
+  },
+  "Download and install update?": {
+    "fr": "Télécharger et installer la mise à jour ?",
+    "it": "Scaricare e installare l’aggiornamento?",
+    "tr": "Güncelleme indirilip yüklensin mi?"
+  },
+  "Downloading update…": {
+    "fr": "Téléchargement de la mise à jour…",
+    "it": "Download dell’aggiornamento…",
+    "tr": "Güncelleme indiriliyor…"
   },
   "Enter PIN": {
     "fr": "Saisis ton code PIN",
@@ -194,10 +239,30 @@
     "it": "Generale",
     "tr": "Genel"
   },
+  "GitHub did not provide a valid checksum.": {
+    "fr": "GitHub n’a pas fourni de somme de contrôle valide.",
+    "it": "GitHub non ha fornito una somma di controllo valida.",
+    "tr": "GitHub geçerli bir sağlama toplamı vermedi."
+  },
+  "GitHub is unreachable.": {
+    "fr": "Impossible de joindre GitHub.",
+    "it": "GitHub non è raggiungibile.",
+    "tr": "GitHub’a ulaşılamıyor."
+  },
+  "GitHub rate limit reached. Try again later.": {
+    "fr": "Limite GitHub atteinte. Réessaie plus tard.",
+    "it": "Limite GitHub raggiunto. Riprova più tardi.",
+    "tr": "GitHub sınırına ulaşıldı. Daha sonra tekrar dene."
+  },
   "Hello, {name}.": {
     "fr": "Bonjour, {name}.",
     "it": "Ciao, {name}.",
     "tr": "Merhaba, {name}."
+  },
+  "Hello.": {
+    "fr": "Bonjour.",
+    "it": "Ciao.",
+    "tr": "Merhaba."
   },
   "Hidden": {
     "fr": "Masquée",
@@ -224,6 +289,26 @@
     "it": "PIN errato.",
     "tr": "PIN yanlış."
   },
+  "Install update {version}": {
+    "fr": "Installer la mise à jour {version}",
+    "it": "Installa l’aggiornamento {version}",
+    "tr": "{version} güncellemesini yükle"
+  },
+  "Installation failed (opkg: {code}).": {
+    "fr": "Échec de l’installation (opkg : {code}).",
+    "it": "Installazione non riuscita (opkg: {code}).",
+    "tr": "Kurulum başarısız (opkg: {code})."
+  },
+  "Installed version": {
+    "fr": "Version installée",
+    "it": "Versione installata",
+    "tr": "Yüklü sürüm"
+  },
+  "Installing update…": {
+    "fr": "Installation de la mise à jour…",
+    "it": "Installazione dell’aggiornamento…",
+    "tr": "Güncelleme kuruluyor…"
+  },
   "Invalid address.": {
     "fr": "Adresse invalide.",
     "it": "Indirizzo non valido.",
@@ -233,6 +318,11 @@
     "fr": "Langue",
     "it": "Lingua",
     "tr": "Dil"
+  },
+  "Layout": {
+    "fr": "Disposition",
+    "it": "Layout",
+    "tr": "Düzen"
   },
   "License & device": {
     "fr": "Licence et appareil",
@@ -319,6 +409,11 @@
     "it": "Nessun indirizzo di streaming disponibile.",
     "tr": "Yayın adresi yok."
   },
+  "Not enough space for the update.": {
+    "fr": "Espace insuffisant pour la mise à jour.",
+    "it": "Spazio insufficiente per l’aggiornamento.",
+    "tr": "Güncelleme için yeterli alan yok."
+  },
   "Now": {
     "fr": "En cours",
     "it": "Ora",
@@ -333,6 +428,16 @@
     "fr": "OK  Sélectionner   ·   Menu  Options   ·   CH ±  Page   ·   Retour",
     "it": "OK  Seleziona   ·   Menu  Opzioni   ·   CH ±  Pagina   ·   Indietro",
     "tr": "OK  Seç   ·   Menü  Seçenekler   ·   CH ±  Sayfa   ·   Geri"
+  },
+  "Off": {
+    "fr": "Désactivé",
+    "it": "Disattivo",
+    "tr": "Kapalı"
+  },
+  "On": {
+    "fr": "Activé",
+    "it": "Attivo",
+    "tr": "Açık"
   },
   "Options": {
     "fr": "Options",
@@ -539,6 +644,21 @@
     "it": "Il canale ha terminato la trasmissione.",
     "tr": "Kanal yayını sonlandırdı."
   },
+  "The checksum does not match.": {
+    "fr": "La somme de contrôle ne correspond pas.",
+    "it": "La somma di controllo non corrisponde.",
+    "tr": "Sağlama toplamı eşleşmiyor."
+  },
+  "The download address is invalid.": {
+    "fr": "L’adresse de téléchargement est invalide.",
+    "it": "L’indirizzo di download non è valido.",
+    "tr": "İndirme adresi geçersiz."
+  },
+  "The package size does not match.": {
+    "fr": "La taille du paquet ne correspond pas.",
+    "it": "La dimensione del pacchetto non corrisponde.",
+    "tr": "Paket boyutu eşleşmiyor."
+  },
   "The sign-in details will be deleted from this device. You’ll need to enter them again.": {
     "fr": "Les identifiants seront supprimés de cet appareil. Tu devras les saisir à nouveau.",
     "it": "I dati di accesso verranno eliminati da questo dispositivo. Dovrai inserirli di nuovo.",
@@ -558,6 +678,26 @@
     "fr": "Format de l'heure",
     "it": "Formato ora",
     "tr": "Saat biçimi"
+  },
+  "Update installed.": {
+    "fr": "Mise à jour installée.",
+    "it": "Aggiornamento installato.",
+    "tr": "Güncelleme yüklendi."
+  },
+  "Update {version} available.": {
+    "fr": "La mise à jour {version} est disponible.",
+    "it": "È disponibile l’aggiornamento {version}.",
+    "tr": "{version} güncellemesi hazır."
+  },
+  "Updates": {
+    "fr": "Mises à jour",
+    "it": "Aggiornamenti",
+    "tr": "Güncellemeler"
+  },
+  "Updates are available on GitHub.": {
+    "fr": "Les mises à jour sont sur GitHub.",
+    "it": "Gli aggiornamenti sono su GitHub.",
+    "tr": "Güncellemeler GitHub'da."
   },
   "Username": {
     "fr": "Nom d'utilisateur",

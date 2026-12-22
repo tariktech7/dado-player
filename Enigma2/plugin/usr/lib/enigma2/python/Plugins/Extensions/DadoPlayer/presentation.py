@@ -159,7 +159,8 @@ def compose(state, fhd):
             number, title, items = rail
             y = 275 if fresh else 391 + index * 117
             s.text((214, y, 736, 27), title, 19)
-            _cards(s, items, 214, y+27, 176, 280 if fresh else 85, 4, "rail%d" % number, landscape=not fresh)
+            height = 280 if fresh else (200 if len(rails) == 1 else 85)
+            _cards(s, items, 214, y+27, 176, height, 4, "rail%d" % number, landscape=number == 0 or height < 100)
         s.fill((966, 88, 276, 536), "panel")
         s.text((980, 101, 249, 30), t("Deine Sender", "Your channels"), 23, background="panel")
         for index, item in enumerate(state.get("channels", [])):

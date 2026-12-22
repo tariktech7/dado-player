@@ -1,4 +1,4 @@
-# Dado Player für Enigma2 · 0.3.1
+# Dado Player für Enigma2 · 0.4.0
 
 Eigenständiges Plugin für OpenATV 8.1 und ähnliche Enigma2-Receiver. Die Oberfläche
 verwendet die Modern-Menüreihenfolge und die Blaupalette der TV-App. Die
@@ -6,15 +6,15 @@ Startseite führt zu Fortsetzen, Favoriten, zuletzt gesehenen Sendern und den
 drei Katalogen. Live-TV zeigt Senderlogos sowie Jetzt/Danach mit Fortschritt,
 wenn der Anbieter Zeitangaben liefert. Filme und Serien haben Poster, Details
 und Wiedergabeaktionen. Serien lassen sich nach Staffel und Folge öffnen.
-0.3.1 übernimmt Xtream-Poster, Senderlogos und Folgenbilder. Auf einer frischen
+Seit 0.3.1 übernimmt das Plugin Xtream-Poster, Senderlogos und Folgenbilder. Auf einer frischen
 Startseite erscheinen die ersten sichtbaren Sender und eine Posterreihe aus dem Katalog.
 Profile ohne eigenen Namen heißen „Mein Profil“. Die Startseite zeigt in diesem Fall „Guten Tag.“.
 
 ## Installieren und aktualisieren
 
-- OpenATV und OpenPLi verwenden das [IPK](dist/enigma2-plugin-extensions-dadoplayer_0.3.1-r0_all.ipk).
-- Für DreamOS ist das [DEB](dist/enigma2-plugin-extensions-dadoplayer_0.3.1-r0_all.deb) lokal gebaut. Die Installation auf DreamOS ist offen.
-- Installiere 0.3.1 über dem vorhandenen 0.3.0 oder 0.2.0 und starte die Bedienoberfläche
+- OpenATV und OpenPLi verwenden das [IPK](dist/enigma2-plugin-extensions-dadoplayer_0.4.0-r0_all.ipk).
+- Für DreamOS ist das [DEB](dist/enigma2-plugin-extensions-dadoplayer_0.4.0-r0_all.deb) lokal gebaut. Die Installation auf DreamOS ist offen.
+- Installiere 0.4.0 über dem vorhandenen 0.3.1 oder 0.2.0 und starte die Bedienoberfläche
   neu. Das Plugin nutzt weiter `/etc/enigma2/dado_player.json`. Profile,
   Favoriten und Wiedergabeverlauf bleiben erhalten.
 - Öffne Dado Player aus dem Hauptmenü, dem Pluginbrowser unter **Erweiterungen**
@@ -115,4 +115,16 @@ und ohne die Pixmaps, die separat begrenzt sind.
 Die Quellprüfung bezieht sich auf den öffentlich zugänglichen OpenATV-Stand.
 Die Archive und simulierten Tests sind lokal prüfbar. Die Installation,
 OSD- und Fernbedienungsdarstellung sowie native Wiedergabe auf einer Box
-stehen für 0.3.1 aus. Die Pakete bleiben lokal bis zur separaten Freigabe.
+stehen für 0.4.0 aus. Die Pakete bleiben lokal bis zur separaten Freigabe.
+
+## Layout und Updates
+
+Unter Einstellungen > Allgemein wechselt Layout zwischen Modern und Klassisch.
+Unter Einstellungen > Updates steht die installierte Version. Automatisch
+sucht das Plugin höchstens einmal täglich beim Start nach einem Update. Der
+Schalter ist standardmäßig an. Die Installation beginnt erst nach Bestätigung.
+Auf OpenATV prüft das Plugin Paketgröße und SHA-256 von GitHub und installiert
+per opkg. Ohne opkg führt die GitHub-Seite zum Paket für die Box.
+Beim Verlassen des Update-Menüs wird ein laufender Download verworfen. Eine
+bereits gestartete Installation läuft zu Ende. Danach fragt die Box nach dem
+Neustart der Bedienoberfläche.

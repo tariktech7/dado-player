@@ -1,7 +1,7 @@
-Dado Player für OpenATV 8.1 · Testversion 0.3.1
+Dado Player für OpenATV 8.1 · Testversion 0.4.0
 ==============================================
 
-1. Kopiere enigma2-plugin-extensions-dadoplayer_0.3.1-r0_all.ipk
+1. Kopiere enigma2-plugin-extensions-dadoplayer_0.4.0-r0_all.ipk
    auf einen FAT32-USB-Stick. Bei einem Update bleiben die Profile erhalten.
 2. Installiere das Paket über Menü > Einstellungen > Softwareverwaltung >
    Lokale Erweiterung installieren. Wähle die Datei und bestätige mit OK.
@@ -13,7 +13,7 @@ Dado Player für OpenATV 8.1 · Testversion 0.3.1
    M3U-Link in einer Zeile oder Server, Benutzername und Passwort in
    jeweils einer Zeile. Bewahre die Datei privat auf.
 
-Neu in 0.3.1 sind Senderlogos, Poster und einheitliche Menüsymbole.
+Seit 0.3.1 gibt es Senderlogos, Poster und einheitliche Menüsymbole.
 Die Startseite zeigt auch bei einem neuen Profil Sender und Filme.
 
 Pfeile bewegen den Fokus, OK öffnet, Exit geht zurück. Auf der Startseite
@@ -28,3 +28,15 @@ wieder an. Entfernen fragt nach und löscht die lokalen Zugangsdaten.
 Unter Einstellungen > Player-Auswahl steht GStreamer zur Verfügung.
 Zusätzliche Dienste erscheinen, wenn ServiceApp und der jeweilige Player
 installiert sind. Unter Info steht die Plugin-Version.
+
+Layout und Updates
+-------------------
+Unter Einstellungen > Allgemein wechselt Layout zwischen Modern und Klassisch.
+Unter Einstellungen > Updates steht die installierte Version. Automatisch
+sucht das Plugin höchstens einmal täglich beim Start nach einem Update. Der
+Schalter ist standardmäßig an. Die Installation beginnt erst nach Bestätigung.
+Auf OpenATV prüft das Plugin Paketgröße und SHA-256 von GitHub und installiert
+per opkg. Ohne opkg führt die GitHub-Seite zum Paket für die Box.
+Beim Verlassen des Update-Menüs wird ein laufender Download verworfen. Eine
+bereits gestartete Installation läuft zu Ende. Danach fragt die Box nach dem
+Neustart der Bedienoberfläche.

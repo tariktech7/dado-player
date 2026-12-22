@@ -15,7 +15,7 @@ import time
 ROOT = os.path.dirname(os.path.abspath(__file__))
 PLUGIN_ROOT = os.path.join(ROOT, "plugin")
 PACKAGE_NAME = "enigma2-plugin-extensions-dadoplayer"
-DEFAULT_VERSION = "0.3.1-r0"
+DEFAULT_VERSION = "0.4.0-r0"
 
 
 def _add_bytes_to_tar(tar, name, data, mode=0o644):
