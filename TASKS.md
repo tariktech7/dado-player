@@ -223,13 +223,14 @@ Ziel: Für jede Version jede Funktion erfassen, unerwünschte Unterschiede der S
   - [x] Paket 1.1.6 gebaut: 1.1.5 plus die von Samsung verlangte Bildschirmgröße in `config.xml`, sonst dateigleich (Claude)
   - [x] Seller Office: Paket 1.1.6 hochgeladen (Samsung-Vortest „Pass“, Status „Ready To Submit“), Icons, Hintergrund und vier Screenshots gespeichert, Bildrechte mit Tariks Ja bestätigt; Service, Texte, Deutschland, 12+, kostenlos und Funktionen waren schon gespeichert (Claude)
   - [x] QA-Präsentation unter „Verification Info“ hochgeladen; alle acht Seiten des Entwurfs sind gespeichert (Claude)
-  - [ ] EAA-Konformitätserklärung: Samsung nennt sie auf „Service Info“ für EU-Länder verpflichtend, das Speichern ging ohne. Klären, ob das Spiel oder Tarik als Kleinstunternehmen ausgenommen ist (Tarik, Claude bereitet vor)
+  - [x] EAA-Konformitätserklärung: Samsung nennt sie auf „Service Info“ für EU-Länder verpflichtend, das Speichern ging ohne. Klären, ob das Spiel oder Tarik als Kleinstunternehmen ausgenommen ist (Tarik, Claude bereitet vor)
     - [x] Rechtslage und Spiel geprüft, Entwurf geschrieben (GPT), Gesetzestext gegengeprüft (Claude): EU-Konformitätserklärung nur für Produkte, das Offline-Spiel fällt voraussichtlich nicht unter das BFSG. Volle Konformität ist nicht belegt, deshalb keine Konformitätserklärung unterschreiben. Bericht und Entwurf: `Samsung-Store/Einreichung-1.1.6`
-    - [ ] Bei Samsung über „1:1 Q&A“ fragen, ob die Nichtanwendbarkeit genügt; Text liegt Tarik vor, senden erst nach seinem Ja
+    - [x] Tarik will Samsung nicht vorab fragen und ohne Konformitätserklärung einreichen; das Formular hat es angenommen
     - [ ] Optional für später: verlorene Leben und Spieler im Duell nicht nur über Farbe unterscheiden
   - [x] 1.1.6 am 22.12. auf Tariks Samsung-TV installiert und gestartet (Claude)
   - [x] 1.1.6 am TV von Tarik geprüft: „funktioniert alles super“. Der Tempotest unter 6-facher CPU-Drosselung bleibt ohne geklärte Ursache, blockiert die Einreichung aber nicht
-  - [ ] Endgültig einreichen nach Tariks Ja
+  - [x] 1.1.6 am 22.12. mit Tariks Ja eingereicht (Status „Submitted“, Samsung-Modelle 2022 bis 2026, ohne LIC-Fremdmarken, Freigabe auch bei kleinen Mängeln, Rollout 100 % nach Freigabe)
+  - [ ] Ergebnis der Samsung-Prüfung abwarten; bei Nachfrage zur Konformitätserklärung den Bericht in `Samsung-Store/Einreichung-1.1.6` nutzen (Claude, Tarik)
 - [ ] Google Play: Stand: geschlossener Test „Alpha“ seit 19.12. freigegeben, 0 von 12 Testern, Produktion gesperrt, Website bestätigt, D-U-N-S-Nummer am 22.12. erhalten (nur lokal in `~/.ki/firmendaten.json`), aber Google und die UPIK-Suche finden sie noch nicht; ein Versuch bei Google verbraucht. Nächster Schritt: Nummer mit der Mitteilung von Dun & Bradstreet abgleichen, in UPIK warten bis sie erscheint, dann Zahlungsprofil als Organisation anlegen, Kontotyp ändern, dann Kaufprodukt anlegen. [Google Play](docs/plans/STORE-GOOGLE-PLAY.md)
 
 ### Dado Player · Microsoft Store · Codex
