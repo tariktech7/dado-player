@@ -10,10 +10,11 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 Tariks Auftrag vom 22.12.: die besten Plugins aus vier Quellen global für alle drei KIs einrichten, besonders Graphify. Nur Benutzer-Ebene, kein Produktcode betroffen.
 - [x] Vier Quellen samt PDF und verlinktem Artikel gelesen (Ausnahme: Installationsanleitung zu den 30 Plugins verlangt eine E-Mail-Adresse; Original-Repos stattdessen direkt geprüft)
-- [ ] 30 Plugins bewerten, Code und Hooks der Auswahl lesen
-- [ ] Auswahl global für Claude, GPT und Antigravity installieren und je einmal real testen
-- [ ] Graphify für Dado Player und png2svg-local einrichten, Graph-Dateien nicht in Git
-- [ ] Eigene Skills Motion Design und Projekt-Check, Regeln zu Opus 5.6 in `~/.ki/REGELN.md`, synchronisiert
+- [x] 30 Plugins bewertet, Code und Hooks der Auswahl gelesen; Tabelle mit Gründen in `~/.ki/skills/QUELLEN.md`
+- [x] Graphify und sechs Skills in Claude, GPT und Antigravity geladen und je einmal real benutzt (`aso`, `humanizer`, `diagnosing-bugs` und `projekt-check` nur als geladen geprüft). Graphify liegt unter `~/.local/share/uv`, weil GPTs Sandbox `%APPDATA%` nicht lesen darf
+- [ ] Claude-CLI nutzt noch Opus 5.5: winget bietet erst 2.1.352, Opus 5.6 ist dort noch unbekannt. Nächster Schritt: `winget upgrade Anthropic.ClaudeCode`, sobald 2.1.354 oder neuer da ist, dann das Modell prüfen
+- [x] Graphify 0.9.132 für Dado Player (12.954 Knoten) und png2svg-local (2.152) eingerichtet, nur Code, über `.git/info/exclude` aus Git gehalten; aktualisieren mit `python ~/.ki/graph.py` (18 s). ripgrep dazu installiert, weil der Graph sonst Rust-Aufrufe über Dateigrenzen übersieht
+- [x] Eigene Skills `motion-design` und `projekt-check`, Regeln 10 bis 12 in `~/.ki/REGELN.md`, in alle drei Regeldateien und Skill-Ordner synchronisiert
 
 ### W-IdNr. und USt-IdNr. trennen · Claude
 
