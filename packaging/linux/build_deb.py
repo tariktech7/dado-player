@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a Debian/Ubuntu .deb package for Dado Player (x86_64 or aarch64)."""
+"""Build a Debian/Ubuntu .deb package for Dado Player (Ubuntu 24.04 / Debian 13, x86_64 or aarch64)."""
 
 import argparse
 import json
@@ -75,19 +75,27 @@ def main():
             shutil.copy2(src, dst)
             os.chmod(dst, 0o644)
 
-        # Ubuntu 22.04 ships libmpv1, Debian 12 & Ubuntu 24.04 ship libmpv2.
+        # Ubuntu 22.04 ships libmpv1; Ubuntu 24.04, Debian 12 & Debian 13 ship libmpv2.
         depends = (
             "libc6, libgcc-s1, libmpv2 | libmpv1, "
             "libx11-6, libx11-xcb1, libxext6, libxkbcommon0, libxkbcommon-x11-0, "
             "libxcursor1, libxi6, libxrandr2, libgl1, libegl1"
         )
+        installed_bytes = 0
+        for root, _, files in os.walk(stage):
+            for name in files:
+                installed_bytes += os.path.getsize(os.path.join(root, name))
+        installed_kb = max(1, (installed_bytes + 1023) // 1024)
         control = (
             f"Package: dado-player\n"
             f"Version: {version}\n"
             f"Section: video\n"
             f"Priority: optional\n"
             f"Architecture: {args.arch}\n"
+            f"Installed-Size: {installed_kb}\n"
             f"Depends: {depends}\n"
+            f"Recommends: xdg-utils\n"
+            f"Homepage: https://github.com/tariktech7/dado-player\n"
             f"Maintainer: Tarik Ciftci <dadoplayer@local>\n"
             f"Description: Dado Player IPTV desktop client\n"
             f" Live TV, movies, series and EPG with system libmpv playback.\n"

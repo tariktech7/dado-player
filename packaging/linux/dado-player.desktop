@@ -1,9 +1,12 @@
 [Desktop Entry]
 Type=Application
 Name=Dado Player
+GenericName=IPTV Player
 Comment=IPTV-Player für Live-TV, Filme und Serien
+Comment[en]=IPTV player for live TV, movies and series
 Exec=dado-player
 Icon=dado-player
 Terminal=false
 Categories=AudioVideo;Video;Player;TV;
+Keywords=IPTV;TV;Live;Movies;Series;M3U;Xtream;
 StartupWMClass=dado-player
