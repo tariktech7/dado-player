@@ -12,7 +12,10 @@ Tariks Wunsch vom 21.12.: Version für Box-Geräte wie Dreambox und generell fü
 - [x] Antigravity: Recherche und Prototyp 0.1.0 in `Enigma2/` (nur lokal, nicht im öffentlichen Git, bis die GPL-Frage geklärt ist), `.ipk` und `.deb` gebaut, 7 Tests grün. Nächster Schritt: Claude prüft, Test auf der Box des Vaters
 - [ ] Antigravity (GPT hatte nur noch 6 % im 5-Stunden-Fenster): Rust-App unter Linux x86_64 bauen und starten, Paket und CI, ARM-Machbarkeit. Stand: Zweig `feature/linux` im Worktree `../dado-linux` (dd4e48c, nicht gepusht), `.deb` unter `../dado-linux/Releases/Linux`; Sender, Player und Bedienleiste laufen in WSL, Multiview ist unter Linux aus (Versuche im Git-Stash). Nächster Schritt: auf einem echten Linux-PC mit Grafikkarte testen, dort Multiview weiter untersuchen
 - [x] Claude: Plugin 0.2.0 für OpenATV 8.1 geprüft: Absturz bei offenen Dialogen behoben, Spulen, Weiterschauen, Umschalten, Anmeldung per dado.txt; 17 Tests grün, Installation mit echtem opkg geprüft
-- [ ] Vater testet `.ipk` 0.2.0 auf der Box; Veröffentlichung nach Tariks Ja und Klärung der GPL-Frage
+- [x] Vater hat `.ipk` 0.2.0 am 22.12. auf der Box (OpenATV 8.1) installiert und gestartet. Rückmeldung: kein Logo im Menü bei Dado Player; Oberfläche und Bedienung ganz anders als in der bisherigen App; keine Einstellungen und keine Menüs
+- [ ] GPT: Plugin 0.3.0 mit Logo im Plugin-Menü, Oberfläche und Bedienung wie die TV-App (Startseite, Menüleiste, Kacheln und Poster), Einstellungen und Profile. Nur `Enigma2/`, ohne `Enigma2/devtools/`
+- [ ] Antigravity: echtes Enigma2 in WSL für Bildprüfungen (`Enigma2/devtools/`), danach Linux-Version im Worktree `../dado-linux` veröffentlichungsreif machen (Stand von 1.0.2 Beta 3, Multiview, Paket, CI)
+- [ ] Claude: beide Ergebnisse prüfen, Paket 0.3.0 an Tarik. Veröffentlichung von Plugin und Linux nach Tariks Ja; beim Plugin vorher die GPL-Frage klären
 
 ### Abmelden und Profile entfernen im Menü „Profile“, alle Versionen · Claude (Plan, Prüfung), GPT/Antigravity (Umsetzung) · `fix/tv-home-scroll`
 
