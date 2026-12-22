@@ -220,7 +220,7 @@ Ziel: Für jede Version jede Funktion erfassen, unerwünschte Unterschiede der S
   - [x] QA-Präsentation unter „Verification Info“ hochgeladen; alle acht Seiten des Entwurfs sind gespeichert (Claude)
   - [ ] EAA-Konformitätserklärung: Samsung nennt sie auf „Service Info“ für EU-Länder verpflichtend, das Speichern ging ohne. Klären, ob das Spiel oder Tarik als Kleinstunternehmen ausgenommen ist (Tarik, Claude bereitet vor)
   - [x] 1.1.6 am 22.12. auf Tariks Samsung-TV installiert und gestartet (Claude)
-  - [ ] Bedienung und Tempo von 1.1.6 am TV beurteilen, danach den durchgefallenen Tempotest einordnen (Tarik)
+  - [x] 1.1.6 am TV von Tarik geprüft: „funktioniert alles super“. Der Tempotest unter 6-facher CPU-Drosselung bleibt ohne geklärte Ursache, blockiert die Einreichung aber nicht
   - [ ] Endgültig einreichen nach Tariks Ja
 - [ ] Google Play: Stand: geschlossener Test „Alpha“ seit 19.12. freigegeben, 0 von 12 Testern, Produktion gesperrt, Website bestätigt, D-U-N-S-Nummer am 22.12. erhalten (nur lokal in `~/.ki/firmendaten.json`), aber Google und die UPIK-Suche finden sie noch nicht; ein Versuch bei Google verbraucht. Nächster Schritt: Nummer mit der Mitteilung von Dun & Bradstreet abgleichen, in UPIK warten bis sie erscheint, dann Zahlungsprofil als Organisation anlegen, Kontotyp ändern, dann Kaufprodukt anlegen. [Google Play](docs/plans/STORE-GOOGLE-PLAY.md)
 
