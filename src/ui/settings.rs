@@ -1475,18 +1475,56 @@ fn panel(
                 "profiles" => profiles(app, ui),
                 "parental" => super::parental::entry(app, ui),
                 "updates" => {
-                    *changed |= switch(
-                        ui,
-                        t("Automatische Updates", "Automatic updates"),
-                        &mut app.settings.automatic_updates,
-                    );
-                    #[cfg(not(all(windows, feature = "windows-store")))]
+                    #[cfg(not(target_os = "linux"))]
                     {
                         *changed |= switch(
                             ui,
-                            t("Beta-Updates erhalten", "Include beta updates"),
-                            &mut app.settings.beta_updates,
+                            t("Automatische Updates", "Automatic updates"),
+                            &mut app.settings.automatic_updates,
                         );
+                        #[cfg(not(all(windows, feature = "windows-store")))]
+                        {
+                            *changed |= switch(
+                                ui,
+                                t("Beta-Updates erhalten", "Include beta updates"),
+                                &mut app.settings.beta_updates,
+                            );
+                        }
+                    }
+                    #[cfg(target_os = "linux")]
+                    {
+                        const LINUX_RELEASES_URL: &str =
+                            "https://github.com/tariktech7/dado-player/releases";
+                        let note = match app.settings.language {
+                            AppLanguage::De => {
+                                "Automatische Updates sind unter Linux noch nicht verfügbar. Neue Versionen (.deb und .tar.gz) findest du auf der Release-Seite:"
+                            }
+                            AppLanguage::Tr => {
+                                "Linux'ta otomatik güncellemeler henüz mevcut değil. Yeni sürümleri (.deb ve .tar.gz) sürüm sayfasında bulabilirsin:"
+                            }
+                            AppLanguage::Fr => {
+                                "Les mises à jour automatiques ne sont pas encore disponibles sous Linux. Les nouvelles versions (.deb et .tar.gz) sont disponibles sur la page des releases :"
+                            }
+                            AppLanguage::It => {
+                                "Gli aggiornamenti automatici non sono ancora disponibili su Linux. Trovi le nuove versioni (.deb e .tar.gz) nella pagina delle release:"
+                            }
+                            _ => {
+                                "Automatic updates are not available on Linux yet. New releases (.deb and .tar.gz) are available on the releases page:"
+                            }
+                        };
+                        let open_label = match app.settings.language {
+                            AppLanguage::De => "Release-Seite öffnen",
+                            AppLanguage::Tr => "Sürüm sayfasını aç",
+                            AppLanguage::Fr => "Ouvrir la page des releases",
+                            AppLanguage::It => "Apri la pagina delle release",
+                            _ => "Open releases page",
+                        };
+                        ui.label(note);
+                        ui.hyperlink_to(LINUX_RELEASES_URL, LINUX_RELEASES_URL);
+                        if action(ui, open_label) {
+                            ui.ctx()
+                                .open_url(egui::OpenUrl::new_tab(LINUX_RELEASES_URL));
+                        }
                     }
                     #[cfg(all(windows, not(feature = "windows-store")))]
                     crate::platform::windows::update::show(
@@ -1786,19 +1824,33 @@ fn expert(app: &mut App, ui: &mut Ui, q: &str, changed: &mut bool) {
             language.text("Bild & Decoder", "Picture and decoder"),
         )
     {
-        let decoders = [
-            HwDec::AutoSafe,
-            HwDec::Auto,
-            HwDec::Off,
-            HwDec::D3d11va,
-            HwDec::Nvdec,
-            HwDec::Vulkan,
-        ];
+        let decoders: &[HwDec] = if cfg!(target_os = "linux") {
+            &[
+                HwDec::AutoSafe,
+                HwDec::Auto,
+                HwDec::Off,
+                HwDec::Nvdec,
+                HwDec::Vulkan,
+            ]
+        } else {
+            &[
+                HwDec::AutoSafe,
+                HwDec::Auto,
+                HwDec::Off,
+                HwDec::D3d11va,
+                HwDec::Nvdec,
+                HwDec::Vulkan,
+            ]
+        };
+        let decoder_options: Vec<_> = decoders
+            .iter()
+            .map(|&mode| (mode, mode.label(language)))
+            .collect();
         *changed |= select(
             ui,
             language.text("Hardware-Dekodierung", "Hardware decoding"),
             &mut app.settings.hwdec,
-            &decoders.map(|mode| (mode, mode.label(language))),
+            &decoder_options,
         );
         expert_hint(
             ui,
@@ -1807,12 +1859,20 @@ fn expert(app: &mut App, ui: &mut Ui, q: &str, changed: &mut bool) {
                 "If you encounter problems, ‘Off (CPU only)’ is the most compatible option.",
             ),
         );
-        let outputs = [VideoOut::Gpu, VideoOut::GpuNext, VideoOut::Direct3d];
+        let outputs: &[VideoOut] = if cfg!(target_os = "linux") {
+            &[VideoOut::Gpu, VideoOut::GpuNext]
+        } else {
+            &[VideoOut::Gpu, VideoOut::GpuNext, VideoOut::Direct3d]
+        };
+        let output_options: Vec<_> = outputs
+            .iter()
+            .map(|&mode| (mode, mode.label(language)))
+            .collect();
         *changed |= select(
             ui,
             language.text("Video-Ausgabe", "Video output"),
             &mut app.settings.vo,
-            &outputs.map(|mode| (mode, mode.label(language))),
+            &output_options,
         );
         let syncs = [VideoSync::Audio, VideoSync::DisplayResample];
         *changed |= select(
@@ -1841,14 +1901,17 @@ fn expert(app: &mut App, ui: &mut Ui, q: &str, changed: &mut bool) {
     }
 
     if !store && sec(ui, q, language.text("Ton", "Audio")) {
-        *changed |= switch(
-            ui,
-            language.text(
-                "Exklusiver Audio-Modus (WASAPI)",
-                "Exclusive audio mode (WASAPI)",
-            ),
-            &mut app.settings.audio_exclusive,
-        );
+        #[cfg(not(target_os = "linux"))]
+        {
+            *changed |= switch(
+                ui,
+                language.text(
+                    "Exklusiver Audio-Modus (WASAPI)",
+                    "Exclusive audio mode (WASAPI)",
+                ),
+                &mut app.settings.audio_exclusive,
+            );
+        }
         *changed |= switch(
             ui,
             language.text(
