@@ -27,7 +27,7 @@ Tariks Wunsch vom 21.12.: Version für Box-Geräte wie Dreambox und generell fü
 - [x] Claude: echtes Enigma2 (OpenATV-Quelle) läuft in WSL; `Enigma2/devtools/start.sh` spielt das Plugin ein, drückt Tasten, macht Bilder; `testserver.py` liefert erfundene Daten
 - [x] Claude: Plugin 0.3.0 im echten Enigma2 geprüft: Logo, Hauptmenü, Anmeldung, Navigation, Einstellungen, Profile, Detailseiten und Player-Leiste laufen
 - [ ] GPT: 0.3.1 mit Postern und Senderlogos in Listen (`_map_xtream_rows` verwarf die Bildadresse), Symbolen als Bilder, neutralem Profilnamen, Hochkantposter, gefüllter Startseite. Danach prüft Claude in Enigma2
-- [ ] Claude: Linux-Beta veröffentlichen (Tariks Ja vom 22.12., kostenlos ohne Lizenzprüfung) als eigener Tag `v1.0.2-beta.3-linux`, damit die übrigen Beta-3-Pakete später ihren Tag behalten; Pakete aus der CI, weil der WSL-Bau glibc 2.39 verlangt
+- [x] Claude: [Linux-Beta](https://github.com/tariktech7/dado-player/releases/tag/v1.0.2-beta.3-linux) am 22.12. veröffentlicht (35be1bf, Pakete aus der CI, glibc 2.35, kostenlos ohne Lizenzprüfung); Installation, Start und öffentliche Prüfsummen geprüft. Eigener Tag, damit die übrigen Beta-3-Pakete `v1.0.2-beta.3` behalten. Nächster Schritt: Test auf echtem Linux-PC mit Grafikkarte
 - [ ] Claude: beide Ergebnisse prüfen, Paket 0.3.0 an Tarik. Veröffentlichung von Plugin und Linux nach Tariks Ja; beim Plugin vorher die GPL-Frage klären
 
 ### Abmelden und Profile entfernen im Menü „Profile“, alle Versionen · Claude (Plan, Prüfung), GPT/Antigravity (Umsetzung) · `fix/tv-home-scroll`
