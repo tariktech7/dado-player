@@ -6,6 +6,15 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 **Freigabe von Tarik, 21.12.2026 abends (er ist unterwegs):** „wenn alles fertig ist mit den updates bitte einfach pushen … bitte updates und versionen einfach pushen“. Gilt für leere Filme/Serien, TV-Tempo und Abmelden: nächste Beta auf GitHub und in den TV-Kanälen sowie das Store-Update, jeweils erst nach grünen Prüfungen. Das Dreambox-Plugin wird erst nach Klärung der GPL-Frage und Test auf einer Box veröffentlicht. Wird GPT knapp, übernimmt Antigravity. Tariks Vater hat eine Enigma2-Box, vermutlich Dreambox, Modell unbekannt.
 
+### Plugins, Graphify, Motion Design und Opus 5.6 für alle Projekte · Claude (Plan, Einrichtung), Antigravity (Bewertung)
+
+Tariks Auftrag vom 22.12.: die besten Plugins aus vier Quellen global für alle drei KIs einrichten, besonders Graphify. Nur Benutzer-Ebene, kein Produktcode betroffen.
+- [x] Vier Quellen samt PDF und verlinktem Artikel gelesen (Ausnahme: Installationsanleitung zu den 30 Plugins verlangt eine E-Mail-Adresse; Original-Repos stattdessen direkt geprüft)
+- [ ] 30 Plugins bewerten, Code und Hooks der Auswahl lesen
+- [ ] Auswahl global für Claude, GPT und Antigravity installieren und je einmal real testen
+- [ ] Graphify für Dado Player und png2svg-local einrichten, Graph-Dateien nicht in Git
+- [ ] Eigene Skills Motion Design und Projekt-Check, Regeln zu Opus 5.6 in `~/.ki/REGELN.md`, synchronisiert
+
 ### W-IdNr. und USt-IdNr. trennen · Claude
 
 Tariks Auftrag vom 22.12.: Laut Brief sind beide Nummern verschieden; überall die richtige verwenden und alle Nummern lokal merken.
