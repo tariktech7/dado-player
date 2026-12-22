@@ -6,6 +6,13 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 **Freigabe von Tarik, 21.12.2026 abends (er ist unterwegs):** „wenn alles fertig ist mit den updates bitte einfach pushen … bitte updates und versionen einfach pushen“. Gilt für leere Filme/Serien, TV-Tempo und Abmelden: nächste Beta auf GitHub und in den TV-Kanälen sowie das Store-Update, jeweils erst nach grünen Prüfungen. Das Dreambox-Plugin wird erst nach Klärung der GPL-Frage und Test auf einer Box veröffentlicht. Wird GPT knapp, übernimmt Antigravity. Tariks Vater hat eine Enigma2-Box, vermutlich Dreambox, Modell unbekannt.
 
+### W-IdNr. und USt-IdNr. trennen · Claude
+
+Tariks Auftrag vom 22.12.: Laut Brief sind beide Nummern verschieden; überall die richtige verwenden und alle Nummern lokal merken.
+- [x] Nummern samt Status in `~/.ki/firmendaten.json`, Hinweis in den globalen Regeln aller drei KIs
+- [x] Fundstellen geprüft: im Projekt nur das Impressum der Website (`website/.local/impressum.json`)
+- [ ] Genannte USt-IdNr. hat eine falsche Prüfziffer und ist im EU-Register ungültig; die bisher eingetragene ist dort gültig. Impressum daher unverändert. Nächster Schritt: Tarik gleicht mit dem Brief ab, danach Website und Store-Steuerangaben prüfen
+
 ### Linux-Version und Dreambox-Plugin · Claude (Plan, Prüfung), Antigravity (Enigma2), GPT (Linux) · eigene Zweige
 
 Tariks Wunsch vom 21.12.: Version für Box-Geräte wie Dreambox und generell für Linux. Das sind zwei getrennte Produkte: Dreambox, VU+ und ähnliche Boxen laufen mit Enigma2 (Plugin in Python, Player der Box), Linux-PCs bekommen die vorhandene Rust-App. Beginn nach den laufenden Fehlerbehebungen.
@@ -185,7 +192,7 @@ Ziel: Für jede Version jede Funktion erfassen, unerwünschte Unterschiede der S
 
 - [x] 18.12. LG-Unterlagen vorbereitet: IPK 1.0.1 Beta 2, Icon 400×400, Screenshots 1280/1920, Startbild, Kachelfarbe, UX-Szenario-Entwurf und Risiken. [LG](docs/plans/STORE-LG.md)
 - [ ] LG: Stand: Am 18.12. zur QA eingereicht (Status „QA Request“), vorerst nur UHD (Paket 1920x1080). Nächster Schritt: QA-Ergebnis abwarten, danach FHD-Paket (1280x720) als Update. [LG](docs/plans/STORE-LG.md)
-- [ ] Google Play: Stand: geschlossener Test „Alpha“ in Prüfung, Website bestätigt, D-U-N-S-Nummer am 19.12. bei Dun & Bradstreet beantragt. Nächster Schritt: Nach Erhalt der Nummer Zahlungsprofil als Organisation anlegen, Kontotyp ändern, dann Kaufprodukt anlegen. [Google Play](docs/plans/STORE-GOOGLE-PLAY.md)
+- [ ] Google Play: Stand: geschlossener Test „Alpha“ in Prüfung, Website bestätigt, D-U-N-S-Nummer am 22.12. erhalten (nur lokal in `~/.ki/firmendaten.json`). Nächster Schritt: Zahlungsprofil als Organisation anlegen, Kontotyp ändern, dann Kaufprodukt anlegen. [Google Play](docs/plans/STORE-GOOGLE-PLAY.md)
 
 ### Dado Player · Microsoft Store · Codex
 
