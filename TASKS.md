@@ -219,6 +219,8 @@ Ziel: Für jede Version jede Funktion erfassen, unerwünschte Unterschiede der S
   - [x] Seller Office: Paket 1.1.6 hochgeladen (Samsung-Vortest „Pass“, Status „Ready To Submit“), Icons, Hintergrund und vier Screenshots gespeichert, Bildrechte mit Tariks Ja bestätigt; Service, Texte, Deutschland, 12+, kostenlos und Funktionen waren schon gespeichert (Claude)
   - [x] QA-Präsentation unter „Verification Info“ hochgeladen; alle acht Seiten des Entwurfs sind gespeichert (Claude)
   - [ ] EAA-Konformitätserklärung: Samsung nennt sie auf „Service Info“ für EU-Länder verpflichtend, das Speichern ging ohne. Klären, ob das Spiel oder Tarik als Kleinstunternehmen ausgenommen ist (Tarik, Claude bereitet vor)
+    - [ ] Rechtslage mit amtlichen Quellen klären, Spiel gegen die Vorgaben prüfen, Entwurf schreiben (GPT, beauftragt 22.12.)
+    - [ ] Ergebnis prüfen (Claude), entscheiden und unterschreiben (Tarik)
   - [x] 1.1.6 am 22.12. auf Tariks Samsung-TV installiert und gestartet (Claude)
   - [x] 1.1.6 am TV von Tarik geprüft: „funktioniert alles super“. Der Tempotest unter 6-facher CPU-Drosselung bleibt ohne geklärte Ursache, blockiert die Einreichung aber nicht
   - [ ] Endgültig einreichen nach Tariks Ja
