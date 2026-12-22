@@ -1,0 +1,602 @@
+{
+  "Discover movies": {
+    "fr": "Découvrir les films",
+    "it": "Scopri i film",
+    "tr": "Filmleri keşfet"
+  },
+  "Hello.": {
+    "fr": "Bonjour.",
+    "it": "Ciao.",
+    "tr": "Merhaba."
+  },
+  "Back": {
+    "fr": "Retour",
+    "it": "Indietro",
+    "tr": "Geri"
+  },
+  "Cancel": {
+    "fr": "Annuler",
+    "it": "Annulla",
+    "tr": "İptal"
+  },
+  "Continue watching · Movies": {
+    "fr": "Reprendre · Films",
+    "it": "Continua a guardare · Film",
+    "tr": "İzlemeye devam et · Filmler"
+  },
+  "Continue watching · Series": {
+    "fr": "Reprendre · Séries",
+    "it": "Continua a guardare · Serie",
+    "tr": "İzlemeye devam et · Diziler"
+  },
+  "About": {
+    "fr": "À propos",
+    "it": "Informazioni",
+    "tr": "Hakkında"
+  },
+  "Add M3U profile": {
+    "fr": "Ajouter un profil M3U",
+    "it": "Aggiungi profilo M3U",
+    "tr": "M3U profili ekle"
+  },
+  "Add Xtream profile": {
+    "fr": "Ajouter un profil Xtream",
+    "it": "Aggiungi profilo Xtream",
+    "tr": "Xtream profili ekle"
+  },
+  "Advanced": {
+    "fr": "Avancé",
+    "it": "Avanzate",
+    "tr": "Gelişmiş"
+  },
+  "All channels": {
+    "fr": "Toutes les chaînes",
+    "it": "Tutti i canali",
+    "tr": "Tüm kanallar"
+  },
+  "All titles": {
+    "fr": "Tous les titres",
+    "it": "Tutti i titoli",
+    "tr": "Tüm içerikler"
+  },
+  "App updates": {
+    "fr": "Mises à jour",
+    "it": "Aggiornamenti app",
+    "tr": "Uygulama güncellemeleri"
+  },
+  "Audio & subtitles": {
+    "fr": "Audio et sous-titres",
+    "it": "Audio e sottotitoli",
+    "tr": "Ses ve altyazı"
+  },
+  "Back 30 seconds": {
+    "fr": "Reculer de 30 secondes",
+    "it": "Indietro di 30 secondi",
+    "tr": "30 saniye geri"
+  },
+  "Categories": {
+    "fr": "Catégories",
+    "it": "Categorie",
+    "tr": "Kategoriler"
+  },
+  "Change PIN": {
+    "fr": "Changer le PIN",
+    "it": "Cambia PIN",
+    "tr": "PIN değiştir"
+  },
+  "Clear cache": {
+    "fr": "Vider le cache",
+    "it": "Svuota cache",
+    "tr": "Önbelleği temizle"
+  },
+  "Clear image cache": {
+    "fr": "Vider le cache des images",
+    "it": "Svuota la cache delle immagini",
+    "tr": "Görsel önbelleğini temizle"
+  },
+  "Clear image cache?": {
+    "fr": "Vider le cache des images ?",
+    "it": "Svuotare la cache delle immagini?",
+    "tr": "Görsel önbelleği temizlensin mi?"
+  },
+  "Clear watch history": {
+    "fr": "Effacer l’historique de lecture",
+    "it": "Cancella la cronologia di visione",
+    "tr": "İzleme geçmişini temizle"
+  },
+  "Clear watch history?": {
+    "fr": "Effacer l’historique de lecture ?",
+    "it": "Cancellare la cronologia di visione?",
+    "tr": "İzleme geçmişi temizlensin mi?"
+  },
+  "Connecting…": {
+    "fr": "Connexion…",
+    "it": "Connessione…",
+    "tr": "Bağlanıyor…"
+  },
+  "Continue": {
+    "fr": "Continuer",
+    "it": "Continua",
+    "tr": "Devam et"
+  },
+  "Continue watching": {
+    "fr": "Reprendre la lecture",
+    "it": "Continua a guardare",
+    "tr": "İzlemeye devam et"
+  },
+  "Could not clear the image cache.": {
+    "fr": "Impossible de vider le cache des images.",
+    "it": "Impossibile svuotare la cache delle immagini.",
+    "tr": "Görsel önbelleği temizlenemedi."
+  },
+  "Could not load episodes.": {
+    "fr": "Impossible de charger les épisodes.",
+    "it": "Impossibile caricare gli episodi.",
+    "tr": "Bölümler yüklenemedi."
+  },
+  "Could not read dado.txt.": {
+    "fr": "Impossible de lire dado.txt.",
+    "it": "Impossibile leggere dado.txt.",
+    "tr": "dado.txt okunamadı."
+  },
+  "Could not save.": {
+    "fr": "Impossible d’enregistrer.",
+    "it": "Impossibile salvare.",
+    "tr": "Kaydedilemedi."
+  },
+  "Device sync": {
+    "fr": "Synchronisation",
+    "it": "Sincronizzazione",
+    "tr": "Cihaz eşitleme"
+  },
+  "Enter PIN": {
+    "fr": "Saisis ton code PIN",
+    "it": "Inserisci il PIN",
+    "tr": "PIN’i gir"
+  },
+  "Enter four digits.": {
+    "fr": "Saisis quatre chiffres.",
+    "it": "Inserisci quattro cifre.",
+    "tr": "Dört rakam gir."
+  },
+  "Favorite": {
+    "fr": "Favori",
+    "it": "Preferito",
+    "tr": "Favori"
+  },
+  "Favorite removed": {
+    "fr": "Retiré des favoris",
+    "it": "Rimosso dai preferiti",
+    "tr": "Favorilerden çıkarıldı"
+  },
+  "Favorite saved": {
+    "fr": "Ajouté aux favoris",
+    "it": "Aggiunto ai preferiti",
+    "tr": "Favorilere eklendi"
+  },
+  "Favorites": {
+    "fr": "Favoris",
+    "it": "Preferiti",
+    "tr": "Favoriler"
+  },
+  "Forward 30 seconds": {
+    "fr": "Avancer de 30 secondes",
+    "it": "Avanti di 30 secondi",
+    "tr": "30 saniye ileri"
+  },
+  "From the beginning": {
+    "fr": "Depuis le début",
+    "it": "Dall’inizio",
+    "tr": "Baştan izle"
+  },
+  "General": {
+    "fr": "Général",
+    "it": "Generale",
+    "tr": "Genel"
+  },
+  "Hello, {name}.": {
+    "fr": "Bonjour, {name}.",
+    "it": "Ciao, {name}.",
+    "tr": "Merhaba, {name}."
+  },
+  "Hidden": {
+    "fr": "Masquée",
+    "it": "Nascosta",
+    "tr": "Gizli"
+  },
+  "Hide categories": {
+    "fr": "Masquer des catégories",
+    "it": "Nascondi categorie",
+    "tr": "Kategorileri gizle"
+  },
+  "Home": {
+    "fr": "Accueil",
+    "it": "Home",
+    "tr": "Ana sayfa"
+  },
+  "Image cache cleared.": {
+    "fr": "Cache des images vidé.",
+    "it": "Cache delle immagini svuotata.",
+    "tr": "Görsel önbelleği temizlendi."
+  },
+  "Incorrect PIN.": {
+    "fr": "Code PIN incorrect.",
+    "it": "PIN errato.",
+    "tr": "PIN yanlış."
+  },
+  "Invalid address.": {
+    "fr": "Adresse invalide.",
+    "it": "Indirizzo non valido.",
+    "tr": "Geçersiz adres."
+  },
+  "Language": {
+    "fr": "Langue",
+    "it": "Lingua",
+    "tr": "Dil"
+  },
+  "License & device": {
+    "fr": "Licence et appareil",
+    "it": "Licenza e dispositivo",
+    "tr": "Lisans ve cihaz"
+  },
+  "Live TV": {
+    "fr": "TV en direct",
+    "it": "TV live",
+    "tr": "Canlı TV"
+  },
+  "Live format": {
+    "fr": "Format du direct",
+    "it": "Formato della diretta",
+    "tr": "Canlı yayın biçimi"
+  },
+  "Load sign-in details from dado.txt": {
+    "fr": "Charger les identifiants depuis dado.txt",
+    "it": "Carica i dati di accesso da dado.txt",
+    "tr": "Giriş bilgilerini dado.txt dosyasından yükle"
+  },
+  "Loading programme…": {
+    "fr": "Chargement du programme…",
+    "it": "Caricamento del programma…",
+    "tr": "Program yükleniyor…"
+  },
+  "Loading seasons and episodes…": {
+    "fr": "Chargement des saisons et des épisodes…",
+    "it": "Caricamento di stagioni ed episodi…",
+    "tr": "Sezonlar ve bölümler yükleniyor…"
+  },
+  "M3U address": {
+    "fr": "Adresse M3U",
+    "it": "Indirizzo M3U",
+    "tr": "M3U adresi"
+  },
+  "Movies": {
+    "fr": "Films",
+    "it": "Film",
+    "tr": "Filmler"
+  },
+  "My profile": {
+    "fr": "Mon profil",
+    "it": "Il mio profilo",
+    "tr": "Profilim"
+  },
+  "New PIN": {
+    "fr": "Nouveau code PIN",
+    "it": "Nuovo PIN",
+    "tr": "Yeni PIN"
+  },
+  "Next": {
+    "fr": "Ensuite",
+    "it": "Dopo",
+    "tr": "Sonraki"
+  },
+  "No dado.txt file found.": {
+    "fr": "Fichier dado.txt introuvable.",
+    "it": "File dado.txt non trovato.",
+    "tr": "dado.txt dosyası bulunamadı."
+  },
+  "No episodes available.": {
+    "fr": "Aucun épisode disponible.",
+    "it": "Nessun episodio disponibile.",
+    "tr": "Bölüm bulunmuyor."
+  },
+  "No items available.": {
+    "fr": "Aucun élément disponible.",
+    "it": "Nessun elemento disponibile.",
+    "tr": "Kayıt yok."
+  },
+  "No matching titles": {
+    "fr": "Aucun titre correspondant",
+    "it": "Nessun titolo corrispondente",
+    "tr": "Eşleşen içerik yok"
+  },
+  "No programme data.": {
+    "fr": "Aucune donnée de programme.",
+    "it": "Nessun dato sul programma.",
+    "tr": "Program bilgisi yok."
+  },
+  "No stream address available.": {
+    "fr": "Aucune adresse de flux disponible.",
+    "it": "Nessun indirizzo di streaming disponibile.",
+    "tr": "Yayın adresi yok."
+  },
+  "Now": {
+    "fr": "En cours",
+    "it": "Ora",
+    "tr": "Şimdi"
+  },
+  "OK  Player   ·   Menu  Options   ·   Back": {
+    "fr": "OK  Lecteur   ·   Menu  Options   ·   Retour",
+    "it": "OK  Lettore   ·   Menu  Opzioni   ·   Indietro",
+    "tr": "OK  Oynatıcı   ·   Menü  Seçenekler   ·   Geri"
+  },
+  "OK  Select   ·   Menu  Options   ·   CH ±  Page   ·   Back": {
+    "fr": "OK  Sélectionner   ·   Menu  Options   ·   CH ±  Page   ·   Retour",
+    "it": "OK  Seleziona   ·   Menu  Opzioni   ·   CH ±  Pagina   ·   Indietro",
+    "tr": "OK  Seç   ·   Menü  Seçenekler   ·   CH ±  Sayfa   ·   Geri"
+  },
+  "Options": {
+    "fr": "Options",
+    "it": "Opzioni",
+    "tr": "Seçenekler"
+  },
+  "Parental controls": {
+    "fr": "Contrôle parental",
+    "it": "Blocco parentale",
+    "tr": "Ebeveyn kilidi"
+  },
+  "Password": {
+    "fr": "Mot de passe",
+    "it": "Password",
+    "tr": "Şifre"
+  },
+  "Pause": {
+    "fr": "Pause",
+    "it": "Pausa",
+    "tr": "Duraklat"
+  },
+  "Play": {
+    "fr": "Lire",
+    "it": "Riproduci",
+    "tr": "Oynat"
+  },
+  "Play / Pause": {
+    "fr": "Lire / Mettre en pause",
+    "it": "Riproduci / Pausa",
+    "tr": "Oynat / Duraklat"
+  },
+  "Play a channel or title.": {
+    "fr": "Lance une chaîne ou un titre.",
+    "it": "Avvia un canale o un titolo.",
+    "tr": "Bir kanal ya da içerik aç."
+  },
+  "Playback": {
+    "fr": "Lecture",
+    "it": "Riproduzione",
+    "tr": "Oynatma"
+  },
+  "Playback failed.": {
+    "fr": "Échec de la lecture.",
+    "it": "Riproduzione non riuscita.",
+    "tr": "Oynatma başarısız oldu."
+  },
+  "Player / service type": {
+    "fr": "Lecteur / type de service",
+    "it": "Lettore / tipo di servizio",
+    "tr": "Oynatıcı / servis türü"
+  },
+  "Player selection": {
+    "fr": "Choix du lecteur",
+    "it": "Scelta del player",
+    "tr": "Oynatıcı seçimi"
+  },
+  "Press Menu and reload the catalogue.": {
+    "fr": "Appuie sur Menu et recharge le catalogue.",
+    "it": "Premi Menu e ricarica il catalogo.",
+    "tr": "Menüye basıp kataloğu yeniden yükle."
+  },
+  "Profiles": {
+    "fr": "Profils",
+    "it": "Profili",
+    "tr": "Profiller"
+  },
+  "Programme": {
+    "fr": "Programme",
+    "it": "Programma",
+    "tr": "Program"
+  },
+  "Programme / time": {
+    "fr": "Programme / durée",
+    "it": "Programma / tempo",
+    "tr": "Program / süre"
+  },
+  "Quit Dado Player?": {
+    "fr": "Quitter Dado Player ?",
+    "it": "Vuoi uscire da Dado Player?",
+    "tr": "Dado Player'dan çıkılsın mı?"
+  },
+  "Recently watched channels": {
+    "fr": "Chaînes récentes",
+    "it": "Canali visti di recente",
+    "tr": "Son izlenen kanallar"
+  },
+  "Reload catalogue": {
+    "fr": "Recharger le catalogue",
+    "it": "Ricarica il catalogo",
+    "tr": "Kataloğu yeniden yükle"
+  },
+  "Remove": {
+    "fr": "Supprimer",
+    "it": "Rimuovi",
+    "tr": "Kaldır"
+  },
+  "Remove PIN": {
+    "fr": "Supprimer le code PIN",
+    "it": "Rimuovi PIN",
+    "tr": "PIN’i kaldır"
+  },
+  "Remove PIN?": {
+    "fr": "Supprimer le code PIN ?",
+    "it": "Rimuovere il PIN?",
+    "tr": "PIN kaldırılsın mı?"
+  },
+  "Remove profile {name}?": {
+    "fr": "Supprimer le profil {name} ?",
+    "it": "Rimuovere il profilo {name}?",
+    "tr": "{name} profili kaldırılsın mı?"
+  },
+  "Repeat PIN": {
+    "fr": "Répète le code PIN",
+    "it": "Ripeti il PIN",
+    "tr": "PIN’i tekrar gir"
+  },
+  "Resume at {time}": {
+    "fr": "Reprendre à {time}",
+    "it": "Riprendi da {time}",
+    "tr": "{time} konumundan devam et"
+  },
+  "Search": {
+    "fr": "Rechercher",
+    "it": "Cerca",
+    "tr": "Ara"
+  },
+  "Season {number}": {
+    "fr": "Saison {number}",
+    "it": "Stagione {number}",
+    "tr": "{number}. sezon"
+  },
+  "Seeking is unavailable for this title.": {
+    "fr": "Impossible d’avancer ou de reculer dans ce titre.",
+    "it": "Non è possibile avanzare o tornare indietro in questo titolo.",
+    "tr": "Bu içerikte ileri veya geri sarılamıyor."
+  },
+  "Series": {
+    "fr": "Séries",
+    "it": "Serie",
+    "tr": "Diziler"
+  },
+  "Server address": {
+    "fr": "Adresse du serveur",
+    "it": "Indirizzo server",
+    "tr": "Sunucu adresi"
+  },
+  "Set PIN": {
+    "fr": "Définir un code PIN",
+    "it": "Imposta PIN",
+    "tr": "PIN belirle"
+  },
+  "Set a PIN first.": {
+    "fr": "Définis d’abord un code PIN.",
+    "it": "Imposta prima un PIN.",
+    "tr": "Önce bir PIN belirle."
+  },
+  "Settings": {
+    "fr": "Paramètres",
+    "it": "Impostazioni",
+    "tr": "Ayarlar"
+  },
+  "Sign in": {
+    "fr": "Se connecter",
+    "it": "Accedi",
+    "tr": "Giriş yap"
+  },
+  "Sign in first.": {
+    "fr": "Connecte-toi d’abord.",
+    "it": "Prima accedi.",
+    "tr": "Önce giriş yap."
+  },
+  "Sign out": {
+    "fr": "Se déconnecter",
+    "it": "Esci",
+    "tr": "Çıkış yap"
+  },
+  "Sign-in failed. Check your details and try again.": {
+    "fr": "La connexion a échoué. Vérifie tes identifiants et réessaie.",
+    "it": "Accesso non riuscito. Controlla i dati e riprova.",
+    "tr": "Giriş başarısız oldu. Bilgilerini kontrol edip tekrar dene."
+  },
+  "Some sections could not be loaded.": {
+    "fr": "Certaines sections n’ont pas pu être chargées.",
+    "it": "Impossibile caricare alcune sezioni.",
+    "tr": "Bazı bölümler yüklenemedi."
+  },
+  "Start view": {
+    "fr": "Écran de démarrage",
+    "it": "Schermata iniziale",
+    "tr": "Başlangıç ekranı"
+  },
+  "Stream format": {
+    "fr": "Format du flux",
+    "it": "Formato stream",
+    "tr": "Yayın biçimi"
+  },
+  "The PINs do not match.": {
+    "fr": "Les codes PIN ne correspondent pas.",
+    "it": "I PIN non coincidono.",
+    "tr": "PIN’ler eşleşmiyor."
+  },
+  "The channel has ended the broadcast.": {
+    "fr": "La chaîne a arrêté la diffusion.",
+    "it": "Il canale ha terminato la trasmissione.",
+    "tr": "Kanal yayını sonlandırdı."
+  },
+  "The sign-in details will be deleted from this device. You’ll need to enter them again.": {
+    "fr": "Les identifiants seront supprimés de cet appareil. Tu devras les saisir à nouveau.",
+    "it": "I dati di accesso verranno eliminati da questo dispositivo. Dovrai inserirli di nuovo.",
+    "tr": "Giriş bilgileri bu cihazdan silinecek. Bunları yeniden girmen gerekecek."
+  },
+  "This episode is no longer available.": {
+    "fr": "Cet épisode n’est plus disponible.",
+    "it": "Questo episodio non è più disponibile.",
+    "tr": "Bu bölüm artık kullanılamıyor."
+  },
+  "This title cannot be played.": {
+    "fr": "Impossible de lire ce titre.",
+    "it": "Impossibile riprodurre questo titolo.",
+    "tr": "Bu içerik oynatılamıyor."
+  },
+  "Time format": {
+    "fr": "Format de l'heure",
+    "it": "Formato ora",
+    "tr": "Saat biçimi"
+  },
+  "Username": {
+    "fr": "Nom d'utilisateur",
+    "it": "Nome utente",
+    "tr": "Kullanıcı adı"
+  },
+  "Visible": {
+    "fr": "Visible",
+    "it": "Visibile",
+    "tr": "Görünür"
+  },
+  "Wait 30 seconds and try again.": {
+    "fr": "Attends 30 secondes et réessaie.",
+    "it": "Aspetta 30 secondi e riprova.",
+    "tr": "30 saniye bekleyip tekrar dene."
+  },
+  "Watch history cleared.": {
+    "fr": "Historique de lecture effacé.",
+    "it": "Cronologia di visione cancellata.",
+    "tr": "İzleme geçmişi temizlendi."
+  },
+  "Your channels": {
+    "fr": "Tes chaînes",
+    "it": "I tuoi canali",
+    "tr": "Kanalların"
+  },
+  "Your programming": {
+    "fr": "Ton programme",
+    "it": "Il tuo palinsesto",
+    "tr": "Yayın akışın"
+  },
+  "Your provider did not return any titles.": {
+    "fr": "Ton fournisseur n’a envoyé aucun titre.",
+    "it": "Il tuo provider non ha fornito alcun titolo.",
+    "tr": "Sağlayıcın hiç içerik göndermedi."
+  },
+  "Your sign-in details stay saved.": {
+    "fr": "Tes identifiants restent enregistrés.",
+    "it": "I tuoi dati di accesso restano salvati.",
+    "tr": "Giriş bilgilerin kayıtlı kalır."
+  }
+}

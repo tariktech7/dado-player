@@ -37,7 +37,10 @@ Tariks Wunsch vom 21.12.: Version für Box-Geräte wie Dreambox und generell fü
 - [x] Claude: echtes Enigma2 (OpenATV-Quelle) läuft in WSL; `Enigma2/devtools/start.sh` spielt das Plugin ein, drückt Tasten, macht Bilder; `testserver.py` liefert erfundene Daten
 - [x] Claude: Plugin 0.3.0 im echten Enigma2 geprüft: Logo, Hauptmenü, Anmeldung, Navigation, Einstellungen, Profile, Detailseiten und Player-Leiste laufen
 - [x] GPT: 0.3.1 mit Postern, Senderlogos, Symbolen, neutralem Profilnamen und gefüllter Startseite. Claude: 33 Tests grün, Update von 0.2.0 mit opkg, Anmeldung, Blättern, Favoriten, Abmelden und Wiederanmelden im echten Enigma2 geprüft; Paket am 22.12. an Tarik
-- [ ] Plugin: Rückmeldung von der Box des Vaters (Wiedergabe, Tempo, Fernbedienung). Danach Startseite: Posterreihen sind sehr klein, sobald es Favoriten gibt
+- [x] Rückmeldung vom Vater (GigaBlue UE 4K, OpenATV 8.1): Absturz beim Beenden, Zurück wirkt manchmal nicht, klassischer Modus fehlt. Absturz in WSL mit gleicher Meldung nachgestellt: `self.items` überschrieb `dict.items` des Bildschirms, sobald eine Liste offen war. Behoben, Test verhindert Wiederholung; Zurück führt jetzt direkt zur Startseite, die Beenden-Frage steht auf „Ja“
+- [ ] Antigravity: klassischer Modus als `classic.py` (nur diese Datei, Symbole und Test)
+- [ ] GPT: In-App-Update über GitHub-Releases (`updater.py`), Einstellung Layout und Einbau in `modern.py`, danach Version 0.4.0
+- [ ] Claude: beides im echten Enigma2 prüfen, dann als `enigma2-v0.4.0` auf GitHub veröffentlichen (Tarik: Lizenzfrage geklärt, Ja vom 22.12.), Paket an Tarik
 - [x] Claude: [Linux-Beta](https://github.com/tariktech7/dado-player/releases/tag/v1.0.2-beta.3-linux) am 22.12. veröffentlicht (35be1bf, Pakete aus der CI, glibc 2.35, kostenlos ohne Lizenzprüfung); Installation, Start und öffentliche Prüfsummen geprüft. Eigener Tag, damit die übrigen Beta-3-Pakete `v1.0.2-beta.3` behalten. Nächster Schritt: Test auf echtem Linux-PC mit Grafikkarte
 - [ ] Claude: beide Ergebnisse prüfen, Paket 0.3.0 an Tarik. Veröffentlichung von Plugin und Linux nach Tariks Ja; beim Plugin vorher die GPL-Frage klären
 

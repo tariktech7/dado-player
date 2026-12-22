@@ -1,0 +1,67 @@
+[
+  {
+    "id": "general",
+    "de": "Allgemein",
+    "en": "General"
+  },
+  {
+    "id": "stream",
+    "de": "Streamformat",
+    "en": "Stream format"
+  },
+  {
+    "id": "clock",
+    "de": "Zeitformat",
+    "en": "Time format"
+  },
+  {
+    "id": "player",
+    "de": "Player-Auswahl",
+    "en": "Player selection"
+  },
+  {
+    "id": "playback",
+    "de": "Wiedergabe",
+    "en": "Playback"
+  },
+  {
+    "id": "audio",
+    "de": "Ton & Untertitel",
+    "en": "Audio & subtitles"
+  },
+  {
+    "id": "profiles",
+    "de": "Profile",
+    "en": "Profiles"
+  },
+  {
+    "id": "parental",
+    "de": "Elternsperre",
+    "en": "Parental controls"
+  },
+  {
+    "id": "cache",
+    "de": "Cache leeren",
+    "en": "Clear cache"
+  },
+  {
+    "id": "updates",
+    "de": "App-Updates",
+    "en": "App updates"
+  },
+  {
+    "id": "license",
+    "de": "Lizenz & Gerät",
+    "en": "License & device"
+  },
+  {
+    "id": "advanced",
+    "de": "Erweitert",
+    "en": "Advanced"
+  },
+  {
+    "id": "device-sync",
+    "de": "Synchronisierung zwischen Geräten",
+    "en": "Device sync"
+  }
+]
