@@ -11,7 +11,8 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 Tariks Auftrag vom 22.12.: Laut Brief sind beide Nummern verschieden; überall die richtige verwenden und alle Nummern lokal merken.
 - [x] Nummern samt Status in `~/.ki/firmendaten.json`, Hinweis in den globalen Regeln aller drei KIs
 - [x] Fundstellen geprüft: im Projekt nur das Impressum der Website (`website/.local/impressum.json`)
-- [ ] Genannte USt-IdNr. hat eine falsche Prüfziffer und ist im EU-Register ungültig; die bisher eingetragene ist dort gültig. Impressum daher unverändert. Nächster Schritt: Tarik gleicht mit dem Brief ab, danach Website und Store-Steuerangaben prüfen
+- [x] USt-IdNr. am 22.12. geklärt (Tarik hatte sich verschrieben): Die im Impressum veröffentlichte ist richtig und im EU-Register gültig, keine Änderung nötig
+- [ ] Genaue W-IdNr. aus dem Brief fehlt noch; Steuerangaben in den Stores bei nächster Gelegenheit gegenprüfen
 
 ### Linux-Version und Dreambox-Plugin · Claude (Plan, Prüfung), Antigravity (Enigma2), GPT (Linux) · eigene Zweige
 
