@@ -33,7 +33,7 @@ import playbackLanguages from "../../../shared/playback-languages.json" with { t
 import settingsSections from "../../../shared/settings-sections.json" with { type: "json" };
 import policy from '../../../shared/product-policy.json' with { type: 'json' };
 import releaseInfo from '../../../release.json' with { type: 'json' };
-import { Home } from "./home";
+import { Home, HomeRail } from "./home";
 import { Multiview, MultiviewIcon } from "./multiview";
 import { VirtualChannels } from "./virtual-channels";
 import { FavoriteMark } from "./favorite-mark";
@@ -1829,18 +1829,13 @@ function App({ initialSaved }: { initialSaved: Saved }) {
   );
   const section = (title: string, items: Item[], continuing = false) =>
     items.length > 0 && (
-      <section class="home-section">
-        <h2>{title}</h2>
-        <div class="card-rail">
-          <div class="home-rail-track">
-            {items.slice(0, 30).map((item) => (
-              <span key={itemKey(item)}>
-                {card(item, continuing)}
-              </span>
-            ))}
-          </div>
-        </div>
-      </section>
+      <HomeRail
+        key={title}
+        id={`${saved.activeProfile}:${title}`}
+        title={title}
+        items={items}
+        card={(item) => card(item, continuing)}
+      />
     );
   const checkUpdates = async (restore = false, automatic = false, ref?: string) => {
     if (updateReady) return false;

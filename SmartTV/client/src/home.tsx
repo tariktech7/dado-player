@@ -1,8 +1,49 @@
 import { ComponentChildren } from "preact";
+import { useState } from "preact/hooks";
 import { Catalog, Item, Watched, itemKey } from "./types";
 import { tvMediaUrl } from "./google-tv";
 import { MultiviewIcon } from "./multiview";
 import { fmt, t } from "./i18n";
+
+// Every mounted card costs time on each key press, also far off screen. Mount a
+// few and add more as the focus gets close to the end. Reached counts survive
+// leaving the page, so returning can still focus the card that was left.
+const reached = new Map<string, number>();
+function useGrowing(id: string, total: number, first: number) {
+  const [, render] = useState(0);
+  const count = Math.min(total, Math.max(first, reached.get(id) || 0));
+  return {
+    count,
+    onFocusIn: (event: FocusEvent) => {
+      const entry = (event.target as HTMLElement).closest("[data-rail-index]");
+      const index = Number(entry?.getAttribute("data-rail-index"));
+      if (count >= total || !(index >= count - 5)) return;
+      reached.set(id, count + 8);
+      render(count + 8);
+    },
+  };
+}
+export function HomeRail({ id, title, items, card }: {
+  id: string;
+  title: string;
+  items: Item[];
+  card: (item: Item) => ComponentChildren;
+}) {
+  const shown = items.slice(0, 30);
+  const { count, onFocusIn } = useGrowing(id, shown.length, 9);
+  return (
+    <section class="home-section">
+      <h2>{title}</h2>
+      <div class="card-rail" onFocusIn={onFocusIn}>
+        <div class="home-rail-track">
+          {shown.slice(0, count).map((item, index) => (
+            <span key={itemKey(item)} data-rail-index={index}>{card(item)}</span>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
 
 export function Home({
   name,
@@ -30,6 +71,7 @@ export function Home({
     (catalog.vod[0]
       ? { item: catalog.vod[0], position: 0, duration: 0 }
       : null);
+  const favorite = useGrowing(`favorites:${name}`, Math.min(favorites.length, 30), 14);
   return (
     <div class={favorites.length ? "home-dashboard has-favorites" : "home-dashboard"}>
       <div class="home-primary" data-focus-zone="home-content">
@@ -113,9 +155,9 @@ export function Home({
         <aside class="home-favorites glass" data-focus-zone="home-favorites">
           <span class="eyebrow">{t("DEINE SENDER · JETZT", "YOUR CHANNELS · NOW")}</span>
           <h2>{t("Das läuft auf deinen Favoriten", "Now on your favorites")}</h2>
-          <div class="favorite-programs">
-            {favorites.slice(0, 30).map((item) => (
-              <button key={itemKey(item)} data-focus-key={itemKey(item)} onClick={() => play(item, 0)}>
+          <div class="favorite-programs" onFocusIn={favorite.onFocusIn}>
+            {favorites.slice(0, favorite.count).map((item, index) => (
+              <button key={itemKey(item)} data-rail-index={index} data-focus-key={itemKey(item)} onClick={() => play(item, 0)}>
                 {logo(item)}
                 <span>
                   <strong>{item.name}</strong>

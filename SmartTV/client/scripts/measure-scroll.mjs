@@ -46,7 +46,7 @@ function scenarios(layout, view) {
       run("hold-down", "main", `${section}:nth-of-type(2) button`, 0, "ArrowDown", 5),
       run("hold-up", "main", `${section}:nth-of-type(7) button`, 0, "ArrowUp", 5),
       run("hold-right", rail, `${rail} button`, 5, "ArrowRight", 8),
-      run("hold-left", rail, `${rail} button`, 12, "ArrowLeft", 8),
+      run("hold-left", rail, `${rail} button`, 8, "ArrowLeft", 8),
     ];
   }
   const pane = view === "live" ? ".channel-list" : ".catalog-title-list";
@@ -77,12 +77,20 @@ async function trace(page, label) {
     }
     const starts = events.filter(event => event.name === "dado-scroll-start").map(event => event.ts);
     const ends = events.filter(event => event.name === "dado-scroll-end").map(event => event.ts);
-    return Object.fromEntries(["Layout", "Paint", "RasterTask", "Layerize", "Commit"].map(name => {
+    // Frames the compositor put on screen, also while the page itself is busy.
+    const drawn = events.filter(event => event.name === "ProxyImpl::ScheduledActionDraw").map(event => event.ts).sort((a, b) => a - b);
+    const presented = starts.map((start, index) => {
+      const shown = drawn.filter(ts => ts >= start && ts <= ends[index]);
+      const gaps = shown.slice(1).map((ts, i) => (ts - shown[i]) / 1000);
+      return { frames: shown.length, longestGap: rounded(Math.max(0, ...gaps)),
+        fps: rounded(gaps.length * 1000 / Math.max(1, gaps.reduce((sum, gap) => sum + gap, 0))) };
+    });
+    return Object.assign({ presented }, Object.fromEntries(["Layout", "Paint", "RasterTask", "Layerize", "Commit"].map(name => {
       const matching = events.filter(event => event.name === name && event.ph === "X" &&
         starts.some((start, index) => event.ts >= start && event.ts <= ends[index]));
       return [name, { perKey: rounded(matching.length / count),
         msPerKey: rounded(matching.reduce((sum, event) => sum + (event.dur || 0), 0) / count / 1000) }];
-    }));
+    })));
   };
 }
 

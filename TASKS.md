@@ -6,12 +6,23 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 **Freigabe von Tarik, 21.12.2026 abends (er ist unterwegs):** „wenn alles fertig ist mit den updates bitte einfach pushen … bitte updates und versionen einfach pushen“. Gilt für leere Filme/Serien, TV-Tempo und Abmelden: nächste Beta auf GitHub und in den TV-Kanälen sowie das Store-Update, jeweils erst nach grünen Prüfungen. Das Dreambox-Plugin wird erst nach Klärung der GPL-Frage und Test auf einer Box veröffentlicht. Wird GPT knapp, übernimmt Antigravity. Tariks Vater hat eine Enigma2-Box, vermutlich Dreambox, Modell unbekannt.
 
+### W-IdNr. und USt-IdNr. trennen · Claude
+
+Tariks Auftrag vom 22.12.: Laut Brief sind beide Nummern verschieden; überall die richtige verwenden und alle Nummern lokal merken.
+- [x] Nummern samt Status in `~/.ki/firmendaten.json`, Hinweis in den globalen Regeln aller drei KIs
+- [x] Fundstellen geprüft: im Projekt nur das Impressum der Website (`website/.local/impressum.json`)
+- [ ] Genannte USt-IdNr. hat eine falsche Prüfziffer und ist im EU-Register ungültig; die bisher eingetragene ist dort gültig. Impressum daher unverändert. Nächster Schritt: Tarik gleicht mit dem Brief ab, danach Website und Store-Steuerangaben prüfen
+
 ### Linux-Version und Dreambox-Plugin · Claude (Plan, Prüfung), Antigravity (Enigma2), GPT (Linux) · eigene Zweige
 
 Tariks Wunsch vom 21.12.: Version für Box-Geräte wie Dreambox und generell für Linux. Das sind zwei getrennte Produkte: Dreambox, VU+ und ähnliche Boxen laufen mit Enigma2 (Plugin in Python, Player der Box), Linux-PCs bekommen die vorhandene Rust-App. Beginn nach den laufenden Fehlerbehebungen.
 - [x] Antigravity: Recherche und Prototyp 0.1.0 in `Enigma2/` (nur lokal, nicht im öffentlichen Git, bis die GPL-Frage geklärt ist), `.ipk` und `.deb` gebaut, 7 Tests grün. Nächster Schritt: Claude prüft, Test auf der Box des Vaters
-- [ ] GPT: Rust-App unter Linux x86_64 bauen und starten (libmpv, Datenpfade, X11/Wayland), Paket und CI; Machbarkeit für ARM-Boxen mit Desktop-Linux klären
-- [ ] Claude: prüfen, Tarik testet auf einer echten Box; Veröffentlichung nach seinem Ja
+- [ ] Antigravity (GPT hatte nur noch 6 % im 5-Stunden-Fenster): Rust-App unter Linux x86_64 bauen und starten, Paket und CI, ARM-Machbarkeit. Stand: Zweig `feature/linux` im Worktree `../dado-linux` (dd4e48c, nicht gepusht), `.deb` unter `../dado-linux/Releases/Linux`; Sender, Player und Bedienleiste laufen in WSL, Multiview ist unter Linux aus (Versuche im Git-Stash). Nächster Schritt: auf einem echten Linux-PC mit Grafikkarte testen, dort Multiview weiter untersuchen
+- [x] Claude: Plugin 0.2.0 für OpenATV 8.1 geprüft: Absturz bei offenen Dialogen behoben, Spulen, Weiterschauen, Umschalten, Anmeldung per dado.txt; 17 Tests grün, Installation mit echtem opkg geprüft
+- [x] Vater hat `.ipk` 0.2.0 am 22.12. auf der Box (OpenATV 8.1) installiert und gestartet. Rückmeldung: kein Logo im Menü bei Dado Player; Oberfläche und Bedienung ganz anders als in der bisherigen App; keine Einstellungen und keine Menüs
+- [ ] GPT: Plugin 0.3.0 mit Logo im Plugin-Menü, Oberfläche und Bedienung wie die TV-App (Startseite, Menüleiste, Kacheln und Poster), Einstellungen und Profile. Nur `Enigma2/`, ohne `Enigma2/devtools/`
+- [ ] Antigravity: echtes Enigma2 in WSL für Bildprüfungen (`Enigma2/devtools/`), danach Linux-Version im Worktree `../dado-linux` veröffentlichungsreif machen (Stand von 1.0.2 Beta 3, Multiview, Paket, CI)
+- [ ] Claude: beide Ergebnisse prüfen, Paket 0.3.0 an Tarik. Veröffentlichung von Plugin und Linux nach Tariks Ja; beim Plugin vorher die GPL-Frage klären
 
 ### Abmelden und Profile entfernen im Menü „Profile“, alle Versionen · Claude (Plan, Prüfung), GPT/Antigravity (Umsetzung) · `fix/tv-home-scroll`
 
@@ -19,7 +30,7 @@ Wunsch von Tarik und seinem Vater vom 21.12.: Im Menü „Profile“ abmelden k�
 - Vorgabe des Vaters: Nach dem Abmelden genügt ein Klick auf das gespeicherte Profil, ohne neue Eingabe. Nach dem Entfernen muss alles neu eingegeben werden. Beides im Menü „Profile“.
 - [x] Windows, Store, Android, iPhone (GPT, geprüft von Claude): Abmelden behält die Daten und meldet mit einem Klick wieder an; Entfernen fragt nach und löscht die Zugangsdaten samt Sicherungskopien; Favoriten, Verlauf und PIN-Sperren kommen bei Neuanmeldung mit demselben Zugang zurück. Standard 140, Store 138 Tests grün, Android- und iOS-Check grün, Bildprüfung Windows ok
 - [x] Samsung, LG, Google TV: dasselbe (Antigravity, geprüft von Claude); 61 Unit-Tests und alle UI-Tests grün, Web-Update-Hashes unverändert
-- [ ] Claude: prüfen, committen; kommt mit der nächsten Beta und dem nächsten Store-Update
+- [x] Claude: geprüft und committet; in 1.0.2 Beta 2 veröffentlicht und als Store-Update 1.0.68 eingereicht
 
 ### Store unter Windows 10: Filme und Serien bleiben leer · Claude (Diagnose, Prüfung), GPT (Umsetzung) · `fix/tv-home-scroll`
 
@@ -28,7 +39,7 @@ Tariks Meldung vom 21.12.: Bei seinem Vater (Windows 10, Store-Version) stehen F
 - [x] GPT: alle drei behoben, M3U-Links werden zu Xtream-Profilen, ehrliche Anzeige mit Neuladen
 - [x] Claude: geprüft; gefundener Fehler behoben (Einträge mit `name` und `title` zugleich wären alle verworfen worden). Standard 138, Store 136 Tests grün, Android- und iOS-Check grün
 - [x] Dieselben Fälle in der TV-App behoben (Antigravity). Claude: Sperren der Kindersicherung gingen beim Umstellen auf Xtream verloren und Folgen konnten einer fremden Serie zugeordnet werden, beides behoben und getestet
-- [ ] Store-Update nach Tariks Ja einreichen, beim Vater bestätigen lassen (**Ursache bestätigt am 21.12.:** Der Vater war doch per M3U-Link angemeldet; mit Xtream-Daten sind Filme und Serien da. Es war also Ursache 1. Nächster Schritt: Link-Erkennung in App und TV-App ausliefern)
+- [ ] Store-Update 1.0.68 am 21.12. eingereicht (Submission 9, Zertifizierung läuft). Nächster Schritt: Freigabe abwarten, dann beim Vater mit dem M3U-Link bestätigen (**Ursache bestätigt am 21.12.:** Der Vater war doch per M3U-Link angemeldet; mit Xtream-Daten sind Filme und Serien da. Es war also Ursache 1. Nächster Schritt: Link-Erkennung in App und TV-App ausliefern)
 
 ### Startseite Modern scrollt am Samsung-TV ruckelig · Claude (Koordination), GPT · `fix/tv-home-scroll`
 
@@ -37,7 +48,11 @@ Tariks Meldung vom 21.12. zu 1.0.2 Beta 1: Startseite in Modern ist beim Scrolle
 - [x] GPT: Verdacht belegt und behoben; Scrollende bei gehaltener Taste 633 → 259 ms (6× Drosselung) und 2.104 → 360 ms (12×), Raster pro Taste 117 → 67 ms, 52 Unit- und alle UI-Tests grün, Web-Update-Hashes unverändert
 - [x] Claude: Diff und Messwerte geprüft, committet. Nächster Schritt: Antigravity geht die übrigen Menüs durch
 - [x] Antigravity, alle übrigen Menüs in Klassisch und Modern gemessen und optimiert: Raster pro Taste Favoriten 228 → 50 ms, Suche 140 → 11 ms, Einstellungskacheln 92 → 54 ms, Weiterschauen 27 → 13 ms; Live-TV, Filmraster und übrige Ansichten im Rahmen der Messschwankung unverändert. Claude: Diff geprüft, veraltete Programmtexte auf Senderkarten verhindert. In Windows/Android/iPhone keine solche Zeitbremse gefunden. Nächster Schritt: UI-Tests mit langer Favoritenliste (Antigravity)
-- [ ] Neue Beta nach Tariks Ja veröffentlichen und am Samsung-TV bestätigen
+- [ ] [1.0.2 Beta 2](https://github.com/tariktech7/dado-player/releases/tag/v1.0.2-beta.2) am 21.12. veröffentlicht, Pakete und TV-Update Build 68 öffentlich geprüft. Nächster Schritt: Tarik bestätigt das Scrollen am Samsung-TV
+- [x] Tariks Meldung vom 21.12. abends: Animation hängt weiter, etwa 2 Bilder/s. Nachgestellt mit 20× Drosselung (alt 2 Bilder/s). Ursache: rund 200 Karten ohne eigene Ebene, jedes Animationsbild rechnete und zeichnete die ganze Seite neu; Filme und Sender halten nur sichtbare Karten vor
+- [x] Behoben: Bewegung läuft im Compositor (ein Scrollschritt pro Taste), Reihen laden Karten nach, Senderliste, Kategorien und Einstellungen haben eine eigene Ebene. 20×: 2 → 28–37 Bilder/s, 6×: 17–25 → 48–59
+- [x] TV-Update Build 69 (1.0.2 Beta 3, e9390ef) auf `tizen-updates` (a3c7047) veröffentlicht, beide Profile öffentlich identisch
+- [ ] Tarik bestätigt das Scrollen am Samsung-TV. Die übrigen Beta-3-Pakete sind noch nicht veröffentlicht; dort ändert sich nur die Version
 
 ### 1.0.2 Beta 1 · schnellere Bedienung und toter Code raus · Claude (nur Koordination), GPT, Antigravity · `release/v1.0.2-beta.1`
 
@@ -66,7 +81,7 @@ Tariks Ja vom 21.12.: beides veröffentlichen, als voller Release statt Beta.
 - [x] Version 1.0.2 stabil (Windows 66, Android 92, iOS 85, Tizen 66), `bump --stable` ergänzt
 - [x] Alle sieben Pakete gebaut; 121 TV-UI-Tests, Rust-Tests und die CI für iOS, Android, Google TV, Samsung und LG sind grün
 - [x] [1.0.2](https://github.com/tariktech7/dado-player/releases/tag/v1.0.2) ist als Latest veröffentlicht; beide TV-Kanäle liefern Build 66, öffentliche Downloads sind identisch mit den geprüften Paketen
-- [x] Store-Paket 1.0.66 gebaut, Start geprüft und am 21.12. eingereicht (Submission 8, Zertifizierung läuft). 1.0.64 ist freigegeben und im Store. Nächster Schritt: Freigabe durch Microsoft abwarten
+- [x] Store-Paket 1.0.66 gebaut, Start geprüft und am 21.12. eingereicht (Submission 8), inzwischen freigegeben und im Store
 
 ### Nutzungsbedingungen beim ersten Start und Türkisch, Französisch, Italienisch · alle Versionen · Claude
 
@@ -177,7 +192,7 @@ Ziel: Für jede Version jede Funktion erfassen, unerwünschte Unterschiede der S
 
 - [x] 18.12. LG-Unterlagen vorbereitet: IPK 1.0.1 Beta 2, Icon 400×400, Screenshots 1280/1920, Startbild, Kachelfarbe, UX-Szenario-Entwurf und Risiken. [LG](docs/plans/STORE-LG.md)
 - [ ] LG: Stand: Am 18.12. zur QA eingereicht (Status „QA Request“), vorerst nur UHD (Paket 1920x1080). Nächster Schritt: QA-Ergebnis abwarten, danach FHD-Paket (1280x720) als Update. [LG](docs/plans/STORE-LG.md)
-- [ ] Google Play: Stand: geschlossener Test „Alpha“ in Prüfung, Website bestätigt, D-U-N-S-Nummer am 19.12. bei Dun & Bradstreet beantragt. Nächster Schritt: Nach Erhalt der Nummer Zahlungsprofil als Organisation anlegen, Kontotyp ändern, dann Kaufprodukt anlegen. [Google Play](docs/plans/STORE-GOOGLE-PLAY.md)
+- [ ] Google Play: Stand: geschlossener Test „Alpha“ in Prüfung, Website bestätigt, D-U-N-S-Nummer am 22.12. erhalten (nur lokal in `~/.ki/firmendaten.json`). Nächster Schritt: Zahlungsprofil als Organisation anlegen, Kontotyp ändern, dann Kaufprodukt anlegen. [Google Play](docs/plans/STORE-GOOGLE-PLAY.md)
 
 ### Dado Player · Microsoft Store · Codex
 

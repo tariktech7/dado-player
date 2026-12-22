@@ -157,7 +157,7 @@ async function measure(browser, layout, origin, throttle, posters) {
       if (scroll) {
         if (layout === "modern" && view === "home") {
           await page.locator(".home-primary .home-section").nth(5).waitFor();
-          await page.locator(".home-favorites .favorite-programs button").nth(19).waitFor();
+          await page.locator(".home-favorites .favorite-programs button").nth(9).waitFor();
         }
         results[view] = await measureScrollView(page, layout, view);
         continue;
