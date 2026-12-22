@@ -192,7 +192,7 @@ Ziel: Für jede Version jede Funktion erfassen, unerwünschte Unterschiede der S
 
 - [x] 18.12. LG-Unterlagen vorbereitet: IPK 1.0.1 Beta 2, Icon 400×400, Screenshots 1280/1920, Startbild, Kachelfarbe, UX-Szenario-Entwurf und Risiken. [LG](docs/plans/STORE-LG.md)
 - [ ] LG: Stand: Am 18.12. zur QA eingereicht (Status „QA Request“), vorerst nur UHD (Paket 1920x1080). Nächster Schritt: QA-Ergebnis abwarten, danach FHD-Paket (1280x720) als Update. [LG](docs/plans/STORE-LG.md)
-- [ ] Google Play: Stand: geschlossener Test „Alpha“ in Prüfung, Website bestätigt, D-U-N-S-Nummer am 22.12. erhalten (nur lokal in `~/.ki/firmendaten.json`). Nächster Schritt: Zahlungsprofil als Organisation anlegen, Kontotyp ändern, dann Kaufprodukt anlegen. [Google Play](docs/plans/STORE-GOOGLE-PLAY.md)
+- [ ] Google Play: Stand: geschlossener Test „Alpha“ in Prüfung, Website bestätigt, D-U-N-S-Nummer am 22.12. erhalten (nur lokal in `~/.ki/firmendaten.json`), aber Google und die UPIK-Suche finden sie noch nicht; ein Versuch bei Google verbraucht. Nächster Schritt: Nummer mit der Mitteilung von Dun & Bradstreet abgleichen, in UPIK warten bis sie erscheint, dann Zahlungsprofil als Organisation anlegen, Kontotyp ändern, dann Kaufprodukt anlegen. [Google Play](docs/plans/STORE-GOOGLE-PLAY.md)
 
 ### Dado Player · Microsoft Store · Codex
 
