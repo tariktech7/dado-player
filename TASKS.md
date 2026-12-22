@@ -22,7 +22,9 @@ Tariks Wunsch vom 21.12.: Version für Box-Geräte wie Dreambox und generell fü
 - [x] Claude: Plugin 0.2.0 für OpenATV 8.1 geprüft: Absturz bei offenen Dialogen behoben, Spulen, Weiterschauen, Umschalten, Anmeldung per dado.txt; 17 Tests grün, Installation mit echtem opkg geprüft
 - [x] Vater hat `.ipk` 0.2.0 am 22.12. auf der Box (OpenATV 8.1) installiert und gestartet. Rückmeldung: kein Logo im Menü bei Dado Player; Oberfläche und Bedienung ganz anders als in der bisherigen App; keine Einstellungen und keine Menüs
 - [ ] GPT: Plugin 0.3.0 mit Logo im Plugin-Menü, Oberfläche und Bedienung wie die TV-App (Startseite, Menüleiste, Kacheln und Poster), Einstellungen und Profile. Nur `Enigma2/`, ohne `Enigma2/devtools/`
-- [ ] Antigravity: echtes Enigma2 in WSL für Bildprüfungen (`Enigma2/devtools/`), danach Linux-Version im Worktree `../dado-linux` veröffentlichungsreif machen (Stand von 1.0.2 Beta 3, Multiview, Paket, CI)
+- [x] Antigravity: Linux-Zweig auf 1.0.2 Beta 3, Windows-Optionen ausgeblendet, `.deb`- und `.tar.gz`-Skripte, CI ohne Veröffentlichung, `docs/LINUX.md` (a5b254b bis 35be1bf, nicht gepusht); Claude hat den Diff geprüft
+- [ ] Claude: Linux-Stand in WSL bauen, testen, beide Pakete installieren und Bilder prüfen. Antigravitys Rechteprüfung lässt Skripte in WSL nicht zu, auch nicht per Freigaberegel oder Hook; WSL-Befehle führt daher Claude aus. Multiview bleibt aus (Versuch im Stash)
+- [ ] Claude: echtes Enigma2 (OpenATV-Quelle) baut in WSL unter `~/enigma2-test`; danach Plugin darin starten und Bilder prüfen
 - [ ] Claude: beide Ergebnisse prüfen, Paket 0.3.0 an Tarik. Veröffentlichung von Plugin und Linux nach Tariks Ja; beim Plugin vorher die GPL-Frage klären
 
 ### Abmelden und Profile entfernen im Menü „Profile“, alle Versionen · Claude (Plan, Prüfung), GPT/Antigravity (Umsetzung) · `fix/tv-home-scroll`
