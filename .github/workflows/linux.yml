@@ -9,6 +9,8 @@ on:
 
 jobs:
   build-linux-x86_64:
+    # Build on Ubuntu 22.04 (glibc 2.35) so the resulting binary and packages
+    # run on Ubuntu 22.04/24.04 as well as Debian 12/13.
     runs-on: ubuntu-22.04
     env:
       CARGO_BUILD_JOBS: 6
@@ -25,16 +27,22 @@ jobs:
             libmpv1 \
             libx11-dev \
             libx11-xcb-dev \
+            libxext-dev \
             libxkbcommon-dev \
+            libxkbcommon-x11-0 \
             libwayland-dev \
             libgl1-mesa-dev \
             libegl1-mesa-dev \
             libssl-dev \
+            desktop-file-utils \
             xvfb
 
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
+
+      - name: Validate desktop entry
+        run: desktop-file-validate packaging/linux/dado-player.desktop
 
       - name: Format check
         run: cargo fmt --all -- --check
@@ -53,21 +61,68 @@ jobs:
           tmp_data="$(mktemp -d)"
           ready_file="$(mktemp)"
           rm -f "$ready_file"
-          IPTV_DEMO=1 DADO_QA_DATA_DIR="$tmp_data" DADO_READY_FILE="$ready_file" \
-            DADO_EXIT_AFTER_READY=1 timeout 30 \
+          WAYLAND_DISPLAY="" IPTV_DEMO=1 DADO_QA_DATA_DIR="$tmp_data" \
+            DADO_READY_FILE="$ready_file" DADO_EXIT_AFTER_READY=1 timeout 30 \
             xvfb-run -a ./target/release/Dado-Player
           test -f "$ready_file"
           rm -rf "$tmp_data" "$ready_file"
 
-      - name: Build .deb package
+      - name: Build .deb and portable .tar.gz packages
         run: |
           python3 packaging/linux/build_deb.py \
             --binary target/release/Dado-Player \
             --arch amd64 \
             --out Releases/Linux
+          python3 packaging/linux/build_tarball.py \
+            --binary target/release/Dado-Player \
+            --arch x86_64 \
+            --out Releases/Linux
+          ls -lh Releases/Linux
 
-      - name: Upload Linux .deb artifact
+      - name: Test .deb install, launch and remove
+        run: |
+          deb_file="$(echo Releases/Linux/dado-player_*_amd64.deb)"
+          dpkg-deb --info "$deb_file"
+          dpkg-deb --contents "$deb_file"
+          sudo apt-get install -y "./$deb_file"
+          test -x /usr/bin/dado-player
+          test -f /usr/share/applications/dado-player.desktop
+          test -f /usr/share/icons/hicolor/256x256/apps/dado-player.png
+          test -f /usr/share/doc/dado-player/copyright
+          test -f /usr/share/doc/dado-player/font-license.md
+          tmp_data="$(mktemp -d)"
+          ready_file="$(mktemp)"
+          rm -f "$ready_file"
+          WAYLAND_DISPLAY="" IPTV_DEMO=1 DADO_QA_DATA_DIR="$tmp_data" \
+            DADO_READY_FILE="$ready_file" DADO_EXIT_AFTER_READY=1 timeout 30 \
+            xvfb-run -a /usr/bin/dado-player
+          test -f "$ready_file"
+          rm -rf "$tmp_data" "$ready_file"
+          sudo apt-get remove -y dado-player
+
+      - name: Test portable .tar.gz layout and user-local install/uninstall
+        run: |
+          tar_file="$(echo Releases/Linux/dado-player-*-linux-x86_64.tar.gz)"
+          tar -tzf "$tar_file"
+          tmp_root="$(mktemp -d)"
+          tar -xzf "$tar_file" -C "$tmp_root"
+          pkg_dir="$(find "$tmp_root" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
+          fake_home="$tmp_root/home"
+          mkdir -p "$fake_home"
+          HOME="$fake_home" XDG_DATA_HOME="$fake_home/.local/share" "$pkg_dir/install.sh"
+          test -x "$fake_home/.local/bin/dado-player"
+          test -f "$fake_home/.local/share/applications/dado-player.desktop"
+          test -f "$fake_home/.local/share/icons/hicolor/256x256/apps/dado-player.png"
+          test -f "$fake_home/.local/share/doc/dado-player/copyright"
+          test -f "$fake_home/.local/share/doc/dado-player/font-license.md"
+          HOME="$fake_home" XDG_DATA_HOME="$fake_home/.local/share" "$pkg_dir/uninstall.sh"
+          test ! -e "$fake_home/.local/bin/dado-player"
+          rm -rf "$tmp_root"
+
+      - name: Upload Linux package artifacts (no publish)
         uses: actions/upload-artifact@v4
         with:
-          name: dado-player-linux-amd64
-          path: Releases/Linux/*.deb
+          name: dado-player-linux-x86_64
+          path: |
+            Releases/Linux/*.deb
+            Releases/Linux/*.tar.gz
