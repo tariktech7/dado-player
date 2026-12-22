@@ -25,7 +25,9 @@ Tariks Wunsch vom 21.12.: Version für Box-Geräte wie Dreambox und generell fü
 - [x] Antigravity: Linux-Zweig auf 1.0.2 Beta 3, Windows-Optionen ausgeblendet, `.deb`- und `.tar.gz`-Skripte, CI ohne Veröffentlichung, `docs/LINUX.md` (a5b254b bis 35be1bf, nicht gepusht); Claude hat den Diff geprüft
 - [x] Claude: Linux 1.0.2 Beta 3 in WSL gebaut (127 Tests grün, clippy sauber), `.deb` und `.tar.gz` installiert, gestartet und entfernt, Bild und Bedienleiste im Player geprüft; Pakete unter `../dado-linux/Releases/Linux`. Multiview bleibt aus (Versuch im Stash). WSL-Befehle führt Claude aus, weil Antigravitys Rechteprüfung sie ablehnt. Nächster Schritt: Tariks Ja zum Veröffentlichen und ob Linux kostenlos bleibt
 - [x] Claude: echtes Enigma2 (OpenATV-Quelle) läuft in WSL; `Enigma2/devtools/start.sh` spielt das Plugin ein, drückt Tasten, macht Bilder; `testserver.py` liefert erfundene Daten
-- [ ] Plugin 0.3.0 im echten Enigma2: Logo, Hauptmenü, Anmeldung, Live-TV und Detailseite ok. Offen: Poster und Senderlogos in den Listen laden nicht, Symbole für Startseite, Suche und Einstellungen fehlen in der Schrift, Begrüßung zeigt die Serveradresse
+- [x] Claude: Plugin 0.3.0 im echten Enigma2 geprüft: Logo, Hauptmenü, Anmeldung, Navigation, Einstellungen, Profile, Detailseiten und Player-Leiste laufen
+- [ ] GPT: 0.3.1 mit Postern und Senderlogos in Listen (`_map_xtream_rows` verwarf die Bildadresse), Symbolen als Bilder, neutralem Profilnamen, Hochkantposter, gefüllter Startseite. Danach prüft Claude in Enigma2
+- [ ] Claude: Linux-Beta veröffentlichen (Tariks Ja vom 22.12., kostenlos ohne Lizenzprüfung) als eigener Tag `v1.0.2-beta.3-linux`, damit die übrigen Beta-3-Pakete später ihren Tag behalten; Pakete aus der CI, weil der WSL-Bau glibc 2.39 verlangt
 - [ ] Claude: beide Ergebnisse prüfen, Paket 0.3.0 an Tarik. Veröffentlichung von Plugin und Linux nach Tariks Ja; beim Plugin vorher die GPL-Frage klären
 
 ### Abmelden und Profile entfernen im Menü „Profile“, alle Versionen · Claude (Plan, Prüfung), GPT/Antigravity (Umsetzung) · `fix/tv-home-scroll`
