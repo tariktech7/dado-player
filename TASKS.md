@@ -10,9 +10,18 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 Tariks Auftrag vom 23.12.: Ein Nutzer der Windows-Store-Version sieht beim Zustimmen nur „Speichern fehlgeschlagen. Versuche es erneut.“ und kommt nicht in die App. Schnellstmöglich beheben und direkt ausliefern; alle Plattformen prüfen.
 - [x] Plattformen: Die TV-Clients (Samsung, LG) lassen Nutzer auch bei Speicherfehlern hinein. Die native App (Windows, Android, iOS, Linux) sperrt sie aus, `src/ui/terms.rs`
-- [ ] Ursache des Speicherfehlers im Store-Paket nachstellen (Claude)
+- [x] Im echten Store-Paket nachgestellt: Eine schreibgeschützte `settings.json` lässt das Ersetzen dauerhaft mit Fehler 5 scheitern. Ob es beim meldenden Nutzer genau das ist, ist unbekannt; deshalb darf kein Speicherfehler mehr sperren
 - [ ] Speichern robust machen und niemanden wegen eines Speicherfehlers aussperren, mit Tests (GPT)
-- [ ] Store-Paket bauen, prüfen und einreichen; übrige native Pakete ausliefern (Claude)
+- [ ] Store-Paket bauen, prüfen und einreichen; stabile 1.0.3 für alle Plattformen auf GitHub (Claude)
+
+### Google Play: neueste Android-Version mit Kauf veröffentlichen · Claude (Play Console), GPT/Antigravity (Zuarbeit)
+
+Tariks Auftrag vom 23.12.: Das Play-Konto ist jetzt offiziell ein Unternehmenskonto. Neueste Android-Version bauen, hochladen, in den Store bringen und den Kauf wie besprochen einrichten (Einmalkauf 12,00 € in Deutschland, `com.tarik.dadoplayer.unlock`, 7 Tage Testzeit).
+- [ ] Stand in der Play Console prüfen (Kontotyp, Produktion frei, Zahlungsprofil)
+- [ ] Play-Paket (AAB) mit dem Zustimmungs-Fix aus der CI signieren und hochladen
+- [ ] Kaufprodukt anlegen, Kaufprüfung im Lizenzserver einrichten und einen Testkauf prüfen
+- [ ] Offene Lizenzfrage der Medienbibliotheken vor der öffentlichen Freigabe klären
+- [ ] Produktion einreichen und Ergebnis prüfen
 
 ### Plugins, Graphify, Motion Design und Opus 5.6 für alle Projekte · Claude (Plan, Einrichtung), Antigravity (Bewertung)
 
