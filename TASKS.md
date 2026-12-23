@@ -4,6 +4,16 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
+### Google Play: App für alle Android-Geräte (wichtig, nächstes Update)
+
+Ziel (Tarik, 23.12.): Die App lässt sich auf möglichst allen Android-Geräten installieren. Heute enthält das Play-Paket nur `arm64-v8a`; auf Tariks Beamer meldet der Play Store „Your device isn't compatible with this version“ (vermutlich 32-Bit, am Gerät noch nicht geprüft).
+
+- [ ] Architektur und Android-Version des Beamers prüfen
+- [ ] mpv und LibVLC (LGPL) sowie die Rust-Bibliothek zusätzlich für `armeabi-v7a` bauen, möglichst auch `x86_64`
+- [ ] `abiFilters`, `play-libs.json`, CI-Prüfungen und `check_play_bundle.py` für ein gemeinsames App Bundle erweitern; Google liefert jedem Gerät nur seinen Teil
+- [ ] TV-Geräte klären: eigene Android-TV-Fassung im selben Play-Eintrag
+- [ ] Gerätekatalog in der Play Console vorher/nachher vergleichen, auf einem 32-Bit-Gerät testen, dann als Update einreichen
+
 **Freigabe von Tarik, 21.12.2026 abends (er ist unterwegs):** „wenn alles fertig ist mit den updates bitte einfach pushen … bitte updates und versionen einfach pushen“. Gilt für leere Filme/Serien, TV-Tempo und Abmelden: nächste Beta auf GitHub und in den TV-Kanälen sowie das Store-Update, jeweils erst nach grünen Prüfungen. Das Dreambox-Plugin wird erst nach Klärung der GPL-Frage und Test auf einer Box veröffentlicht. Wird GPT knapp, übernimmt Antigravity. Tariks Vater hat eine Enigma2-Box, vermutlich Dreambox, Modell unbekannt.
 
 ### Dringend: Nutzungsbedingungen lassen sich nicht annehmen · GPT (Umsetzung), Antigravity (Recherche), Claude (Ursache, Prüfung, Auslieferung)
