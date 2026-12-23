@@ -8,23 +8,24 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 Tariks Auftrag: alle Builds und Fehler prüfen, App so schnell und sparsam wie möglich machen, damit Streams flüssig laufen. Maßstab: gemessene CPU-/GPU-Last beim Abspielen und im Leerlauf, vorher und nachher; Aussehen und Funktionen bleiben gleich.
 
-- [ ] Alle CI-Läufe prüfen und echte Fehler beheben
-- [ ] Last messen: Windows (Player, Leerlauf), Android (Player), TV-Client (Player, Leerlauf)
-- [ ] Größte Ursachen beheben und nachmessen
+- [x] Alle CI-Läufe geprüft: Android, Google TV, Tizen/LG und Rust grün; iOS war nur ohne freien Mac bei GitHub, Neustart 51436190926 grün. Ein wackliger TV-Test (PersonalGrid) entwackelt.
+- [x] Gemessen (Windows, 1080p50): Leerlauf 0 % CPU/GPU, Wiedergabe 86 % GPU-3D und 19 bis 22 % CPU
+- [x] Ursache: die Oberfläche zeichnete beim Abspielen mit voller Bildrate mit. Behoben (1f80e87): GPU 45 %, CPU 15 %. Android nicht nachgemessen.
 - [ ] Volle Tests auf allen Plattformen, Stand sichern
 
 ### Samsung-Streams ruckeln · 23.12.2026 · Claude · `perf/playback-load`
 
 Tariks Meldung: auf Windows und Handy laufen die Streams fast nie ruckelig, auf Samsung (Tizen) schon. Ziel: Ursache im Player finden und beheben oder einen besseren Player einbauen, der alles Bisherige kann.
 
-- [ ] Ursache eingrenzen (Puffer, Streamformat, Oberfläche über dem Video, AVPlay-Einstellungen)
-- [ ] Beheben und testen; Bestätigung am echten Samsung-TV durch Tarik
+- [x] Ursache eingegrenzt: Tarik sieht das Ruckeln auf Samsung in jeder IPTV-App. AVPlay setzt nach einer Lücke mit wenig Puffer wieder an; unsere App hat zusätzlich nach 2 s Stillstand den Stream neu geöffnet und den Puffer verworfen. AVPlay bleibt der beste Player (Hardware-Decoder, alle Tonformate); hls.js/mpegts.js kosten Rechenzeit und können MP2 nicht.
+- [x] Behoben (1f80e87, 233b758): Lücken abwarten, Nachfüllen 8 s, bei unruhiger Leitung 12 s, gestaffelt neu verbinden, nach drei Lücken einmal HLS/MPEG-TS wechseln, Zähler „Aussetzer“ in der Vorschau. Tests mit simuliertem AVPlay grün.
+- [ ] Bestätigung am echten Samsung-TV durch Tarik (Format und „Aussetzer“ unter der Vorschau ablesen, WLAN gegen Kabel vergleichen)
 
 ### Dritter Stil „Kino“ neben Klassisch und Modern · 23.12.2026 · Claude · `feature/kino-style`
 
 Tariks Auftrag: dritter Stil, sehr stark an Netflix angelehnt, besonders am TV. Filme, Serien und Suche im Netflix-Stil, Live-TV bleibt schnell und übersichtlich. Name frei wählbar, aber ohne Markenrisiko: „Kino“ (Englisch „Cinema“). Eigene Farben, eigenes Logo, keine fremden Marken oder Grafiken.
 
-- [ ] Entwurf festlegen (Aufbau, Fokus, Bewegung, Suche, Details, Live-TV)
+- [x] Entwurf: obere Navigation, Titelbühne mit großem Bild, die dem Fokus folgt, Reihen mit stehendem Rahmen, Top 10 nach Bewertung, Kategorien als Reihen, Titelseite mit Staffeln und ähnlichen Titeln, Suche mit Tastenfeld links und Treffern rechts, Live-TV bleibt die schnelle Liste. Immer nur sichtbare Karten im Speicher.
 - [ ] TV-App (Samsung, LG, Google TV, Fire TV)
 - [ ] Windows, Android, iPhone
 - [ ] Alle Sprachen, Tests, Tempo mit großem Katalog
