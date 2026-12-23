@@ -34,7 +34,7 @@ Tariks Auftrag vom 23.12.: Das Play-Konto ist jetzt offiziell ein Unternehmensko
 - [x] 23.12.: Cloud-Projekt `dado-player-kauf`, Play-API und Dienstkonto `play-purchase-check` angelegt (Rechte nur für diese App: ansehen, Finanzdaten, Bestellungen); Lizenzserver vorbereitet, Tests 29/29; Liste „Test1“ als Lizenztester gewählt
 - [x] 23.12.: Produktion mit 96 (1.0.3) in allen Ländern zur Prüfung an Google gesendet; verwaltete Veröffentlichung ist an, live geht sie nur per Klick
 - [x] 23.12.: Tarik hat den Schlüssel in den Worker-Secrets gespeichert; `/v1/store/google/ready` meldet 200, Schlüsseldatei ist gelöscht
-- [ ] Virtuelles Android-Handy mit Play Store auf dem PC für den Testkauf einrichten (Tariks Handy hat keinen Play Store)
+- [x] Virtuelles Android-Handy mit Play Store für den Testkauf läuft (`C:\Users\Tarik\Android-Test`, AVD `playtest`); nach dem Test wieder löschen
 - [ ] Testkauf, danach die geprüfte Version in der Play Console veröffentlichen
 - [ ] Tarik: Bankkonto für Auszahlungen in der Play Console eintragen
 - [ ] Kaufprodukt anlegen, Kaufprüfung im Lizenzserver einrichten und einen Testkauf prüfen
