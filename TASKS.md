@@ -27,7 +27,7 @@ Ziel: Ein vom Play Store unterbrochener Kauf schaltet von selbst frei, TVs und B
 - [x] Build 98: [CI-Lauf 51436190230](https://github.com/tariktech7/dado-player/actions/runs/51436190230) grün, Bedingungen, Sperrbildschirm und Wiederherstellen im Emulator nur mit Fernbedienungstasten bedient, am 23.12. um 22:18 im internen Test veröffentlicht.
 - [x] Verwaltung zeigte trotz Google-Kauf „Testphase“: Käufe wurden geprüft, aber nie gespeichert. Migration 0008 und beide Worker am 23.12. ausgeliefert, 30 Servertests bestanden, echter Testkauf aus dem Emulator gespeichert.
 - [ ] Gerät des Vaters: Eintrag wechselt auf „Testkauf · Google Play“, sobald die App dort online geöffnet wird; danach prüfen.
-- [ ] DadoPay-Käufe erscheinen in der Verwaltung nicht (`CHECKOUT_PURCHASES` fehlt in `wrangler.admin.jsonc`); auf Tariks Ja aktivieren und prüfen.
+- [x] DadoPay-Käufe in der Verwaltung am 23.12. eingeschaltet (`CHECKOUT_PURCHASES` in `wrangler.admin.jsonc`); bisher keine bezahlte Bestellung, eine offene.
 - [ ] Auf echtem TV oder Beamer prüfen: Google-Kauf statt DadoPay, Bedienung per Fernbedienung.
 - [ ] Build 98 statt 97 für die Produktion einreichen, sobald Build 96 freigegeben ist.
 
