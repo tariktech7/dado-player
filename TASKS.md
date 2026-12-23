@@ -6,6 +6,14 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 **Freigabe von Tarik, 21.12.2026 abends (er ist unterwegs):** „wenn alles fertig ist mit den updates bitte einfach pushen … bitte updates und versionen einfach pushen“. Gilt für leere Filme/Serien, TV-Tempo und Abmelden: nächste Beta auf GitHub und in den TV-Kanälen sowie das Store-Update, jeweils erst nach grünen Prüfungen. Das Dreambox-Plugin wird erst nach Klärung der GPL-Frage und Test auf einer Box veröffentlicht. Wird GPT knapp, übernimmt Antigravity. Tariks Vater hat eine Enigma2-Box, vermutlich Dreambox, Modell unbekannt.
 
+### Dringend: Nutzungsbedingungen lassen sich nicht annehmen · GPT (Umsetzung), Antigravity (Recherche), Claude (Ursache, Prüfung, Auslieferung)
+
+Tariks Auftrag vom 23.12.: Ein Nutzer der Windows-Store-Version sieht beim Zustimmen nur „Speichern fehlgeschlagen. Versuche es erneut.“ und kommt nicht in die App. Schnellstmöglich beheben und direkt ausliefern; alle Plattformen prüfen.
+- [x] Plattformen: Die TV-Clients (Samsung, LG) lassen Nutzer auch bei Speicherfehlern hinein. Die native App (Windows, Android, iOS, Linux) sperrt sie aus, `src/ui/terms.rs`
+- [ ] Ursache des Speicherfehlers im Store-Paket nachstellen (Claude)
+- [ ] Speichern robust machen und niemanden wegen eines Speicherfehlers aussperren, mit Tests (GPT)
+- [ ] Store-Paket bauen, prüfen und einreichen; übrige native Pakete ausliefern (Claude)
+
 ### Plugins, Graphify, Motion Design und Opus 5.6 für alle Projekte · Claude (Plan, Einrichtung), Antigravity (Bewertung)
 
 Tariks Auftrag vom 22.12.: die besten Plugins aus vier Quellen global für alle drei KIs einrichten, besonders Graphify. Nur Benutzer-Ebene, kein Produktcode betroffen.
