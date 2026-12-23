@@ -38,8 +38,29 @@ jobs:
           git checkout -q FETCH_HEAD
           ./buildsystem/get-vlc.sh
           # `--license l` only drops GPL contribs. These modules of VLC itself are GPL too.
-          sed -i 's/^VLC_MODULE_BLACKLIST="$/&\n access_realrtsp dolby_surround_decoder headphone_channel_mixer mono lua stream_out_cycle stream_out_rtp vod_rtsp rotate file_logger syslog/' buildsystem/compile-libvlc.sh
+          sed -i 's/^VLC_MODULE_BLACKLIST="$/&\n access_realrtsp dolby_surround_decoder headphone_channel_mixer mono lua stream_out_cycle stream_out_rtp vod_rtsp rotate file_logger syslog dummy hqdn3d/' buildsystem/compile-libvlc.sh
           grep -A1 '^VLC_MODULE_BLACKLIST="$' buildsystem/compile-libvlc.sh | grep access_realrtsp
+          # Yadif is the only GPL part of the deinterlacer. The automatic mode uses "x".
+          cd vlc/modules/video_filter
+          python3 - <<'PY'
+          import re
+          def edit(path, *rules):
+              text = open(path, encoding='utf-8').read()
+              for pattern, count in rules:
+                  text, found = re.subn(pattern, '', text, flags=re.S)
+                  assert found == count, (path, pattern, found)
+              open(path, 'w', encoding='utf-8').write(text)
+              return text
+          code = edit('deinterlace/deinterlace.c', (r'    \{ "yadif(2x)?",.*?\},\n', 2))
+          head = edit('deinterlace/deinterlace.h', (r'#include "algo_yadif.h"\n', 1), (r'"yadif", "yadif2x", ', 1),
+                      (r'"Yadif", "Yadif \(2x\)", ', 1))
+          assert 'yadif' not in head and 'RenderYadif' not in code
+          make = open('Makefile.am', encoding='utf-8').read()
+          make = re.sub(r'.*yadif.*\n', '', make)
+          open('Makefile.am', 'w', encoding='utf-8').write(make)
+          PY
+          git rm -q deinterlace/algo_yadif.c deinterlace/algo_yadif.h deinterlace/yadif.h deinterlace/yadif_template.h
+          git commit -qam 'Remove the GPL Yadif deinterlacer'
 
       - name: Build with LGPL contribs
         run: |
