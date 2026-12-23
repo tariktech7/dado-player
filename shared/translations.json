@@ -2868,5 +2868,130 @@
     "tr": "Kesinti: {count}",
     "fr": "Coupures : {count}",
     "it": "Interruzioni: {count}"
+  },
+  "1 season": {
+    "tr": "1 sezon",
+    "fr": "1 saison",
+    "it": "1 stagione"
+  },
+  "All categories": {
+    "tr": "Tüm kategoriler",
+    "fr": "Toutes les catégories",
+    "it": "Tutte le categorie"
+  },
+  "Cinema": {
+    "tr": "Sinema",
+    "fr": "Cinéma",
+    "it": "Cinema"
+  },
+  "Clear": {
+    "tr": "Temizle",
+    "fr": "Effacer",
+    "it": "Cancella"
+  },
+  "Delete character": {
+    "tr": "Karakteri sil",
+    "fr": "Effacer un caractère",
+    "it": "Elimina carattere"
+  },
+  "Edit history": {
+    "tr": "Geçmişi düzenle",
+    "fr": "Modifier l’historique",
+    "it": "Modifica cronologia"
+  },
+  "Everything you saved or started watching.": {
+    "tr": "Kaydettiğin veya izlemeye başladığın her şey.",
+    "fr": "Tout ce que tu as enregistré ou commencé à regarder.",
+    "it": "Tutto ciò che hai salvato o iniziato a guardare."
+  },
+  "From the start": {
+    "tr": "Baştan",
+    "fr": "Depuis le début",
+    "it": "Dall’inizio"
+  },
+  "LIVE TV": {
+    "tr": "CANLI TV",
+    "fr": "TV EN DIRECT",
+    "it": "TV IN DIRETTA"
+  },
+  "More info": {
+    "tr": "Daha fazla bilgi",
+    "fr": "Plus d’infos",
+    "it": "Altre info"
+  },
+  "More like this": {
+    "tr": "Benzerleri",
+    "fr": "Titres similaires",
+    "it": "Altri titoli simili"
+  },
+  "Movies, series, channels": {
+    "tr": "Filmler, diziler, kanallar",
+    "fr": "Films, séries, chaînes",
+    "it": "Film, serie, canali"
+  },
+  "My list": {
+    "tr": "Listem",
+    "fr": "Ma liste",
+    "it": "La mia lista"
+  },
+  "NEW MOVIE": {
+    "tr": "YENİ FİLM",
+    "fr": "NOUVEAU FILM",
+    "it": "NUOVO FILM"
+  },
+  "NEW SERIES": {
+    "tr": "YENİ DİZİ",
+    "fr": "NOUVELLE SÉRIE",
+    "it": "NUOVA SERIE"
+  },
+  "New movies": {
+    "tr": "Yeni filmler",
+    "fr": "Nouveaux films",
+    "it": "Nuovi film"
+  },
+  "New series": {
+    "tr": "Yeni diziler",
+    "fr": "Nouvelles séries",
+    "it": "Nuove serie"
+  },
+  "Save movies, series and channels with the yellow button. They will appear here.": {
+    "tr": "Filmleri, dizileri ve kanalları sarı tuşla kaydet. Burada görünecekler.",
+    "fr": "Enregistre des films, des séries et des chaînes avec la touche jaune. Ils apparaîtront ici.",
+    "it": "Salva film, serie e canali con il tasto giallo. Appariranno qui."
+  },
+  "Show all": {
+    "tr": "Tümünü göster",
+    "fr": "Tout afficher",
+    "it": "Mostra tutto"
+  },
+  "Space": {
+    "tr": "Boşluk",
+    "fr": "Espace",
+    "it": "Spazio"
+  },
+  "Top 10 movies by rating": {
+    "tr": "Puana göre en iyi 10 film",
+    "fr": "Top 10 des films par note",
+    "it": "Top 10 film per valutazione"
+  },
+  "Top 10 series by rating": {
+    "tr": "Puana göre en iyi 10 dizi",
+    "fr": "Top 10 des séries par note",
+    "it": "Top 10 serie per valutazione"
+  },
+  "Your channels": {
+    "tr": "Kanalların",
+    "fr": "Tes chaînes",
+    "it": "I tuoi canali"
+  },
+  "{count} min": {
+    "tr": "{count} dk",
+    "fr": "{count} min",
+    "it": "{count} min"
+  },
+  "{count} seasons": {
+    "tr": "{count} sezon",
+    "fr": "{count} saisons",
+    "it": "{count} stagioni"
   }
 }

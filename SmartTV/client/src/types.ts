@@ -28,6 +28,18 @@ export interface Item {
   preview?: string;
   number?: number;
   added?: number;
+  rating?: number;
+  year?: string;
+  genre?: string;
+}
+/** What the provider knows about a film or series beyond its list entry. */
+export interface TitleInfo {
+  year: string;
+  genre: string;
+  minutes: number;
+  rating: number;
+  plot: string;
+  backdrop: string;
 }
 export interface Epg {
   title: string;
@@ -65,7 +77,7 @@ export interface Settings {
   termsAccepted: number;
   clockFormat: "H24" | "H12";
   theme: "warm" | "dark" | "light" | "system";
-  interfaceLayout: "modern" | "classic";
+  interfaceLayout: "modern" | "classic" | "cinema";
   appearanceVersion?: number;
   autoplayLast: boolean;
   watchHistory: boolean;

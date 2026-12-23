@@ -59,6 +59,7 @@ import {
   focusables,
   moveFocus,
   focusNavigation,
+  focusStage,
   isBackKey,
   isInfoKey,
   webosTv,
@@ -68,6 +69,9 @@ import {
   samsung,
 } from "./platform";
 import "./style.css";
+import "./cinema.css";
+import { CinemaContext, CinemaSearch, CinemaStage, CinemaTitle } from "./cinema";
+import { CinemaRow, cinemaRows, featuredItem } from "./cinema-data";
 import "./keyboard.css";
 import {ParentalControls,lockKey} from './parental';
 import {ParentalPanel} from './parental-ui';
@@ -456,7 +460,11 @@ function App({ initialSaved }: { initialSaved: Saved }) {
     (["pending", "received", "verifying"].includes(license.amazonStatus || "") && amazonPurchaseStatus(license.amazonStatus)) ||
     (license.amazonPrice && fmt(t("Bei Amazon kaufen · {price}", "Buy on Amazon · {price}"), {price:license.amazonPrice}))
   );
-  const classic = saved.settings.interfaceLayout === "classic";
+  // "Kino" shares the roomy lists of the classic layout for live TV and settings.
+  const cinema = saved.settings.interfaceLayout === "cinema";
+  const classic = saved.settings.interfaceLayout !== "modern";
+  const [cinemaGrid, setCinemaGrid] = useState(false);
+  const cinemaTrail = useRef<Item[]>([]);
   const navCollapsed = useRef(false);
   const navHover = useRef(false);
   const navCloseTimer = useRef<ReturnType<typeof setTimeout>>();
@@ -1079,6 +1087,36 @@ function App({ initialSaved }: { initialSaved: Saved }) {
   const externalTitlePanel = useRef<HTMLElement>(null);
   const externalTitleOrigin = useRef<HTMLElement | null>(null);
   const externalTitleKey = externalTitle ? itemKey(externalTitle) : null;
+  const cinemaTitle = cinema ? (view === "vod" || view === "series" ? selectedTitle : externalTitle) : null;
+  const cinemaPage = cinema && !["live", "settings", "history"].includes(view) && !(cinemaGrid && (view === "vod" || view === "series"));
+  const openCinema = (item: Item) => {
+    if (view === "vod" || view === "series") setSelectedTitle(item);
+    void openDetail(item);
+  };
+  const closeCinemaTitle = () => {
+    const previous = cinemaTrail.current.pop();
+    if (previous) { openCinema(previous); return; }
+    detailRequest.current++;
+    setSelectedTitle(null);
+    setDetail(null);
+    setEpisodes([]);
+    const key = cinemaTitle && itemKey(cinemaTitle);
+    requestAnimationFrame(() => {
+      if (!focusStage()) [...document.querySelectorAll<HTMLElement>(".catalog-poster")]
+        .find((element) => element.dataset.focusKey === key)?.focus({preventScroll: true});
+    });
+  };
+  /** Plays a series from the episode that is due. */
+  const playSeries = async (item: Item) => {
+    const request = ++continueRequest.current, playing = loadToken.current;
+    try {
+      const rows = await providerRef.current?.episodes(item) || [];
+      if (request !== continueRequest.current || playing !== loadToken.current) return;
+      const target = resumeEpisode(rows, history);
+      if (target) await start(target.item, true, target.position);
+      else openCinema(item);
+    } catch { if (request === continueRequest.current) openCinema(item); }
+  };
   useLayoutEffect(() => {
     const panel = externalTitlePanel.current;
     if (!externalTitleKey || full || !panel || resume) return;
@@ -1176,6 +1214,8 @@ function App({ initialSaved }: { initialSaved: Saved }) {
     };
     stop();
     detailRequest.current++;
+    cinemaTrail.current = [];
+    setCinemaGrid(false);
     const memory = memories.current[next];
     pendingViewFocus.current = next;
     setView(next);
@@ -1190,6 +1230,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
   useLayoutEffect(() => {
     if (pendingViewFocus.current !== view) return;
     pendingViewFocus.current = null;
+    if (cinemaPage) { if (view !== "search") focusStage(); return; }
     const entrySelector = {
       live: ".category-list",
       vod: ".category-list",
@@ -1295,9 +1336,22 @@ function App({ initialSaved }: { initialSaved: Saved }) {
       if (session) requestAnimationFrame(() => document.querySelector<HTMLElement>(".profile-add")?.focus());
       return;
     }
+    if (cinemaTitle) { closeCinemaTitle(); return; }
     if (externalTitle) { closeExternalTitle(); return; }
     if (view === "settings" && closeSettingsSection()) return;
     if (closeCatalogDetail()) return;
+    if (cinema) {
+      if (cinemaGrid && (view === "vod" || view === "series")) {
+        setCinemaGrid(false);
+        requestAnimationFrame(() => focusStage());
+      } else if (!document.activeElement?.closest(".cinema-nav")) focusNavigation();
+      else if (view === "home") askExit();
+      else {
+        go("home");
+        requestAnimationFrame(focusNavigation);
+      }
+      return;
+    }
     if (classic) {
       if (view === "home") askExit();
       else {
@@ -1316,7 +1370,8 @@ function App({ initialSaved }: { initialSaved: Saved }) {
   const goShortcut = (next: View) => {
     go(next);
     if (next === "home") requestAnimationFrame(() => {
-      document.querySelector<HTMLElement>(classic ? ".classic-primary button" : '.navigation [data-focus-key="home"]')?.focus();
+      if (cinema) focusStage();
+      else document.querySelector<HTMLElement>(classic ? ".classic-primary button" : '.navigation [data-focus-key="home"]')?.focus();
     });
   };
   const stepLive = (delta: number) => {
@@ -1376,7 +1431,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
     const editingText = (e.target as HTMLElement | null)?.matches(
       'input:not([type="checkbox"]):not([type="radio"]),textarea,[contenteditable="true"]',
     );
-    const browsingCatalog = !fullRef.current && !selectedTitle && (view === "vod" || view === "series");
+    const browsingCatalog = !cinemaPage && !fullRef.current && !selectedTitle && (view === "vod" || view === "series");
     if (code >= 403 && code <= 406) {
       e.preventDefault();
       if (e.repeat) return;
@@ -1391,15 +1446,15 @@ function App({ initialSaved }: { initialSaved: Saved }) {
             || document.querySelector<HTMLElement>(".live-shell .category-list button");
           category?.focus();
         } else if (browsingCatalog) document.querySelector<HTMLElement>(".header-search-field")?.focus({preventScroll:true});
-        else goShortcut("live");
+        else goShortcut(cinemaPage ? "search" : "live");
       } else if (code === 405) {
-        const key = document.activeElement?.closest<HTMLElement>("[data-focus-key]")?.dataset.focusKey;
+        const key = document.activeElement?.closest<HTMLElement>("[data-focus-key]")?.dataset.focusKey?.replace(/^feature:/, "");
         const matches = (i: Item) => key === itemKey(i);
         const item = fullRef.current ? previewRef.current
           : (key ? catalog.live.find(matches) || catalog.vod.find(matches) ||
             catalog.series.find(matches) || episodes.find(matches) ||
             history.find(h => matches(h.item))?.item || favorites.find(matches) : undefined) ||
-            (view === "live" ? previewRef.current : selectedTitle);
+            (view === "live" ? previewRef.current : cinemaTitle || selectedTitle);
         if (item) {
           toggleFavorite(item);
           if (fullRef.current) showControls();
@@ -1598,14 +1653,16 @@ function App({ initialSaved }: { initialSaved: Saved }) {
     if (root) root.scrollTop = 0;
   }, [view, session?.id]);
   useEffect(() => {
-    const d = saved.settings.theme;
+    // A cinema is dark. The colour theme belongs to the other two layouts.
+    const d = cinema ? "dark" : saved.settings.theme;
+    document.documentElement.dataset.layout = saved.settings.interfaceLayout;
     document.documentElement.dataset.theme =
       d === "system"
         ? matchMedia("(prefers-color-scheme:light)").matches
           ? "light"
           : "dark"
         : d;
-  }, [saved.settings.theme]);
+  }, [saved.settings.theme, saved.settings.interfaceLayout]);
   useEffect(() => {
     if (providerRef.current) providerRef.current.settings = saved.settings;
   }, [saved.settings]);
@@ -1623,7 +1680,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
             ? document.querySelector<HTMLElement>(`.welcome .profile-list [data-profile-select="${saved.activeProfile}"]`)
             : null;
           (preferred || document.querySelector<HTMLElement>(".welcome .profile-list button") || focusables(root)[0])?.focus({preventScroll: true});
-        } else focusables(root)[0]?.focus();
+        } else if (root.id !== "app" || !focusStage()) focusables(root)[0]?.focus();
       }
     }, 50);
     return () => clearTimeout(id);
@@ -1673,6 +1730,12 @@ function App({ initialSaved }: { initialSaved: Saved }) {
     const series = item.seriesId ? `series:${item.seriesId}` : null;
     const targets = [...document.querySelectorAll<HTMLElement>(".shell [data-focus-key]")]
       .filter((element) => getComputedStyle(element).visibility === "visible");
+    // The same title can stand in several rows. Go back to the card itself.
+    if (cinemaPage) {
+      if (origin?.isConnected) origin.focus({preventScroll: true});
+      if (document.activeElement !== origin) focusStage();
+      return;
+    }
     const target = (random && origin?.isConnected ? origin : null) ||
       targets.find(el => el.dataset.focusKey === key) ||
       targets.find(el => el.dataset.focusKey === series) ||
@@ -1684,7 +1747,9 @@ function App({ initialSaved }: { initialSaved: Saved }) {
   useLayoutEffect(() => {
     if (view !== "home" || !session || busy || full || externalTitle) return;
     const active = document.activeElement;
-    if (classic) {
+    if (cinema) {
+      if (active === document.body) focusStage();
+    } else if (classic) {
       if (!active?.closest(".classic-dashboard")) {
         document.querySelector<HTMLElement>(".classic-primary button")?.focus({preventScroll: true});
       }
@@ -1760,6 +1825,47 @@ function App({ initialSaved }: { initialSaved: Saved }) {
     </svg>
   </button>;
   const favoriteRows = favorites.filter((i) => i.kind === "live");
+  const seriesById = useMemo(() => new Map(cinema ? catalog.series.map((entry) => [entry.id, entry]) : []), [cinema, catalog.series]);
+  const cinemaContext = useMemo<CinemaContext>(() => {
+    const watched = new Map(history.map((entry) => [itemKey(entry.item), entry]));
+    return {
+      load: async (item) => await providerRef.current?.titleInfo(item) ?? null,
+      subject: (item) => item.kind === "episode" && item.seriesId && seriesById.get(item.seriesId) || item,
+      progress: (item) => {
+        const entry = watched.get(itemKey(item));
+        return entry && entry.duration > 0 ? Math.min(1, entry.position / entry.duration) : 0;
+      },
+      program: (item) => currentNext(epg[item.id] || [])[0],
+      loadProgram: (item) => void getEpg(item),
+      time: (seconds) => clock(seconds, saved.settings.clockFormat),
+    };
+  }, [history, seriesById, epg, saved.settings.clockFormat]);
+  const cinemaView = cinemaPage && view !== "favorites" ? view === "vod" || view === "series" ? view : "home" : null;
+  const cinemaSections = useMemo(() => cinemaView ? cinemaRows({
+    page: cinemaView, catalog, history: resumeRows, favorites, liveFavorites: favorites.filter((item) => item.kind === "live"),
+    locked: (item) => parental.locked(pid, item),
+  }) : [], [parental.policy, cinemaView, catalog, resumeRows, favorites, saved.settings.language]);
+  const cinemaFeature = useMemo(() => cinemaView ? featuredItem(cinemaView, catalog, (item) => parental.locked(pid, item)) : null, [parental.policy, cinemaView, catalog]);
+  const cinemaList = useMemo<CinemaRow[]>(() => cinemaPage && view === "favorites" ? ([
+    { id: "continue", title: t("Weiterschauen", "Continue watching"), kind: "poster", play: true,
+      items: resumeRows.filter(({item}) => item.kind === "vod" || item.kind === "episode").map(({item}) => item) },
+    { id: "vod", title: t("Filme", "Movies"), kind: "poster", items: favorites.filter((item) => item.kind === "vod") },
+    { id: "series", title: t("Serien", "Series"), kind: "poster", items: favorites.filter((item) => item.kind === "series") },
+    { id: "live", title: t("Sender", "Channels"), kind: "wide", items: favorites.filter((item) => item.kind === "live") },
+  ] as CinemaRow[]).filter((row) => row.items.length) : [], [cinemaPage, view, favorites, resumeRows, saved.settings.language]);
+  const cinemaRelated = useMemo(() => cinemaTitle ? catalog[cinemaTitle.kind === "series" ? "series" : "vod"]
+    .filter((item) => item.category === cinemaTitle.category && item.id !== cinemaTitle.id).slice(0, 30) : [], [cinemaTitle?.id, catalog]);
+  const openCard = (item: Item, row: CinemaRow) => {
+    if (item.kind === "live") void start(item, true);
+    else if (row.play || item.kind === "episode")
+      void continueWatching(item, history.find((entry) => itemKey(entry.item) === itemKey(item))?.position || 0);
+    else openCinema(item);
+  };
+  const openCategory = (id: string) => {
+    setCategory(id);
+    setCinemaGrid(true);
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(".category-list .selected")?.focus({preventScroll: true}));
+  };
   const personalQuery = query.trim().toLocaleLowerCase();
   const matchesPersonalQuery = (item: Item) => item.name.toLocaleLowerCase().includes(personalQuery);
   const matchesPersonalKind = (item: Item, kind: string) =>
@@ -2027,7 +2133,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
         case "general": return <>
           <label class="field">
             <span>{t("Oberfläche", "Interface layout")}</span>
-            {choose(saved.settings.interfaceLayout, (value) => setting("interfaceLayout", value === "classic" ? "classic" : "modern"), [["modern", "Modern"], ["classic", t("Klassisch", "Classic")]], t("Oberfläche", "Interface layout"))}
+            {choose(saved.settings.interfaceLayout, (value) => setting("interfaceLayout", value as Settings["interfaceLayout"]), [["modern", "Modern"], ["classic", t("Klassisch", "Classic")], ["cinema", t("Kino", "Cinema")]], t("Oberfläche", "Interface layout"))}
           </label>
           <Field label={t("App-Sprache", "App language")}>
             {choose(
@@ -2041,7 +2147,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
             <TVInput type="checkbox" checked={saved.settings.watchHistory}
               onChange={(event) => setting("watchHistory", event.currentTarget.checked)} />
           </Field>
-          <Field label={t("Farbschema", "Appearance")}>
+          {!cinema && <Field label={t("Farbschema", "Appearance")}>
             {choose(
               saved.settings.theme,
               (v) => setting("theme", v as Settings["theme"]),
@@ -2052,7 +2158,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
                 ["system", "System"],
               ],
             )}
-          </Field>
+          </Field>}
           <Field label={t("Senderdichte", "Channel density")}>
             {choose(
               saved.settings.density,
@@ -2644,9 +2750,39 @@ function App({ initialSaved }: { initialSaved: Saved }) {
         <>
           <div
             data-focus-scope={view}
-            class={`shell ${classic ? "classic-shell" : navCollapsed.current && !navHover.current ? "nav-collapsed" : ""} ${view === "live" ? "live-shell with-preview" : ""} ${view === "vod" || view === "series" ? `catalog-shell${selectedTitle ? " has-title-detail" : ""}` : ""}${externalTitle ? " has-title-detail external-title-detail" : ""}${full ? " behind-player" : ""}`}
+            class={`shell ${cinema ? `classic-shell cinema-shell${cinemaPage ? " cinema-page" : ""}` : classic ? "classic-shell" : navCollapsed.current && !navHover.current ? "nav-collapsed" : ""} ${view === "live" ? "live-shell with-preview" : ""} ${view === "vod" || view === "series" ? `catalog-shell${selectedTitle && !cinema ? " has-title-detail" : ""}` : ""}${cinemaTitle ? " has-cinema-title" : ""}${externalTitle && !cinema ? " has-title-detail external-title-detail" : ""}${full ? " behind-player" : ""}`}
           >
-            <header class={classic ? "classic-header" : "classic-header modern-header"}
+            {cinema ? <header class="cinema-nav" data-focus-zone="navigation">
+              <span class="cinema-brand"><img src="d7-dark.svg" alt="" />Dado Player</span>
+              <nav class="cinema-tabs">
+                <button class={`cinema-icon${view === "search" ? " selected" : ""}`} data-focus-key="search" aria-label={t("Suche", "Search")}
+                  title={t("Suche", "Search")} onClick={() => go("search")}><RailIcon kind="search" /></button>
+                {([["home", t("Startseite", "Home")], ["series", t("Serien", "Series")], ["vod", t("Filme", "Movies")],
+                  ["live", t("Live TV", "Live TV")], ["favorites", t("Meine Liste", "My list")]] as const).map(([id, label]) =>
+                  <button key={id} data-focus-key={id} class={view === id || (id === "favorites" && view === "history") ? "selected" : ""}
+                    aria-current={view === id ? "page" : undefined} onClick={() => {
+                      if (view !== id) go(id);
+                      else if (cinemaGrid) { setCinemaGrid(false); requestAnimationFrame(() => focusStage()); }
+                      else focusStage();
+                    }}>{label}</button>)}
+              </nav>
+              <div class="cinema-tools">
+                {license.claims?.kind === "trial" && <small class="trial-badge" data-trial-badge>{t("Testversion", "Trial")} · {license.text}</small>}
+                <button class="cinema-icon" data-focus-key="multiview" aria-label="Multiview" title="Multiview"
+                  onClick={() => { stop(); setMultiview(true); }}><MultiviewIcon /></button>
+                <button class="cinema-icon refresh-library" data-focus-key="refresh-library" title={t("Liste aktualisieren", "Refresh library")}
+                  aria-label={t("Liste aktualisieren", "Refresh library")} aria-busy={refreshing}
+                  data-refresh-status={refreshStatus} onClick={() => void refreshCatalog()}>
+                  <span class="refresh-icon"><RailIcon kind="refresh" /><RailIcon kind="success" /><RailIcon kind="error" /></span>
+                </button>
+                <button class={`cinema-icon${view === "settings" ? " selected" : ""}`} data-focus-key="settings" aria-label={t("Einstellungen", "Settings")}
+                  title={t("Einstellungen", "Settings")} onClick={() => {
+                    if (view === "settings") closeSettingsSection();
+                    else { setSettingsSection(null); go("settings"); }
+                  }}><RailIcon kind="settings" /></button>
+                <time>{clock(Date.now() / 1000, saved.settings.clockFormat)}</time>
+              </div>
+            </header> : <header class={classic ? "classic-header" : "classic-header modern-header"}
               data-focus-zone={classic ? "navigation" : undefined}>
               {((classic && view !== "home") || (view === "settings" && settingsSection)) && <button
                 class={`menu-back classic-back${view === "settings" && settingsSection ? " settings-back" : ""}`}
@@ -2684,7 +2820,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
                 <span class="refresh-icon"><RailIcon kind="refresh" /><RailIcon kind="success" /><RailIcon kind="error" /></span>
               </button>
               <time>{clock(Date.now() / 1000, saved.settings.clockFormat)}</time>
-            </header>
+            </header>}
             {!classic && <aside
               class="navigation"
               data-focus-zone="navigation"
@@ -2783,6 +2919,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
                     epg={getEpg}
                     density={saved.settings.density}
                     returnIndex={returnChannel}
+                    leaveTop={cinema}
                   />
                 </section>
                 <aside class="preview-panel" data-focus-zone="details">
@@ -2873,7 +3010,31 @@ function App({ initialSaved }: { initialSaved: Saved }) {
                     ["favorites", "history", "search"].includes(view) ? "personal-main" : ""
                 }
               >
-                {view === "home" && classic ? (
+                {cinemaPage && view === "search" ? (
+                  <CinemaSearch catalog={catalog} query={query} setQuery={setQuery} context={cinemaContext} open={openCard}
+                    suggestions={cinemaSections} />
+                ) : cinemaPage && view === "favorites" ? (
+                  <CinemaStage key="favorites" id={`${pid}:favorites`} rows={cinemaList} feature={null} context={cinemaContext} open={openCard}
+                    headline={{ title: t("Meine Liste", "My list"), text: cinemaList.length
+                      ? t("Alles, was du dir gemerkt oder angefangen hast.", "Everything you saved or started watching.")
+                      : t("Merke dir Filme, Serien und Sender mit der gelben Taste. Sie erscheinen dann hier.", "Save movies, series and channels with the yellow button. They will appear here.") }}
+                    actions={cinemaList.length && !saved.settings.watchHistory ? undefined : <button onClick={() => go(saved.settings.watchHistory ? "history" : "vod")}>
+                      {saved.settings.watchHistory ? t("Verlauf bearbeiten", "Edit history") : t("Filme", "Movies")}</button>} />
+                ) : cinemaPage ? (
+                  <CinemaStage key={view} id={`${pid}:${view}`} rows={cinemaSections} feature={cinemaFeature} context={cinemaContext}
+                    open={openCard} more={openCategory}
+                    headline={cinemaFeature ? { title: "", eyebrow: cinemaFeature.kind === "vod" ? t("NEUER FILM", "NEW MOVIE") : t("NEUE SERIE", "NEW SERIES") } : {
+                      eyebrow: t("WILLKOMMEN ZUHAUSE", "WELCOME HOME"), title: t("Dein Programm. Dein Moment.", "Your programme. Your moment."),
+                      text: t("Starte einen Sender oder Titel. Hier kannst du später direkt weiterschauen.", "Start a channel or title. You can pick up right where you left off later.") }}
+                    actions={<>
+                      {cinemaFeature && <button class="primary" data-focus-key={`feature:${itemKey(cinemaFeature)}`} onClick={() => {
+                        if (cinemaFeature.kind === "series") void playSeries(cinemaFeature); else playTitle(cinemaFeature);
+                      }}>▶ {t("Abspielen", "Play")}</button>}
+                      {cinemaFeature && <button onClick={() => openCinema(cinemaFeature)}>{t("Mehr Infos", "More info")}</button>}
+                      {view === "home" ? !cinemaFeature && <button class="primary" onClick={() => go("live")}>{t("Live TV", "Live TV")}</button>
+                        : <button onClick={() => openCategory("all")}>{t("Alle Kategorien", "All categories")}</button>}
+                    </>} />
+                ) : view === "home" && classic ? (
                   <div class="classic-dashboard">
                     <header><h1>{t("Bibliothek", "Library")}</h1><span>{session?.name}</span></header>
                     <div class="classic-deck">
@@ -3054,9 +3215,10 @@ function App({ initialSaved }: { initialSaved: Saved }) {
                       setDetail(null);
                     }}
                     query={query}
-                    selected={selectedTitle}
+                    selected={cinema ? null : selectedTitle}
                     close={closeCatalogDetail}
                     select={(i) => {
+                      if (cinema) { openCinema(i); return; }
                       catalogOrigin.current = {
                         titleTop: document.querySelector(".catalog-title-list")?.scrollTop || 0,
                         categoryTop: document.querySelector(".catalog-browser .category-list")?.scrollTop || 0,
@@ -3092,7 +3254,12 @@ function App({ initialSaved }: { initialSaved: Saved }) {
                 )}
               </main>
             )}
-            {externalTitle && <TitleDetail item={externalTitle} profileId={pid} t={t} panel={externalTitlePanel}
+            {cinemaTitle && <CinemaTitle key={itemKey(cinemaTitle)} item={detail && itemKey(detail) === itemKey(cinemaTitle) ? detail : cinemaTitle}
+              episodes={detail && itemKey(detail) === itemKey(cinemaTitle) ? episodes : EMPTY_ITEMS} episodeLoad={episodeLoad}
+              reloadEpisodes={() => void openDetail(cinemaTitle, false, true)} history={history} related={cinemaRelated}
+              marked={isFavorite(cinemaTitle)} context={cinemaContext} toggle={toggleFavorite} play={playDirect}
+              openRelated={(item) => { cinemaTrail.current.push(cinemaTitle); openCinema(item); }} />}
+            {externalTitle && !cinema && <TitleDetail item={externalTitle} profileId={pid} t={t} panel={externalTitlePanel}
               close={closeExternalTitle} episodes={episodes} history={history}
               episodeLoad={episodeLoad} reloadEpisodes={() => void openDetail(externalTitle, true, true)}
               marked={isFavorite(externalTitle)} toggle={toggleFavorite} play={playTitle} playDirect={playDirect}
