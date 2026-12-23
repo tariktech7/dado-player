@@ -11,22 +11,22 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 Tariks Auftrag vom 23.12.: Ein Nutzer der Windows-Store-Version sieht beim Zustimmen nur „Speichern fehlgeschlagen. Versuche es erneut.“ und kommt nicht in die App. Schnellstmöglich beheben und direkt ausliefern; alle Plattformen prüfen.
 - [x] Plattformen: Die TV-Clients (Samsung, LG) lassen Nutzer auch bei Speicherfehlern hinein. Die native App (Windows, Android, iOS, Linux) sperrt sie aus, `src/ui/terms.rs`
 - [x] Im echten Store-Paket nachgestellt: Eine schreibgeschützte `settings.json` lässt das Ersetzen dauerhaft mit Fehler 5 scheitern. Ob es beim meldenden Nutzer genau das ist, ist unbekannt; deshalb darf kein Speicherfehler mehr sperren
-- [ ] Speichern robust machen und niemanden wegen eines Speicherfehlers aussperren, mit Tests (GPT)
-- [ ] Store-Paket bauen, prüfen und einreichen; stabile 1.0.3 für alle Plattformen auf GitHub (Claude)
+- [x] Speichern übersteht Schreibschutz, blockierte Zwischendateien und kurze Sperren; ein Speicherfehler sperrt niemanden mehr aus, auch neue Profile bleiben für die Sitzung nutzbar (GPT, von Claude ergänzt; 146 und 144 Tests grün, Clippy sauber)
+- [ ] In Arbeit auf `release/v1.0.3` (f94c6f9, Windows 70, Android 96, iOS 89, TV 70): Store-Paket bauen, prüfen und einreichen; stabile 1.0.3 für alle Plattformen auf GitHub (Claude)
 
 ### Google Play: neueste Android-Version mit Kauf veröffentlichen · Claude (Play Console), GPT/Antigravity (Zuarbeit)
 
 Tariks Auftrag vom 23.12.: Das Play-Konto ist jetzt offiziell ein Unternehmenskonto. Neueste Android-Version bauen, hochladen, in den Store bringen und den Kauf wie besprochen einrichten (Einmalkauf 12,00 € in Deutschland, `com.tarik.dadoplayer.unlock`, 7 Tage Testzeit).
-- [ ] Stand in der Play Console prüfen (Kontotyp, Produktion frei, Zahlungsprofil)
+- [x] 23.12.: Konto ist ein Organisationskonto, Produktion ist ohne 12 Tester frei. Für das Kaufprodukt fehlt noch das Google-Händlerkonto (Tarik)
 - [ ] Play-Paket (AAB) mit dem Zustimmungs-Fix aus der CI signieren und hochladen
 - [ ] Kaufprodukt anlegen, Kaufprüfung im Lizenzserver einrichten und einen Testkauf prüfen
-- [ ] Offene Lizenzfrage der Medienbibliotheken vor der öffentlichen Freigabe klären
+- [ ] Belegt: mpv/FFmpeg im Play-Paket melden „GPL version 3 or later“. Vor der öffentlichen Freigabe durch einen LGPL-Bau ersetzen (`feature/play-lgpl`, Ordner `../dado-play`); auch die FFmpeg-Angabe in libVLC klären
 - [ ] Produktion einreichen und Ergebnis prüfen
 
 ### Amazon Fire TV: Ablehnung beheben, Kauf über Amazon IAP · GPT (Umsetzung), Claude (Prüfung, Konsole, Einreichung)
 
 Tariks Auftrag vom 23.12.: Amazon hat 1.0.1 abgelehnt, weil die Freischaltung nicht über Amazon In-App Purchasing läuft (Funktionsprüfung bestanden). Amazon-Kauf einbauen, DadoPay in der Amazon-Version ausschalten, Preis wie bei Google Play höher als 10,00 € (12,00 €), Käufer müssen sicher freigeschaltet werden, danach neue Version hochladen und neu einreichen.
-- [ ] Amazon-Ausgabe der TV-App: Kauf, Wiederherstellung und Erstattung über Amazon IAP, keine Links oder QR-Codes zu DadoPay
+- [ ] In Arbeit bei GPT auf `feature/amazon-iap` (Ordner `../dado-amazon`): Amazon-Ausgabe der TV-App: Kauf, Wiederherstellung und Erstattung über Amazon IAP, keine Links oder QR-Codes zu DadoPay
 - [ ] Kaufbelege im Lizenzserver über Amazons Receipt Verification prüfen, Tests grün
 - [ ] Dauerkauf-Produkt in der Amazon-Konsole anlegen (12,00 €)
 - [ ] Kauf auf dem Fire TV mit dem Amazon App Tester prüfen
