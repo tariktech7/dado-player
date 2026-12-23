@@ -12,7 +12,8 @@ Tariks Auftrag vom 23.12.: Ein Nutzer der Windows-Store-Version sieht beim Zusti
 - [x] Plattformen: Die TV-Clients (Samsung, LG) lassen Nutzer auch bei Speicherfehlern hinein. Die native App (Windows, Android, iOS, Linux) sperrt sie aus, `src/ui/terms.rs`
 - [x] Im echten Store-Paket nachgestellt: Eine schreibgeschützte `settings.json` lässt das Ersetzen dauerhaft mit Fehler 5 scheitern. Ob es beim meldenden Nutzer genau das ist, ist unbekannt; deshalb darf kein Speicherfehler mehr sperren
 - [x] Speichern übersteht Schreibschutz, blockierte Zwischendateien und kurze Sperren; ein Speicherfehler sperrt niemanden mehr aus, auch neue Profile bleiben für die Sitzung nutzbar (GPT, von Claude ergänzt; 146 und 144 Tests grün, Clippy sauber)
-- [ ] In Arbeit auf `release/v1.0.3` (f94c6f9, Windows 70, Android 96, iOS 89, TV 70): Store-Paket 1.0.70 ist seit 23.12. eingereicht (Submission 10, Zertifizierung läuft). Nächster Schritt: `collect`, sobald iOS und Google TV gebaut sind, dann stabile 1.0.3 für alle Plattformen auf GitHub (Claude)
+- [x] Stabile 1.0.3 am 23.12. für Windows, Android, Google TV, LG, Samsung und iOS veröffentlicht (Windows 70, Android 96, iOS 89, TV 70), TV-Updates in beiden Kanälen, https://github.com/tariktech7/dado-player/releases/tag/v1.0.3. Die IPA kam wegen Mac-Engpass bei GitHub von einem Intel-Runner, Quellstand gleich
+- [ ] Store-Paket 1.0.70 ist seit 23.12. eingereicht (Submission 10). Nächster Schritt: Ergebnis der Zertifizierung prüfen
 
 ### Google Play: neueste Android-Version mit Kauf veröffentlichen · Claude (Play Console), GPT/Antigravity (Zuarbeit)
 
