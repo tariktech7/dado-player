@@ -6,6 +6,13 @@
       "libvlcjni.so": "0214adc1b17452a479c34d3211f8939faf2e37543242af9603323d195f6f2bca"
     }
   },
+  "libvlc-android-lgpl-armv7": {
+    "run": 51384002861,
+    "sha256": {
+      "libvlc.so": "390c864370c1c9458aa1c39af45f28efe2f8b46247d4d5f139f2a58326be59ee",
+      "libvlcjni.so": "e650cc3b2667a8dd254e1b79a393c89738f4a3b21e20a966e51b9fe882fa9573"
+    }
+  },
   "mpv-android-lgpl-arm64": {
     "run": 51331235455,
     "sha256": {
@@ -19,6 +26,21 @@
       "libplayer.so": "bcdd5160dbe0ec3bde4dd2d8fd8901740da6fea25f9fe5819959a21102e0e2db",
       "libswresample.so": "2ff9e781bd8c3b321a7e607aec51a401356c41e00c0a6a788efcdddd6578855a",
       "libswscale.so": "106a0f8b48943f5c9dfbae469dcc4b475455876c0b20dd26bd7e3cfa9e16f436"
+    }
+  },
+  "mpv-android-lgpl-armv7": {
+    "run": 51381114628,
+    "sha256": {
+      "libavcodec.so": "0382de6e6295bccd00c1cab64913208fce0399e0b923f47d203a6d11ecfbd75e",
+      "libavdevice.so": "6d544dee424e031e4fffbc57628db128a5ff5c05c1b11ded82806ea4baff1906",
+      "libavfilter.so": "050a6348503b93da4f3337465daceb6a350baa80b280f931256f6572ef953f58",
+      "libavformat.so": "2175797c4097d139d39c64e73a7348f8f1242388e91ba0e787d469677abfe710",
+      "libavutil.so": "ade766d7283ef296d5801b771f58709045242f18a8c3b762d8c21e1b82e81264",
+      "libc++_shared.so": "38331a1efcb446eb1a0db440a8db8f41fa4fb698d15c061ab8c491426531c2c0",
+      "libmpv.so": "8c6aa997838e00c05d111e0e5d6d189ca8289b3f1d928fbaaf13623fddf1f6be",
+      "libplayer.so": "7c62e95e96ac10655c5ad82a16bcef1558cd934b62ea115948861d317ae38b22",
+      "libswresample.so": "332a1c9e864e15a143ae2d346d5aaa71bd2be6e0569e370790ed41dfbeca17ac",
+      "libswscale.so": "3405613c3b827b703e251e3d700c7a955db49d88d4ff5b64406c24658228f49b"
     }
   }
 }
