@@ -20,15 +20,16 @@ Tariks Auftrag vom 23.12.: Das Play-Konto ist jetzt offiziell ein Unternehmensko
 - [x] 23.12.: Konto ist ein Organisationskonto, Produktion ist ohne 12 Tester frei. Für das Kaufprodukt fehlt noch das Google-Händlerkonto (Tarik)
 - [ ] Play-Paket (AAB) mit dem Zustimmungs-Fix aus der CI signieren und hochladen
 - [ ] Kaufprodukt anlegen, Kaufprüfung im Lizenzserver einrichten und einen Testkauf prüfen
-- [ ] Belegt: mpv/FFmpeg im Play-Paket melden „GPL version 3 or later“. Vor der öffentlichen Freigabe durch einen LGPL-Bau ersetzen (`feature/play-lgpl`, Ordner `../dado-play`); auch die FFmpeg-Angabe in libVLC klären
+- [ ] In Arbeit auf `feature/play-lgpl` (Ordner `../dado-play`): mpv/FFmpeg gibt es als LGPL-Bau; LibVLC wird ohne VLCs eigene GPL-Module neu gebaut (MPEG-TS für Live-TV ist LGPL und bleibt). GPT bindet beides in die Play-Variante ein
 - [ ] Produktion einreichen und Ergebnis prüfen
 
 ### Amazon Fire TV: Ablehnung beheben, Kauf über Amazon IAP · GPT (Umsetzung), Claude (Prüfung, Konsole, Einreichung)
 
 Tariks Auftrag vom 23.12.: Amazon hat 1.0.1 abgelehnt, weil die Freischaltung nicht über Amazon In-App Purchasing läuft (Funktionsprüfung bestanden). Amazon-Kauf einbauen, DadoPay in der Amazon-Version ausschalten, Preis wie bei Google Play höher als 10,00 € (12,00 €), Käufer müssen sicher freigeschaltet werden, danach neue Version hochladen und neu einreichen.
-- [ ] In Arbeit bei GPT auf `feature/amazon-iap` (Ordner `../dado-amazon`): Amazon-Ausgabe der TV-App: Kauf, Wiederherstellung und Erstattung über Amazon IAP, keine Links oder QR-Codes zu DadoPay
-- [ ] Kaufbelege im Lizenzserver über Amazons Receipt Verification prüfen, Tests grün
-- [ ] Dauerkauf-Produkt in der Amazon-Konsole anlegen (12,00 €)
+- [x] `feature/amazon-iap` (Ordner `../dado-amazon`): Kauf, Wiederherstellung und Erstattung über Amazon IAP, keine Links oder QR-Codes zu DadoPay (GPT, von Claude geprüft; Tests grün, Start und Fernbedienung im Emulator geprüft)
+- [x] Belegprüfung im Lizenzserver samt Migration 0007 am 23.12. eingespielt, noch ausgeschaltet (`AMAZON_STORE_PURCHASES=disabled`)
+- [x] Dauerkauf `com.tarik.dadoplayer.tv.unlock` angelegt (12,00 €, „Ready to Submit“); Antrag 1.0.3 (Version 96) samt Texten und 103 Fire-TV-Geräten als Entwurf gespeichert
+- [ ] Tarik gibt den Amazon Shared Key als Cloudflare-Secret `AMAZON_IAP_SHARED_SECRET` ein und prüft Steuer- und Bankdaten bei Amazon. Danach einschalten
 - [ ] Kauf auf dem Fire TV mit dem Amazon App Tester prüfen
 - [ ] Neue Version einreichen und Status prüfen
 - [ ] Später prüfen (Tariks Wunsch): DadoPay als Alternative; in der Amazon-App selbst verbieten Amazons Regeln den Hinweis auf andere Zahlungswege
