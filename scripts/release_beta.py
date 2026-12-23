@@ -2,6 +2,7 @@
 
     python scripts/release_beta.py bump      next version and build numbers, then commit and push
     python scripts/release_beta.py bump --store  increment only the Windows build number
+    python scripts/release_beta.py bump --play   increment only the Android build number
     python scripts/release_beta.py bump --stable  end the beta series early with the next stable version
     python scripts/release_beta.py build     Windows, Samsung, LG and signed TV updates (local)
     python scripts/release_beta.py collect   wait for CI, then sign Android and Google TV, take the IPA
@@ -102,10 +103,12 @@ def next_release(release, *, stable=False):
     return result
 
 
-def bump(*, store=False, stable=False):
+def bump(*, store=False, play=False, stable=False):
     release = read_release()
     if store:
         release["windowsBuild"] += 1
+    elif play:
+        release["androidBuild"] += 1
     else:
         release = next_release(release, stable=stable)
     (ROOT / "release.json").write_text(json.dumps(release, indent=2) + "\n", encoding="utf-8")
@@ -325,6 +328,8 @@ if __name__ == "__main__":
         steps[sys.argv[1]]()
     elif sys.argv[1:] == ["bump", "--store"]:
         bump(store=True)
+    elif sys.argv[1:] == ["bump", "--play"]:
+        bump(play=True)
     elif sys.argv[1:] == ["bump", "--stable"]:
         bump(stable=True)
     elif len(sys.argv) == 3 and sys.argv[1] in {"publish", "publish-tv"}:
