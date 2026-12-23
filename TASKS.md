@@ -13,6 +13,22 @@ Tariks Auftrag: alle Builds und Fehler prüfen, App so schnell und sparsam wie m
 - [ ] Größte Ursachen beheben und nachmessen
 - [ ] Volle Tests auf allen Plattformen, Stand sichern
 
+### Samsung-Streams ruckeln · 23.12.2026 · Claude · `perf/playback-load`
+
+Tariks Meldung: auf Windows und Handy laufen die Streams fast nie ruckelig, auf Samsung (Tizen) schon. Ziel: Ursache im Player finden und beheben oder einen besseren Player einbauen, der alles Bisherige kann.
+
+- [ ] Ursache eingrenzen (Puffer, Streamformat, Oberfläche über dem Video, AVPlay-Einstellungen)
+- [ ] Beheben und testen; Bestätigung am echten Samsung-TV durch Tarik
+
+### Dritter Stil „Kino“ neben Klassisch und Modern · 23.12.2026 · Claude · `feature/kino-style`
+
+Tariks Auftrag: dritter Stil, sehr stark an Netflix angelehnt, besonders am TV. Filme, Serien und Suche im Netflix-Stil, Live-TV bleibt schnell und übersichtlich. Name frei wählbar, aber ohne Markenrisiko: „Kino“ (Englisch „Cinema“). Eigene Farben, eigenes Logo, keine fremden Marken oder Grafiken.
+
+- [ ] Entwurf festlegen (Aufbau, Fokus, Bewegung, Suche, Details, Live-TV)
+- [ ] TV-App (Samsung, LG, Google TV, Fire TV)
+- [ ] Windows, Android, iPhone
+- [ ] Alle Sprachen, Tests, Tempo mit großem Katalog
+
 ### Google Play: App für alle Android-Geräte (wichtig, nächstes Update)
 
 Ziel (Tarik, 23.12.): Die App lässt sich auf möglichst allen Android-Geräten installieren. Heute enthält das Play-Paket nur `arm64-v8a`; auf Tariks Beamer meldet der Play Store „Your device isn't compatible with this version“ (vermutlich 32-Bit, am Gerät noch nicht geprüft).
