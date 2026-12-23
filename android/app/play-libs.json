@@ -1,10 +1,13 @@
 {
   "libvlc-android-lgpl-arm64": {
-    "run": null,
-    "sha256": {}
+    "run": 51342347841,
+    "sha256": {
+      "libvlc.so": "f302b8b02f996ab6ff4e20a3dd53032f72a88b505e19e1411d84442ed99c6dfb",
+      "libvlcjni.so": "0214adc1b17452a479c34d3211f8939faf2e37543242af9603323d195f6f2bca"
+    }
   },
   "mpv-android-lgpl-arm64": {
-    "run": null,
+    "run": 51331235455,
     "sha256": {
       "libavcodec.so": "672d562e996cea073bb9d48ab66c3dc9ddf64e2899c14a7a547b11cd1af0b436",
       "libavdevice.so": "77eb9b0d9dc6afa2c925a8028670505d69f1499914511eb900cd81386b7e614d",
