@@ -56,7 +56,7 @@ function amazonFixture(t, s) {
   const prefix=s.env.AMAZON_IAP_RVS_ENV==='sandbox'?'/sandbox':'';
   assert.ok(url.pathname.startsWith(prefix+'/version/1.0/verifyReceiptId/developer/'));
   assert.ok(url.pathname.endsWith('/user/'+userId+'/receiptId/'+encodeURIComponent(receiptId)));
-  assert.equal(options.redirect,'error');
+  assert.equal(options.redirect,'manual'); // Workers reject "error"
   calls++;
   return respond();
  });

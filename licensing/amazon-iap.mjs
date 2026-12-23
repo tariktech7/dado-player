@@ -7,7 +7,7 @@ async function amazonReceipt(env, mode, userId, receiptId) {
   const path = [env.AMAZON_IAP_SHARED_SECRET, userId, receiptId].map(encodeURIComponent);
   const sandbox = mode === "sandbox" ? "/sandbox" : "";
   const url = `https://appstore-sdk.amazon.com${sandbox}/version/1.0/verifyReceiptId/developer/${path[0]}/user/${path[1]}/receiptId/${path[2]}`;
-  const response = await fetch(url, {redirect:"error", signal:AbortSignal.timeout(6000)});
+  const response = await fetch(url, {redirect:"manual", signal:AbortSignal.timeout(6000)});
   if ([400, 497].includes(response.status)) return "invalid";
   if (response.status === 410) return "canceled";
   if (!response.ok) throw Error("Amazon verification unavailable");
