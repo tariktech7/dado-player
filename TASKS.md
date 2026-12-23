@@ -4,6 +4,15 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
+### Builds prüfen, Fehler beheben, Last beim Abspielen senken · 23.12.2026 · Claude · `perf/playback-load`
+
+Tariks Auftrag: alle Builds und Fehler prüfen, App so schnell und sparsam wie möglich machen, damit Streams flüssig laufen. Maßstab: gemessene CPU-/GPU-Last beim Abspielen und im Leerlauf, vorher und nachher; Aussehen und Funktionen bleiben gleich.
+
+- [ ] Alle CI-Läufe prüfen und echte Fehler beheben
+- [ ] Last messen: Windows (Player, Leerlauf), Android (Player), TV-Client (Player, Leerlauf)
+- [ ] Größte Ursachen beheben und nachmessen
+- [ ] Volle Tests auf allen Plattformen, Stand sichern
+
 ### Google Play: App für alle Android-Geräte (wichtig, nächstes Update)
 
 Ziel (Tarik, 23.12.): Die App lässt sich auf möglichst allen Android-Geräten installieren. Heute enthält das Play-Paket nur `arm64-v8a`; auf Tariks Beamer meldet der Play Store „Your device isn't compatible with this version“ (vermutlich 32-Bit, am Gerät noch nicht geprüft).
@@ -11,11 +20,25 @@ Ziel (Tarik, 23.12.): Die App lässt sich auf möglichst allen Android-Geräten 
 - [x] 23.12. mpv, LibVLC (LGPL, NDK 21) und Rust-Bibliothek für `armeabi-v7a` gebaut und in `play-libs.json` festgeschrieben (Zweig `feature/play-32bit` in `../dado-play`).
 - [x] 23.12. Gemeinsames App Bundle, Prüfskripte und CI erweitert; [CI-Lauf 51389993572](https://github.com/tariktech7/dado-player/actions/runs/51389993572) grün, Testvideo läuft auch als 32-Bit-App.
 - [x] 23.12. Build 97 (1.0.3) im internen Test veröffentlicht. Unterstützte Modelle laut Google: Telefon 9.183 auf 12.732, Tablet 5.098 auf 6.986, TV 11 auf 3.128, keines entfällt.
-- [ ] Tarik: Build 97 auf dem Beamer installieren und Wiedergabe prüfen.
-- [ ] Danach Build 97 in Produktion einreichen, sobald Google Build 96 freigegeben hat (vorher nicht, sonst beginnt die Prüfung neu).
+- [ ] Tarik: Build 98 auf dem Beamer installieren und Wiedergabe prüfen.
+- [ ] Danach Build 98 in Produktion einreichen, sobald Google Build 96 freigegeben hat (vorher nicht, sonst beginnt die Prüfung neu).
 - [ ] Bedienung per Fernbedienung und TV-Eintrag im Play Store klären.
 - [ ] `feature/play-32bit` später zusammen mit `feature/amazon-iap` zusammenführen; direkte APK ist weiterhin nur 64 Bit.
 
+
+### Google Play: abgebrochener Kauf, Fernbedienung, Zweige zusammenführen · 23.12.2026 · Claude · `fix/play-purchase-recovery`
+
+Ziel: Ein vom Play Store unterbrochener Kauf schaltet von selbst frei, TVs und Beamer kaufen über Google Play und sind per Fernbedienung bedienbar.
+
+- [x] Ursachen gefunden: leere Kaufliste direkt nach dem Kauf galt als endgültig, Fehler wurden vom Preis überdeckt, auf TV-Geräten war Google Play Billing aus (stattdessen DadoPay), der Sperrbildschirm reagierte nicht auf Fernbedienungen.
+- [x] Behoben; Kaufablauf gegen simuliertes Google Play geprüft (`android/tests/store-billing/run.sh`, 18 Prüfungen, auch in CI).
+- [x] `feature/play-32bit`, `feature/amazon-iap` und `release/v1.0.3` ohne Konflikte zusammengeführt; 146 Rust-, 63 TV-, 7 Fire-TV- und 29 Lizenztests bestanden.
+- [x] Build 98: [CI-Lauf 51436190230](https://github.com/tariktech7/dado-player/actions/runs/51436190230) grün, Bedingungen, Sperrbildschirm und Wiederherstellen im Emulator nur mit Fernbedienungstasten bedient, am 23.12. um 22:18 im internen Test veröffentlicht.
+- [x] Verwaltung zeigte trotz Google-Kauf „Testphase“: Käufe wurden geprüft, aber nie gespeichert. Migration 0008 und beide Worker am 23.12. ausgeliefert, 30 Servertests bestanden, echter Testkauf aus dem Emulator gespeichert.
+- [x] Gerät des Vaters (D7-52DA…): Testkauf vom 23.12. einmalig von Hand nachgetragen (`backfill-2026-12-23`, mit Audit-Eintrag). Beim nächsten Öffnen der App ersetzt der echte Google-Nachweis den Eintrag.
+- [x] DadoPay-Käufe in der Verwaltung am 23.12. eingeschaltet (`CHECKOUT_PURCHASES` in `wrangler.admin.jsonc`); bisher keine bezahlte Bestellung, eine offene.
+- [ ] Auf echtem TV oder Beamer prüfen: Google-Kauf statt DadoPay, Bedienung per Fernbedienung.
+- [ ] Build 98 statt 97 für die Produktion einreichen, sobald Build 96 freigegeben ist.
 
 ### Dringend: Nutzungsbedingungen lassen sich nicht annehmen · GPT (Umsetzung), Antigravity (Recherche), Claude (Ursache, Prüfung, Auslieferung)
 
@@ -24,7 +47,7 @@ Tariks Auftrag vom 23.12.: Ein Nutzer der Windows-Store-Version sieht beim Zusti
 - [x] Im echten Store-Paket nachgestellt: Eine schreibgeschützte `settings.json` lässt das Ersetzen dauerhaft mit Fehler 5 scheitern. Ob es beim meldenden Nutzer genau das ist, ist unbekannt; deshalb darf kein Speicherfehler mehr sperren
 - [x] Speichern übersteht Schreibschutz, blockierte Zwischendateien und kurze Sperren; ein Speicherfehler sperrt niemanden mehr aus, auch neue Profile bleiben für die Sitzung nutzbar (GPT, von Claude ergänzt; 146 und 144 Tests grün, Clippy sauber)
 - [x] Stabile 1.0.3 am 23.12. für Windows, Android, Google TV, LG, Samsung und iOS veröffentlicht (Windows 70, Android 96, iOS 89, TV 70), TV-Updates in beiden Kanälen, https://github.com/tariktech7/dado-player/releases/tag/v1.0.3. Die IPA kam wegen Mac-Engpass bei GitHub von einem Intel-Runner, Quellstand gleich
-- [ ] Store-Paket 1.0.70 ist seit 23.12. eingereicht (Submission 10). Nächster Schritt: Ergebnis der Zertifizierung prüfen
+- [x] Store-Paket 1.0.70 (Submission 10) ist freigegeben und im Microsoft Store verfügbar (Partner Center, 23.12.)
 
 ### Google Play: neueste Android-Version mit Kauf veröffentlichen · Claude (Play Console), GPT/Antigravity (Zuarbeit)
 
@@ -52,7 +75,7 @@ Tariks Auftrag vom 23.12.: Amazon hat 1.0.1 abgelehnt, weil die Freischaltung ni
 - [x] Dauerkauf `com.tarik.dadoplayer.tv.unlock` angelegt (12,00 €, „Ready to Submit“); Antrag 1.0.3 (Version 96) samt Texten und 103 Fire-TV-Geräten als Entwurf gespeichert
 - [x] Shared Key hinterlegt, Bankdaten bei Amazon gespeichert (Tarik), Kaufprüfung eingeschaltet. Dabei Fehler behoben: Cloudflare kennt `redirect: "error"` nicht, jede Prüfung wäre gescheitert
 - [x] 23.12.: Steuerformulare USA und Kanada fertig (Tarik), Kaufprodukt für 12,00 € von Amazon genehmigt, Fire-TV-Version 1.0.3 (Build 96, 103 Modelle) eingereicht, Status „Submitted“
-- [ ] Prüfergebnis von Amazon abwarten. Für 80 % Umsatzanteil muss die App bis 31.12.2026 veröffentlicht sein
+- [ ] Prüfergebnis von Amazon abwarten (Stand 23.12., 22 Uhr: „In Review“). Für 80 % Umsatzanteil muss die App bis 31.12.2026 veröffentlicht sein
 - [ ] Kauf auf dem Fire TV mit dem Amazon App Tester prüfen
 - [ ] Neue Version einreichen und Status prüfen
 - [ ] Später prüfen (Tariks Wunsch): DadoPay als Alternative; in der Amazon-App selbst verbieten Amazons Regeln den Hinweis auf andere Zahlungswege
@@ -262,7 +285,7 @@ Ziel: Für jede Version jede Funktion erfassen, unerwünschte Unterschiede der S
 - [ ] 18.12. Bei Amazon eingereicht (Tarik bestätigte Export, Status „Submitted“, Build 87, nur Fire TV). Stand 22.12.: „In Review“, Amazon nennt 23.12., 19 Uhr deutscher Zeit als spätesten Termin. Nächster Schritt: Prüfergebnis abwarten, bei Ablehnung wegen IAP/Updates die kostenlose Store-Variante bauen, danach LG Content Store vorbereiten; Kontolöschlink zeigt vorerst auf die deutsche Dado-Connect-Datenschutzseite, eine englische Seite zu App-Daten und Löschung wäre besser.
 
 - [x] 18.12. LG-Unterlagen vorbereitet: IPK 1.0.1 Beta 2, Icon 400×400, Screenshots 1280/1920, Startbild, Kachelfarbe, UX-Szenario-Entwurf und Risiken. [LG](docs/plans/STORE-LG.md)
-- [ ] LG: Stand: Am 18.12. zur QA eingereicht (Status „QA Request“), vorerst nur UHD (Paket 1920x1080). Am 22.12. steht der Status auf „QA Processing“, noch kein Ergebnis. Anmeldung hing, weil uBlock Origin und uBlock Origin Lite `fingerprint2.js` von de.lgemembers.com durch eine Attrappe ersetzen; beide dort ausschalten. Nächster Schritt: QA-Ergebnis abwarten, danach FHD-Paket (1280x720) als Update. Dabei `"requiredACG": []` in `SmartTV/webos/package.mjs` ergänzen, LG nimmt ab März 2027 keine Pakete ohne dieses Feld an. [LG](docs/plans/STORE-LG.md)
+- [ ] LG: Stand: Am 18.12. zur QA eingereicht (Status „QA Request“), vorerst nur UHD (Paket 1920x1080). Am 23.12. steht der Status weiter auf „QA Processing“, noch kein Ergebnis. Anmeldung hing, weil uBlock Origin und uBlock Origin Lite `fingerprint2.js` von de.lgemembers.com durch eine Attrappe ersetzen; beide dort ausschalten. Nächster Schritt: QA-Ergebnis abwarten, danach FHD-Paket (1280x720) als Update. Dabei `"requiredACG": []` in `SmartTV/webos/package.mjs` ergänzen, LG nimmt ab März 2027 keine Pakete ohne dieses Feld an. [LG](docs/plans/STORE-LG.md)
 - [ ] Samsung TV: Partnerschaft für Memory Poker laut Mail von Christian Eickhoff am 22.12. genehmigt. **Dado Player nicht bei Samsung einreichen:** Er untersagt Apps wie Dado Player ausdrücklich, sonst werden Partnerschaft und Gruppe gesperrt. FlagMemory darf laut Eickhoff direkt ins Seller Office hochgeladen werden; zwei getrennte Memory-Spiele sind für ihn in Ordnung. Grund gegen Dado Player: Anweisung des Samsung-EU-Headquarters, keine reinen Player-Apps mehr aufzunehmen (unter anderem wegen Lizenzrechtsverletzungen bei vergleichbaren Apps). Endgültige Antwort vom 22.12.: Apps, die eigene Playlists abspielen, nimmt Samsung auch mit neuen Funktionen nicht an. Das USB Demo Packaging Tool ist im Partnerkonto freigeschaltet, erlaubt aber nur Entwicklung: keine Weitergabe außerhalb des Samsung-Stores, Paket 30 Tage installierbar und danach 30 Tage lauffähig. Nicht für den Vertrieb von Dado Player nutzen. [Plan](docs/plans/APP-STORES.md)
 - [ ] Dado Player per USB auf Samsung-TVs (Tarik 22.12.; Recherche: Antigravity, Prüfung: Claude). Bekannt: Samsungs USB-Werkzeug erlaubt nur Entwicklung, 30 Tage Laufzeit, keine Weitergabe ([USB-Status](SmartTV/USB-STATUS.md))
   - [x] Wege geklärt (Antigravity), Beta-Test-Angaben bei Samsung nachgelesen (Claude): USB nur für eigene Tests, 30 Tage; Beta-Test per Code bis 180 Tage braucht Samsungs Freigabe; für den eigenen TV reicht der Entwicklermodus
