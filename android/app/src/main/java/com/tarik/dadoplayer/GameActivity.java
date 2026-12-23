@@ -123,7 +123,7 @@ public class GameActivity extends com.google.androidgamesdk.GameActivity {
             StoreBilling billing = activity.storeBilling;
             if (billing == null) return;
             if (action == 1) billing.buy();
-            else billing.refresh();
+            else billing.recover();
         });
     }
     private volatile float playerBrightness = -1;
@@ -431,7 +431,8 @@ public class GameActivity extends com.google.androidgamesdk.GameActivity {
         UiModeManager ui = (UiModeManager) getSystemService(Context.UI_MODE_SERVICE);
         boolean isTv = ui != null && ui.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION;
         nativeOnTvDevice(isTv, BuildConfig.PLAY_STORE);
-        if (!isTv) storeBilling = new StoreBilling(this);
+        // Google Play requires its own billing on televisions and projectors as well.
+        storeBilling = new StoreBilling(this);
         pipSupported = !isTv && Build.VERSION.SDK_INT >= 26
                 && getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE);
         installBackCallback();

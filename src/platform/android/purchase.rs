@@ -154,9 +154,6 @@ pub extern "system" fn Java_com_tarik_dadoplayer_GameActivity_nativeStoreState(
             if let Ok(value) = env.get_string(&price) {
                 store.price = value.into();
             }
-            if store.message == 6 {
-                store.message = 0;
-            }
         }
         3 => {
             if let Ok(value) = env.get_string(&token) {
@@ -232,36 +229,32 @@ pub fn controls(ui: &mut Ui, language: crate::types::AppLanguage) {
         (store.ready, store.price.clone(), store.message, store.busy)
     };
     ui.add_space(10.0);
-    if ui
-        .add_enabled(
-            ready && !price.is_empty() && !busy,
-            egui::Button::new(if price.is_empty() {
-                language
-                    .text("Im Play Store freischalten", "Unlock on the Play Store")
-                    .into()
-            } else {
-                language
-                    .text(
-                        "Einmalig freischalten · {price}",
-                        "Unlock with one payment · {price}",
-                    )
-                    .replace("{price}", &price)
-            }),
-        )
-        .clicked()
-    {
+    let buy = ui.add_enabled(
+        ready && !price.is_empty() && !busy,
+        egui::Button::new(if price.is_empty() {
+            language
+                .text("Im Play Store freischalten", "Unlock on the Play Store")
+                .into()
+        } else {
+            language
+                .text(
+                    "Einmalig freischalten · {price}",
+                    "Unlock with one payment · {price}",
+                )
+                .replace("{price}", &price)
+        }),
+    );
+    if crate::ui::mobile::focus::clicked(ui, &buy) {
         call_host(1);
     }
-    if ui
-        .add_enabled(
-            !busy,
-            egui::Button::new(language.text(
-                "Play-Store-Käufe wiederherstellen",
-                "Restore Play Store purchases",
-            )),
-        )
-        .clicked()
-    {
+    let restore = ui.add_enabled(
+        !busy,
+        egui::Button::new(language.text(
+            "Play-Store-Käufe wiederherstellen",
+            "Restore Play Store purchases",
+        )),
+    );
+    if crate::ui::mobile::focus::clicked(ui, &restore) {
         let mut store = purchase().lock().unwrap();
         store.checked = None;
         store.revalidate = None;

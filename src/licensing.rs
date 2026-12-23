@@ -611,6 +611,9 @@ fn license_controls(
     let clicked = |ui: &Ui, response: &egui::Response| {
         if in_settings {
             crate::ui::settings::activate(ui, response)
+        } else if cfg!(target_os = "android") {
+            // Remote keys reach the focus engine, never egui's own keyboard focus.
+            crate::ui::mobile::focus::clicked(ui, response)
         } else {
             response.clicked()
         }
