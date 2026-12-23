@@ -21,14 +21,18 @@ import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
 import org.json.JSONException;
 import org.json.JSONObject;
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
 
 public final class GoogleTvActivity extends Activity {
     private static final String ORIGIN = "https://appassets.androidplatform.net";
     private static final String ASSETS = ORIGIN + "/assets/tv/";
     private static final String INDEX = ASSETS + "index.html";
     private static final String DEVICE_IDENTITY = ASSETS + "device-identity.json";
+    private static final String AMAZON_IAP = ASSETS + "amazon-iap.json";
     private WebView web;
     private TvPlayback playback;
+    private TvStore store;
     private boolean clientReady;
 
     @Override protected void onCreate(Bundle savedState) {
@@ -53,6 +57,11 @@ public final class GoogleTvActivity extends Activity {
         if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0)
             WebView.setWebContentsDebuggingEnabled(true);
         playback = new TvPlayback(root, web, ASSETS + "test-video.mp4");
+        store = new TvStore(getApplicationContext(), () -> {
+            if (web != null && INDEX.equals(web.getUrl())) {
+                web.evaluateJavascript("window.dispatchEvent(new Event('dado-amazon-purchases'))", null);
+            }
+        });
         root.addView(web, new FrameLayout.LayoutParams(-1, -1));
 
         ProviderRequests providers = new ProviderRequests(ORIGIN);
@@ -64,13 +73,21 @@ public final class GoogleTvActivity extends Activity {
                         && DEVICE_IDENTITY.equals(request.getUrl().toString())) {
                     return TvDeviceIdentity.response(GoogleTvActivity.this);
                 }
+                if (BuildConfig.AMAZON_STORE && !request.isForMainFrame() && "GET".equals(request.getMethod())
+                        && AMAZON_IAP.equals(request.getUrl().toString())) {
+                    return new WebResourceResponse("application/json", "UTF-8", 200, "OK",
+                            java.util.Collections.singletonMap("Cache-Control", "no-store"),
+                            new ByteArrayInputStream(store.snapshot().getBytes(StandardCharsets.UTF_8)));
+                }
                 WebResourceResponse packaged = assets.shouldInterceptRequest(request.getUrl());
-                if (packaged != null && !modernBridge && INDEX.equals(request.getUrl().toString())) {
+                if (packaged != null && (BuildConfig.AMAZON_STORE || !modernBridge)
+                        && INDEX.equals(request.getUrl().toString())) {
                     // Older WebViews expose JavascriptInterface to every frame.
                     // Keep the bridge in the packaged document and forbid child documents.
                     java.util.Map<String, String> headers = new java.util.HashMap<>();
                     headers.put("Content-Security-Policy",
-                            "frame-src 'none'; child-src 'none'; object-src 'none'; base-uri 'none'; script-src 'self' 'unsafe-inline'");
+                            "frame-src 'none'; child-src 'none'; object-src 'none'; base-uri 'none'; script-src "
+                                    + (BuildConfig.AMAZON_STORE ? ASSETS + "boot.js " + ASSETS + "app.js" : "'self' 'unsafe-inline'"));
                     packaged.setResponseHeaders(headers);
                 }
                 return packaged == null ? providers.intercept(request) : packaged;
@@ -125,6 +142,7 @@ public final class GoogleTvActivity extends Activity {
                     else getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                 }
                 case "exit" -> finish();
+                case "amazon-buy", "amazon-restore", "amazon-fulfilled" -> store.command(command, data);
                 default -> playback.command(command, data, reply);
             }
         } catch (JSONException ignored) {
@@ -195,11 +213,13 @@ public final class GoogleTvActivity extends Activity {
         if (web != null) {
             playback.foreground(true);
             web.onResume();
+            store.resume();
         }
     }
 
     @Override protected void onPause() {
         if (web != null) {
+            store.pause();
             playback.foreground(false);
             web.onPause();
         }
@@ -208,6 +228,7 @@ public final class GoogleTvActivity extends Activity {
 
     @Override protected void onDestroy() {
         if (web != null) {
+            store.close();
             playback.close();
             ((FrameLayout) web.getParent()).removeView(web);
             web.destroy();

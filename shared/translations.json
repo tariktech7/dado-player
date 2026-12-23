@@ -1,4 +1,79 @@
 {
+  "Buy on Amazon · {price}": {
+    "tr": "Amazon’dan satın al · {price}",
+    "fr": "Acheter sur Amazon · {price}",
+    "it": "Acquista su Amazon · {price}"
+  },
+  "Getting Amazon price": {
+    "tr": "Amazon fiyatı alınıyor",
+    "fr": "Recherche du prix Amazon",
+    "it": "Recupero del prezzo Amazon"
+  },
+  "Restore purchase": {
+    "tr": "Satın alımı geri yükle",
+    "fr": "Restaurer l’achat",
+    "it": "Ripristina l’acquisto"
+  },
+  "Opening Amazon purchase …": {
+    "tr": "Amazon satın alma ekranı açılıyor …",
+    "fr": "Ouverture de l’achat Amazon …",
+    "it": "Apertura dell’acquisto su Amazon …"
+  },
+  "The Amazon purchase did not complete. Please try again.": {
+    "tr": "Amazon satın alımı tamamlanmadı. Lütfen yeniden dene.",
+    "fr": "L’achat Amazon n’a pas abouti. Réessaie dans un instant.",
+    "it": "L’acquisto Amazon non è stato completato. Riprova."
+  },
+  "Amazon is waiting for purchase approval.": {
+    "tr": "Amazon, satın alma onayını bekliyor.",
+    "fr": "Amazon attend l’approbation de l’achat.",
+    "it": "Amazon è in attesa dell’approvazione dell’acquisto."
+  },
+  "Looking for Amazon purchases …": {
+    "tr": "Amazon satın alımları aranıyor …",
+    "fr": "Recherche des achats Amazon …",
+    "it": "Ricerca degli acquisti Amazon …"
+  },
+  "No active Amazon purchase found.": {
+    "tr": "Etkin Amazon satın alımı bulunamadı.",
+    "fr": "Aucun achat Amazon actif trouvé.",
+    "it": "Nessun acquisto Amazon attivo trovato."
+  },
+  "Purchase received. Verifying activation …": {
+    "tr": "Satın alım alındı. Etkinleştirme doğrulanıyor …",
+    "fr": "Achat reçu. Vérification de l’activation …",
+    "it": "Acquisto ricevuto. Verifica dell’attivazione …"
+  },
+  "Purchase received. Activation will retry automatically.": {
+    "tr": "Satın alım alındı. Etkinleştirme otomatik olarak yeniden denenecek.",
+    "fr": "Achat reçu. L’activation sera retentée automatiquement.",
+    "it": "Acquisto ricevuto. L’attivazione verrà ritentata automaticamente."
+  },
+  "The Amazon Appstore is unavailable. Please try again.": {
+    "tr": "Amazon Appstore şu anda kullanılamıyor. Lütfen yeniden dene.",
+    "fr": "L’Amazon Appstore est indisponible. Réessaie dans un instant.",
+    "it": "Amazon Appstore non è disponibile. Riprova tra poco."
+  },
+  "Amazon purchase could not be verified.": {
+    "tr": "Amazon satın alımı doğrulanamadı.",
+    "fr": "Impossible de vérifier l’achat Amazon.",
+    "it": "Impossibile verificare l’acquisto Amazon."
+  },
+  "The Amazon purchase was canceled.": {
+    "tr": "Amazon satın alımı iptal edildi.",
+    "fr": "L’achat Amazon a été annulé.",
+    "it": "L’acquisto Amazon è stato annullato."
+  },
+  "App updates come from the Amazon Appstore.": {
+    "tr": "Uygulama güncellemeleri Amazon Appstore’dan gelir.",
+    "fr": "Les mises à jour de l’application passent par l’Amazon Appstore.",
+    "it": "Gli aggiornamenti dell’app arrivano da Amazon Appstore."
+  },
+  "Buy activation in the Amazon Appstore or restore your purchase.": {
+    "tr": "Amazon Appstore’dan etkinleştirmeyi satın al veya satın alımını geri yükle.",
+    "fr": "Achète l’activation dans l’Amazon Appstore ou restaure ton achat.",
+    "it": "Acquista l’attivazione su Amazon Appstore o ripristina il tuo acquisto."
+  },
   "1 day trial left": {
     "tr": "1 gün deneme süresi kaldı",
     "fr": "1 jour d'essai restant",

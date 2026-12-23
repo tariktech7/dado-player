@@ -1,10 +1,15 @@
 import {PRODUCT, TRIAL_SECONDS, PURCHASE_SECONDS, decode, deviceCode, macAlias, signLicense, verifyLicense} from './shared/protocol.mjs';
 import {playStoreLease, playStoreReady} from './google-play.mjs';
+import {amazonStoreLease} from './amazon-iap.mjs';
 import {adminPage} from './admin.mjs';
 import {overviewPage} from './overview.mjs';
 import {handleAdmin as connectAdmin} from '../connect/admin.mjs';
 
 const json = (value, status=200) => new Response(JSON.stringify(value), {status,headers:{'Content-Type':'application/json','Cache-Control':'no-store','Access-Control-Allow-Origin':'*','X-Content-Type-Options':'nosniff'}});
+const activeAmazonPurchase = subject => `EXISTS (
+ SELECT 1 FROM amazon_device_purchases p LEFT JOIN device_links l ON l.subject=p.subject
+ WHERE COALESCE(l.primary_subject,p.subject)=${subject}
+ AND NOT EXISTS (SELECT 1 FROM amazon_cancellations WHERE license_id=p.license_id))`;
 async function body(request) {
   if (Number(request.headers.get('content-length') || 0) > 4096) throw new RangeError('Anfrage zu groß');
   const reader=request.body?.getReader();if(!reader)throw new SyntaxError('Leere Anfrage');
@@ -125,7 +130,7 @@ export function createHandler({clock=()=>Math.floor(Date.now()/1000), authentica
      const rows=await env.DB.prepare(`WITH matched AS (${matched}), owners AS (
        SELECT DISTINCT COALESCE(link.primary_subject,matched.subject) AS subject
        FROM matched LEFT JOIN device_links link ON link.subject=matched.subject
-      ) SELECT d.*, r.revoked_at, r.reason AS revoked_reason, ${paid} AS purchased,
+      ) SELECT d.*, r.revoked_at, r.reason AS revoked_reason, (${paid} OR ${activeAmazonPurchase('d.subject')}) AS purchased,
        (SELECT group_concat(alias.code, ',') FROM device_links link
         JOIN devices alias ON alias.subject=link.subject WHERE link.primary_subject=d.subject) AS linked_codes
       FROM owners JOIN devices d ON d.subject=owners.subject LEFT JOIN device_revocations r ON r.subject=d.subject
@@ -185,7 +190,7 @@ export function createHandler({clock=()=>Math.floor(Date.now()/1000), authentica
       revoke ? env.DB.prepare(`INSERT INTO device_revocations(subject,revoked_at,reason)
         SELECT devices.subject,?,? FROM devices
         WHERE subject=COALESCE((SELECT primary_subject FROM device_links WHERE subject=?),?)
-        AND (approved_at IS NOT NULL ${paid}) ON CONFLICT(subject) DO NOTHING`).bind(now,reason,subject,subject)
+        AND (approved_at IS NOT NULL ${paid} OR ${activeAmazonPurchase('devices.subject')}) ON CONFLICT(subject) DO NOTHING`).bind(now,reason,subject,subject)
        : env.DB.prepare(`DELETE FROM device_revocations
         WHERE subject=COALESCE((SELECT primary_subject FROM device_links WHERE subject=?),?)`).bind(subject,subject),
       env.DB.prepare(`INSERT INTO audit(at,actor,subject,action,reference)
@@ -221,6 +226,14 @@ export function createHandler({clock=()=>Math.floor(Date.now()/1000), authentica
     const {status, lease} = await playStoreLease({subject:input?.subject, token:input?.token,
      ip:request.headers.get('CF-Connecting-IP') || 'local'}, env, clock());
     return json(lease ? {license:lease} : {error:'Play-Store-Lizenz nicht bestätigt'}, status);
+   }
+   if (url.pathname === '/v1/store/amazon/verify' && request.method === 'POST' && env.ROLE === 'api') {
+    const input = await body(request);
+    const {status, lease, code} = await amazonStoreLease({
+     subject:input?.subject, userId:input?.userId, receiptId:input?.receiptId,
+     ip:request.headers.get('CF-Connecting-IP') || 'local',
+    }, env, clock());
+    return json(lease ? {license:lease} : {code}, status);
    }
    const startTrial=url.pathname==='/v1/trial/start', activation=url.pathname==='/v1/license/activation';
    const registration=url.pathname==='/v1/device/register';

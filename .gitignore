@@ -66,6 +66,7 @@ Dado-Player-startup.log
 /Releases/
 /SmartTV/client/node_modules/
 /SmartTV/client/dist/
+/SmartTV/client/dist-amazon/
 /SmartTV/client/test-results/
 /SmartTV/client/playwright-report/
 *.wgt

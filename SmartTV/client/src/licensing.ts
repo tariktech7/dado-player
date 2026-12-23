@@ -1,5 +1,7 @@
 import config from "../../../licensing/public-config.json";
 import { androidTvIdentity, googleTv } from "./google-tv";
+import { AmazonLicense } from "./amazon-license";
+import { AMAZON_STORE, type AmazonStatus } from "./amazon-store";
 import { webosTv } from "./platform";
 import { fmt, t } from "./i18n";
 import {
@@ -40,6 +42,8 @@ export interface LicenseSnapshot {
   allowed: boolean;
   canSkip: boolean;
   temporaryAccess: boolean;
+  amazonPrice?: string;
+  amazonStatus?: AmazonStatus;
 }
 const STORAGE = "dado.license.v1";
 const HOST_ID = "dado.license.host-device";
@@ -126,12 +130,21 @@ export class LicenseClient {
       : "samsung";
   private binding: BoundIdentity | undefined;
   private candidates: BoundIdentity[] = [];
+  private normalClaims: Claims | null = null;
+  private amazon: AmazonLicense | undefined;
   constructor(options: LicenseConfig = config) {
     this.settings = options;
     this.state.allowed = !options.enabled;
+    if (AMAZON_STORE) {
+      this.amazon = new AmazonLicense(options.apiUrl, options.keys, () => {
+        this.update();
+        this.emit();
+      }, () => void this.request("startup"));
+    }
   }
   private resume: (() => void) | undefined;
   dispose() {
+    this.amazon?.dispose();
     if (this.timer) clearTimeout(this.timer);
     if (this.resume) {
       document.removeEventListener("visibilitychange", this.resume);
@@ -168,14 +181,24 @@ export class LicenseClient {
     for (const l of this.listeners) l();
   }
   private update() {
-    const now = this.now(),
-      c = this.state.claims;
+    const now = this.now(), c = this.normalClaims;
+    // Both prior device purchases and Amazon purchases remain usable while offline.
+    // A confirmed refund from the original checkout has a zero-length lease.
+    const cachedPurchase = c?.kind === "purchase" && this.amazon && c.expires_at > c.issued_at ? c : null;
+    const normalUnlocked = c?.kind === "permanent" || (c?.kind === "purchase" && now < c.expires_at) || !!cachedPurchase;
+    const amazon = c?.kind !== "revoked" && !normalUnlocked ? this.amazon?.claims : null;
+    this.state.claims = amazon || c;
+    this.state.amazonPrice = this.amazon?.price;
+    this.state.amazonStatus = this.amazon?.status;
     this.state.text = this.state.temporaryAccess
       ? t("Ohne Gerätekennung fortgesetzt", "Continued without device ID")
-      : localizedStatusText(c, now);
+      : amazon ? localizedStatusText(amazon, amazon.issued_at)
+      : cachedPurchase ? localizedStatusText(cachedPurchase, cachedPurchase.issued_at) : localizedStatusText(c, now);
     this.state.allowed =
       !this.settings.enabled ||
       this.state.temporaryAccess ||
+      !!amazon ||
+      normalUnlocked ||
       (!!c && c.kind !== "revoked" && (c.kind === "permanent" || now < c.expires_at!));
     if (this.timer) clearTimeout(this.timer);
     if (this.settings.enabled && c && (c.kind !== "permanent" || this.settings.checkManualRevocations)) {
@@ -194,7 +217,7 @@ export class LicenseClient {
     }
   }
   private shouldRecheck() {
-    const kind = this.state.claims?.kind;
+    const kind = this.normalClaims?.kind;
     return kind === "purchase" || kind === "revoked" ||
       (kind === "permanent" && this.settings.checkManualRevocations);
   }
@@ -439,7 +462,9 @@ export class LicenseClient {
           }
         }
       this.selectIdentity(chosen);
-      this.state.claims = claims;
+      this.normalClaims = claims;
+      if (this.amazon) await this.amazon.start(this.candidates.filter(candidate => candidate.platform === "android-tv")
+        .map(candidate => candidate.subject));
       this.previousLicense = !claims ? saved.token : undefined;
       if (damaged)
         this.state.error =
@@ -450,10 +475,10 @@ export class LicenseClient {
       this.state.ready = true;
       this.update();
       this.emit();
-      if (this.settings.enabled && (this.state.claims?.kind !== "permanent" || this.shouldRecheck()))
+      if (this.settings.enabled && (this.normalClaims?.kind !== "permanent" || this.shouldRecheck()))
         await this.request("startup");
       const resume = () => {
-        if (this.state.claims && (this.state.claims.kind !== "permanent" || this.shouldRecheck())) {
+        if (this.normalClaims && (this.normalClaims.kind !== "permanent" || this.shouldRecheck())) {
           this.update();
           try {
             this.persist();
@@ -478,7 +503,7 @@ export class LicenseClient {
   async checkoutLink(): Promise<string | null> {
     const identity = this.binding;
     const url = this.settings.checkoutUrl;
-    if (!identity || !url || this.state.canSkip || this.state.claims?.kind === "revoked" ||
+    if (this.amazon || !identity || !url || this.state.canSkip || this.state.claims?.kind === "revoked" ||
         (this.state.allowed && ["permanent", "purchase"].includes(this.state.claims?.kind || ""))) return null;
     try {
       return await withDeadline(8000, async (signal) => {
@@ -501,6 +526,12 @@ export class LicenseClient {
   startTrial() {
     return this.request("trial");
   }
+  buyAmazon() {
+    this.amazon?.buy();
+  }
+  restoreAmazon() {
+    this.amazon?.restore();
+  }
   refresh() {
     return this.request("activation");
   }
@@ -513,7 +544,7 @@ export class LicenseClient {
       return;
     }
     const startup = mode === "startup";
-    const activation = mode === "activation" || (startup && !this.state.claims);
+    const activation = mode === "activation" || (startup && !this.normalClaims);
     this.state.busy = true;
     this.lastCheck = this.now();
     this.update();
@@ -531,7 +562,7 @@ export class LicenseClient {
         ...this.candidates.filter((candidate) => candidate !== binding),
       ];
       const lookup = (
-        activation && this.state.claims?.kind !== "permanent"
+        activation && this.normalClaims?.kind !== "permanent"
           ? identities
           : [binding]
       ).map((candidate) => ({
@@ -603,7 +634,7 @@ export class LicenseClient {
       this.persist();
       this.previousLicense = undefined;
       this.selectIdentity(result.candidate);
-      this.state.claims = result.claims;
+      this.normalClaims = result.claims;
       if (
         result.claims.kind === "permanent" ||
         this.now() < result.claims.expires_at!
