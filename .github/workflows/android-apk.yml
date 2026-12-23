@@ -65,6 +65,9 @@ jobs:
   build-debug:
     name: Build Debug APK
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -161,18 +164,6 @@ jobs:
         working-directory: android
         run: ./gradlew :app:assembleDebug --no-daemon
 
-      - name: Build unsigned Play Store AAB
-        working-directory: android
-        run: |
-          sdkmanager "platforms;android-36" "build-tools;35.0.0"
-          ./gradlew :app:bundleRelease -PdadoPlayStore=true --no-daemon
-      - name: Upload unsigned Play Store bundle
-        uses: actions/upload-artifact@v4
-        with:
-          name: dado-player-google-play-aab
-          path: android/app/build/outputs/bundle/release/*.aab
-          if-no-files-found: error
-
       - name: Verify APK ABI + native library inventory
         # Catches the classic "APK builds but crashes on device" class of bugs:
         # missing libmpv.so, wrong ABI, or native libs silently dropped by Gradle.
@@ -197,6 +188,25 @@ jobs:
           path: |
             android/app/build/outputs/apk/debug/*.apk
             dado-player-debug.apk.sha256
+          if-no-files-found: error
+
+      - name: Fetch pinned LGPL libraries for Google Play
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/fetch_play_libs.py
+
+      - name: Build unsigned Play Store AAB
+        working-directory: android
+        run: |
+          sdkmanager "platforms;android-36" "build-tools;35.0.0"
+          ./gradlew :app:bundleRelease -PdadoPlayStore=true --no-daemon
+      - name: Verify the Play Store bundle
+        run: python scripts/check_play_bundle.py android/app/build/outputs/bundle/release/app-release.aab
+      - name: Upload unsigned Play Store bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: dado-player-google-play-aab
+          path: android/app/build/outputs/bundle/release/*.aab
           if-no-files-found: error
 
   mobile-ui-evidence:

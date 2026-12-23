@@ -232,7 +232,7 @@ public class GameActivity extends com.google.androidgamesdk.GameActivity {
      * layout from the settings screen (also useful on TV boxes that forget to
      * declare {@code android.software.leanback}).
      */
-    private static native void nativeOnTvDevice(boolean isTv);
+    private static native void nativeOnTvDevice(boolean isTv, boolean isPlayStore);
     private static native void nativeOnPipChanged(boolean active);
     private static native void nativeOnPipTransport(boolean paused);
     private static native void nativeOnPlayerBackground(boolean stopped);
@@ -430,7 +430,7 @@ public class GameActivity extends com.google.androidgamesdk.GameActivity {
                         android.provider.Settings.Secure.ANDROID_ID));
         UiModeManager ui = (UiModeManager) getSystemService(Context.UI_MODE_SERVICE);
         boolean isTv = ui != null && ui.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION;
-        nativeOnTvDevice(isTv);
+        nativeOnTvDevice(isTv, BuildConfig.PLAY_STORE);
         if (!isTv) storeBilling = new StoreBilling(this);
         pipSupported = !isTv && Build.VERSION.SDK_INT >= 26
                 && getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE);

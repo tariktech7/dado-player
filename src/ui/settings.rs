@@ -1556,7 +1556,7 @@ fn panel(
                     }
                     ui.add_space(ui.spacing().item_spacing.y);
                     crate::fonts::license(ui, language);
-                    #[cfg(windows)]
+                    #[cfg(any(windows, target_os = "android"))]
                     crate::fonts::player_licenses(ui, language);
                 }
                 _ => {}

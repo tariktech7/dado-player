@@ -1,0 +1,21 @@
+{
+  "libvlc-android-lgpl-arm64": {
+    "run": null,
+    "sha256": {}
+  },
+  "mpv-android-lgpl-arm64": {
+    "run": null,
+    "sha256": {
+      "libavcodec.so": "672d562e996cea073bb9d48ab66c3dc9ddf64e2899c14a7a547b11cd1af0b436",
+      "libavdevice.so": "77eb9b0d9dc6afa2c925a8028670505d69f1499914511eb900cd81386b7e614d",
+      "libavfilter.so": "b90a88f825d5f8845384dba87b0971abf86b8c035dda50aaef370f811dd5524c",
+      "libavformat.so": "e86c00621d3668e569c3a983d7211de5589bb757fe7e4c6cf28c317751f54dd4",
+      "libavutil.so": "660834327c782ca9216a683ceb81cfda92efc950ad199e7f34677d761059006b",
+      "libc++_shared.so": "b5d97c38a728afe28d341cda3369f512d35eaf9c680c1b0563cd6a63e395230f",
+      "libmpv.so": "70f45b70ed316cd96bec2bd8860c98300fca6ba10adf551320dce0662b9e4f7b",
+      "libplayer.so": "bcdd5160dbe0ec3bde4dd2d8fd8901740da6fea25f9fe5819959a21102e0e2db",
+      "libswresample.so": "2ff9e781bd8c3b321a7e607aec51a401356c41e00c0a6a788efcdddd6578855a",
+      "libswscale.so": "106a0f8b48943f5c9dfbae469dcc4b475455876c0b20dd26bd7e3cfa9e16f436"
+    }
+  }
+}

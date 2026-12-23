@@ -14,13 +14,42 @@ pub fn license(ui: &mut egui::Ui, language: crate::types::AppLanguage) {
     );
 }
 
-/// Notices for the players shipped in the Windows packages.
-#[cfg(windows)]
+/// Notices for the players shipped with the native application.
+#[cfg(any(windows, target_os = "android"))]
 pub fn player_licenses(ui: &mut egui::Ui, language: crate::types::AppLanguage) {
     ui.collapsing(language.text("Lizenzen · mpv, FFmpeg, VLC", "Licenses · mpv, FFmpeg, VLC"), |ui| {
+        #[cfg(windows)]
         ui.label(
             language.text("Dado Player nutzt libmpv (LGPL 2.1+) mit FFmpeg (LGPL 3+) und VLC (LGPL 2.1+, einzelne Module GPL 2+) als getrennte Bibliotheken. Die Lizenztexte und Quellenangaben liegen im Programmordner in MPV-Notices.txt und VLC-Notices.txt.", "Dado Player uses libmpv (LGPL 2.1+) with FFmpeg (LGPL 3+) and VLC (LGPL 2.1+, some modules GPL 2+) as separate libraries. License texts and sources are in MPV-Notices.txt and VLC-Notices.txt in the program folder."),
         );
+        #[cfg(target_os = "android")]
+        {
+            if crate::platform::android::jni_bridge::is_play_store_build() {
+                ui.label(language.text(
+                    "Google Play enthält mpv und FFmpeg unter LGPL-3.0-or-later sowie LibVLC unter LGPL.",
+                    "Google Play includes mpv and FFmpeg under LGPL-3.0-or-later and LibVLC under LGPL.",
+                ));
+                ui.collapsing("LGPL 3.0", |ui| {
+                    ui.label(include_str!("../packaging/licenses/mpv/LGPL-3.0.txt"));
+                });
+            } else {
+                ui.label(language.text(
+                    "Dieses Android-Paket enthält mpv und FFmpeg mit GPL-Bestandteilen (GPL-3.0-or-later) und das LibVLC-Paket von VideoLAN mit LGPL- und GPL-Bestandteilen.",
+                    "This Android package includes mpv and FFmpeg with GPL components (GPL-3.0-or-later) and VideoLAN's LibVLC package with LGPL and GPL components.",
+                ));
+                ui.collapsing("GPL 3.0", |ui| {
+                    ui.label(include_str!("../packaging/licenses/mpv/GPL-3.0.txt"));
+                });
+                ui.label(include_str!("../android/app/src/main/assets/VLC-Notices.txt"));
+            }
+            ui.collapsing("LGPL 2.1 · LibVLC", |ui| {
+                ui.label(include_str!("../android/app/src/main/assets/VLC-COPYING.txt"));
+            });
+            ui.hyperlink_to(
+                language.text("Quellen und Build-Anleitungen", "Sources and build recipes"),
+                "https://github.com/tariktech7/dado-player",
+            );
+        }
         ui.hyperlink_to("mpv", "https://github.com/mpv-player/mpv");
         ui.hyperlink_to("FFmpeg", "https://ffmpeg.org/legal.html");
         ui.hyperlink_to("VLC", "https://www.videolan.org/legal.html");

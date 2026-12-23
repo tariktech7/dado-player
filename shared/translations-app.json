@@ -1,4 +1,19 @@
 {
+  "Google Play includes mpv and FFmpeg under LGPL-3.0-or-later and LibVLC under LGPL.": {
+    "fr": "La version Google Play inclut mpv et FFmpeg sous LGPL-3.0-or-later ainsi que LibVLC sous LGPL.",
+    "it": "La versione Google Play include mpv e FFmpeg con licenza LGPL-3.0-or-later e LibVLC con licenza LGPL.",
+    "tr": "Google Play sürümü, LGPL-3.0-or-later lisanslı mpv ve FFmpeg ile LGPL lisanslı LibVLC içerir."
+  },
+  "This Android package includes mpv and FFmpeg with GPL components (GPL-3.0-or-later) and VideoLAN's LibVLC package with LGPL and GPL components.": {
+    "fr": "Ce paquet Android contient mpv et FFmpeg avec des composants GPL (GPL-3.0-or-later), ainsi que le paquet LibVLC de VideoLAN avec des composants LGPL et GPL.",
+    "it": "Questo pacchetto Android contiene mpv e FFmpeg con componenti GPL (GPL-3.0-or-later) e il pacchetto LibVLC di VideoLAN con componenti LGPL e GPL.",
+    "tr": "Bu Android paketi, GPL bileşenleri içeren mpv ve FFmpeg (GPL-3.0-or-later) ile LGPL ve GPL bileşenleri içeren VideoLAN LibVLC paketini içerir."
+  },
+  "Sources and build recipes": {
+    "fr": "Code source et instructions de compilation",
+    "it": "Codice sorgente e istruzioni di compilazione",
+    "tr": "Kaynak kodu ve derleme talimatları"
+  },
   "Could not remove the profile. Try again.": {
     "fr": "Impossible de supprimer le profil. Réessaie.",
     "it": "Impossibile rimuovere il profilo. Riprova.",
