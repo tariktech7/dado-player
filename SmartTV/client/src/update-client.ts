@@ -1,5 +1,7 @@
 import { maxEnvelope, readSlot, saveSlot, verifyBundle, type SignedBundle } from './update-format';
 
+declare const DADO_AMAZON_STORE: boolean;
+
 const previousStorage = 'dado.tv-previous-update.v1';
 const automaticHoldStorage = 'dado.tv-automatic-update-hold.v1';
 const betaBranch = 'tizen-updates';
@@ -64,6 +66,7 @@ async function downloadBundle(fileName: string, target: string, historical: bool
 }
 
 export async function stageUpdate(automatic = false, ref?: string, enabled?: () => boolean, acceptBeta: () => boolean = () => true): Promise<CheckResult> {
+  if (typeof DADO_AMAZON_STORE !== "undefined" && DADO_AMAZON_STORE) return 'unavailable';
   const boot = window.dadoTvBoot;
   if (!boot) return 'unavailable';
   const branch = acceptBeta() ? betaBranch : stableBranch;
@@ -106,6 +109,7 @@ async function pages<T>(resource: string, query = ''): Promise<T[]> {
 }
 
 export async function publishedVersions(platform: 'samsung' | 'google' | 'lg'): Promise<PublishedVersion[]> {
+  if (typeof DADO_AMAZON_STORE !== "undefined" && DADO_AMAZON_STORE) return [];
   type Release = {tag_name: string; draft: boolean; prerelease?: boolean; html_url: string; assets: {name: string}[]};
   const releases = await pages<Release>('releases');
   const tizen = window.dadoTvBoot?.installed.variant === 'legacy' ? /^Dado-Player-Tizen5-.*\.wgt$/i : /^Dado-Player-Tizen-.*\.wgt$/i;
@@ -116,6 +120,7 @@ export async function publishedVersions(platform: 'samsung' | 'google' | 'lg'): 
 }
 
 export async function signedVersions(): Promise<SignedVersion[]> {
+  if (typeof DADO_AMAZON_STORE !== "undefined" && DADO_AMAZON_STORE) return [];
   type Commit = {sha: string; commit: {message: string}};
   const versions: SignedVersion[] = [];
   for (const item of await pages<Commit>('commits', '&sha=tizen-updates')) {
@@ -127,6 +132,7 @@ export async function signedVersions(): Promise<SignedVersion[]> {
 }
 
 export async function restorePrevious(acceptBeta: () => boolean = () => true): Promise<boolean> {
+  if (typeof DADO_AMAZON_STORE !== "undefined" && DADO_AMAZON_STORE) return false;
   const boot = window.dadoTvBoot;
   if (!boot?.fromUpdate) return false;
 

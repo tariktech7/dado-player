@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-const root = path.resolve("dist"),
+const root = path.resolve(process.env.DADO_AMAZON_STORE === "true" ? "dist-amazon" : "dist"),
   port = Number(process.env.PORT || 18497);
 createServer(async (req, res) => {
   try {

@@ -38,7 +38,8 @@ import { Multiview, MultiviewIcon } from "./multiview";
 import { VirtualChannels } from "./virtual-channels";
 import { FavoriteMark } from "./favorite-mark";
 import {licenseClient} from './licensing';
-import {CheckoutQr} from './checkout';
+import {AmazonCheckout, CheckoutQr, amazonPurchaseStatus} from './checkout';
+declare const DADO_AMAZON_STORE: boolean;
 import {ConnectPanel,mergeCloudProfiles,prepareCloudDevice} from './connect';
 import {activeSyncGroup,SyncSettings} from './sync-settings';
 import {profileHash,useDeviceSync} from './device-sync';
@@ -48,7 +49,7 @@ import packageInfo from "../package.json";
 const APP_VERSION = releaseInfo.channel === "beta" && "betaNumber" in releaseInfo
   ? `${packageInfo.releaseVersion} Beta ${releaseInfo.betaNumber}`
   : packageInfo.releaseVersion;
-const tvPlatformName = googleTv() ? "Google TV" : webosTv() ? "LG webOS" : "Tizen";
+const tvPlatformName = DADO_AMAZON_STORE ? "Fire TV" : googleTv() ? "Google TV" : webosTv() ? "LG webOS" : "Tizen";
 const tvPlayerName = googleTv() ? "Android Media3" : "Samsung AVPlay";
 import {
   exitApp,
@@ -375,7 +376,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
   const [license,setLicense]=useState(licenseClient.state);
   const [checkoutLink, setCheckoutLink] = useState<{ device: string; url: string } | null>(null);
   const checkoutDevice = `${license.subject}:${license.mac ?? ""}`;
-  const checkoutEligible = Boolean(license.subject && license.ready && !license.canSkip && license.claims?.kind !== "revoked" &&
+  const checkoutEligible = !DADO_AMAZON_STORE && Boolean(license.subject && license.ready && !license.canSkip && license.claims?.kind !== "revoked" &&
     !(license.allowed && ["permanent", "purchase"].includes(license.claims?.kind || "")));
   useEffect(() => {
     setCheckoutLink(null);
@@ -451,6 +452,10 @@ function App({ initialSaved }: { initialSaved: Saved }) {
     return true;
   };
   const t = (de: string, en: string) => translate(saved.settings.language, de, en);
+  const amazonFooter = DADO_AMAZON_STORE && (
+    (["pending", "received", "verifying"].includes(license.amazonStatus || "") && amazonPurchaseStatus(license.amazonStatus)) ||
+    (license.amazonPrice && fmt(t("Bei Amazon kaufen · {price}", "Buy on Amazon · {price}"), {price:license.amazonPrice}))
+  );
   const classic = saved.settings.interfaceLayout === "classic";
   const navCollapsed = useRef(false);
   const navHover = useRef(false);
@@ -1838,6 +1843,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
       />
     );
   const checkUpdates = async (restore = false, automatic = false, ref?: string) => {
+    if (DADO_AMAZON_STORE) return false;
     if (updateReady) return false;
     if (updateInProgress.current) return true;
     updateInProgress.current = true;
@@ -1872,6 +1878,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
     }
   };
   useEffect(() => {
+    if (DADO_AMAZON_STORE) return;
     const retryDelays = [3000, 15000];
     let retries = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -1895,6 +1902,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
     };
   }, []);
   const loadVersionList = async () => {
+    if (DADO_AMAZON_STORE) return;
     setVersionList(null);
     setVersionListError(false);
     try {
@@ -2149,6 +2157,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
             : t('Eltern-PIN einrichten', 'Set up parental PIN')}</button>
         </>;
         case "updates": {
+          if (DADO_AMAZON_STORE) return <p>{t("App-Updates kommen über den Amazon Appstore.", "App updates come from the Amazon Appstore.")}</p>;
           const versionLabel = t('Versionsliste', 'Version history');
           const signedVersions = versionList?.signed.filter(item => saved.settings.betaUpdates || !item.beta) ?? [];
           const publishedVersions = versionList?.published.filter(item => saved.settings.betaUpdates || !item.beta) ?? [];
@@ -2207,7 +2216,8 @@ function App({ initialSaved }: { initialSaved: Saved }) {
           {license.warning && <p class="muted" data-license-warning>{license.warning}</p>}
           {license.error && <p role="status">{license.error}</p>}
           <p class="muted">{license.identitySource}. {t("Die Geräte-ID bleibt die Kennung für deine Freischaltung.", "The device ID remains the identifier for your activation.")}</p>
-          {checkoutUrl && <CheckoutQr url={checkoutUrl} />}
+          {!DADO_AMAZON_STORE && checkoutUrl && <CheckoutQr url={checkoutUrl} />}
+          {DADO_AMAZON_STORE && <AmazonCheckout license={license} />}
           {!license.claims && <button disabled={license.busy || !license.subject} onClick={() => void licenseClient.startTrial()}>{t("7 Tage kostenlos testen", "Try free for 7 days")}</button>}
           {!(license.allowed && (license.claims?.kind === 'permanent' || license.claims?.kind === 'purchase')) && <button disabled={license.busy || !license.subject} onClick={() => void licenseClient.refresh()}>
             {license.busy ? t('Wird abgerufen …', 'Checking …') : t('Freischaltung abrufen', 'Check activation')}
@@ -2497,7 +2507,8 @@ function App({ initialSaved }: { initialSaved: Saved }) {
         <p class="license-intro">{license.canSkip
           ? t('Der TV meldet weder eine Geräte-ID noch eine MAC-Adresse. Du kannst Dado Player für diese Sitzung nutzen.', 'The TV reports neither a device ID nor a MAC address. You can use Dado Player for this session.')
           : license.claims?.kind === 'trial'
-          ? t('Schalte dein Gerät bei DadoPay frei. Wähle anschließend „Freischaltung abrufen“.', 'Unlock your device on DadoPay. Then select “Check activation”.')
+          ? (DADO_AMAZON_STORE ? t('Kaufe die Freischaltung im Amazon Appstore oder stelle deinen Kauf wieder her.', 'Buy activation in the Amazon Appstore or restore your purchase.')
+            : t('Schalte dein Gerät bei DadoPay frei. Wähle anschließend „Freischaltung abrufen“.', 'Unlock your device on DadoPay. Then select “Check activation”.'))
           : license.claims?.kind === 'revoked'
           ? t('Sobald die Sperre aufgehoben wurde, kannst du die Freischaltung erneut abrufen.', 'Once the block is lifted, you can check activation again.')
           : license.claims?.kind === 'purchase'
@@ -2511,7 +2522,8 @@ function App({ initialSaved }: { initialSaved: Saved }) {
         </dl>
         {!license.canSkip && license.warning && <p class="muted" data-license-warning>{license.warning}</p>}
         {license.error && <p role="status">{license.error}</p>}
-        {checkoutUrl && <CheckoutQr url={checkoutUrl} />}
+        {!DADO_AMAZON_STORE && checkoutUrl && <CheckoutQr url={checkoutUrl} />}
+        {DADO_AMAZON_STORE && <AmazonCheckout license={license} />}
         <div class="license-actions" data-skip-available={license.canSkip ? "" : undefined}>
           {license.canSkip && <button class="primary" onClick={() => licenseClient.continueWithoutIdentity()}>
             {t("Ohne Gerätekennung fortfahren", "Continue without device ID")}
@@ -2525,7 +2537,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
           <button onClick={exitApp}>{t("App schließen", "Close app")}</button>
         </div>
       </div>
-      {license.claims?.kind === "trial" && <a class="checkout-footer" tabIndex={0}
+      {!DADO_AMAZON_STORE && license.claims?.kind === "trial" && <a class="checkout-footer" tabIndex={0}
         href={checkoutUrl ?? "https://dadopay.pages.dev/"} target="_blank" rel="noopener noreferrer">
         <strong>{license.text}</strong>
         <span>{t("Auf dadopay.pages.dev freischalten", "Unlock at dadopay.pages.dev")}</span>
@@ -3083,12 +3095,13 @@ function App({ initialSaved }: { initialSaved: Saved }) {
               episodeLoad={episodeLoad} reloadEpisodes={() => void openDetail(externalTitle, true, true)}
               marked={isFavorite(externalTitle)} toggle={toggleFavorite} play={playTitle} playDirect={playDirect}
               previews={allowEpisodePreviews(externalTitle)} />}
-            {checkoutUrl && license.claims?.kind === "trial" && license.allowed && view === "home" && !full && !busy && <button class="checkout-footer" data-focus-key="checkout" onClick={() => {
+            {(checkoutUrl || amazonFooter) && license.claims?.kind === "trial" && license.allowed && view === "home" && !full && !busy && <button class="checkout-footer" data-focus-key="checkout" onClick={() => {
               goShortcut("settings");
               setSettingsSection("license");
             }}>
               <strong>{license.text}</strong>
-              <span>{t("Auf dadopay.pages.dev freischalten", "Unlock at dadopay.pages.dev")}</span>
+              <span>{DADO_AMAZON_STORE ? amazonFooter
+                : t("Auf dadopay.pages.dev freischalten", "Unlock at dadopay.pages.dev")}</span>
             </button>}
           </div>
           {editing && modal(t("Profil hinzufügen", "Add profile"), profileForm(true))}

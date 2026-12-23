@@ -7,12 +7,17 @@ on:
   pull_request:
     branches: [main, master]
   workflow_dispatch:
+    inputs:
+      amazon_public_key:
+        description: Base64 body of the app's public key from the Amazon Developer Console, builds only the Fire TV APK
+        type: string
 
 permissions:
   contents: read
 
 jobs:
   build:
+    if: ${{ !inputs.amazon_public_key }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -37,6 +42,76 @@ jobs:
           name: dado-player-google-tv-release-unsigned
           path: android/google-tv/build/outputs/apk/release/google-tv-release-unsigned.apk
           if-no-files-found: error
+  amazon:
+    if: ${{ inputs.amazon_public_key }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: SmartTV/client/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platforms;android-34 build-tools;34.0.0
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Write the public key
+        env:
+          KEY: ${{ inputs.amazon_public_key }}
+        run: |
+          pem=android/google-tv/src/amazon/assets/AppstoreAuthenticationKey.pem
+          mkdir -p "$(dirname "$pem")"
+          { echo '-----BEGIN PUBLIC KEY-----'; printf '%s' "$KEY" | tr -d ' \n' | fold -w 64; echo; echo '-----END PUBLIC KEY-----'; } > "$pem"
+          openssl rsa -pubin -in "$pem" -noout
+      - name: Build Fire TV with Amazon in-app purchasing
+        shell: pwsh
+        run: ./android/build-tv.ps1 -Configuration Release -Unsigned -AmazonStore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dado-player-fire-tv-release-unsigned
+          path: android/google-tv/build/outputs/apk/amazon/release/google-tv-amazon-release-unsigned.apk
+          if-no-files-found: error
+  amazon-start:
+    needs: amazon
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platforms;android-34 build-tools;34.0.0
+      - uses: actions/download-artifact@v4
+        with:
+          name: dado-player-fire-tv-release-unsigned
+      - name: Sign with a throwaway key
+        run: |
+          keytool -genkeypair -keystore t.jks -storepass throwaway -alias t -keyalg RSA -validity 2 -dname CN=t
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" sign --ks t.jks --ks-pass pass:throwaway --out tv.apk google-tv-amazon-release-unsigned.apk
+      - name: Enable the Android emulator accelerator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Start the packaged app without the Amazon Appstore
+        uses: reactivecircus/android-emulator-runner@4c44018e59b437e86cdfc41da381398f93ed8808
+        with:
+          api-level: 34
+          target: google-tv
+          arch: x86
+          profile: tv_1080p
+          emulator-options: -no-window -gpu swiftshader -feature -Vulkan -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: bash android/tests/amazon_start.sh tv.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fire-tv-start
+          path: start-evidence
   ui-evidence:
     needs: build
     runs-on: ubuntu-24.04

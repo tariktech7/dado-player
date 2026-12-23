@@ -19,6 +19,9 @@
     "ACCESS_TEAM": "morning-frost-f8f6",
     "ACCESS_AUD": "496fc2c7d19f16e4eee85c6eb229bc550a98457722b7fd07eb692a583f9f297c",
     "ROLE": "api",
+    "AMAZON_STORE_PURCHASES": "enabled",
+    "AMAZON_IAP_RVS_ENV": "production",
+    "PLAY_STORE_PURCHASES": "enabled",
     "CHECKOUT_PURCHASES": "enabled"
   }
 }

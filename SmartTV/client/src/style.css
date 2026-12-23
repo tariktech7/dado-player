@@ -781,6 +781,15 @@ hr {
   grid-auto-flow: row;
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+.amazon-checkout {
+  display: grid;
+  grid-gap: 12px;
+  margin-bottom: 12px;
+}
+.amazon-checkout p {
+  margin: 0;
+  overflow-wrap: break-word;
+}
 .welcome-panel {
   padding: 44px;
   max-height: 100%;

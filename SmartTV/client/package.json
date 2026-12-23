@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
     "test:ui": "node scripts/test-ui.mjs",
+    "test:ui:amazon": "node scripts/test-ui.mjs --amazon",
     "serve": "node scripts/serve.mjs",
     "package": "node scripts/package.mjs",
     "verify:package": "node scripts/verify-package.mjs",
