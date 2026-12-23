@@ -227,7 +227,7 @@ fn read_json<T: serde::de::DeserializeOwned>(path: &PathBuf) -> Option<T> {
     }
 }
 
-fn write_json<T: serde::Serialize + ?Sized>(path: &PathBuf, value: &T) -> Result<()> {
+fn write_json<T: serde::Serialize + ?Sized>(path: &Path, value: &T) -> Result<()> {
     let r = write_json_inner(path, value);
     if let Err(error) = &r {
         if let Some(error) = error.downcast_ref::<io::Error>() {
@@ -328,6 +328,7 @@ fn write_json_inner<T: serde::Serialize + ?Sized>(path: &Path, value: &T) -> Res
             if let Ok(metadata) = std::fs::symlink_metadata(path) {
                 let mut permissions = metadata.permissions();
                 if metadata.is_file() && permissions.readonly() {
+                    #[allow(clippy::permissions_set_readonly_false)] // Windows attribute only
                     permissions.set_readonly(false);
                     retry_write_access(deadline, || {
                         std::fs::set_permissions(path, permissions.clone())
@@ -773,6 +774,7 @@ mod tests {
         let result = write_json_inner(&path, &"new value");
         let content = std::fs::read(&path).unwrap();
         let mut permissions = std::fs::metadata(&path).unwrap().permissions();
+        #[allow(clippy::permissions_set_readonly_false)] // Windows attribute only
         permissions.set_readonly(false);
         std::fs::set_permissions(&path, permissions).unwrap();
         std::fs::remove_file(&path).unwrap();
