@@ -39,7 +39,7 @@ jobs:
         run: bash -n ios/build.sh
 
   ios-sdk-build:
-    runs-on: macos-latest
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
 
@@ -80,7 +80,7 @@ jobs:
           if-no-files-found: error
 
   ios-simulator-playback:
-    runs-on: macos-latest
+    runs-on: macos-15
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
