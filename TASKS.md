@@ -39,7 +39,7 @@ Tariks Auftrag vom 23.12.: Das Play-Konto ist jetzt offiziell ein Unternehmensko
 - [x] 23.12. Testkauf mit Googles Testkarte in der Play-Version 1.0.3 (Build 96) bestanden: „In Google Play freigeschaltet“, auch nach Unterbrechung durch einen Play-Store-Neustart und nach App-Neustart; Bestellung in der Play Console „Verarbeitet“.
 - [ ] Nach Googles Freigabe in der Play Console unter „Veröffentlichungen – Übersicht“ veröffentlichen (Stand 23.12., 17:20: wird überprüft).
 - [x] 23.12. Auftrag von Tarik: persönlicher Name aus den Nutzungsbedingungen entfernt (5 Sprachen, `shared/terms.json`). Impressum und Datenschutz behalten ihn. Kommt mit dem nächsten Update in die Apps.
-- [ ] Tarik: Bankkonto für Auszahlungen in der Play Console eintragen
+- [ ] Bankkonto in der Play Console am 23.12. eingetragen (Angabe von Tarik). Nächster Schritt: Tarik bestätigt den Betrag der Testüberweisung im Zahlungsprofil
 - [ ] Kaufprodukt anlegen, Kaufprüfung im Lizenzserver einrichten und einen Testkauf prüfen
 - [x] `feature/play-lgpl`: mpv/FFmpeg und LibVLC (Lauf 51342347841) ohne GPL-Teile gebaut, Quellen geprüft, fest eingetragen
 - [ ] Produktion einreichen und Ergebnis prüfen
