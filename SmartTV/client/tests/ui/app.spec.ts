@@ -4850,8 +4850,9 @@ test("PersonalGrid holds ArrowDown/ArrowUp with 300 favorites, restores deep foc
     expect(inside).toBe(true);
   }
   // Open a deep title and press Back -> focus returns to that title.
-  // Hold on to the title itself: the grid may still be scrolling and swap its rows.
-  const deepKey = await page.locator(".media-grid .media-card").nth(10).getAttribute("data-focus-key");
+  // The focused title stays mounted, any other row may still scroll away.
+  const deepKey = await page.evaluate(() => (document.activeElement as HTMLElement).dataset.focusKey);
+  expect(deepKey).toMatch(/^vod:/);
   await page.locator(`.media-grid [data-focus-key="${deepKey}"]`).click();
   await expect(page.locator(".catalog-details")).toBeVisible();
   await page.locator(".catalog-details .menu-back").click();
@@ -4983,27 +4984,27 @@ test("Kino: arrows and Back walk between the stage, the rows and the navigation"
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await expect(page.getByRole("button", {name: "▶ Abspielen"})).toBeFocused();
   await page.keyboard.press("ArrowDown");
-  expect(await kinoFocus(page)).toMatchObject({row: "continue", column: 0});
+  await expect.poll(() => kinoFocus(page)).toMatchObject({row: "continue", column: 0});
   await page.keyboard.press("ArrowDown");
-  expect(await kinoFocus(page)).toMatchObject({row: "channels", key: "live:3"});
+  await expect.poll(() => kinoFocus(page)).toMatchObject({row: "channels", key: "live:3"});
   await expect(page.locator(".cinema-copy h1")).toHaveText("Dado Kanal 0003");
   await expect(page.locator(".cinema-facts")).toContainText("Sport am Abend");
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("ArrowUp");
   await expect(page.getByRole("button", {name: "▶ Abspielen"})).toBeFocused();
   await page.keyboard.press("ArrowUp");
-  expect(await kinoFocus(page)).toMatchObject({row: "nav", key: "home"});
+  await expect.poll(() => kinoFocus(page)).toMatchObject({row: "nav", key: "home"});
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Enter");
   await expect(page.locator('.cinema-nav [data-focus-key="vod"]')).toHaveAttribute("aria-current", "page");
-  expect((await kinoFocus(page)).row).toBe("actions");
+  await expect.poll(async () => (await kinoFocus(page)).row).toBe("actions");
   // Back: content → navigation → home → exit question.
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Escape");
-  expect(await kinoFocus(page)).toMatchObject({row: "nav", key: "vod"});
+  await expect.poll(() => kinoFocus(page)).toMatchObject({row: "nav", key: "vod"});
   await page.keyboard.press("Escape");
-  expect(await kinoFocus(page)).toMatchObject({row: "nav", key: "home"});
+  await expect.poll(() => kinoFocus(page)).toMatchObject({row: "nav", key: "home"});
   await page.keyboard.press("Escape");
   await expect(page.locator(".modal")).toBeVisible();
 });
@@ -5061,7 +5062,7 @@ test("Kino: a title opens, related titles stack up and Back returns to the same 
   await expect(title.locator("h1")).toHaveText(first);
   await page.keyboard.press("Escape");
   await expect(title).toHaveCount(0);
-  expect(await kinoFocus(page)).toEqual(opened);
+  await expect.poll(() => kinoFocus(page)).toEqual(opened);
   await page.locator('.cinema-nav [data-focus-key="favorites"]').click();
   await expect(page.locator('.cinema-row[data-row="vod"] .cinema-card')).toHaveCount(1);
 });
@@ -5075,7 +5076,7 @@ test("Kino: a series opens at the due episode, plays it and comes back", async (
   await expect(title.locator(".cinema-facts")).toContainText("2 Staffeln");
   await title.getByRole("button", {name: /Fortsetzen/}).focus();
   await page.keyboard.press("ArrowDown");
-  expect(await kinoFocus(page)).toMatchObject({row: "seasons", column: 1});
+  await expect.poll(() => kinoFocus(page)).toMatchObject({row: "seasons", column: 1});
   // Resting on a season shows its episodes without a press.
   await page.keyboard.press("ArrowLeft");
   await expect(title.locator('.cinema-row[data-row="episodes-1"] .cinema-card')).toHaveCount(2);
@@ -5088,9 +5089,9 @@ test("Kino: a series opens at the due episode, plays it and comes back", async (
   await page.keyboard.press("Escape");
   await expect(page.locator(".vod-player")).toHaveCount(0);
   await expect(title).toBeVisible();
-  expect(await kinoFocus(page)).toMatchObject({row: "episodes-1", column: 1});
+  await expect.poll(() => kinoFocus(page)).toMatchObject({row: "episodes-1", column: 1});
   await page.keyboard.press("Escape");
-  expect(await kinoFocus(page)).toMatchObject({row: "new-series", column: 2});
+  await expect.poll(() => kinoFocus(page)).toMatchObject({row: "new-series", column: 2});
 });
 
 test("Kino: search types with the key grid and shows results beside it", async ({page}) => {
@@ -5103,7 +5104,7 @@ test("Kino: search types with the key grid and shows results beside it", async (
   await expect(page.locator(".cinema-row")).toHaveCount(1);
   // "n" stands in the second column: right to the edge, then into the results.
   for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowRight");
-  expect((await kinoFocus(page)).row).toBe("found-series");
+  await expect.poll(async () => (await kinoFocus(page)).row).toBe("found-series");
   await page.keyboard.press("ArrowLeft");
   await expect(page.locator(".cinema-keys").getByRole("button", {name: "r", exact: true})).toBeFocused();
   await page.keyboard.press("ArrowRight");

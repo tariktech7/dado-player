@@ -179,9 +179,15 @@ fn show_title_page(app: &mut App, ui: &mut Ui, entry: Entry, series: bool) {
         );
     }
     let season_height = season_label_height + gap * 0.5 + action_height + 2.0 * rail_padding;
+    let fact_size = (bounds.height() * 0.027).clamp(13.0, 25.0);
+    let title_height = if cinema {
+        font_size * 1.45 + fact_size * 1.9 + gap * 0.5
+    } else {
+        font_size * 1.4
+    };
     let episode_budget = content.bottom()
         - back.rect.bottom()
-        - font_size * 1.4
+        - title_height
         - play_size.y
         - season_height
         - 4.0 * gap
@@ -252,7 +258,7 @@ fn show_title_page(app: &mut App, ui: &mut Ui, entry: Entry, series: bool) {
             [&name, &facts, &plot],
             [
                 font_size * 1.1,
-                (bounds.height() * 0.027).clamp(13.0, 25.0),
+                fact_size,
                 (bounds.height() * 0.029).clamp(13.0, 27.0),
             ],
             if series { 3 } else { 6 },

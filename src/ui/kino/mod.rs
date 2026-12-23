@@ -666,14 +666,19 @@ pub(super) fn title_copy(
         return;
     }
     let bright = Color32::from_rgb(0xDF, 0xE2, 0xE8);
-    let title = components::wrap(
-        ui,
-        title,
-        tokens::bold(title_size),
-        Color32::WHITE,
-        width,
-        2,
-    );
+    let heading = |rows| {
+        let font = tokens::bold(title_size);
+        components::wrap(ui, title, font, Color32::WHITE, width, rows)
+    };
+    let mut title = heading(2);
+    let facts_height = if facts.is_empty() {
+        0.0
+    } else {
+        fact_size * 1.8
+    };
+    if title.size().y + facts_height > area.height() {
+        title = heading(1);
+    }
     let mut reserved = title.size().y + plot_size * 0.6;
     if !facts.is_empty() {
         reserved += fact_size * 1.8;

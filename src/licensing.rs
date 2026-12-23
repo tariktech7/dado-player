@@ -519,20 +519,27 @@ pub fn checkout_footer(ui: &mut Ui, region: egui::Rect, language: crate::types::
         return;
     }
     let Some(url) = checkout_url() else { return };
-    let size = egui::vec2(222.0, 29.0);
+    let text = language.text(
+        "Freischalten: dadopay.pages.dev",
+        "Unlock at dadopay.pages.dev",
+    );
+    // Phones use larger type; a second line would leave the screen.
+    let needed = ui
+        .painter()
+        .layout_no_wrap(
+            text.to_owned(),
+            egui::TextStyle::Body.resolve(ui.style()),
+            egui::Color32::WHITE,
+        )
+        .size();
+    let size = egui::vec2(222.0, 29.0).max(needed + egui::vec2(16.0, 6.0));
     let rect = egui::Rect::from_min_size(region.right_bottom() - size, size);
     if crate::theme::is_cinema(ui.visuals()) {
         // "Kino" scrolls posters below this link.
         ui.painter()
             .rect_filled(rect, 6.0, crate::theme::CINEMA_BG.gamma_multiply(0.92));
     }
-    let response = ui.put(
-        rect,
-        egui::Link::new(language.text(
-            "Freischalten: dadopay.pages.dev",
-            "Unlock at dadopay.pages.dev",
-        )),
-    );
+    let response = ui.put(rect, egui::Link::new(text));
     if response.clicked() {
         ui.ctx().open_url(egui::OpenUrl::new_tab(url));
     }
