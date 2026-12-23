@@ -33,6 +33,16 @@ jobs:
       run:
         shell: bash
     steps:
+      # compile-libvlc.sh accepts only NDK 21 for 32-bit, as in VideoLAN's own releases.
+      - name: Install NDK 21 for the 32-bit build
+        if: matrix.abi == 'armeabi-v7a'
+        run: |
+          set -euo pipefail
+          sdkmanager=$(command -v sdkmanager || find "$ANDROID_SDK" -name sdkmanager -type f | head -1)
+          (yes || true) | "$sdkmanager" --sdk_root="$ANDROID_SDK" 'ndk;21.4.7075529' > /dev/null
+          grep Revision "$ANDROID_SDK/ndk/21.4.7075529/source.properties"
+          echo "ANDROID_NDK=$ANDROID_SDK/ndk/21.4.7075529" >> "$GITHUB_ENV"
+
       - name: Check out the pinned revision
         run: |
           set -euxo pipefail
