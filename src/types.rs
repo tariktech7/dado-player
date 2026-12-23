@@ -514,6 +514,8 @@ pub enum InterfaceLayout {
     Modern,
     #[default]
     Classic,
+    /// "Kino": title stage and poster rows for films and series.
+    Cinema,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -803,6 +805,18 @@ pub struct Series {
     pub cover: String,
     pub category_id: String,
     pub plot: String,
+    pub rating: String,
+}
+
+/// Facts and artwork of one title, for the stage of the "Kino" layout.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct TitleInfo {
+    pub year: String,
+    pub genre: String,
+    pub minutes: u32,
+    pub rating: String,
+    pub plot: String,
+    pub backdrop: String,
 }
 
 #[derive(Debug, Clone)]

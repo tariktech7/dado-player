@@ -146,6 +146,7 @@ pub fn library() -> Library {
             },
             cover: String::new(),
             category_id: lib.series_categories[i % 2].id.clone(),
+            rating: String::new(),
             // Deliberately ~500 characters. The plot sits beside a 96 dp cover,
             // so the text column is ~269 dp portrait and ~725 dp landscape — a
             // 2.7x spread. At 180 chars the landscape shot would show two lines

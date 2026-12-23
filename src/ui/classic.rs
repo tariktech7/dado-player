@@ -139,7 +139,8 @@ pub(super) fn category_counts<'a>(
 }
 
 pub(super) fn enabled(app: &App) -> bool {
-    app.settings.interface_layout == InterfaceLayout::Classic
+    // "Kino" keeps the three quick columns for live TV and the category grid.
+    app.settings.interface_layout != InterfaceLayout::Modern
 }
 
 pub(super) fn back(app: &mut App, ctx: &egui::Context) {
@@ -148,7 +149,8 @@ pub(super) fn back(app: &mut App, ctx: &egui::Context) {
         ctx.request_repaint();
         return;
     }
-    if app.close_catalog_detail() {
+    if app.close_catalog_detail() || super::kino::close_grid(app) {
+        ctx.request_repaint();
         return;
     }
     if app.view == View::Home {

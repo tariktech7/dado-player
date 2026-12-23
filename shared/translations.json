@@ -2993,5 +2993,20 @@
     "tr": "{count} sezon",
     "fr": "{count} saisons",
     "it": "{count} stagioni"
+  },
+  "Your playlist has no titles for this page.": {
+    "tr": "Oynatma listende bu sayfa için içerik yok.",
+    "fr": "Ta playlist ne contient aucun titre pour cette page.",
+    "it": "La tua playlist non contiene titoli per questa pagina."
+  },
+  "Nothing here yet": {
+    "tr": "Burada henüz bir şey yok",
+    "fr": "Rien ici pour l'instant",
+    "it": "Qui non c'è ancora nulla"
+  },
+  "Save movies, series and channels with the heart or star. They will appear here.": {
+    "tr": "Filmleri, dizileri ve kanalları kalp veya yıldızla kaydet. Burada görünürler.",
+    "fr": "Enregistre des films, séries et chaînes avec le cœur ou l'étoile. Ils apparaîtront ici.",
+    "it": "Salva film, serie e canali con il cuore o la stella. Appariranno qui."
   }
 }

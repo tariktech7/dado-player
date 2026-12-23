@@ -105,6 +105,58 @@ pub fn apply_warm(ctx: &Context) {
         v.widgets.open.weak_bg_fill = v.window_fill;
     });
 }
+
+// ---- "Kino": neutral near-black, whatever colour scheme is selected ----
+pub const CINEMA_BG: Color32 = Color32::from_rgb(0x0B, 0x0C, 0x0F);
+pub const CINEMA_CARD: Color32 = Color32::from_rgb(0x1D, 0x20, 0x27);
+const CINEMA_ACCENT: Color32 = Color32::from_rgb(0x5A, 0xAE, 0xFF);
+const CINEMA_FILL: Color32 = Color32::from_rgb(0x2A, 0x6D, 0xB0);
+const CINEMA_MUTED: Color32 = Color32::from_rgb(0xA9, 0xAE, 0xB9);
+const CINEMA_SELECT: Color32 = Color32::from_rgb(0x2C, 0x31, 0x3C);
+
+pub fn apply_cinema(ctx: &Context) {
+    let (panel, text) = (
+        Color32::from_rgb(0x15, 0x17, 0x1C),
+        Color32::from_rgb(0xF4, 0xF5, 0xF7),
+    );
+    ctx.style_mut(|style| {
+        style.visuals = dark_visuals();
+        let v = &mut style.visuals;
+        v.panel_fill = CINEMA_BG;
+        v.window_fill = panel;
+        v.extreme_bg_color = Color32::from_rgb(0x12, 0x13, 0x17);
+        v.faint_bg_color = CINEMA_CARD;
+        v.code_bg_color = CINEMA_CARD;
+        v.hyperlink_color = CINEMA_ACCENT;
+        v.selection.bg_fill = CINEMA_FILL;
+        v.window_stroke.color = Color32::from_white_alpha(20);
+        for w in [
+            &mut v.widgets.noninteractive,
+            &mut v.widgets.inactive,
+            &mut v.widgets.hovered,
+            &mut v.widgets.active,
+            &mut v.widgets.open,
+        ] {
+            w.fg_stroke.color = text;
+            w.bg_stroke.color = Color32::from_white_alpha(20);
+        }
+        for (w, fill) in [
+            (&mut v.widgets.noninteractive, panel),
+            (&mut v.widgets.inactive, CINEMA_CARD),
+            (&mut v.widgets.hovered, CINEMA_SELECT),
+            (&mut v.widgets.active, CINEMA_SELECT),
+            (&mut v.widgets.open, panel),
+        ] {
+            w.bg_fill = fill;
+            w.weak_bg_fill = fill;
+        }
+        v.widgets.hovered.bg_stroke.color = Color32::from_white_alpha(90);
+    });
+}
+pub fn is_cinema(visuals: &Visuals) -> bool {
+    visuals.panel_fill == CINEMA_BG
+}
+
 pub fn is_normal(ui: &egui::Ui) -> bool {
     ui.visuals().panel_fill == normal_color("background")
 }
@@ -154,6 +206,9 @@ pub fn muted(ui: &egui::Ui) -> Color32 {
     if warm(ui) {
         return normal_color("muted");
     }
+    if is_cinema(ui.visuals()) {
+        return CINEMA_MUTED;
+    }
     if ui.visuals().dark_mode {
         MUTED_DARK
     } else {
@@ -166,6 +221,9 @@ pub fn accent(ui: &egui::Ui) -> Color32 {
     if warm(ui) {
         return normal_color("accent");
     }
+    if is_cinema(ui.visuals()) {
+        return CINEMA_ACCENT;
+    }
     if ui.visuals().dark_mode {
         ACCENT
     } else {
@@ -175,6 +233,9 @@ pub fn accent(ui: &egui::Ui) -> Color32 {
 
 /// Accent as a fill behind white text. Same value in both themes.
 pub fn accent_fill(ui: &egui::Ui) -> Color32 {
+    if is_cinema(ui.visuals()) {
+        return CINEMA_FILL;
+    }
     if warm(ui) || !ui.visuals().dark_mode {
         normal_color("accentFill")
     } else {
@@ -186,6 +247,9 @@ pub fn accent_fill(ui: &egui::Ui) -> Color32 {
 pub fn accent_text(ui: &egui::Ui) -> Color32 {
     if warm(ui) {
         return normal_color("accent");
+    }
+    if is_cinema(ui.visuals()) {
+        return CINEMA_ACCENT;
     }
     if ui.visuals().dark_mode {
         Color32::from_rgb(0xC9, 0xDF, 0xFA)
@@ -199,6 +263,9 @@ pub fn selection_surface(ui: &egui::Ui) -> Color32 {
     if warm(ui) {
         return normal_color("selection");
     }
+    if is_cinema(ui.visuals()) {
+        return CINEMA_SELECT;
+    }
     if ui.visuals().dark_mode {
         ACCENT_DIM
     } else {
@@ -210,6 +277,9 @@ pub fn selection_surface(ui: &egui::Ui) -> Color32 {
 pub fn card_hover(ui: &egui::Ui) -> Color32 {
     if warm(ui) {
         return ui.visuals().widgets.hovered.bg_fill;
+    }
+    if is_cinema(ui.visuals()) {
+        return CINEMA_SELECT;
     }
     if ui.visuals().dark_mode {
         CARD_HOVER_DARK
@@ -442,7 +512,11 @@ pub fn ambient_shape(ui: &egui::Ui, rect: egui::Rect, cutout: Option<egui::Rect>
     } else {
         "light"
     };
-    let [near, far] = lights[theme];
+    let [near, far] = if is_cinema(ui.visuals()) {
+        [egui::Rgba::from(CINEMA_BG); 2]
+    } else {
+        lights[theme]
+    };
     let base = egui::Rgba::from(ui.visuals().panel_fill);
     let light = |x: f32, y: f32, cx: f32, cy: f32, rx: f32, ry: f32| {
         let distance = ((x - cx) / rx).powi(2) + ((y - cy) / ry).powi(2);

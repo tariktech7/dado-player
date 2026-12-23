@@ -54,12 +54,25 @@ fn show_title_page(app: &mut App, ui: &mut Ui, entry: Entry, series: bool) {
     let language = app.settings.language;
     let t = |de, en| language.text(de, en);
     let key = format!("{}:{}", if series { "series" } else { "vod" }, entry.id);
-    let image_key = format!("detail:{key}");
-    let base = Color32::from_rgb(12, 27, 44);
+    let cinema = super::kino::enabled(app);
+    // "Kino" waits for the wide picture and stands the poster aside without one.
+    let info = cinema.then(|| app.title_info(series, entry.id)).flatten();
+    let wide = info.as_ref().map(super::kino::backdrop).unwrap_or_default();
+    let poster_aside = info.is_some() && wide.is_empty() && !entry.cover.is_empty();
+    let (image_key, picture) = if cinema {
+        (format!("backdrop:{key}"), wide)
+    } else {
+        (format!("detail:{key}"), entry.cover.clone())
+    };
+    let base = if cinema {
+        crate::theme::CINEMA_BG
+    } else {
+        Color32::from_rgb(12, 27, 44)
+    };
     ui.painter().rect_filled(bounds, 0.0, base);
     crate::theme::ambient(ui, bounds);
-    if !entry.cover.is_empty() {
-        app.request_image(image_key.clone(), entry.cover.clone());
+    if !picture.is_empty() {
+        app.request_image(image_key.clone(), picture);
         if let Some(texture) = app.image(&image_key) {
             let art = bounds;
             let size = texture.size_vec2();
@@ -90,42 +103,53 @@ fn show_title_page(app: &mut App, ui: &mut Ui, entry: Entry, series: bool) {
         ui.painter().add(egui::Shape::mesh(mesh));
     };
     let touch = super::desktop::handheld();
+    if cinema {
+        super::kino::title_shades(ui, bounds);
+    }
     let shade_split = bounds.left() + bounds.width() * if touch { 0.69 } else { 0.58 };
     let fade_end = bounds.left() + bounds.width() * 0.92;
     let shade_start = Color32::from_black_alpha(228);
     let shade_mid = Color32::from_black_alpha(158);
-    shade(
-        Rect::from_min_max(bounds.min, pos2(shade_split, bounds.bottom())),
-        [shade_start, shade_mid, shade_mid, shade_start],
-    );
-    shade(
-        Rect::from_min_max(
-            pos2(shade_split, bounds.top()),
-            pos2(fade_end, bounds.bottom()),
-        ),
-        [
-            shade_mid,
-            Color32::TRANSPARENT,
-            Color32::TRANSPARENT,
-            shade_mid,
-        ],
-    );
-    shade(
-        Rect::from_min_max(
-            pos2(bounds.left(), bounds.top() + bounds.height() * 0.35),
-            bounds.max,
-        ),
-        [
-            Color32::TRANSPARENT,
-            Color32::TRANSPARENT,
-            Color32::BLACK,
-            Color32::BLACK,
-        ],
-    );
+    if !cinema {
+        shade(
+            Rect::from_min_max(bounds.min, pos2(shade_split, bounds.bottom())),
+            [shade_start, shade_mid, shade_mid, shade_start],
+        );
+        shade(
+            Rect::from_min_max(
+                pos2(shade_split, bounds.top()),
+                pos2(fade_end, bounds.bottom()),
+            ),
+            [
+                shade_mid,
+                Color32::TRANSPARENT,
+                Color32::TRANSPARENT,
+                shade_mid,
+            ],
+        );
+        shade(
+            Rect::from_min_max(
+                pos2(bounds.left(), bounds.top() + bounds.height() * 0.35),
+                bounds.max,
+            ),
+            [
+                Color32::TRANSPARENT,
+                Color32::TRANSPARENT,
+                Color32::BLACK,
+                Color32::BLACK,
+            ],
+        );
+    }
     let scale = super::desktop::scale(ui.ctx());
     let inset = super::desktop::handheld_size(24.0 * scale, 14.0);
     let safe = bounds.intersect(super::desktop::safe_rect(ui.ctx(), false));
-    let content = safe.shrink(inset);
+    let mut content = safe.shrink(inset);
+    if cinema {
+        // Same left edge as the rows this page was opened from.
+        let side = super::desktop::handheld_size(64.0 * scale, 18.0) - inset;
+        content = content.shrink2(vec2(side.max(0.0), 0.0));
+    }
+    let content = content;
     let mut top = ui.child_ui_with_id_source(content, Layout::top_down(Align::Min), "title-back");
     focus::set_zone(1);
     let back = super::desktop::back_button(&mut top, t("‹ Zurück", "‹ Back"));
@@ -148,7 +172,7 @@ fn show_title_page(app: &mut App, ui: &mut Ui, entry: Entry, series: bool) {
         super::desktop::handheld_size((280.0 * scale).max(144.0), 174.0),
         super::desktop::handheld_size((96.0 * scale).max(52.0), 62.0),
     );
-    if series {
+    if series || cinema {
         play_size = vec2(
             (action_height * 3.2).min(content.width() * 0.36),
             action_height,
@@ -167,6 +191,8 @@ fn show_title_page(app: &mut App, ui: &mut Ui, entry: Entry, series: bool) {
         .min(episode_budget.max(32.0));
     let controls_bottom = if series {
         content.bottom() - season_height - 2.0 * gap - episode_height - 2.0 * rail_padding
+    } else if cinema {
+        content.bottom() - content.height() * if touch { 0.04 } else { 0.1 }
     } else {
         content.bottom()
     };
@@ -184,21 +210,68 @@ fn show_title_page(app: &mut App, ui: &mut Ui, entry: Entry, series: bool) {
             (controls.top() - gap).max(back.rect.bottom() + gap),
         ),
     );
-    if copy_bounds.is_positive() {
+    if poster_aside {
+        let bottom = if series {
+            controls.bottom()
+        } else {
+            content.bottom() - content.height() * 0.06
+        };
+        super::kino::poster_aside(
+            app,
+            ui,
+            &key,
+            &entry.cover,
+            Rect::from_min_max(content.min, pos2(content.right(), bottom)),
+        );
+    }
+    let (name, plot, facts) = match &info {
+        Some(info) => (
+            super::kino::clean_title(&entry.name),
+            if info.plot.is_empty() {
+                entry.plot.clone()
+            } else {
+                info.plot.clone()
+            },
+            super::kino::title_facts(app, series, entry.id, &entry.name, info),
+        ),
+        None if cinema => (
+            super::kino::clean_title(&entry.name),
+            entry.plot.clone(),
+            String::new(),
+        ),
+        None => (entry.name.clone(), entry.plot.clone(), String::new()),
+    };
+    if cinema {
+        let mut area = copy_bounds;
+        area.set_width(content.width() * if touch { 0.62 } else { 0.52 });
+        area.max.y -= gap * 0.5;
+        super::kino::title_copy(
+            ui,
+            area,
+            None,
+            [&name, &facts, &plot],
+            [
+                font_size * 1.1,
+                (bounds.height() * 0.027).clamp(13.0, 25.0),
+                (bounds.height() * 0.029).clamp(13.0, 27.0),
+            ],
+            if series { 3 } else { 6 },
+        );
+    } else if copy_bounds.is_positive() {
         let mut copy =
             ui.child_ui_with_id_source(copy_bounds, Layout::top_down(Align::Min), "title-copy");
         copy.set_clip_rect(copy_bounds.intersect(ui.clip_rect()));
         let width = copy.available_width();
         let title = components::wrap(
             &copy,
-            &entry.name,
+            &name,
             tokens::bold(font_size),
             Color32::WHITE,
             width,
             2,
         );
         copy.label(title);
-        if !entry.plot.is_empty() {
+        if !plot.is_empty() {
             let text_size = (bounds.height() * 0.033).clamp(13.0, 27.0);
             let lines = (copy.available_height() / (text_size * 1.28))
                 .floor()
@@ -206,7 +279,7 @@ fn show_title_page(app: &mut App, ui: &mut Ui, entry: Entry, series: bool) {
             if lines > 0 {
                 let plot = components::wrap(
                     &copy,
-                    &entry.plot,
+                    &plot,
                     tokens::reg(text_size),
                     Color32::WHITE,
                     width,
@@ -241,23 +314,34 @@ fn show_title_page(app: &mut App, ui: &mut Ui, entry: Entry, series: bool) {
                 ui.spacing_mut().interact_size.y = play_size.y;
                 ui.spacing_mut().button_padding.y = 0.0;
                 ui.spacing_mut().item_spacing.x = (14.0 * scale).max(8.0);
+                if cinema {
+                    super::kino::button_style(ui);
+                }
                 let play_text = RichText::new(if retry {
                     t("Folgen erneut laden", "Reload episodes")
                 } else {
                     caption
                 })
-                .size(if series {
+                .size(if series || cinema {
                     action_font
                 } else {
                     super::desktop::handheld_type((38.0 * scale).max(20.0), 23.0)
                 })
                 .strong()
-                .color(Color32::WHITE);
+                .color(if cinema { base } else { Color32::WHITE });
                 let primary = egui::Button::new(play_text)
                     .wrap(false)
                     .min_size(play_size)
-                    .fill(crate::theme::accent_fill(ui))
-                    .stroke(egui::Stroke::new(1.5_f32, Color32::from_rgb(154, 201, 243)));
+                    .fill(if cinema {
+                        Color32::WHITE
+                    } else {
+                        crate::theme::accent_fill(ui)
+                    })
+                    .stroke(if cinema {
+                        egui::Stroke::NONE
+                    } else {
+                        egui::Stroke::new(1.5_f32, Color32::from_rgb(154, 201, 243))
+                    });
                 let play = if retry {
                     let response = ui.add(primary);
                     if hit(ui, &response, tv) {
@@ -306,7 +390,7 @@ fn show_title_page(app: &mut App, ui: &mut Ui, entry: Entry, series: bool) {
                 if hit(ui, &heart, tv) {
                     app.toggle_favorite(&key);
                 }
-                if series && !entry.plot.is_empty() {
+                if series && !plot.is_empty() {
                     let description = ui.add(
                         egui::Button::new(
                             RichText::new(t("Mehr lesen", "Read more")).size(action_font),
@@ -315,7 +399,7 @@ fn show_title_page(app: &mut App, ui: &mut Ui, entry: Entry, series: bool) {
                         .min_size(vec2(0.0, play_size.y)),
                     );
                     if hit(ui, &description, tv) {
-                        app.description_open = Some((entry.name.clone(), entry.plot.clone()));
+                        app.description_open = Some((name.clone(), plot.clone()));
                     }
                 }
                 play
@@ -1137,13 +1221,18 @@ fn posters(app: &mut App, ui: &mut Ui, series: bool, touch: bool) {
                                 rect.min + vec2(4.0, 4.0),
                                 vec2((width - 8.0).max(1.0), art_h - 4.0),
                             );
+                            let name = if super::kino::enabled(app) {
+                                super::kino::clean_title(&entry.name)
+                            } else {
+                                entry.name.clone()
+                            };
                             components::thumb(
                                 app,
                                 ui,
                                 &format!("poster:{}:{}", series, entry.id),
                                 &entry.cover,
                                 art,
-                                &entry.name,
+                                &name,
                             );
                             if desktop {
                                 let radius = (12.0 * scale).max(6.0);
@@ -1171,7 +1260,7 @@ fn posters(app: &mut App, ui: &mut Ui, series: bool, touch: bool) {
                             components::draw_line(
                                 ui,
                                 pos2(caption.left() + 2.0, caption.center().y),
-                                &entry.name,
+                                &name,
                                 tokens::medium(size),
                                 ui.visuals().text_color(),
                                 caption.width() - 4.0,
@@ -1384,8 +1473,15 @@ fn episode_rows(
             let key = format!("ep:{sid}:{}", e.id);
             let r = ui.interact(rect, ui.id().with(e.id), Sense::click());
             if ui.is_rect_visible(rect) {
+                let cinema = crate::theme::is_cinema(ui.visuals());
                 let fill = if target_id == Some(e.id) || r.hovered() {
-                    crate::theme::accent_fill(ui)
+                    if cinema {
+                        crate::theme::selection_surface(ui)
+                    } else {
+                        crate::theme::accent_fill(ui)
+                    }
+                } else if cinema {
+                    crate::theme::CINEMA_CARD
                 } else {
                     Color32::from_rgb(27, 50, 75)
                 };
@@ -1490,8 +1586,16 @@ fn season_button(ui: &mut Ui, rect: Rect, label: &str, selected: bool, tv: bool)
 
     let visuals = ui.style().interact(&response);
     let rounding = ui.visuals().widgets.inactive.rounding;
+    let cinema = crate::theme::is_cinema(ui.visuals());
+    let ink = if selected && cinema {
+        crate::theme::CINEMA_BG
+    } else {
+        visuals.text_color()
+    };
     if ui.is_rect_visible(rect) {
-        let fill = if selected {
+        let fill = if selected && cinema {
+            Color32::WHITE
+        } else if selected {
             ui.visuals().selection.bg_fill
         } else {
             visuals.weak_bg_fill
@@ -1507,15 +1611,12 @@ fn season_button(ui: &mut Ui, rect: Rect, label: &str, selected: bool, tv: bool)
             ui,
             label,
             tokens::reg((rect.height() * 0.38).clamp(14.0, 24.0)),
-            visuals.text_color(),
+            ink,
             (rect.width() - 12.0).max(1.0),
             1,
         );
-        ui.painter().galley(
-            rect.center() - label.size() * 0.5,
-            label,
-            visuals.text_color(),
-        );
+        ui.painter()
+            .galley(rect.center() - label.size() * 0.5, label, ink);
         if response.has_focus() && !(tv && focus::active()) {
             focus::paint_ring(ui, rect, rounding, tokens::SEL_RING);
         }

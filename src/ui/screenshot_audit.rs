@@ -334,6 +334,7 @@ fn windows_support_evidence() {
             let name = match layout {
                 InterfaceLayout::Classic => "klassisch",
                 InterfaceLayout::Modern => "modern",
+                InterfaceLayout::Cinema => "kino",
             };
             for (view, section, file) in [
                 (View::Home, None, "start"),
@@ -485,4 +486,238 @@ fn capture_dropdown(
     });
     capture.save(&ctx, frame, size, path);
     assert!(last_visible, "last option clipped for {}", path.display());
+}
+
+/// A drawn landscape, so artwork can be judged without anybody's pictures.
+fn scene(seed: u32, width: usize, height: usize) -> egui::ColorImage {
+    type Scenes = std::collections::HashMap<(u32, usize), egui::ColorImage>;
+    static DRAWN: std::sync::Mutex<Option<Scenes>> = std::sync::Mutex::new(None);
+    let seed = seed % 24;
+    DRAWN
+        .lock()
+        .unwrap()
+        .get_or_insert_with(Default::default)
+        .entry((seed, width))
+        .or_insert_with(|| draw_scene(seed, width, height))
+        .clone()
+}
+
+fn draw_scene(seed: u32, width: usize, height: usize) -> egui::ColorImage {
+    let hue = |shift: f32, saturation: f32, value: f32| {
+        egui::Color32::from(egui::ecolor::Hsva::new(
+            (seed as f32 * 0.137 + shift).fract(),
+            saturation,
+            value,
+            1.0,
+        ))
+    };
+    let (top, sky, hill, front) = (
+        egui::Rgba::from(hue(0.0, 0.75, 0.3)),
+        egui::Rgba::from(hue(0.08, 0.55, 0.85)),
+        hue(0.02, 0.6, 0.3),
+        hue(0.02, 0.6, 0.14),
+    );
+    let sun = (0.3 + (seed % 5) as f32 * 0.1, 0.36);
+    let mut image = egui::ColorImage::new([width, height], egui::Color32::BLACK);
+    for y in 0..height {
+        for x in 0..width {
+            let (u, v) = (x as f32 / width as f32, y as f32 / height as f32);
+            let wave = |base: f32, size: f32, speed: f32| {
+                base + size * ((u * speed + seed as f32).sin() + (u * speed * 2.3).cos() * 0.5)
+            };
+            let away = (u - sun.0).hypot((v - sun.1) * height as f32 / width as f32);
+            image[(x, y)] = if v > wave(0.86, 0.04, 9.0) {
+                front
+            } else if v > wave(0.7, 0.07, 5.0) {
+                hill
+            } else if away < 0.09 {
+                egui::Color32::from_gray(240)
+            } else {
+                (top * (1.0 - v) + sky * v).into()
+            };
+        }
+    }
+    image
+}
+
+/// The "Kino" fixture: enough titles, artwork and progress to fill every row.
+fn cinema_fixture(ctx: &egui::Context) -> App {
+    let mut app = fixture(InterfaceLayout::Cinema);
+    let names: Vec<String> = app.library.movies.iter().map(|m| m.name.clone()).collect();
+    let sample = app.library.movies[0].clone();
+    let categories: Vec<String> = app
+        .library
+        .vod_categories
+        .iter()
+        .map(|category| category.id.clone())
+        .collect();
+    app.library.movies = (0..600u32)
+        .map(|at| crate::types::VodMovie {
+            id: 1000 + at,
+            name: format!(
+                "DE - {}{} ({}){}",
+                names[at as usize % names.len()],
+                if at < names.len() as u32 {
+                    String::new()
+                } else {
+                    format!(" {}", at / names.len() as u32 + 1)
+                },
+                2010 + at % 16,
+                if at % 7 == 0 { " 4K" } else { "" }
+            ),
+            cover: "https://art.invalid/poster.jpg".into(),
+            category_id: categories[at as usize % categories.len()].clone(),
+            rating: format!("{:.1}", 5.0 + (at * 37 % 45) as f32 / 10.0),
+            added: Some(chrono::Utc::now().timestamp() - i64::from(at) * 3600),
+            ..sample.clone()
+        })
+        .collect();
+    for series in &mut app.library.series {
+        series.cover = "https://art.invalid/poster.jpg".into();
+        series.rating = "7.9".into();
+    }
+    for channel in &mut app.library.channels {
+        channel.logo = "https://art.invalid/logo.png".into();
+    }
+    app.history.clear();
+    app.favorites.clear();
+    for (key, position, total) in [("vod:1003", 1800, 6000), ("ep:2001:9001", 900, 2700)] {
+        app.progress.insert(key.into(), position);
+        app.durations.insert(key.into(), total);
+        app.history.push(crate::types::HistEntry {
+            key: key.into(),
+            title: "Zuletzt".into(),
+            sub: String::new(),
+            ts: chrono::Utc::now().timestamp(),
+        });
+    }
+    for key in ["live:1", "live:2", "live:3", "vod:1005", "series:2002"] {
+        app.favorites.insert(key.into());
+    }
+    let mut put = |key: String, image: egui::ColorImage| {
+        let texture = ctx.load_texture(&key, image, egui::TextureOptions::LINEAR);
+        app.images.textures.insert(key, texture);
+    };
+    for id in 1000..1060u32 {
+        put(format!("card:vod:{id}"), scene(id, 160, 240));
+        put(format!("detail:vod:{id}"), scene(id, 320, 480));
+        put(format!("backdrop:vod:{id}"), scene(id, 640, 360));
+    }
+    put("card:ep:2001:9001".into(), scene(2001, 160, 240));
+    for id in 2000..2010u32 {
+        put(format!("card:series:{id}"), scene(id, 160, 240));
+        put(format!("detail:series:{id}"), scene(id, 320, 480));
+        put(format!("backdrop:series:{id}"), scene(id, 640, 360));
+    }
+    for id in 1..12u32 {
+        put(format!("card:live:{id}"), scene(id, 200, 100));
+    }
+    let info = crate::types::TitleInfo {
+        year: "2024".into(),
+        genre: "Drama, Thriller".into(),
+        minutes: 112,
+        rating: "7.8".into(),
+        plot: DESCRIPTION.into(),
+        backdrop: "https://art.invalid/wide.jpg".into(),
+    };
+    for id in 1000..1060 {
+        let mut info = info.clone();
+        if id == 1005 {
+            info.backdrop.clear();
+        }
+        app.title_infos.insert((false, id), info);
+    }
+    for id in 2000..2010 {
+        app.title_infos.insert((true, id), info.clone());
+    }
+    app
+}
+
+#[test]
+#[ignore = "writes screenshot evidence; run explicitly with DADO_UI_CAPTURE_DIR"]
+fn cinema_evidence() {
+    let directory = PathBuf::from(std::env::var_os("DADO_UI_CAPTURE_DIR").unwrap());
+    std::fs::create_dir_all(&directory).unwrap();
+    let only = std::env::var("DADO_UI_CAPTURE_ONLY").unwrap_or_default();
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let capture = runtime.block_on(Capture::new());
+    for size in [[768, 384], [1920, 1080]] {
+        for (name, view, down) in [
+            ("home", View::Home, 0),
+            ("home-rows", View::Home, 3),
+            ("home-top", View::Home, 5),
+            ("movies", View::Movies, 0),
+            ("movies-grid", View::Movies, 0),
+            ("series", View::Series, 0),
+            ("live", View::Live, 0),
+            ("search", View::Search, 0),
+            ("search-empty", View::Search, 0),
+            ("favorites", View::Favorites, 0),
+            ("history", View::Continue, 0),
+            ("movie-detail", View::Movies, 0),
+            ("movie-detail-poster", View::Movies, 0),
+            ("series-detail", View::Series, 0),
+            ("settings", View::Settings, 0),
+            ("settings-general", View::Settings, 0),
+        ] {
+            if !only.is_empty() && !only.split(',').any(|part| part == name) {
+                continue;
+            }
+            let ctx = audit_context();
+            crate::theme::apply_cinema(&ctx);
+            let mut app = cinema_fixture(&ctx);
+            app.view = view;
+            match name {
+                "movies-grid" => app.kino_grid = true,
+                "search" => app.search_q = "der".into(),
+                "movie-detail" => app.selected_movie = Some(1003),
+                "movie-detail-poster" => app.selected_movie = Some(1005),
+                "series-detail" => app.selected_series = Some(2001),
+                "settings-general" => {
+                    app.settings_section = super::settings::section_index("general");
+                }
+                _ => {}
+            }
+            let mut frame = egui::FullOutput::default();
+            for tick in 0..6 {
+                frame.append(cinema_frame(&ctx, &mut app, size, tick, &[]));
+            }
+            for step in 0..down {
+                let keys = [crate::platform::RemoteKey::Down];
+                frame.append(cinema_frame(&ctx, &mut app, size, 6 + step * 5, &keys));
+                for tick in 1..5 {
+                    frame.append(cinema_frame(&ctx, &mut app, size, 6 + step * 5 + tick, &[]));
+                }
+            }
+            let path = directory.join(format!("kino-{}-{name}.png", size[0]));
+            capture.save(&ctx, frame, size, &path);
+        }
+    }
+}
+
+fn cinema_frame(
+    ctx: &egui::Context,
+    app: &mut App,
+    size: [u32; 2],
+    tick: u32,
+    keys: &[crate::platform::RemoteKey],
+) -> egui::FullOutput {
+    ctx.run(
+        egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(size[0] as f32, size[1] as f32),
+            )),
+            time: Some(f64::from(tick) * 0.1),
+            ..Default::default()
+        },
+        |ctx| {
+            super::mobile::focus::begin(keys, app.view as u64 + 1, false, false, true);
+            super::desktop::show(app, ctx);
+            super::mobile::focus::end();
+        },
+    )
 }

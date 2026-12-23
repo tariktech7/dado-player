@@ -32,7 +32,7 @@ struct HomeSwipe {
 
 /// Choose an axis once. egui's nested ScrollAreas otherwise give the entire
 /// drag to one area, even when the finger moves across the other axis.
-fn prepare_swipe(ui: &Ui) {
+pub(super) fn prepare_swipe(ui: &Ui) {
     let key = ui.id().with("home-swipe");
     let delta_key = Id::new("home-touch-delta");
     let (start, position, down) = ui.input(|i| {
@@ -85,7 +85,12 @@ fn prepare_swipe(ui: &Ui) {
     });
 }
 
-fn home_scroll(ui: &Ui, id: impl Hash + Copy, horizontal: bool, height: f32) -> egui::ScrollArea {
+pub(super) fn home_scroll(
+    ui: &Ui,
+    id: impl Hash + Copy,
+    horizontal: bool,
+    height: f32,
+) -> egui::ScrollArea {
     let handheld = super::desktop::handheld();
     let mut scroll = if horizontal {
         egui::ScrollArea::horizontal()

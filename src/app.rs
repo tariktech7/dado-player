@@ -52,7 +52,7 @@ fn mark_detail_failed(set: &mut HashSet<u32>, id: u32) {
     set.insert(id);
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub enum View {
     Login,
     Home,
@@ -74,6 +74,7 @@ pub enum AppEvent {
     CatalogRefreshed(u64, Box<Result<Library, String>>),
     Epg(u64, u32, Result<Vec<EpgEntry>, String>),
     SeriesInfo(u64, u32, Result<Vec<Episode>, String>),
+    TitleInfo(u64, bool, u32, Box<TitleInfo>),
     Image(u64, String, Result<egui::ColorImage, String>),
     EpisodeFrame(u64, String, Option<egui::ColorImage>),
 }
@@ -310,6 +311,12 @@ pub struct App {
     /// before anything actually starts. `None` = no dialog is open.
     pub pending_resume: Option<(String, PlayItem, u64)>,
     catalog_resume_series: Option<u32>,
+    /// "Kino": the category grid is open instead of the rows.
+    pub(crate) kino_grid: bool,
+    /// "Kino": page a title was opened from.
+    pub(crate) kino_return: Option<View>,
+    pub(crate) title_infos: HashMap<(bool, u32), TitleInfo>,
+    title_requested: HashSet<(bool, u32)>,
     pending_history_key: Option<String>,
     pub(crate) untracked_playback: bool,
     /// Channel currently shown in the inline preview (list stays visible).
@@ -319,7 +326,7 @@ pub struct App {
     /// Ask the Live list to scroll this channel into view.
     pub scroll_to: Option<u32>,
     pending_fullscreen: Option<bool>,
-    applied_dark: Option<(crate::types::Theme, bool, bool, bool)>,
+    applied_dark: Option<(crate::types::Theme, bool, bool, bool, bool)>,
     system_dark: bool,
     last_theme_poll: f64,
     preview_placed: bool,
@@ -790,6 +797,10 @@ impl App {
             frame_count: 0,
             pending_resume: None,
             catalog_resume_series: None,
+            kino_grid: false,
+            kino_return: None,
+            title_infos: HashMap::new(),
+            title_requested: HashSet::new(),
             pending_history_key: None,
             untracked_playback: false,
             palette_open: false,
@@ -959,19 +970,22 @@ impl App {
             }
         }
         // Allow overriding the theme via environment for QA purposes.
-        let want_dark = self
-            .dark_mode_override
-            .unwrap_or_else(|| self.settings.theme.resolve(self.system_dark));
+        let want_dark = self.want_dark();
+        let cinema = ui::kino::enabled(self);
         let appearance = (
             self.settings.theme,
             want_dark,
             ui::mobile::active(ctx),
             self.tv,
+            cinema,
         );
         if self.applied_dark != Some(appearance) {
             self.applied_dark = Some(appearance);
             crate::theme::apply(ctx, want_dark);
-            if self.settings.theme == crate::types::Theme::Warm && self.dark_mode_override.is_none()
+            if cinema {
+                crate::theme::apply_cinema(ctx);
+            } else if self.settings.theme == crate::types::Theme::Warm
+                && self.dark_mode_override.is_none()
             {
                 crate::theme::apply_warm(ctx);
             }
@@ -1688,6 +1702,7 @@ impl App {
             let setting_page = self.settings_section.map_or(0, |index| index as u64 + 1);
             let screen: u64 = ((self.adding_profile as u64) << 28)
                 | (setting_page << 20)
+                | (self.kino_grid as u64) << 19
                 | (self.view as u64) << 10
                 | ((self.tv_nav as u64) & 0x7) << 7
                 | (self.tv_series.is_some() as u64) << 6
@@ -2107,6 +2122,16 @@ impl App {
                     }
                 }
             }
+            AppEvent::TitleInfo(generation, series, id, info) => {
+                if generation != self.login_generation {
+                    return;
+                }
+                self.title_requested.remove(&(series, id));
+                if self.title_infos.len() >= 300 {
+                    self.title_infos.clear();
+                }
+                self.title_infos.insert((series, id), *info);
+            }
             AppEvent::SeriesInfo(generation, id, res) => {
                 // Ignore completions from a previous profile. Series IDs can overlap
                 // between providers just like channel IDs do.
@@ -2240,6 +2265,8 @@ impl App {
         self.catalog_return_poster = None;
         self.pending_resume = None;
         self.catalog_resume_series = None;
+        self.kino_grid = false;
+        self.kino_return = None;
         self.live_selected = None;
         self.previous_live = None;
         self.selected_series = None;
@@ -2606,6 +2633,9 @@ impl App {
         self.catalog_focus_play = false;
         self.catalog_resume_series = None;
         self.cancel_episode_frame();
+        if let Some(view) = self.kino_return.take() {
+            self.navigate(view);
+        }
         true
     }
 
@@ -2669,7 +2699,7 @@ impl App {
             self.close_preview();
             return true;
         }
-        if self.close_catalog_detail() {
+        if self.close_catalog_detail() || ui::kino::close_grid(self) {
             return true;
         }
         if self.tv && self.active_profile.is_some() {
@@ -2776,6 +2806,8 @@ impl App {
         self.series_requested.clear();
         self.series_failed.clear();
         self.series_error = None;
+        self.title_infos.clear();
+        self.title_requested.clear();
     }
 
     // ---- playback ----
@@ -4258,7 +4290,9 @@ impl App {
         let tx = self.tx.clone();
         let generation = self.login_generation;
         let to = self.settings.network_timeout_s;
-        let edge = if key.starts_with("poster:") || key.starts_with("detail:") {
+        let edge = if key.starts_with("card:") {
+            480
+        } else if key.starts_with("poster:") || key.starts_with("detail:") {
             640
         } else {
             1280
@@ -4538,13 +4572,62 @@ impl App {
                 series_id,
                 to,
             )
-            .await;
+            .await
+            .map(|(episodes, info)| {
+                let _ = tx.send(AppEvent::TitleInfo(
+                    generation,
+                    true,
+                    series_id,
+                    Box::new(info),
+                ));
+                episodes
+            });
             let _ = tx.send(AppEvent::SeriesInfo(
                 generation,
                 series_id,
                 r.map_err(|e| e.to_string()),
             ));
         });
+    }
+
+    /// Year, description and wide artwork of a title, requested once.
+    /// `None` while the answer is on its way, empty when there is none.
+    pub(crate) fn title_info(&mut self, series: bool, id: u32) -> Option<TitleInfo> {
+        if let Some(info) = self.title_infos.get(&(series, id)) {
+            return Some(info.clone());
+        }
+        let profile = self.active_profile.as_ref()?;
+        if profile.kind != ProfileKind::Xtream {
+            return Some(TitleInfo::default());
+        }
+        if series {
+            self.request_series(id);
+            return (!self.series_requested.contains(&id)).then(TitleInfo::default);
+        }
+        if self.title_requested.contains(&(series, id)) {
+            return None;
+        }
+        if self.title_requested.len() >= MAX_IN_FLIGHT_DETAIL_REQUESTS {
+            return Some(TitleInfo::default());
+        }
+        let profile = profile.clone();
+        self.title_requested.insert((series, id));
+        let tx = self.tx.clone();
+        let timeout = self.settings.network_timeout_s;
+        let generation = self.login_generation;
+        self.rt.spawn(async move {
+            let info = client::xtream_movie_info(
+                &profile.host,
+                &profile.username,
+                &profile.password,
+                id,
+                timeout,
+            )
+            .await
+            .unwrap_or_default();
+            let _ = tx.send(AppEvent::TitleInfo(generation, series, id, Box::new(info)));
+        });
+        None
     }
 
     pub fn series_episodes_for(&self, series_id: u32) -> Option<&Vec<Episode>> {
@@ -4821,6 +4904,9 @@ impl App {
 
     /// True when the resolved theme is dark (used by the command palette).
     pub fn want_dark(&self) -> bool {
+        if ui::kino::enabled(self) {
+            return true;
+        }
         if let Some(d) = self.dark_mode_override {
             return d;
         }
@@ -5350,6 +5436,7 @@ mod tests {
             cover: String::new(),
             added: None,
             plot: String::new(),
+            rating: String::new(),
         }];
         app.vod_cat = "all".into();
         app.series_cat = "all".into();
@@ -5411,6 +5498,7 @@ mod tests {
                 cover: String::new(),
                 category_id: "1".into(),
                 plot: "Eine Beschreibung für die mobile Detailseite.".into(),
+                rating: String::new(),
             }];
             app.series_episodes.insert(
                 42,
@@ -5715,6 +5803,7 @@ mod tests {
         for layout in [
             crate::types::InterfaceLayout::Classic,
             crate::types::InterfaceLayout::Modern,
+            crate::types::InterfaceLayout::Cinema,
         ] {
             for (width, height) in [(640.0, 300.0), (740.0, 360.0)] {
                 let viewport =
@@ -5776,6 +5865,7 @@ mod tests {
         for layout in [
             crate::types::InterfaceLayout::Classic,
             crate::types::InterfaceLayout::Modern,
+            crate::types::InterfaceLayout::Cinema,
         ] {
             for (width, height) in [(1280.0, 720.0), (1400.0, 800.0), (1920.0, 1080.0)] {
                 let mut app = App::test_app();
@@ -5888,12 +5978,15 @@ mod tests {
         for layout in [
             crate::types::InterfaceLayout::Classic,
             crate::types::InterfaceLayout::Modern,
+            crate::types::InterfaceLayout::Cinema,
         ] {
             let mut app = App::test_app();
             let profile = Profile::new("Portable fixture", ProfileKind::M3u);
             app.active_profile = Some(profile.clone());
             app.profiles = vec![profile];
             app.settings.interface_layout = layout;
+            // "Kino" searches one kind in its category grid.
+            app.kino_grid = true;
             app.settings.clock_format = crate::types::ClockFormat::H24;
             let ctx = egui::Context::default();
             crate::fonts::install(&ctx);

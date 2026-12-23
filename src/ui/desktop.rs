@@ -393,7 +393,12 @@ pub(super) fn back_button(ui: &mut Ui, label: &str) -> egui::Response {
 }
 
 pub(super) fn compact_back_button(ui: &mut Ui, label: &str, height: f32) -> egui::Response {
-    let accent = theme::accent_fill(ui);
+    let (accent, edge) = if theme::is_cinema(ui.visuals()) {
+        (Color32::from_white_alpha(44), egui::Stroke::NONE)
+    } else {
+        let edge = egui::Stroke::new(1.5_f32, Color32::from_white_alpha(180));
+        (theme::accent_fill(ui), edge)
+    };
     let response = ui
         .scope(|ui| {
             let scale = scale(ui.ctx());
@@ -409,7 +414,7 @@ pub(super) fn compact_back_button(ui: &mut Ui, label: &str, height: f32) -> egui
                         .color(Color32::WHITE),
                 )
                 .fill(accent)
-                .stroke(egui::Stroke::new(1.5_f32, Color32::from_white_alpha(180))),
+                .stroke(edge),
             )
         })
         .inner;
@@ -495,7 +500,9 @@ fn style(ctx: &Context, s: f32) {
         style.spacing.button_padding = vec2(16.0 * s, 9.0 * s);
         style.animation_time = appearance().navigation_duration_ms / 1000.0;
         let visuals = &mut style.visuals;
-        let (fill, edge) = if visuals.panel_fill == theme::normal_color("background") {
+        let (fill, edge) = if theme::is_cinema(visuals) {
+            (theme::CINEMA_CARD, Color32::from_white_alpha(18))
+        } else if visuals.panel_fill == theme::normal_color("background") {
             (
                 Color32::from_rgb(46, 83, 116),
                 Color32::from_rgb(107, 151, 190),
@@ -758,6 +765,11 @@ pub(crate) fn color_shortcut(app: &mut App, ctx: &Context, key: egui::Key) -> bo
                 }
                 return true;
             }
+            if super::kino::rows(app) && !live_player {
+                app.navigate(View::Search);
+                ctx.request_repaint();
+                return true;
+            }
             if matches!(app.view, View::Movies | View::Series) && app.catalog_detail().is_none() {
                 ctx.data_mut(|data| data.insert_temp(Id::new("header-search-request"), true));
                 ctx.request_repaint();
@@ -813,6 +825,7 @@ pub(crate) fn color_shortcut(app: &mut App, ctx: &Context, key: egui::Key) -> bo
                     app.promote_preview(true);
                 }
             } else if matches!(app.view, View::Movies | View::Series)
+                && !super::kino::rows(app)
                 && app.catalog_detail().is_none()
             {
                 let id = Id::new(("classic-catalog-sort", app.view == View::Series));
@@ -922,6 +935,26 @@ pub fn show(app: &mut App, ctx: &Context) {
         .show(ctx, |ui| {
             let backdrop = ui.painter().add(egui::Shape::Noop);
             ui.set_enabled(!app.parental.open && app.pending_delete.is_none());
+            if super::kino::enabled(app) {
+                let preview = super::kino::show(app, ui, screen, background, s);
+                #[cfg(any(windows, target_os = "android"))]
+                if app.view == View::Home {
+                    crate::licensing::checkout_footer(
+                        ui,
+                        screen.shrink(8.0),
+                        app.settings.language,
+                    );
+                }
+                ui.painter().set(
+                    backdrop,
+                    theme::ambient_shape(
+                        ui,
+                        background,
+                        preview.filter(|_| cfg!(target_os = "ios")),
+                    ),
+                );
+                return;
+            }
             if classic {
                 let edge = handheld_size(22.0 * s, 8.0);
                 let canvas = screen.shrink(edge);

@@ -3,6 +3,7 @@ pub mod continue_watching;
 pub mod desktop;
 pub mod favorites;
 pub mod home;
+pub(crate) mod kino;
 pub mod library;
 pub mod live;
 pub mod login;
