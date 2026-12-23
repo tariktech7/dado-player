@@ -71,7 +71,7 @@ function TileVideo({ item, audible, timeout, t, onState }: {
     };
     const waiting = () => {
       clearTimeout(timer);
-      timer = setTimeout(failed, playedAt ? policy.liveStallMs : timeout * 1000);
+      timer = setTimeout(failed, playedAt ? policy.tvLiveBufferingMs : timeout * 1000);
     };
     const playing = () => {
       clearTimeout(timer);
@@ -106,8 +106,8 @@ function TileVideo({ item, audible, timeout, t, onState }: {
       if (video.currentTime !== lastTime) {
         lastTime = video.currentTime;
         lastProgressAt = Date.now();
-      } else if (Date.now() - lastProgressAt >= policy.liveStallMs) failed();
-    }, 250);
+      } else if (Date.now() - lastProgressAt >= policy.tvLiveBufferingMs) failed();
+    }, 1000);
     return () => {
       active = false;
       clearTimeout(timer);

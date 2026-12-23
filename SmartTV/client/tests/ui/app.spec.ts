@@ -2051,7 +2051,7 @@ test("changing live categories leaves the preview open and zero recalls the prev
   await expect(page.locator(".fullscreen")).toHaveCount(0);
 });
 
-test("modern Live TV keeps channel panel below header and retries a frozen stream in about two seconds", async ({page}) => {
+test("modern Live TV keeps channel panel below header and reconnects a frozen stream only after the TV had time to refill", async ({page}) => {
   await fixture(page, true, true);
   await page.clock.install();
   await page.addInitScript(() => {
@@ -2067,11 +2067,11 @@ test("modern Live TV keeps channel panel below header and retries a frozen strea
   await page.locator('.channel[data-channel="1"]').click();
   const opens = () => page.evaluate(() => (window as any).__avLog.filter((entry: unknown[]) => entry[0] === "open").length);
   await expect.poll(opens).toBe(1);
-  await page.clock.runFor(600);
+  await page.clock.runFor(2500);
   await page.evaluate(() => { (window as any).__frozenTime = Date.now(); });
-  await page.clock.runFor(1400);
+  await page.clock.runFor(5000);
   expect(await opens()).toBe(1);
-  await page.clock.runFor(1000);
+  await page.clock.runFor(3000);
   await expect.poll(opens).toBe(2);
   await expect(page.locator(".preview-panel h2").last()).toHaveText("Dado Kanal 0001");
 });
@@ -4244,7 +4244,7 @@ test("LG multiview keeps channel assignments with one active video", async ({ pa
   await expect(tiles.nth(1)).toHaveAttribute("aria-label", /Dado Kanal/);
 });
 
-test("Samsung live playback retries a sustained interruption once", async ({ page }) => {
+test("Samsung live playback lets the TV refill its buffer and reconnects in growing steps", async ({ page }) => {
   await fixture(page, true, true);
   await page.addInitScript(() => {
     const host = window as any;
@@ -4276,19 +4276,45 @@ test("Samsung live playback retries a sustained interruption once", async ({ pag
     delete host.__bufferingAt;
     host.__liveListeners[0].onbufferingcomplete();
   });
-  await page.clock.runFor(2_500);
+  await page.clock.runFor(12_000);
+  expect(await plays()).toBe(1);
+
+  // A gap of several seconds belongs to the TV: closing would drop its buffer.
+  await beginBuffering(0);
+  await page.clock.runFor(8_000);
+  expect(await plays()).toBe(1);
+  await page.evaluate(() => {
+    const host = window as any;
+    delete host.__bufferingAt;
+    host.__liveListeners[0].onbufferingcomplete();
+  });
+  await page.clock.runFor(12_000);
   expect(await plays()).toBe(1);
 
   await beginBuffering(0);
-  await page.clock.runFor(2_500);
+  await page.clock.runFor(11_500);
   await expect.poll(plays).toBe(2);
+  // Late events of the closed stream change nothing.
   await page.evaluate(() => (window as any).__liveListeners[0].onbufferingstart());
   await page.clock.runFor(2_500);
   expect(await plays()).toBe(2);
   await expect(page.locator(".fullscreen")).toHaveClass(/live-player/);
 
-  await beginBuffering(1);
-  await page.clock.runFor(2_500);
+  // The provider refuses the new connection: same engine, longer and longer waits, then the message.
+  await page.evaluate(() => {
+    (window as any).webapis.avplay.prepareAsync = (_ok: unknown, fail: () => void) => setTimeout(fail, 10);
+  });
+  const opens = () => page.evaluate(() => (window as any).__avLog.filter(([event]: string[]) => event === "open").length);
+  const before = await opens();
+  await page.evaluate(() => (window as any).__liveListeners[1].onerror("PLAYER_ERROR_CONNECTION_FAILED"));
+  await page.clock.runFor(1_900);
+  await expect.poll(opens).toBe(before + 1);
+  await page.clock.runFor(4_500);
+  await expect.poll(opens).toBe(before + 2);
+  await expect(page.locator("#video-host video")).toHaveCount(0);
+  await page.clock.runFor(9_000);
+  await expect.poll(opens).toBe(before + 3);
+  await page.clock.runFor(1_000);
   await expect(page.locator(".fullscreen [role=alert]")).toContainText("Live-Signal unterbrochen");
   expect(await plays()).toBe(2);
 });
@@ -4782,9 +4808,9 @@ test("PersonalGrid holds ArrowDown/ArrowUp with 300 favorites, restores deep foc
     expect(inside).toBe(true);
   }
   // Open a deep title and press Back -> focus returns to that title.
-  const deepCard = page.locator(".media-grid .media-card").nth(10);
-  const deepKey = await deepCard.getAttribute("data-focus-key");
-  await deepCard.click();
+  // Hold on to the title itself: the grid may still be scrolling and swap its rows.
+  const deepKey = await page.locator(".media-grid .media-card").nth(10).getAttribute("data-focus-key");
+  await page.locator(`.media-grid [data-focus-key="${deepKey}"]`).click();
   await expect(page.locator(".catalog-details")).toBeVisible();
   await page.locator(".catalog-details .menu-back").click();
   await expect(page.locator(".catalog-details")).toHaveCount(0);

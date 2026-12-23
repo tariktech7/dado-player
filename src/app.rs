@@ -1795,15 +1795,15 @@ impl App {
         }
         if self.player.is_some() {
             if self.view == View::Player {
-                // vo=libmpv only presents a frame when the client calls
-                // mpv_render_context_render() from the egui paint callback.
-                // A fixed 120 ms timer capped video at ~8 fps (below the 10 fps
-                // test clip and far below live TV's 25/50 fps) and filled
-                // mpv.log with "mpv_render_context_render() not being called
-                // or stuck." Drive a repaint every frame while the player is
-                // actually visible; outside the player view a slow poll is
-                // enough for progress / EPG updates.
-                ctx.request_repaint();
+                // Nobody needs egui to repaint at the display rate here. mpv and
+                // VLC draw into their own window on Windows, into their own
+                // surface on iOS and with VLC on Android. mpv on Android draws
+                // through egui, but its update callback requests one frame per
+                // video frame. Repainting anyway cost more than the decoding.
+                // This poll only keeps the clock, the error check and, on
+                // Windows, the pointer over the native video window alive.
+                let millis = if cfg!(windows) { 100 } else { 250 };
+                ctx.request_repaint_after(std::time::Duration::from_millis(millis));
             } else {
                 ctx.request_repaint_after(std::time::Duration::from_millis(400));
             }

@@ -1527,6 +1527,8 @@ function App({ initialSaved }: { initialSaved: Saved }) {
       { ...savedRef.current.settings },
       () => repaint((v) => v + 1),
       () => surface.current,
+      // Only the control bar shows the time. Do not render the app behind a film each second.
+      () => { if (controlsRef.current) repaint((v) => v + 1); },
     );
     playerRef.current = p;
     const key = (e: KeyboardEvent) => keyHandler.current(e),
@@ -1704,11 +1706,12 @@ function App({ initialSaved }: { initialSaved: Saved }) {
     }
     const timer = setInterval(() => {
       if (
+        controlsRef.current &&
+        Date.now() - lastInteraction.current > policy.controlsHideMs &&
         !tracksRef.current &&
         !playerOptionsRef.current &&
-        !document.querySelector(".modal") &&
         playerRef.current?.status.state === "playing" &&
-        Date.now() - lastInteraction.current > policy.controlsHideMs
+        !document.querySelector(".modal")
       ) {
         playerMenuNavigation.current = false;
         setControlsVisible(false);
