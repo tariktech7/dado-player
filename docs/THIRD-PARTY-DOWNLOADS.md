@@ -18,9 +18,9 @@ Nachprüfung mit [1.0.1 Beta 1](https://github.com/tariktech7/dado-player/releas
 
 ## Android für Google Play
 
-Der Play-Build (`-PdadoPlayStore=true`) verwendet separate ARM64-Builds von mpv und FFmpeg (LGPL-3.0-or-later) und LibVLC (LGPL). Aus `libvlc-all:3.6.5` übernimmt er Java-Klassen und Ressourcen. Die Herkunft der nativen Dateien steht in Run-IDs und SHA-256-Werten in [play-libs.json](../android/app/play-libs.json). Die Workflows für [mpv und FFmpeg](../.github/workflows/mpv-android-lgpl.yml) und [LibVLC](../.github/workflows/libvlc-android-lgpl.yml) dokumentieren die Quellstände in ihren Artefakten (`SOURCES.txt`).
+Der Play-Build (`-PdadoPlayStore=true`) verwendet separate Builds für ARM64 und 32-Bit-ARM (`armeabi-v7a`) von mpv und FFmpeg (LGPL-3.0-or-later) und LibVLC (LGPL). Aus `libvlc-all:3.6.5` übernimmt er Java-Klassen und Ressourcen. Die Herkunft der nativen Dateien steht in Run-IDs und SHA-256-Werten in [play-libs.json](../android/app/play-libs.json). Die Workflows für [mpv und FFmpeg](../.github/workflows/mpv-android-lgpl.yml) und [LibVLC](../.github/workflows/libvlc-android-lgpl.yml) dokumentieren die Quellstände in ihren Artefakten (`SOURCES.txt`).
 
-Nach erfolgreichen Läufen beider Workflows aktualisiert `python scripts/fetch_play_libs.py --pin MPV_RUN VLC_RUN` die Pins. CI lädt später genau diese Artefakte und prüft das AAB vor dem Upload. Die direkt vertriebenen Android-APKs verwenden weiterhin die oben beschriebenen Medienbibliotheken.
+Nach erfolgreichen Läufen beider Workflows aktualisiert `python scripts/fetch_play_libs.py --pin mpv-android-lgpl-armv7=RUN libvlc-android-lgpl-armv7=RUN` die Pins. CI lädt später genau diese Artefakte und prüft das AAB vor dem Upload. Die direkt vertriebenen Android-APKs verwenden weiterhin die oben beschriebenen Medienbibliotheken.
 
 ## Vor der nächsten Veröffentlichung von Windows oder Android
 

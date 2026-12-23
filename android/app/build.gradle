@@ -3,6 +3,8 @@ plugins {
     id 'com.android.application' version '8.7.0'
 }
 
+// Google Play delivers only the matching half of the bundle to each device.
+def playAbis = ['arm64-v8a', 'armeabi-v7a']
 def playStore = providers.gradleProperty("dadoPlayStore").orNull == "true"
 def playVlcAar
 def playRustJni
@@ -21,15 +23,17 @@ if (playStore) {
     }
     playRustJni = tasks.register('preparePlayRustJni', Sync) {
         from('src/main/jniLibs') {
-            include 'arm64-v8a/libdadoplayer.so'
+            include playAbis.collect { "$it/libdadoplayer.so" }
         }
         into(layout.buildDirectory.dir('play-rust-jni'))
     }
     def verifyPlayJni = tasks.register('verifyPlayJni', Exec) {
         commandLine 'python', rootProject.file('../scripts/fetch_play_libs.py'), '--verify-local'
         doLast {
-            if (!file('src/main/jniLibs/arm64-v8a/libdadoplayer.so').isFile()) {
-                throw new GradleException('Play build requires arm64-v8a/libdadoplayer.so (run cargo ndk first).')
+            playAbis.each { abi ->
+                if (!file("src/main/jniLibs/$abi/libdadoplayer.so").isFile()) {
+                    throw new GradleException("Play build requires $abi/libdadoplayer.so (run cargo ndk first).")
+                }
             }
         }
     }
@@ -58,12 +62,12 @@ android {
         versionCode 96
         versionName "1.0.3"
 
-        // We only ship an arm64-v8a build (matches `cargo ndk -t arm64-v8a` and the
+        // The direct APK ships only arm64-v8a (matches `cargo ndk -t arm64-v8a` and the
         // prebuilt libmpv.so fetched from mpv-android). Restricting ABIs here keeps
         // the APK consistent across our own .so and the AndroidX games-activity
         // native lib, and avoids mixing in unused x86_64/armeabi-v7a libs.
         ndk {
-            abiFilters 'arm64-v8a'
+            abiFilters(*(playStore ? playAbis : ['arm64-v8a']))
         }
     }
 
