@@ -1,13 +1,14 @@
 # Google Play
 
-Stand 18.12.2026.
+Stand 23.12.2026.
 
-## Konto
+## Stand 23.12.2026
 
-Play-Console-Konto „Dado IT Solutions“ (Kontotyp persönlich, Händlerstatus, ID 5111707132189413923). Weil es ein persönliches Konto ist, braucht die erste Veröffentlichung einen geschlossenen Test mit mindestens 12 Testern über 14 Tage.
-
-- [ ] Tarik: Zugriff auf ein echtes Android-Handy in der App „Google Play Console“ bestätigen. Ein chinesischer Android-Beamer ohne Google-Zertifizierung oder ein Cloud-/Emulatorgerät eignet sich voraussichtlich nicht.
-- [ ] Tarik: danach die Telefonnummer bestätigen.
+- Konto ist ein Organisationskonto; die Pflicht zu 12 Testern über 14 Tage entfällt, der Produktions-Track ist offen.
+- Händlerkonto angelegt, Servicegebühr 15 % angemeldet, Einmalkauf `com.tarik.dadoplayer.unlock` (Kaufoption `unlock-buy`) aktiv, 12,00 € in Deutschland.
+- Release 96 (1.0.3) liegt für die Produktion bei Google zur Prüfung. Die verwaltete Veröffentlichung ist an: Erst nach erfolgreichem Testkauf veröffentlichen.
+- Kaufprüfung: Dienstkonto `play-purchase-check` im Cloud-Projekt `dado-player-kauf`. Der Schlüssel kommt mit `licensing/scripts/set-play-key.mjs` in die Worker-Secrets und nie in Git.
+- Lizenztester ist die Liste „Test1“; deren Käufe kosten nichts.
 
 ## Paket
 
