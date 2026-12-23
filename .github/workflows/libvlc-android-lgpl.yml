@@ -19,7 +19,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     # The image VideoLAN's own CI uses for this revision
-    container: registry.videolan.org/vlc-debian-android:20250626142950
+    container:
+      image: registry.videolan.org/vlc-debian-android:20250626142950
+      options: --user root
     defaults:
       run:
         shell: bash
