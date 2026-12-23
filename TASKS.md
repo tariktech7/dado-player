@@ -26,7 +26,7 @@ Ziel: Ein vom Play Store unterbrochener Kauf schaltet von selbst frei, TVs und B
 - [x] `feature/play-32bit`, `feature/amazon-iap` und `release/v1.0.3` ohne Konflikte zusammengeführt; 146 Rust-, 63 TV-, 7 Fire-TV- und 29 Lizenztests bestanden.
 - [x] Build 98: [CI-Lauf 51436190230](https://github.com/tariktech7/dado-player/actions/runs/51436190230) grün, Bedingungen, Sperrbildschirm und Wiederherstellen im Emulator nur mit Fernbedienungstasten bedient, am 23.12. um 22:18 im internen Test veröffentlicht.
 - [x] Verwaltung zeigte trotz Google-Kauf „Testphase“: Käufe wurden geprüft, aber nie gespeichert. Migration 0008 und beide Worker am 23.12. ausgeliefert, 30 Servertests bestanden, echter Testkauf aus dem Emulator gespeichert.
-- [ ] Gerät des Vaters: Eintrag wechselt auf „Testkauf · Google Play“, sobald die App dort online geöffnet wird; danach prüfen.
+- [x] Gerät des Vaters (D7-52DA…): Testkauf vom 23.12. einmalig von Hand nachgetragen (`backfill-2026-12-23`, mit Audit-Eintrag). Beim nächsten Öffnen der App ersetzt der echte Google-Nachweis den Eintrag.
 - [x] DadoPay-Käufe in der Verwaltung am 23.12. eingeschaltet (`CHECKOUT_PURCHASES` in `wrangler.admin.jsonc`); bisher keine bezahlte Bestellung, eine offene.
 - [ ] Auf echtem TV oder Beamer prüfen: Google-Kauf statt DadoPay, Bedienung per Fernbedienung.
 - [ ] Build 98 statt 97 für die Produktion einreichen, sobald Build 96 freigegeben ist.
