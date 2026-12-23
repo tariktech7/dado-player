@@ -1,0 +1,105 @@
+name: mpv for Android without GPL parts
+
+# Builds the libraries of the pinned mpv-android release for arm64, with FFmpeg
+# and mpv configured as LGPL. The Play Store bundle uses the result.
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/mpv-android-lgpl.yml']
+
+permissions:
+  contents: read
+
+env:
+  MPV_ANDROID: fdf74f6830c47dbaa8a22ac79726e8303f1db5af
+  MPV: 0b7ed670f7c353dd3dd4f8ae0fc788a181a15aa6
+
+jobs:
+  arm64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/setup-java@v5
+        with:
+          java-version: '17'
+          distribution: temurin
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y autoconf pkgconf libtool ninja-build python3-pip gperf nasm
+          sudo pip3 install --break-system-packages meson
+
+      - name: Check out the pinned mpv-android
+        run: |
+          git init -q mpv-android
+          git -C mpv-android fetch -q --depth 1 https://github.com/mpv-android/mpv-android "$MPV_ANDROID"
+          git -C mpv-android checkout -q FETCH_HEAD
+
+      - name: Switch FFmpeg and mpv to LGPL
+        working-directory: mpv-android/buildscripts/scripts
+        run: |
+          sed -i 's/--enable-{gpl,version3}/--disable-gpl --disable-nonfree --enable-version3/' ffmpeg.sh
+          sed -i 's/-Dlibmpv=true -Dcplayer=false/-Dlibmpv=true -Dcplayer=false -Dgpl=false/' mpv.sh
+          grep -q -- '--disable-gpl --disable-nonfree --enable-version3' ffmpeg.sh
+          ! grep -q 'enable-.*gpl' ffmpeg.sh
+          grep -q -- '-Dgpl=false' mpv.sh
+          git diff
+
+      - name: Download SDK, NDK and sources
+        working-directory: mpv-android/buildscripts
+        env:
+          IN_CI: 1
+          WGET: wget -nv
+        run: |
+          mkdir -p sdk deps
+          ln -s "$ANDROID_HOME" sdk/android-sdk-linux
+          ./include/download-sdk.sh
+          git init -q deps/mpv
+          git -C deps/mpv fetch -q --depth 1 https://github.com/mpv-player/mpv "$MPV"
+          git -C deps/mpv checkout -q FETCH_HEAD
+          ./include/download-deps.sh
+
+      - name: Build arm64
+        working-directory: mpv-android/buildscripts
+        env:
+          DONT_BUILD_RELEASE: 1
+        run: |
+          set -o pipefail
+          ./buildall.sh --arch arm64 2>&1 | tee "$RUNNER_TEMP/build.log"
+
+      - name: Collect and check the libraries
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/out"; mkdir -p "$out/arm64-v8a"
+          unzip -q -j -o mpv-android/app/build/outputs/apk/default/debug/app-default-arm64-v8a-debug.apk 'lib/arm64-v8a/*.so' -d "$out/arm64-v8a"
+          cd "$out/arm64-v8a"; ls -l
+          for name in mpv avcodec avformat avutil avfilter avdevice swresample swscale player c++_shared; do
+            test -s "lib$name.so"
+          done
+          for name in avcodec avformat avutil avfilter avdevice swresample swscale; do
+            strings "lib$name.so" | grep -m1 'license: LGPL version'
+          done
+          if strings -- *.so | grep -E -- '--enable-(gpl|nonfree)|license: (GPL|nonfree)'; then exit 1; fi
+          grep -E '"gpl"|gpl ' "$GITHUB_WORKSPACE"/mpv-android/buildscripts/deps/mpv/_build_arm64/meson-logs/meson-log.txt | head -5 || true
+          for so in *.so; do
+            readelf -lW "$so" | awk -v so="$so" '$1=="LOAD" { n++; if (strtonum($NF) < 16384) bad=1 } END { print so, n, bad ? "schlecht ausgerichtet" : "16 KB"; exit bad || !n }'
+          done
+          sha256sum -- *.so > ../SHA256SUMS
+
+      - name: Record sources and configuration
+        if: always()
+        run: |
+          out="$RUNNER_TEMP/out"; mkdir -p "$out"
+          cp "$RUNNER_TEMP/build.log" "$out/" || true
+          cd mpv-android; git diff > "$out/lgpl.patch"
+          cp buildscripts/include/depinfo.sh "$out/"
+          { echo "mpv-android $MPV_ANDROID"
+            for d in buildscripts/deps/*/.git; do d=${d%/.git}; echo "$(basename "$d") $(git -C "$d" rev-parse HEAD)"; done
+          } | tee "$out/SOURCES.txt"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mpv-android-lgpl-arm64
+          path: ${{ runner.temp }}/out
