@@ -23,6 +23,16 @@ Tariks Auftrag vom 23.12.: Das Play-Konto ist jetzt offiziell ein Unternehmensko
 - [ ] Offene Lizenzfrage der Medienbibliotheken vor der öffentlichen Freigabe klären
 - [ ] Produktion einreichen und Ergebnis prüfen
 
+### Amazon Fire TV: Ablehnung beheben, Kauf über Amazon IAP · GPT (Umsetzung), Claude (Prüfung, Konsole, Einreichung)
+
+Tariks Auftrag vom 23.12.: Amazon hat 1.0.1 abgelehnt, weil die Freischaltung nicht über Amazon In-App Purchasing läuft (Funktionsprüfung bestanden). Amazon-Kauf einbauen, DadoPay in der Amazon-Version ausschalten, Preis wie bei Google Play höher als 10,00 € (12,00 €), Käufer müssen sicher freigeschaltet werden, danach neue Version hochladen und neu einreichen.
+- [ ] Amazon-Ausgabe der TV-App: Kauf, Wiederherstellung und Erstattung über Amazon IAP, keine Links oder QR-Codes zu DadoPay
+- [ ] Kaufbelege im Lizenzserver über Amazons Receipt Verification prüfen, Tests grün
+- [ ] Dauerkauf-Produkt in der Amazon-Konsole anlegen (12,00 €)
+- [ ] Kauf auf dem Fire TV mit dem Amazon App Tester prüfen
+- [ ] Neue Version einreichen und Status prüfen
+- [ ] Später prüfen (Tariks Wunsch): DadoPay als Alternative; in der Amazon-App selbst verbieten Amazons Regeln den Hinweis auf andere Zahlungswege
+
 ### Plugins, Graphify, Motion Design und Opus 5.6 für alle Projekte · Claude (Plan, Einrichtung), Antigravity (Bewertung)
 
 Tariks Auftrag vom 22.12.: die besten Plugins aus vier Quellen global für alle drei KIs einrichten, besonders Graphify. Nur Benutzer-Ebene, kein Produktcode betroffen.
