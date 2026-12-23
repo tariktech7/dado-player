@@ -1,6 +1,6 @@
 name: LibVLC for Android without GPL parts
 
-# Rebuilds the native part of org.videolan.android:libvlc-all:3.6.5 for arm64
+# Rebuilds the native part of org.videolan.android:libvlc-all:3.6.5 for ARM
 # with VideoLAN's LGPL contribs. The published artifact contains x264 and a GPL
 # FFmpeg, so the Play Store bundle uses this result instead.
 on:
@@ -15,7 +15,14 @@ env:
   LIBVLCJNI: 965e8648717076654f463ae64ee1d008d7ff282d
 
 jobs:
-  arm64:
+  build:
+    name: ${{ matrix.abi }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: arm64, abi: arm64-v8a, artifact: arm64, page: 16384 }
+          - { arch: arm, abi: armeabi-v7a, artifact: armv7, page: 4096 }
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     # The image VideoLAN's own CI uses for this revision
@@ -66,26 +73,26 @@ jobs:
         run: |
           set -o pipefail
           cd libvlcjni
-          ./buildsystem/compile-libvlc.sh -a arm64 --license l --release 2>&1 | tee ../build.log | grep -vE '^(libtool|/bin/bash|checking |make\[)' | cut -c1-300
+          ./buildsystem/compile-libvlc.sh -a ${{ matrix.arch }} --license l --release 2>&1 | tee ../build.log | grep -vE '^(libtool|/bin/bash|checking |make\[)' | cut -c1-300
 
       - name: Collect and check the libraries
         run: |
           set -euo pipefail
-          mkdir -p out/arm64-v8a
-          find libvlcjni -path '*arm64-v8a*' -name '*.so' -not -path '*/obj/*' -exec ls -l {} +
+          mkdir -p out/${{ matrix.abi }}
+          find libvlcjni -path '*${{ matrix.abi }}*' -name '*.so' -not -path '*/obj/*' -exec ls -l {} +
           for name in vlc vlcjni; do
-            find libvlcjni -path '*arm64-v8a*' -name "lib$name.so" -not -path '*/obj/*' | head -1 | xargs -I{} cp {} out/arm64-v8a/
+            find libvlcjni -path '*${{ matrix.abi }}*' -name "lib$name.so" -not -path '*/obj/*' | head -1 | xargs -I{} cp {} out/${{ matrix.abi }}/
           done
           strip=$(find "$ANDROID_NDK" -name llvm-strip | head -1)
-          "$strip" --strip-unneeded out/arm64-v8a/*.so
-          cd out/arm64-v8a; ls -l
+          "$strip" --strip-unneeded out/${{ matrix.abi }}/*.so
+          cd out/${{ matrix.abi }}; ls -l
           strings -n 6 libvlc.so > ../strings.txt
           grep -E '^lib(avcodec|avformat|avutil|swscale|postproc) license' ../strings.txt
           grep -iE 'Licensed under|General Public License' ../strings.txt | sort | uniq -c || true
           bad=0
           if grep -nE 'license: GPL|--enable-gpl|--enable-nonfree|x264 \[|libdvdcss|libpostproc' ../strings.txt | cut -c1-300; then bad=1; fi
           for so in *.so; do
-            readelf -lW "$so" | awk -v so="$so" '$1=="LOAD" { n++; if ($NF != "0x4000" && $NF != "0x10000") b=1 } END { print so, n, b ? "schlecht ausgerichtet" : "16 KB"; exit b || !n }'
+            readelf -lW "$so" | awk -v so="$so" -v page=${{ matrix.page }} '$1=="LOAD" { n++; if ($NF != "0x4000" && $NF != "0x10000" && (page != 4096 || $NF != "0x1000")) b=1 } END { print so, n, b ? "schlecht ausgerichtet" : page; exit b || !n }'
           done
           sha256sum -- *.so > ../SHA256SUMS
           exit $bad
@@ -129,5 +136,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: libvlc-android-lgpl-arm64
+          name: libvlc-android-lgpl-${{ matrix.artifact }}
           path: out
