@@ -21,6 +21,7 @@
     "ROLE": "api",
     "AMAZON_STORE_PURCHASES": "enabled",
     "AMAZON_IAP_RVS_ENV": "production",
+    "PLAY_STORE_PURCHASES": "enabled",
     "CHECKOUT_PURCHASES": "enabled"
   }
 }
