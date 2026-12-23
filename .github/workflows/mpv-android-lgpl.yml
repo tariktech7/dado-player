@@ -44,6 +44,11 @@ jobs:
           grep -q -- '--disable-gpl --disable-nonfree --enable-version3' ffmpeg.sh
           ! grep -q 'enable-.*gpl' ffmpeg.sh
           grep -q -- '-Dgpl=false' mpv.sh
+          # libmpv.so links both static libraries, so they need position independent code
+          sed -i 's/^make -j$cores no_test$/export CFLAGS="${CFLAGS:--O2} -fPIC"\n&/' mbedtls.sh
+          sed -i 's/--disable-shared --enable-static/& --with-pic/' curl.sh
+          grep -q -- '-fPIC' mbedtls.sh
+          grep -q -- '--with-pic' curl.sh
           git diff
 
       - name: Download SDK, NDK and sources
