@@ -31,7 +31,8 @@ Tariks Auftrag vom 23.12.: Amazon hat 1.0.1 abgelehnt, weil die Freischaltung ni
 - [x] Belegprüfung im Lizenzserver samt Migration 0007 am 23.12. eingespielt, noch ausgeschaltet (`AMAZON_STORE_PURCHASES=disabled`)
 - [x] Dauerkauf `com.tarik.dadoplayer.tv.unlock` angelegt (12,00 €, „Ready to Submit“); Antrag 1.0.3 (Version 96) samt Texten und 103 Fire-TV-Geräten als Entwurf gespeichert
 - [x] Shared Key hinterlegt, Bankdaten bei Amazon gespeichert (Tarik), Kaufprüfung eingeschaltet. Dabei Fehler behoben: Cloudflare kennt `redirect: "error"` nicht, jede Prüfung wäre gescheitert
-- [ ] Amazon nimmt das Kaufprodukt erst nach dem „Royalty Tax Interview“ an (Tarik, My Settings, Tax Identity). Danach Kaufprodukt und Release einreichen
+- [x] 23.12.: Steuerformulare USA und Kanada fertig (Tarik), Kaufprodukt für 12,00 € von Amazon genehmigt, Fire-TV-Version 1.0.3 (Build 96, 103 Modelle) eingereicht, Status „Submitted“
+- [ ] Prüfergebnis von Amazon abwarten. Für 80 % Umsatzanteil muss die App bis 31.12.2026 veröffentlicht sein
 - [ ] Kauf auf dem Fire TV mit dem Amazon App Tester prüfen
 - [ ] Neue Version einreichen und Status prüfen
 - [ ] Später prüfen (Tariks Wunsch): DadoPay als Alternative; in der Amazon-App selbst verbieten Amazons Regeln den Hinweis auf andere Zahlungswege
