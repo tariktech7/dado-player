@@ -521,6 +521,11 @@ pub fn checkout_footer(ui: &mut Ui, region: egui::Rect, language: crate::types::
     let Some(url) = checkout_url() else { return };
     let size = egui::vec2(222.0, 29.0);
     let rect = egui::Rect::from_min_size(region.right_bottom() - size, size);
+    if crate::theme::is_cinema(ui.visuals()) {
+        // "Kino" scrolls posters below this link.
+        ui.painter()
+            .rect_filled(rect, 6.0, crate::theme::CINEMA_BG.gamma_multiply(0.92));
+    }
     let response = ui.put(
         rect,
         egui::Link::new(language.text(

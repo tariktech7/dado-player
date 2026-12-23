@@ -4,7 +4,7 @@ Einstieg für Codex und Claude. Der aktuelle Arbeitsstand steht in [TASKS.md](..
 
 ## Produkt und Entscheidungen
 
-Dado Player spielt vom Nutzer bereitgestellte Xtream- oder M3U-Quellen mit Live-TV, EPG, Filmen und Serien. Der Katalog, Anbieterzugänge, Profile, Favoriten und Wiedergabeverlauf stammen aus der jeweiligen Verbindung. Klassische Ansicht nutzt Startkacheln. Moderne Ansicht nutzt eine Seitenleiste. TV-Fernbedienung und Tastatur teilen Fokus- und Zurücklogik. Mobile Player nutzen Querformat und berücksichtigen Kameraränder und Systemleisten.
+Dado Player spielt vom Nutzer bereitgestellte Xtream- oder M3U-Quellen mit Live-TV, EPG, Filmen und Serien. Der Katalog, Anbieterzugänge, Profile, Favoriten und Wiedergabeverlauf stammen aus der jeweiligen Verbindung. Klassische Ansicht nutzt Startkacheln. Moderne Ansicht nutzt eine Seitenleiste. „Kino“ nutzt eine obere Leiste, eine Titelbühne und Posterreihen. TV-Fernbedienung und Tastatur teilen Fokus- und Zurücklogik. Mobile Player nutzen Querformat und berücksichtigen Kameraränder und Systemleisten.
 
 - Lesbarkeit aus TV-Abstand, konzentrierte Menüs, gleich hohe Controls, erkennbare Fokusrahmen und sinnvolle Flächennutzung haben Priorität. Menüpositionen, Schriften und Verhalten der TV-Plattformen über den gemeinsamen Client zusammenhalten.
 - „Fortsetzen und Wiedergabeverlauf“ liegt unter Allgemein. Deaktivierung blendet Fortsetzen aus und unterbindet das Erfassen neuer Wiedergabedaten.
@@ -41,6 +41,7 @@ flowchart TD
 |---|---|---|
 | Nativer App-Zustand | [src/app.rs](../src/app.rs), [src/types.rs](../src/types.rs) | Profile, Ansichten, Wiedergabe, parallele Aufgaben, Einstellungen, Zurücklogik. |
 | Windows und geteilte UI | [src/ui/desktop.rs](../src/ui/desktop.rs), [src/ui/classic.rs](../src/ui/classic.rs), [src/ui/settings.rs](../src/ui/settings.rs) | Moderne Navigation, klassische Startseite, Einstellungsmenüs, Fokus und Dropdowns. |
+| Stil „Kino“ | [src/ui/kino/mod.rs](../src/ui/kino/mod.rs), [src/ui/kino/data.rs](../src/ui/kino/data.rs), [TV cinema.tsx](../SmartTV/client/src/cinema.tsx), [cinema-data.ts](../SmartTV/client/src/cinema-data.ts), [cinema.css](../SmartTV/client/src/cinema.css) | Titelbühne, Top 10, Reihen, Titelseite und Suche. Nur sichtbare Karten werden gezeichnet. |
 | Mobile Oberfläche | [src/ui/mobile/mod.rs](../src/ui/mobile/mod.rs), [src/ui/mobile/player.rs](../src/ui/mobile/player.rs), [src/ui/player_gestures.rs](../src/ui/player_gestures.rs) | Mobile Einstellungen und Katalogseiten, Touchbedienung, Scrubbing, Sprünge, Haltegesten. |
 | Live, Filme, Serien | [src/ui/live.rs](../src/ui/live.rs), [src/ui/library.rs](../src/ui/library.rs), [src/ui/series.rs](../src/ui/series.rs), [src/ui/vod.rs](../src/ui/vod.rs) | Listen, Vorschau, Titelansichten, Staffeln und Folgen. Mobil ergänzend `src/ui/mobile/`. |
 | Nativer Multiview | [src/ui/multiview.rs](../src/ui/multiview.rs), [src/platform/multiview.rs](../src/platform/multiview.rs) | Auswahl, 16:9-Raster, aktiver Ton, Wiederanlauf, plattformspezifische Videooberflächen. |

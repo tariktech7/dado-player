@@ -26,9 +26,19 @@ Tariks Meldung: auf Windows und Handy laufen die Streams fast nie ruckelig, auf 
 Tariks Auftrag: dritter Stil, sehr stark an Netflix angelehnt, besonders am TV. Filme, Serien und Suche im Netflix-Stil, Live-TV bleibt schnell und übersichtlich. Name frei wählbar, aber ohne Markenrisiko: „Kino“ (Englisch „Cinema“). Eigene Farben, eigenes Logo, keine fremden Marken oder Grafiken.
 
 - [x] Entwurf: obere Navigation, Titelbühne mit großem Bild, die dem Fokus folgt, Reihen mit stehendem Rahmen, Top 10 nach Bewertung, Kategorien als Reihen, Titelseite mit Staffeln und ähnlichen Titeln, Suche mit Tastenfeld links und Treffern rechts, Live-TV bleibt die schnelle Liste. Immer nur sichtbare Karten im Speicher.
-- [ ] TV-App (Samsung, LG, Google TV, Fire TV)
-- [ ] Windows, Android, iPhone
-- [ ] Alle Sprachen, Tests, Tempo mit großem Katalog
+- [x] TV-App (Samsung, LG, Google TV, Fire TV; b0b1346): 6 eigene UI-Tests, mit 30.000 Filmen so schnell wie „Modern“ bei halb so vielen Elementen. Pakete für 2020+ und 2019 bauen.
+- [x] Windows, Android, iPhone (d184424, e8e20c1): Reihen, Titelbühne, Titelseite, Suche, Maus, Fernbedienung. Release-App unter Windows im Leerlauf 0,3 % CPU, mit 30.000 Filmen rund 2 ms pro Bild im Debug-Build.
+- [x] Alle Sprachen (DE, EN, TR, FR, IT) und Tests: 158 Rust-Tests, 70 TV-Tests
+- [ ] Sichtprüfung auf echtem TV, Handy und iPhone durch Tarik (Einstellungen → Allgemein → Oberfläche → Kino)
+
+### 1.0.3 Beta 1 veröffentlichen, danach Laptop aus · 23.12.2026 · Claude · `release/v1.0.3-beta.1`
+
+Tariks Auftrag (23:35 Uhr): „wenn du fertig mit allem bist und alles getestet und hochgeladen hast zum updaten usw. dann schalte bitte den laptop aus.“ Nach der festen Reihenfolge ist das 1.0.3 Beta 1. Laufende Prüfungen bei Google, Amazon und LG bleiben unberührt.
+
+- [ ] Volle Tests und CI auf allen Plattformen grün
+- [ ] GitHub-Release und TV-Updates im Beta-Kanal, öffentliche Dateien geprüft
+- [ ] Neuer Build im internen Test bei Google Play
+- [ ] Laptop herunterfahren
 
 ### Google Play: App für alle Android-Geräte (wichtig, nächstes Update)
 

@@ -213,7 +213,7 @@
 
 | Funktion | Win GH | Win Store | Android GH | Play Store | iOS AltStore | iOS Store | Tizen | Tizen 5 | Google/Fire TV | LG webOS | Hinweis |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Layout „Klassisch“ (Standard) & „Modern“ | G | G | G | G | G | G | G | G | G | G | `src/ui/classic.rs`, `src/ui/desktop.rs`, `shared/shell-appearance.json`, `SmartTV/client/src/app.tsx`. |
+| Layout „Klassisch“ (Standard), „Modern“ & „Kino“ | G | G | G | G | G | G | G | G | G | G | `src/ui/classic.rs`, `src/ui/desktop.rs`, `src/ui/kino`, `shared/shell-appearance.json`, `SmartTV/client/src/app.tsx`, `SmartTV/client/src/cinema.tsx`. |
 | Seitenleiste Hover / 700 ms Einklappen | G | G | B | B | B | B | G | G | G | G | `src/ui/sidebar.rs`, `docs/PLATFORM-PARITY.md`. |
 | Querformat-Sperre & sichere Ränder (Mobile) | B | B | G | G | G | G | B | B | B | B | `AndroidManifest.xml:82` (`sensorLandscape`), `ios/Info.plist:77`, `src/ui/desktop.rs:138` (`safe_rect`). |
 | Android-TV-Modus (Auto-Erkennung + Manuell) | B | B | G | G | B | B | B | B | G | B | `src/ui/mobile/tv.rs`, `src/ui/settings.rs:1343` (`TvMode::Auto/Always/Never`). |

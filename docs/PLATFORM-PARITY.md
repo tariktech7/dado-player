@@ -15,7 +15,7 @@ steigen auch bei diesen Releases. Cargo, iOS-Manifest und Widget behalten die Ba
 | Funktion | Gemeinsamer Vertrag |
 | --- | --- |
 | Anmeldung | Gespeichertes Profil beim Neustart wieder öffnen, explizites Abmelden beachten. |
-| Oberfläche | Klassisch ist der Standard. Es bietet eine eigene Übersicht, kompakte Live-Zeilen mit Programmliste und größere Poster mit Suche und Sortierung. Die gespeicherte Auswahl bleibt beim Neustart erhalten. |
+| Oberfläche | Klassisch ist der Standard. Es bietet eine eigene Übersicht, kompakte Live-Zeilen mit Programmliste und größere Poster mit Suche und Sortierung. „Kino“ zeigt Filme und Serien mit Titelbühne, Top 10 und Posterreihen, Live-TV bleibt dort die schnelle Senderliste. Regeln für Reihen, Titelnamen und Suche in `cinema-data.ts` und `src/ui/kino/data.rs` gleich halten. Die gespeicherte Auswahl bleibt beim Neustart erhalten. |
 | Daten je Anbieter | Favoriten, Verlauf, Positionen und Laufzeiten je Profil isolieren. Gleiche Sender-/Film-IDs anderer Anbieter dürfen nicht kollidieren. Alte native Dateien werden einmal dem bisherigen Standardprofil zugeordnet und als Sicherung erhalten. |
 | Startseite | Fortsetzen mit Artwork, kompakte Senderlogos, unabhängiges aktuelles Favoritenprogramm. |
 | Favoriten / Fortsetzen | Live-TV, Filme und Serien getrennt anzeigen. |
