@@ -11,8 +11,8 @@ Ziel (Tarik, 23.12.): Die App lässt sich auf möglichst allen Android-Geräten 
 - [x] 23.12. mpv, LibVLC (LGPL, NDK 21) und Rust-Bibliothek für `armeabi-v7a` gebaut und in `play-libs.json` festgeschrieben (Zweig `feature/play-32bit` in `../dado-play`).
 - [x] 23.12. Gemeinsames App Bundle, Prüfskripte und CI erweitert; [CI-Lauf 51389993572](https://github.com/tariktech7/dado-player/actions/runs/51389993572) grün, Testvideo läuft auch als 32-Bit-App.
 - [x] 23.12. Build 97 (1.0.3) im internen Test veröffentlicht. Unterstützte Modelle laut Google: Telefon 9.183 auf 12.732, Tablet 5.098 auf 6.986, TV 11 auf 3.128, keines entfällt.
-- [ ] Tarik: Build 97 auf dem Beamer installieren und Wiedergabe prüfen.
-- [ ] Danach Build 97 in Produktion einreichen, sobald Google Build 96 freigegeben hat (vorher nicht, sonst beginnt die Prüfung neu).
+- [ ] Tarik: Build 98 auf dem Beamer installieren und Wiedergabe prüfen.
+- [ ] Danach Build 98 in Produktion einreichen, sobald Google Build 96 freigegeben hat (vorher nicht, sonst beginnt die Prüfung neu).
 - [ ] Bedienung per Fernbedienung und TV-Eintrag im Play Store klären.
 - [ ] `feature/play-32bit` später zusammen mit `feature/amazon-iap` zusammenführen; direkte APK ist weiterhin nur 64 Bit.
 
@@ -24,7 +24,11 @@ Ziel: Ein vom Play Store unterbrochener Kauf schaltet von selbst frei, TVs und B
 - [x] Ursachen gefunden: leere Kaufliste direkt nach dem Kauf galt als endgültig, Fehler wurden vom Preis überdeckt, auf TV-Geräten war Google Play Billing aus (stattdessen DadoPay), der Sperrbildschirm reagierte nicht auf Fernbedienungen.
 - [x] Behoben; Kaufablauf gegen simuliertes Google Play geprüft (`android/tests/store-billing/run.sh`, 18 Prüfungen, auch in CI).
 - [x] `feature/play-32bit`, `feature/amazon-iap` und `release/v1.0.3` ohne Konflikte zusammengeführt; 146 Rust-, 63 TV-, 7 Fire-TV- und 29 Lizenztests bestanden.
-- [ ] Build 98: CI-Lauf 51436190230 auswerten, im Emulator nur mit Fernbedienungstasten prüfen, dann in den internen Test.
+- [x] Build 98: [CI-Lauf 51436190230](https://github.com/tariktech7/dado-player/actions/runs/51436190230) grün, Bedingungen, Sperrbildschirm und Wiederherstellen im Emulator nur mit Fernbedienungstasten bedient, am 23.12. um 22:18 im internen Test veröffentlicht.
+- [x] Verwaltung zeigte trotz Google-Kauf „Testphase“: Käufe wurden geprüft, aber nie gespeichert. Migration 0008 und beide Worker am 23.12. ausgeliefert, 30 Servertests bestanden, echter Testkauf aus dem Emulator gespeichert.
+- [ ] Gerät des Vaters: Eintrag wechselt auf „Testkauf · Google Play“, sobald die App dort online geöffnet wird; danach prüfen.
+- [ ] DadoPay-Käufe erscheinen in der Verwaltung nicht (`CHECKOUT_PURCHASES` fehlt in `wrangler.admin.jsonc`); auf Tariks Ja aktivieren und prüfen.
+- [ ] Auf echtem TV oder Beamer prüfen: Google-Kauf statt DadoPay, Bedienung per Fernbedienung.
 - [ ] Build 98 statt 97 für die Produktion einreichen, sobald Build 96 freigegeben ist.
 
 ### Dringend: Nutzungsbedingungen lassen sich nicht annehmen · GPT (Umsetzung), Antigravity (Recherche), Claude (Ursache, Prüfung, Auslieferung)
