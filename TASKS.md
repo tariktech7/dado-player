@@ -9,7 +9,7 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 Ziel (Tarik, 23.12.): Die App lässt sich auf möglichst allen Android-Geräten installieren. Heute enthält das Play-Paket nur `arm64-v8a`; auf Tariks Beamer meldet der Play Store „Your device isn't compatible with this version“ (vermutlich 32-Bit, am Gerät noch nicht geprüft).
 
 - [ ] Architektur und Android-Version des Beamers prüfen
-- [ ] mpv und LibVLC (LGPL) sowie die Rust-Bibliothek zusätzlich für `armeabi-v7a` bauen, möglichst auch `x86_64`
+- [ ] mpv und LibVLC (LGPL) sowie die Rust-Bibliothek zusätzlich für `armeabi-v7a` bauen (23.12.: Zweig `feature/play-32bit` in `../dado-play`; mpv und LibVLC bauen bei GitHub, danach mit `fetch_play_libs.py --pin` festschreiben)
 - [ ] `abiFilters`, `play-libs.json`, CI-Prüfungen und `check_play_bundle.py` für ein gemeinsames App Bundle erweitern; Google liefert jedem Gerät nur seinen Teil
 - [ ] TV-Geräte klären: eigene Android-TV-Fassung im selben Play-Eintrag
 - [ ] Gerätekatalog in der Play Console vorher/nachher vergleichen, auf einem 32-Bit-Gerät testen, dann als Update einreichen
