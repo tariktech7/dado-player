@@ -4,6 +4,15 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
+### Builds prüfen, Fehler beheben, Last beim Abspielen senken · 23.12.2026 · Claude · `perf/playback-load`
+
+Tariks Auftrag: alle Builds und Fehler prüfen, App so schnell und sparsam wie möglich machen, damit Streams flüssig laufen. Maßstab: gemessene CPU-/GPU-Last beim Abspielen und im Leerlauf, vorher und nachher; Aussehen und Funktionen bleiben gleich.
+
+- [ ] Alle CI-Läufe prüfen und echte Fehler beheben
+- [ ] Last messen: Windows (Player, Leerlauf), Android (Player), TV-Client (Player, Leerlauf)
+- [ ] Größte Ursachen beheben und nachmessen
+- [ ] Volle Tests auf allen Plattformen, Stand sichern
+
 ### Google Play: App für alle Android-Geräte (wichtig, nächstes Update)
 
 Ziel (Tarik, 23.12.): Die App lässt sich auf möglichst allen Android-Geräten installieren. Heute enthält das Play-Paket nur `arm64-v8a`; auf Tariks Beamer meldet der Play Store „Your device isn't compatible with this version“ (vermutlich 32-Bit, am Gerät noch nicht geprüft).
