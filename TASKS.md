@@ -8,13 +8,14 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 Ziel (Tarik, 23.12.): Die App lässt sich auf möglichst allen Android-Geräten installieren. Heute enthält das Play-Paket nur `arm64-v8a`; auf Tariks Beamer meldet der Play Store „Your device isn't compatible with this version“ (vermutlich 32-Bit, am Gerät noch nicht geprüft).
 
-- [ ] Architektur und Android-Version des Beamers prüfen
-- [ ] mpv und LibVLC (LGPL) sowie die Rust-Bibliothek zusätzlich für `armeabi-v7a` bauen (23.12.: Zweig `feature/play-32bit` in `../dado-play`; mpv und LibVLC bauen bei GitHub, danach mit `fetch_play_libs.py --pin` festschreiben)
-- [ ] `abiFilters`, `play-libs.json`, CI-Prüfungen und `check_play_bundle.py` für ein gemeinsames App Bundle erweitern; Google liefert jedem Gerät nur seinen Teil
-- [ ] TV-Geräte klären: eigene Android-TV-Fassung im selben Play-Eintrag
-- [ ] Gerätekatalog in der Play Console vorher/nachher vergleichen, auf einem 32-Bit-Gerät testen, dann als Update einreichen
+- [x] 23.12. mpv, LibVLC (LGPL, NDK 21) und Rust-Bibliothek für `armeabi-v7a` gebaut und in `play-libs.json` festgeschrieben (Zweig `feature/play-32bit` in `../dado-play`).
+- [x] 23.12. Gemeinsames App Bundle, Prüfskripte und CI erweitert; [CI-Lauf 51389993572](https://github.com/tariktech7/dado-player/actions/runs/51389993572) grün, Testvideo läuft auch als 32-Bit-App.
+- [x] 23.12. Build 97 (1.0.3) im internen Test veröffentlicht. Unterstützte Modelle laut Google: Telefon 9.183 auf 12.732, Tablet 5.098 auf 6.986, TV 11 auf 3.128, keines entfällt.
+- [ ] Tarik: Build 97 auf dem Beamer installieren und Wiedergabe prüfen.
+- [ ] Danach Build 97 in Produktion einreichen, sobald Google Build 96 freigegeben hat (vorher nicht, sonst beginnt die Prüfung neu).
+- [ ] Bedienung per Fernbedienung und TV-Eintrag im Play Store klären.
+- [ ] `feature/play-32bit` später zusammen mit `feature/amazon-iap` zusammenführen; direkte APK ist weiterhin nur 64 Bit.
 
-**Freigabe von Tarik, 21.12.2026 abends (er ist unterwegs):** „wenn alles fertig ist mit den updates bitte einfach pushen … bitte updates und versionen einfach pushen“. Gilt für leere Filme/Serien, TV-Tempo und Abmelden: nächste Beta auf GitHub und in den TV-Kanälen sowie das Store-Update, jeweils erst nach grünen Prüfungen. Das Dreambox-Plugin wird erst nach Klärung der GPL-Frage und Test auf einer Box veröffentlicht. Wird GPT knapp, übernimmt Antigravity. Tariks Vater hat eine Enigma2-Box, vermutlich Dreambox, Modell unbekannt.
 
 ### Dringend: Nutzungsbedingungen lassen sich nicht annehmen · GPT (Umsetzung), Antigravity (Recherche), Claude (Ursache, Prüfung, Auslieferung)
 
@@ -38,7 +39,7 @@ Tariks Auftrag vom 23.12.: Das Play-Konto ist jetzt offiziell ein Unternehmensko
 - [x] 23.12. Testkauf mit Googles Testkarte in der Play-Version 1.0.3 (Build 96) bestanden: „In Google Play freigeschaltet“, auch nach Unterbrechung durch einen Play-Store-Neustart und nach App-Neustart; Bestellung in der Play Console „Verarbeitet“.
 - [ ] Nach Googles Freigabe in der Play Console unter „Veröffentlichungen – Übersicht“ veröffentlichen (Stand 23.12., 17:20: wird überprüft).
 - [x] 23.12. Auftrag von Tarik: persönlicher Name aus den Nutzungsbedingungen entfernt (5 Sprachen, `shared/terms.json`). Impressum und Datenschutz behalten ihn. Kommt mit dem nächsten Update in die Apps.
-- [ ] Tarik: Bankkonto für Auszahlungen in der Play Console eintragen
+- [ ] Bankkonto in der Play Console am 23.12. eingetragen (Angabe von Tarik). Nächster Schritt: Tarik bestätigt den Betrag der Testüberweisung im Zahlungsprofil
 - [ ] Kaufprodukt anlegen, Kaufprüfung im Lizenzserver einrichten und einen Testkauf prüfen
 - [x] `feature/play-lgpl`: mpv/FFmpeg und LibVLC (Lauf 51342347841) ohne GPL-Teile gebaut, Quellen geprüft, fest eingetragen
 - [ ] Produktion einreichen und Ergebnis prüfen
