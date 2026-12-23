@@ -20,6 +20,8 @@ Tariks Auftrag vom 23.12.: Ein Nutzer der Windows-Store-Version sieht beim Zusti
 Tariks Auftrag vom 23.12.: Das Play-Konto ist jetzt offiziell ein Unternehmenskonto. Neueste Android-Version bauen, hochladen, in den Store bringen und den Kauf wie besprochen einrichten (Einmalkauf 12,00 € in Deutschland, `com.tarik.dadoplayer.unlock`, 7 Tage Testzeit).
 - [x] 23.12.: Konto ist ein Organisationskonto, Produktion ist ohne 12 Tester frei. Für das Kaufprodukt fehlt noch das Google-Händlerkonto (Tarik)
 - [x] Play-Paket 1.0.3 (Build 96, CI-Lauf 51345886849) geprüft, signiert und am 23.12. im internen Test veröffentlicht
+- [x] 23.12.: Google-Händlerkonto angelegt, Einmalkauf `com.tarik.dadoplayer.unlock` aktiv (12,00 € in Deutschland, 174 Länder), Servicegebühr 15 % angemeldet (alles mit Tariks Zustimmung)
+- [ ] Dienstkonto für die Kaufprüfung einrichten, Secrets hinterlegen (Tarik), Testkauf, dann Produktion veröffentlichen
 - [ ] Kaufprodukt anlegen, Kaufprüfung im Lizenzserver einrichten und einen Testkauf prüfen
 - [x] `feature/play-lgpl`: mpv/FFmpeg und LibVLC (Lauf 51342347841) ohne GPL-Teile gebaut, Quellen geprüft, fest eingetragen
 - [ ] Produktion einreichen und Ergebnis prüfen
