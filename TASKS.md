@@ -11,7 +11,7 @@ Tariks Auftrag: alle Builds und Fehler prüfen, App so schnell und sparsam wie m
 - [x] Alle CI-Läufe geprüft: Android, Google TV, Tizen/LG und Rust grün; iOS war nur ohne freien Mac bei GitHub, Neustart 51436190926 grün. Ein wackliger TV-Test (PersonalGrid) entwackelt.
 - [x] Gemessen (Windows, 1080p50): Leerlauf 0 % CPU/GPU, Wiedergabe 86 % GPU-3D und 19 bis 22 % CPU
 - [x] Ursache: die Oberfläche zeichnete beim Abspielen mit voller Bildrate mit. Behoben (1f80e87): GPU 45 %, CPU 15 %. Android nicht nachgemessen.
-- [ ] Volle Tests auf allen Plattformen, Stand sichern
+- [x] Volle Tests am 24.12. grün: 158 Rust-, 131 TV-Oberflächentests, CI für Android, Google TV, iOS (mit Wiedergabe im Simulator), Samsung/LG und Rust. Android-App im Emulator: 3 % eines Kerns im Leerlauf, 4 % bei 1080p50 (Debug-Build, Dekodierung im Systemprozess).
 
 ### Samsung-Streams ruckeln · 23.12.2026 · Claude · `perf/playback-load`
 
@@ -35,10 +35,12 @@ Tariks Auftrag: dritter Stil, sehr stark an Netflix angelehnt, besonders am TV. 
 
 Tariks Auftrag (23:35 Uhr): „wenn du fertig mit allem bist und alles getestet und hochgeladen hast zum updaten usw. dann schalte bitte den laptop aus.“ Nach der festen Reihenfolge ist das 1.0.3 Beta 1. Laufende Prüfungen bei Google, Amazon und LG bleiben unberührt.
 
-- [ ] Volle Tests und CI auf allen Plattformen grün
-- [ ] GitHub-Release und TV-Updates im Beta-Kanal, öffentliche Dateien geprüft
-- [ ] Neuer Build im internen Test bei Google Play
-- [ ] Laptop herunterfahren
+- [x] Volle Tests und CI auf allen Plattformen grün (b71f1be). Dabei im Emulator gefunden und behoben: umbrochener Freischalten-Link und „Zurück“ über dem Serientitel auf Handys.
+- [x] [GitHub-Release 1.0.3 Beta 1](https://github.com/tariktech7/dado-player/releases/tag/v1.0.3-beta) und TV-Updates Build 71 (beide Samsung-Profile), AltStore-Quelle Build 90; öffentliche Dateien am 24.12. mit den lokalen verglichen. Stabil bleibt 1.0.3.
+- [x] Build 99 seit 24.12., 00:17 Uhr im internen Test bei Google Play; die Prüfung von Build 96 läuft unverändert weiter.
+- [x] Signiertes Paket auf dem Haupt-TV installiert (Version 1.0.3, Build 71), App nicht gestartet.
+- [x] Laptop herunterfahren (letzter Schritt nach diesem Eintrag)
+- [ ] Nächster Schritt: Rückmeldung von Tarik zu „Kino“ und zu den Samsung-Streams, danach stabile Version mit Bildern von „Kino“ für README und Website
 
 ### Google Play: App für alle Android-Geräte (wichtig, nächstes Update)
 
@@ -47,7 +49,7 @@ Ziel (Tarik, 23.12.): Die App lässt sich auf möglichst allen Android-Geräten 
 - [x] 23.12. mpv, LibVLC (LGPL, NDK 21) und Rust-Bibliothek für `armeabi-v7a` gebaut und in `play-libs.json` festgeschrieben (Zweig `feature/play-32bit` in `../dado-play`).
 - [x] 23.12. Gemeinsames App Bundle, Prüfskripte und CI erweitert; [CI-Lauf 51389993572](https://github.com/tariktech7/dado-player/actions/runs/51389993572) grün, Testvideo läuft auch als 32-Bit-App.
 - [x] 23.12. Build 97 (1.0.3) im internen Test veröffentlicht. Unterstützte Modelle laut Google: Telefon 9.183 auf 12.732, Tablet 5.098 auf 6.986, TV 11 auf 3.128, keines entfällt.
-- [ ] Tarik: Build 98 auf dem Beamer installieren und Wiedergabe prüfen.
+- [ ] Tarik: Build 99 auf dem Beamer installieren und Wiedergabe prüfen.
 - [ ] Danach Build 98 in Produktion einreichen, sobald Google Build 96 freigegeben hat (vorher nicht, sonst beginnt die Prüfung neu).
 - [ ] Bedienung per Fernbedienung und TV-Eintrag im Play Store klären.
 - [ ] `feature/play-32bit` später zusammen mit `feature/amazon-iap` zusammenführen; direkte APK ist weiterhin nur 64 Bit.
