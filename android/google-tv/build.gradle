@@ -5,18 +5,24 @@ plugins {
 def product = new groovy.json.JsonSlurper().parse(rootProject.file('../release.json'))
 def sharedVersion = product.revision == null ? product.version : "${product.version}.${product.revision}"
 def tvClient = rootProject.file('../SmartTV/client')
+def amazonStore = providers.gradleProperty('dadoAmazonStore').orNull == 'true'
+def webOutput = new File(tvClient, amazonStore ? 'dist-amazon' : 'dist')
+def amazonKey = file('src/amazon/assets/AppstoreAuthenticationKey.pem')
 def tvAssets = layout.buildDirectory.dir('generated/tvAssets')
 def tvBrand = layout.buildDirectory.dir('generated/tvBrand')
 
 tasks.register('checkTvClient') {
     doLast {
-        def metadata = new File(tvClient, 'dist/version.json')
-        if (!metadata.isFile()) throw new GradleException('Build SmartTV/client before building Google TV.')
+        def metadata = new File(webOutput, 'version.json')
+        if (!metadata.isFile()) throw new GradleException(amazonStore ?
+                'Build SmartTV/client with DADO_AMAZON_STORE=true before building Fire TV.' :
+                'Build SmartTV/client before building Google TV.')
         def widget = new groovy.json.JsonSlurper().parse(metadata)
         def uiFixture = project.hasProperty('dadoUiLicenseFixture') &&
-                gradle.startParameter.taskNames == [':google-tv:assembleDebug']
+                gradle.startParameter.taskNames == [amazonStore ? ':google-tv:assembleAmazonDebug' : ':google-tv:assembleDebug']
         if ((widget.licenseTestBuild && !uiFixture) || widget.releaseVersion != sharedVersion ||
-                widget.update.build != product.tizenBuild || widget.update.variant != 'modern') {
+                widget.update.build != product.tizenBuild || widget.update.variant != 'modern' ||
+                (widget.amazonStore == true) != amazonStore) {
             throw new GradleException('Google TV needs the current production TV web client.')
         }
     }
@@ -24,7 +30,7 @@ tasks.register('checkTvClient') {
 
 tasks.register('syncTvAssets', Sync) {
     dependsOn tasks.named('checkTvClient')
-    from(new File(tvClient, 'dist')) {
+    from(webOutput) {
         include 'index.html', 'boot.js', 'app.js', 'app.css', 'version.json',
                 'icon.png', 'd7.svg', 'd7-dark.svg', 'test-video.mp4',
                 'fonts/**', '*LICENSE*'
@@ -54,6 +60,20 @@ android {
         targetSdk 34
         versionCode product.androidBuild as int
         versionName sharedVersion
+        buildConfigField 'boolean', 'AMAZON_STORE', amazonStore.toString()
+    }
+    buildFeatures {
+        buildConfig true
+    }
+    if (amazonStore) {
+        flavorDimensions += 'store'
+        productFlavors {
+            amazon {
+                dimension 'store'
+            }
+        }
+    } else {
+        sourceSets.main.java.srcDir 'src/direct/java'
     }
     sourceSets.main {
         assets.srcDir tvAssets
@@ -69,9 +89,14 @@ tasks.named('preBuild').configure {
     dependsOn tasks.named('syncTvAssets'), tasks.named('syncTvBrand')
 }
 
+if (amazonStore && (!amazonKey.isFile() || !amazonKey.length())) {
+    throw new GradleException('Missing android/google-tv/src/amazon/assets/AppstoreAuthenticationKey.pem. Download the app public key from Amazon Developer Console.')
+}
+
 dependencies {
     implementation 'androidx.webkit:webkit:1.11.0'
     implementation 'androidx.media3:media3-exoplayer:1.4.1'
     implementation 'androidx.media3:media3-exoplayer-hls:1.4.1'
     implementation 'androidx.media3:media3-ui:1.4.1'
+    if (amazonStore) implementation 'com.amazon.device:amazon-appstore-sdk:3.0.9'
 }

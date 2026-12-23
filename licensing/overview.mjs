@@ -18,9 +18,10 @@ td:first-child{font-variant-numeric:tabular-nums;white-space:nowrap}
 <thead><tr><th scope="col">Geräte-ID</th><th scope="col">Plattform</th><th scope="col">Testbeginn</th><th scope="col">Status</th></tr></thead>
 <tbody id="devices"></tbody></table></div>
 <nav class="pager" aria-label="Tabellenseiten"><button id="prev" disabled>Zurück</button><button id="next" disabled>Weiter</button><span id="status" role="status"></span></nav>`,
-  script: `const states={registered:'Registriert · Testzeit ungestartet',manual:'Manuell freigeschaltet',paid:'Bezahlt',inactive:'Kauflizenz inaktiv',trial:'Testphase aktiv',expired:'Testzeit abgelaufen',revoked:'Gesperrt'};
-const tones={manual:'ok',paid:'ok',trial:'warn',expired:'bad',inactive:'bad',revoked:'bad'};
+  script: `const states={registered:'Registriert · Testzeit ungestartet',manual:'Manuell freigeschaltet',paid:'Bezahlt',store_test:'Testkauf',inactive:'Kauflizenz inaktiv',trial:'Testphase aktiv',expired:'Testzeit abgelaufen',revoked:'Gesperrt'};
+const tones={manual:'ok',paid:'ok',store_test:'ok',trial:'warn',expired:'bad',inactive:'bad',revoked:'bad'};
 const metrics={devices:'Geräte insgesamt',bought:'Mit DadoPay-Kauf',paid:'Aktive Kauflizenzen',manual:'Manuelle Freischaltungen',trial_only:'Nur getestet',registered_only:'Registriert ohne Test',revoked:'Manuell gesperrt'};
+const stores={dadopay:'DadoPay',google:'Google Play',amazon:'Amazon'};
 const platforms={windows:'Windows',android:'Android','android-tv':'Google TV / Fire TV',samsung:'Samsung TV',lg:'LG webOS'};
 let offset=0;
 async function load(to){
@@ -43,7 +44,7 @@ async function load(to){
       }
       row.insertCell().textContent=platforms[device.platform] || device.platform;
       row.insertCell().textContent=device.started_at ? new Date(device.started_at*1000).toLocaleDateString('de-DE') : '–';
-      const badge=document.createElement('span');badge.className='badge';badge.dataset.tone=tones[device.status] || '';badge.textContent=states[device.status] || device.status;row.insertCell().append(badge);
+      const badge=document.createElement('span');badge.className='badge';badge.dataset.tone=tones[device.status] || '';badge.textContent=(states[device.status] || device.status)+(['paid','store_test'].includes(device.status) && stores[device.store] ? ' · '+stores[device.store] : '');row.insertCell().append(badge);
       return row;
     }));
     el('prev').disabled=offset===0;

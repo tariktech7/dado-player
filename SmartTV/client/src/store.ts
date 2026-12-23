@@ -52,7 +52,7 @@ export function load(storage: Pick<Storage, "getItem"> = localStorage): Saved {
       Number.isFinite(s.settings.termsAccepted)
         ? s.settings.termsAccepted
         : 0;
-    settings.interfaceLayout = settings.interfaceLayout === "modern" ? "modern" : "classic";
+    settings.interfaceLayout = ["modern", "cinema"].includes(settings.interfaceLayout) ? settings.interfaceLayout : "classic";
     settings.clockFormat = settings.clockFormat === "H12" ? "H12" : "H24";
     if (settings.liveFormat !== "ts" &&
       (settings.liveFormat !== "m3u8" || s.settings?.liveFormatAutomatic)) settings.liveFormat = "default";

@@ -4,6 +4,7 @@ import {
   Item,
   Category,
   Catalog,
+  TitleInfo,
   Epg,
   emptyCatalog,
   itemKey,
@@ -11,6 +12,7 @@ import {
 import { parseXmltv } from "./xmltv";
 import { googleTv, tvProviderUrl } from "./google-tv";
 import { fmt, t } from "./i18n";
+import { sizedArt } from "./cinema-data";
 
 const VIDEO_EXT_RE = /\.(?:mp4|mkv|avi|mov|m4v|webm|wmv|flv|mpg|mpeg)$/i;
 const SERIES_EP_RE = /\bS(\d{1,2})\s*E(\d{1,3})\b/i;
@@ -287,6 +289,7 @@ export class Provider {
       name: String(row.name || t("Ohne Titel", "Untitled")),
       number: kind === "live" ? Number(row.num) || undefined : undefined,
       added: Number(row.added ?? row.last_modified) || undefined,
+      rating: kind === "live" ? undefined : Number(row.rating) || undefined,
       category: String(row.category_id ?? ""),
       logo: safeImage(row.stream_icon || row.cover),
       url:
@@ -336,6 +339,7 @@ export class Provider {
     return collected;
   }
   private async loadXtreamCatalog(previous?: Catalog): Promise<Catalog> {
+    this.titles.clear();
     const auth = await this.request(this.endpoint());
     if (Number(auth?.user_info?.auth) !== 1)
       throw new Error(t("Anmeldung abgelehnt. Zugangsdaten prüfen.", "Sign-in rejected. Check your credentials."));
@@ -469,9 +473,7 @@ export class Provider {
     if (this.profile.kind === "M3u") {
       return this.m3uEpisodes.get(item.id) || [];
     }
-    const u = new URL(this.endpoint("get_series_info"));
-    u.searchParams.set("series_id", item.id);
-    const data = await this.request(u.href);
+    const data = await this.titleData(item);
     return Object.values(data.episodes || {})
       .flatMap((rows: any) => (Array.isArray(rows) ? rows : []))
       .map((e: any) => ({
@@ -495,11 +497,48 @@ export class Provider {
   async details(item: Item): Promise<string> {
     if (item.kind !== "vod" || this.profile.kind === "M3u")
       return item.description || "";
-    const u = new URL(this.endpoint("get_vod_info"));
-    u.searchParams.set("vod_id", item.id);
-    const data = await this.request(u.href);
+    const data = await this.titleData(item);
     return String(data.info?.plot || data.info?.description || "");
   }
+  // The stage, the episodes and the description of a title share one request.
+  private titles = new Map<string, {at: number; data: Promise<any>}>();
+  private infos = new Map<string, TitleInfo>();
+  private titleData(item: Item): Promise<any> {
+    const key = itemKey(item), known = this.titles.get(key);
+    if (known && Date.now() - known.at < 120_000) return known.data;
+    const series = item.kind === "series";
+    const u = new URL(this.endpoint(series ? "get_series_info" : "get_vod_info"));
+    u.searchParams.set(series ? "series_id" : "vod_id", item.id);
+    const data = this.request(u.href);
+    // Answers with hundreds of episodes are large. Keep only the last few.
+    if (this.titles.size >= 6) this.titles.delete(this.titles.keys().next().value!);
+    this.titles.set(key, {at: Date.now(), data});
+    data.catch(() => { if (this.titles.get(key)?.data === data) this.titles.delete(key); });
+    return data;
+  }
+  async titleInfo(item: Item): Promise<TitleInfo | null> {
+    if (this.profile.kind === "M3u" || (item.kind !== "vod" && item.kind !== "series")) return null;
+    const key = itemKey(item), known = this.infos.get(key);
+    if (known) return known;
+    const info = titleInfo((await this.titleData(item))?.info);
+    if (this.infos.size >= 400) this.infos.delete(this.infos.keys().next().value!);
+    this.infos.set(key, info);
+    return info;
+  }
+}
+/** Panels name the same fact differently and mix texts, numbers and lists. */
+export function titleInfo(raw: any): TitleInfo {
+  const info = raw && typeof raw === "object" ? raw : {};
+  const backdrops = Array.isArray(info.backdrop_path) ? info.backdrop_path : [info.backdrop_path];
+  const [hours, minutes] = String(info.duration || "").split(":").map(Number);
+  return {
+    year: /\b(19|20)\d\d\b/.exec(String(info.releasedate || info.releaseDate || info.release_date || info.year || ""))?.[0] || "",
+    genre: String(info.genre || "").split(/\s*[,/|]\s*/).filter(Boolean).slice(0, 2).join(", "),
+    minutes: Math.round(Number(info.duration_secs) / 60 || (hours * 60 + minutes) || Number(info.episode_run_time) || 0),
+    rating: Number(info.rating) || 0,
+    plot: String(info.plot || info.description || "").trim(),
+    backdrop: sizedArt(backdrops.map(safeImage).find(Boolean) || "", 1280),
+  };
 }
 export function safeImage(value: unknown): string {
   try {

@@ -3,14 +3,16 @@ set -euo pipefail
 
 apk_root=$1
 output=$2
+abi=${3:-arm64-v8a}
 app=com.tarik.dadoplayer
 activity="$app/.GameActivity"
 
 mapfile -t apks < <(find "$apk_root" -type f -name '*.apk')
 test "${#apks[@]}" = 1
 mkdir -p "$output"
-adb shell getprop ro.product.cpu.abilist | grep -qw arm64-v8a
-adb install --abi arm64-v8a -r "${apks[0]}"
+adb shell getprop ro.product.cpu.abilist | grep -qw -- "$abi"
+adb install --abi "$abi" -r "${apks[0]}"
+adb shell dumpsys package "$app" | grep -F "primaryCpuAbi=$abi"
 # Keep the emulator in landscape between cold starts and display overrides.
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 1

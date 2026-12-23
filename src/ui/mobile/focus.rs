@@ -25,6 +25,10 @@ use egui::{Rect, Response, Rounding, Stroke, Ui};
 use super::tokens;
 use crate::platform::RemoteKey;
 
+/// Zones from here on are rows on top of each other. Each keeps its own place,
+/// so a short row between two long ones is never skipped.
+const ROW_ZONE: u16 = 1000;
+
 thread_local! {
     static STATE: RefCell<State> = RefCell::new(State::default());
 }
@@ -33,16 +37,18 @@ thread_local! {
 struct State {
     desired_id: Option<egui::Id>,
     entry_pending: bool,
-    current_zone: Option<u8>,
-    zones: Vec<Option<u8>>,
-    frame_zones: Vec<Option<u8>>,
+    current_zone: Option<u16>,
+    zones: Vec<Option<u16>>,
+    frame_zones: Vec<Option<u16>>,
     header: bool,
     frame_header: bool,
-    ordered_zone: Option<u8>,
-    frame_ordered_zone: Option<u8>,
+    /// Header control that Up reaches first, normally the selected tab.
+    header_entry: Option<egui::Id>,
+    ordered_zone: Option<u16>,
+    frame_ordered_zone: Option<u16>,
     ids: Vec<egui::Id>,
     frame_ids: Vec<egui::Id>,
-    zone_memory: HashMap<(u64, u8), egui::Id>,
+    zone_memory: HashMap<(u64, u16), egui::Id>,
     /// True after the first remote key; hides the ring for touch users.
     active: bool,
     /// Index of the focused control in registration order.
@@ -206,10 +212,23 @@ pub fn begin(keys: &[RemoteKey], screen: u64, pointer_used: bool, modal: bool, s
 }
 
 /// Set a semantic column for subsequent controls. Column memory uses stable widget IDs.
-pub fn set_zone(zone: u8) {
+pub fn set_zone(zone: u16) {
     STATE.with(|cell| cell.borrow_mut().current_zone = Some(zone));
 }
-pub fn set_ordered_zone(zone: u8) {
+/// Subsequent controls stand side by side in row `row` of a page.
+pub fn set_row(row: usize) {
+    set_zone(ROW_ZONE.saturating_add(row.min(60_000) as u16));
+}
+/// Row of the focused control, see [`set_row`].
+pub fn current_row() -> Option<usize> {
+    current_zone()
+        .filter(|zone| *zone >= ROW_ZONE)
+        .map(|zone| usize::from(zone - ROW_ZONE))
+}
+pub fn set_header_entry(id: egui::Id) {
+    STATE.with(|cell| cell.borrow_mut().header_entry = Some(id));
+}
+pub fn set_ordered_zone(zone: u16) {
     STATE.with(|cell| {
         let mut s = cell.borrow_mut();
         s.current_zone = Some(zone);
@@ -254,7 +273,7 @@ pub fn adopt_id(id: egui::Id) {
     });
 }
 
-pub fn current_zone() -> Option<u8> {
+pub fn current_zone() -> Option<u16> {
     STATE.with(|cell| {
         let s = cell.borrow();
         s.active
@@ -269,6 +288,18 @@ fn zoned_next(s: &State, rects: &[Rect], from: usize, dir: Dir) -> Option<usize>
     let cur = *rects.get(from)?;
     let horizontal = matches!(dir, Dir::Left | Dir::Right);
     let local = |i| s.zones.get(i) == Some(&Some(zone));
+    if zone >= ROW_ZONE {
+        return if horizontal {
+            find_next_where(rects, from, dir, local)
+        } else {
+            row_next(s, rects, zone, cur, dir)
+        };
+    }
+    if zone == 0 && matches!(dir, Dir::Down) {
+        if let Some(next) = row_next(s, rects, zone, cur, dir) {
+            return Some(next);
+        }
+    }
     if !horizontal && s.ordered_zone == Some(zone) {
         return if matches!(dir, Dir::Up) {
             (0..from).rev().find(|i| local(*i)).or_else(|| {
@@ -336,6 +367,33 @@ fn zoned_next(s: &State, rects: &[Rect], from: usize, dir: Dir) -> Option<usize>
                 .total_cmp(&(b.center().y - cur.center().y).abs())
         })
         .map(|(i, _)| i)
+}
+
+/// The row above or below, at the place it was left or else straight ahead.
+fn row_next(s: &State, rects: &[Rect], zone: u16, cur: Rect, dir: Dir) -> Option<usize> {
+    let rows = || s.zones.iter().flatten().copied().filter(|z| *z >= ROW_ZONE);
+    let target = if matches!(dir, Dir::Down) {
+        rows().filter(|z| *z > zone).min()?
+    } else {
+        match rows().filter(|z| *z < zone).max() {
+            Some(target) => target,
+            None if s.header => 0,
+            None => return None,
+        }
+    };
+    let inside = |i: &usize| s.zones.get(*i) == Some(&Some(target));
+    let known = |id: &egui::Id| s.ids.iter().position(|v| v == id).filter(inside);
+    let remembered = if target == 0 {
+        s.header_entry.as_ref().and_then(known)
+    } else {
+        s.zone_memory.get(&(s.screen, target)).and_then(known)
+    };
+    remembered.or_else(|| {
+        (0..rects.len()).filter(inside).min_by(|a, b| {
+            let away = |i: usize| (rects[i].center().x - cur.center().x).abs();
+            away(*a).total_cmp(&away(*b))
+        })
+    })
 }
 
 /// Find the best neighbour in `dir` from the currently focused rect.
@@ -695,6 +753,39 @@ mod tests {
         assert_eq!(zoned_next(&s, &rects, 5, Dir::Left), Some(4));
         assert_eq!(zoned_next(&s, &rects, 2, Dir::Up), Some(0));
         assert_eq!(zoned_next(&s, &rects, 0, Dir::Down), Some(2));
+    }
+
+    #[test]
+    fn stacked_rows_are_never_skipped_and_keep_their_place() {
+        // Header, one wide button, a short row, a long row that starts far left.
+        let rects = [
+            rect(0.0, 0.0),
+            rect(600.0, 0.0),
+            rect(0.0, 100.0),
+            rect(0.0, 200.0),
+            rect(100.0, 200.0),
+            rect(0.0, 300.0),
+            rect(900.0, 300.0),
+        ];
+        let ids: Vec<_> = (0..7).map(egui::Id::new).collect();
+        let row = |number| Some(ROW_ZONE + number);
+        let mut s = State {
+            screen: 4,
+            header: true,
+            header_entry: Some(ids[1]),
+            zones: vec![Some(0), Some(0), row(0), row(1), row(1), row(2), row(2)],
+            ids: ids.clone(),
+            ..Default::default()
+        };
+        assert_eq!(zoned_next(&s, &rects, 6, Dir::Up), Some(4));
+        assert_eq!(zoned_next(&s, &rects, 3, Dir::Left), None);
+        assert_eq!(zoned_next(&s, &rects, 3, Dir::Down), Some(5));
+        s.zone_memory.insert((4, ROW_ZONE + 2), ids[6]);
+        assert_eq!(zoned_next(&s, &rects, 3, Dir::Down), Some(6));
+        assert_eq!(zoned_next(&s, &rects, 6, Dir::Down), None);
+        // Up from the first row lands on the open tab, Down returns to it.
+        assert_eq!(zoned_next(&s, &rects, 2, Dir::Up), Some(1));
+        assert_eq!(zoned_next(&s, &rects, 1, Dir::Down), Some(2));
     }
 
     #[test]

@@ -3,7 +3,44 @@ plugins {
     id 'com.android.application' version '8.7.0'
 }
 
+// Google Play delivers only the matching half of the bundle to each device.
+def playAbis = ['arm64-v8a', 'armeabi-v7a']
 def playStore = providers.gradleProperty("dadoPlayStore").orNull == "true"
+def playVlcAar
+def playRustJni
+if (playStore) {
+    def upstreamVlc = configurations.create('playUpstreamVlc') {
+        canBeConsumed = false
+        transitive = false
+    }
+    dependencies.add(upstreamVlc.name, 'org.videolan.android:libvlc-all:3.6.5@aar')
+    playVlcAar = tasks.register('preparePlayVlcAar', Zip) {
+        archiveFileName.set('libvlc-all-3.6.5-no-native.aar')
+        destinationDirectory.set(layout.buildDirectory.dir('play-aar'))
+        from({ zipTree(upstreamVlc.singleFile) }) {
+            exclude 'jni/**', 'prefab/**', '**/*.so'
+        }
+    }
+    playRustJni = tasks.register('preparePlayRustJni', Sync) {
+        from('src/main/jniLibs') {
+            include playAbis.collect { "$it/libdadoplayer.so" }
+        }
+        into(layout.buildDirectory.dir('play-rust-jni'))
+    }
+    def verifyPlayJni = tasks.register('verifyPlayJni', Exec) {
+        commandLine 'python', rootProject.file('../scripts/fetch_play_libs.py'), '--verify-local'
+        doLast {
+            playAbis.each { abi ->
+                if (!file("src/main/jniLibs/$abi/libdadoplayer.so").isFile()) {
+                    throw new GradleException("Play build requires $abi/libdadoplayer.so (run cargo ndk first).")
+                }
+            }
+        }
+    }
+    tasks.matching { it.name == 'preBuild' }.configureEach {
+        dependsOn verifyPlayJni, playRustJni
+    }
+}
 
 android {
     namespace "com.tarik.dadoplayer"
@@ -14,6 +51,7 @@ android {
     }
 
     defaultConfig {
+        buildConfigField 'boolean', 'PLAY_STORE', playStore.toString()
         applicationId "com.tarik.dadoplayer"
         minSdk 24
         targetSdk playStore ? 36 : 34
@@ -21,15 +59,15 @@ android {
         // treats an APK as an *update* when versionCode grows; with a frozen
         // value the installer keeps reporting the same version and some OEM
         // installers refuse the package outright.
-        versionCode 96
+        versionCode 98
         versionName "1.0.3"
 
-        // We only ship an arm64-v8a build (matches `cargo ndk -t arm64-v8a` and the
+        // The direct APK ships only arm64-v8a (matches `cargo ndk -t arm64-v8a` and the
         // prebuilt libmpv.so fetched from mpv-android). Restricting ABIs here keeps
         // the APK consistent across our own .so and the AndroidX games-activity
         // native lib, and avoids mixing in unused x86_64/armeabi-v7a libs.
         ndk {
-            abiFilters 'arm64-v8a'
+            abiFilters(*(playStore ? playAbis : ['arm64-v8a']))
         }
     }
 
@@ -80,7 +118,9 @@ android {
     // This is the standard jniLibs location, declared explicitly for clarity.
     sourceSets {
         main {
-            jniLibs.srcDirs = ['src/main/jniLibs']
+            jniLibs.srcDirs = playStore
+                    ? ['src/play/jniLibs', layout.buildDirectory.dir('play-rust-jni')]
+                    : ['src/main/jniLibs']
             java.srcDir(playStore ? 'src/playStore/java' : 'src/direct/java')
         }
     }
@@ -106,18 +146,27 @@ android {
             // 41 MB to /data/app before the app can start, which is the bulk
             // of the "installing takes forever" complaint.
             useLegacyPackaging = false
-            pickFirsts += ['**/libc++_shared.so']
+            if (!playStore) pickFirsts += ['**/libc++_shared.so']
+            // The Play bundle is checked against the exact artifact bytes.
+            if (playStore) keepDebugSymbols += ['**/*.so']
         }
         // libmpv.so / libdadoplayer.so are already stripped (verified with
         // llvm-strip: stripping them again saves 8 bytes). Do not let the
         // build strip them a second time.
-        doNotStrip "**/*.so"
+        if (!playStore) doNotStrip "**/*.so"
     }
 }
 
 dependencies {
-    if (playStore) implementation 'com.android.billingclient:billing:8.1.0'
-    implementation 'org.videolan.android:libvlc-all:3.6.5'
+    if (playStore) {
+        implementation 'com.android.billingclient:billing:8.1.0'
+        implementation files(playVlcAar.flatMap { it.archiveFile }).builtBy(playVlcAar)
+        // A local AAR has no POM. Keep libvlc-all 3.6.5's Java dependencies.
+        implementation 'androidx.annotation:annotation:1.7.1'
+        implementation 'androidx.legacy:legacy-support-v4:1.0.0'
+    } else {
+        implementation 'org.videolan.android:libvlc-all:3.6.5'
+    }
     implementation 'com.journeyapps:zxing-android-embedded:4.3.0'
     // Align all Kotlin stdlib artifacts to one version. Since Kotlin 1.8 the
     // kotlin-stdlib-jdk7/jdk8 modules are empty shims folded into

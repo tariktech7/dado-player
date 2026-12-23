@@ -1,5 +1,5 @@
 import { importPKCS8, SignJWT } from "jose";
-import { fingerprint, signLicense } from "./shared/protocol.mjs";
+import { deviceCode, fingerprint, signLicense } from "./shared/protocol.mjs";
 
 const packageName = "com.tarik.dadoplayer";
 const product = "com.tarik.dadoplayer.unlock";
@@ -67,7 +67,11 @@ export async function playStoreLease(input, env, now, verify = googlePurchase) {
   if (Number(limit.count) > 20) return { status: 429 };
 
   const purchase = await verify(token, env, now);
-  if (!purchase) return { status: 403 };
+  const tokenId = await fingerprint("google-play-token", token);
+  if (!purchase) {
+    await env.DB.prepare("DELETE FROM google_device_purchases WHERE token_id=?").bind(tokenId).run();
+    return { status: 403 };
+  }
   const revoked = await env.DB.prepare("SELECT 1 FROM device_revocations WHERE subject=?").bind(subject).first();
   if (revoked) return { status: 403 };
   const id = await fingerprint("google-play-order", purchase.orderId || token);
@@ -75,5 +79,19 @@ export async function playStoreLease(input, env, now, verify = googlePurchase) {
     v: 2, product: "dado-player", platform: "android", subject, kind: "purchase",
     issued_at: now, expires_at: now + 7 * 86400, license_id: id,
   }, JSON.parse(env.SIGNING_JWK), env.KEY_ID);
+  // Only for the admin pages: a failure here must never cost a customer the unlock.
+  try {
+    await env.DB.batch([
+      env.DB.prepare(`INSERT INTO devices(subject,code,platform,started_at,license_id,registered_at)
+        VALUES(?,?,'android',0,?,?) ON CONFLICT(subject) DO NOTHING`)
+        .bind(subject, deviceCode(subject), crypto.randomUUID(), now),
+      env.DB.prepare(`INSERT INTO google_device_purchases(subject,token_id,license_id,is_test,verified_at)
+        VALUES(?,?,?,?,?) ON CONFLICT(subject) DO UPDATE SET token_id=excluded.token_id,
+        license_id=excluded.license_id,is_test=excluded.is_test,verified_at=excluded.verified_at`)
+        .bind(subject, tokenId, id, purchase.testPurchaseContext ? 1 : 0, now),
+    ]);
+  } catch {
+    console.error("Google purchase could not be recorded");
+  }
   return { status: 200, lease };
 }

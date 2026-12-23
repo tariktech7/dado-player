@@ -1,4 +1,7 @@
 import { defineConfig } from "@playwright/test";
+const port = process.env.DADO_AMAZON_STORE === "true" ? 18498 : 18497;
+const baseURL = `http://127.0.0.1:${port}`;
+
 export default defineConfig({
   testDir: "tests/ui",
   fullyParallel: false,
@@ -6,13 +9,14 @@ export default defineConfig({
   timeout: 30000,
   use: {
     channel: process.env.DADO_BROWSER_CHANNEL || undefined,
-    baseURL: "http://127.0.0.1:18497",
+    baseURL,
     viewport: { width: 1920, height: 1080 },
     headless: true,
   },
   webServer: {
     command: "npm run serve",
-    url: "http://127.0.0.1:18497",
+    url: baseURL,
+    env: {PORT:String(port)},
     reuseExistingServer: !process.env.CI,
   },
   reporter: "list",

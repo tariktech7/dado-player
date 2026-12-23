@@ -2051,7 +2051,7 @@ test("changing live categories leaves the preview open and zero recalls the prev
   await expect(page.locator(".fullscreen")).toHaveCount(0);
 });
 
-test("modern Live TV keeps channel panel below header and retries a frozen stream in about two seconds", async ({page}) => {
+test("modern Live TV keeps channel panel below header and reconnects a frozen stream only after the TV had time to refill", async ({page}) => {
   await fixture(page, true, true);
   await page.clock.install();
   await page.addInitScript(() => {
@@ -2067,11 +2067,11 @@ test("modern Live TV keeps channel panel below header and retries a frozen strea
   await page.locator('.channel[data-channel="1"]').click();
   const opens = () => page.evaluate(() => (window as any).__avLog.filter((entry: unknown[]) => entry[0] === "open").length);
   await expect.poll(opens).toBe(1);
-  await page.clock.runFor(600);
+  await page.clock.runFor(2500);
   await page.evaluate(() => { (window as any).__frozenTime = Date.now(); });
-  await page.clock.runFor(1400);
+  await page.clock.runFor(5000);
   expect(await opens()).toBe(1);
-  await page.clock.runFor(1000);
+  await page.clock.runFor(3000);
   await expect.poll(opens).toBe(2);
   await expect(page.locator(".preview-panel h2").last()).toHaveText("Dado Kanal 0001");
 });
@@ -4244,7 +4244,7 @@ test("LG multiview keeps channel assignments with one active video", async ({ pa
   await expect(tiles.nth(1)).toHaveAttribute("aria-label", /Dado Kanal/);
 });
 
-test("Samsung live playback retries a sustained interruption once", async ({ page }) => {
+test("Samsung live playback lets the TV refill its buffer and reconnects in growing steps", async ({ page }) => {
   await fixture(page, true, true);
   await page.addInitScript(() => {
     const host = window as any;
@@ -4276,21 +4276,89 @@ test("Samsung live playback retries a sustained interruption once", async ({ pag
     delete host.__bufferingAt;
     host.__liveListeners[0].onbufferingcomplete();
   });
-  await page.clock.runFor(2_500);
+  await page.clock.runFor(12_000);
+  expect(await plays()).toBe(1);
+
+  // A gap of several seconds belongs to the TV: closing would drop its buffer.
+  await beginBuffering(0);
+  await page.clock.runFor(8_000);
+  expect(await plays()).toBe(1);
+  await page.evaluate(() => {
+    const host = window as any;
+    delete host.__bufferingAt;
+    host.__liveListeners[0].onbufferingcomplete();
+  });
+  await page.clock.runFor(12_000);
   expect(await plays()).toBe(1);
 
   await beginBuffering(0);
-  await page.clock.runFor(2_500);
+  await page.clock.runFor(11_500);
   await expect.poll(plays).toBe(2);
+  // Late events of the closed stream change nothing.
   await page.evaluate(() => (window as any).__liveListeners[0].onbufferingstart());
   await page.clock.runFor(2_500);
   expect(await plays()).toBe(2);
   await expect(page.locator(".fullscreen")).toHaveClass(/live-player/);
 
-  await beginBuffering(1);
-  await page.clock.runFor(2_500);
+  // The provider refuses the new connection: same engine, longer and longer waits, then the message.
+  await page.evaluate(() => {
+    (window as any).webapis.avplay.prepareAsync = (_ok: unknown, fail: () => void) => setTimeout(fail, 10);
+  });
+  const opens = () => page.evaluate(() => (window as any).__avLog.filter(([event]: string[]) => event === "open").length);
+  const before = await opens();
+  await page.evaluate(() => (window as any).__liveListeners[1].onerror("PLAYER_ERROR_CONNECTION_FAILED"));
+  await page.clock.runFor(1_900);
+  await expect.poll(opens).toBe(before + 1);
+  await page.clock.runFor(4_500);
+  await expect.poll(opens).toBe(before + 2);
+  await expect(page.locator("#video-host video")).toHaveCount(0);
+  await page.clock.runFor(9_000);
+  await expect.poll(opens).toBe(before + 3);
+  await page.clock.runFor(1_000);
   await expect(page.locator(".fullscreen [role=alert]")).toContainText("Live-Signal unterbrochen");
   expect(await plays()).toBe(2);
+});
+
+test("Samsung live playback gives an uneven channel more buffer and then the other delivery format", async ({ page }) => {
+  await fixture(page, true, true);
+  await page.addInitScript(() => {
+    const host = window as any;
+    host.__liveListeners = [];
+    host.__buffers = [];
+    host.webapis.avplay.getCurrentTime = () => Date.now();
+    host.webapis.avplay.setBufferingParam = (kind: string, _unit: string, seconds: number) => {
+      if (kind === "PLAYER_BUFFER_FOR_RESUME") host.__buffers.push(seconds);
+    };
+    host.webapis.avplay.setListener = (listener: { onbufferingstart?: () => void }) => {
+      if (listener.onbufferingstart) host.__liveListeners.push(listener);
+    };
+  });
+  await page.clock.install();
+  await page.goto("/");
+  await page.getByRole("button", { name: "▣ Live TV", exact: true }).click();
+  await page.locator(".channel").first().click();
+  const opened = () => page.evaluate(() => (window as any).__avLog.filter(([event]: string[]) => event === "open").map(([, url]: string[]) => url.split(".").pop()));
+  await expect.poll(opened).toEqual(["m3u8"]);
+  const gap = async (index: number) => {
+    await page.evaluate(index => (window as any).__liveListeners[index].onbufferingstart(), index);
+    await page.clock.runFor(1_000);
+    await page.evaluate(index => (window as any).__liveListeners[index].onbufferingcomplete(), index);
+    await page.clock.runFor(5_000);
+  };
+  await page.clock.runFor(3_000);
+  await gap(0);
+  await gap(0);
+  expect(await opened()).toEqual(["m3u8"]);
+  await expect(page.locator(".preview-panel .epg-detail")).toContainText("M3U8 · Samsung AVPlay · Aussetzer: 2");
+  await gap(0);
+  await expect.poll(opened).toEqual(["m3u8", "ts"]);
+  expect(await page.evaluate(() => (window as any).__buffers)).toEqual([8, 12]);
+  await expect(page.locator(".preview-panel .epg-detail")).toContainText("TS · Samsung AVPlay · Aussetzer: 3");
+  // The other format is tried once. More gaps do not bounce between both.
+  await gap(1);
+  await gap(1);
+  await gap(1);
+  expect(await opened()).toEqual(["m3u8", "ts"]);
 });
 
 test('late seek callbacks cannot seek or revive a decoder after leaving playback',async({page})=>{
@@ -4782,9 +4850,9 @@ test("PersonalGrid holds ArrowDown/ArrowUp with 300 favorites, restores deep foc
     expect(inside).toBe(true);
   }
   // Open a deep title and press Back -> focus returns to that title.
-  const deepCard = page.locator(".media-grid .media-card").nth(10);
-  const deepKey = await deepCard.getAttribute("data-focus-key");
-  await deepCard.click();
+  // Hold on to the title itself: the grid may still be scrolling and swap its rows.
+  const deepKey = await page.locator(".media-grid .media-card").nth(10).getAttribute("data-focus-key");
+  await page.locator(`.media-grid [data-focus-key="${deepKey}"]`).click();
   await expect(page.locator(".catalog-details")).toBeVisible();
   await page.locator(".catalog-details .menu-back").click();
   await expect(page.locator(".catalog-details")).toHaveCount(0);
@@ -4869,4 +4937,218 @@ test("empty VOD catalogue shows honest provider message and reload button", asyn
   await page.locator('[data-focus-key="vod"]').click();
   await expect(page.locator(".catalog-title-list .empty-view")).toContainText("Dein Anbieter hat keine Filme geliefert.");
   await expect(page.locator(".catalog-title-list .empty-view").getByRole("button", {name: "Erneut laden"})).toBeVisible();
+});
+
+/** The "Kino" style with a big library: 6000 films, 300 series, 12 categories. */
+async function kino(page: Page, native = true) {
+  await fixture(page, true, native);
+  const added = Math.floor(Date.now() / 1000);
+  const films = Array.from({length: 6000}, (_, i) => ({stream_id: 1000 + i, name: `DE - Kinofilm ${i + 1} (${2000 + i % 27})`, category_id: String(i % 12 + 1),
+    stream_icon: "https://logos.invalid/tall.svg", container_extension: "mp4", added: String(added - i * 60), rating: String(5 + i % 5)}));
+  const shows = Array.from({length: 300}, (_, i) => ({series_id: 9000 + i, name: i === 7 ? "Köln bei Nacht" : `Reihe ${i + 1}`, category_id: String(i % 12 + 1),
+    cover: "https://logos.invalid/tall.svg", last_modified: String(added - i * 60)}));
+  const titleRequests: string[] = [];
+  await page.route("https://provider.invalid/player_api.php*", async (route) => {
+    const url = new URL(route.request().url()), action = url.searchParams.get("action");
+    const json = (data: unknown) => route.fulfill({headers: {"Access-Control-Allow-Origin": "*"}, json: data});
+    if (action === "get_vod_streams") return json(films);
+    if (action === "get_series") return json(shows);
+    if (action === "get_vod_info" || action === "get_series_info") titleRequests.push(url.searchParams.get("vod_id") || url.searchParams.get("series_id")!);
+    if (action === "get_vod_info") return json({info: {plot: `Handlung ${url.searchParams.get("vod_id")}`, genre: "Drama", releasedate: "2024-01-01", duration_secs: 6000, rating: "7.5"}});
+    return route.fallback();
+  });
+  await page.addInitScript((id) => {
+    const saved = JSON.parse(localStorage.getItem("dado.tv.v1")!);
+    if (sessionStorage.getItem("kino")) return;
+    sessionStorage.setItem("kino", "1");
+    saved.settings.interfaceLayout = "cinema";
+    saved.settings.theme = "light";
+    saved.favorites[id] = [{id: "3", kind: "live", name: "Dado Kanal 0003", category: "3", logo: "", url: "https://provider.invalid/live/3.m3u8"}];
+    saved.history[id] = [{item: {id: "12", kind: "episode", name: "Staffel 2 · Folge 1", season: 2, episode: 1, seriesId: "9002", category: "3", logo: "", url: "https://provider.invalid/series/12.mp4"}, position: 40, duration: 120, at: 2}];
+    localStorage.setItem("dado.tv.v1", JSON.stringify(saved));
+  }, profile.id);
+  await page.goto("/");
+  await expect(page.locator(".shell.cinema-page")).toBeVisible();
+  return titleRequests;
+}
+const kinoFocus = (page: Page) => page.evaluate(() => {
+  const active = document.activeElement as HTMLElement;
+  return {row: active.closest<HTMLElement>(".cinema-row")?.dataset.row || (active.closest(".cinema-nav") ? "nav" : active.closest(".cinema-actions") ? "actions" : active.className || active.tagName),
+    column: Number(active.dataset.column ?? -1), key: active.dataset.focusKey || ""};
+});
+
+test("Kino: arrows and Back walk between the stage, the rows and the navigation", async ({page}) => {
+  await kino(page);
+  // Always dark, whatever the other layouts use.
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(page.getByRole("button", {name: "▶ Abspielen"})).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  expect(await kinoFocus(page)).toMatchObject({row: "continue", column: 0});
+  await page.keyboard.press("ArrowDown");
+  expect(await kinoFocus(page)).toMatchObject({row: "channels", key: "live:3"});
+  await expect(page.locator(".cinema-copy h1")).toHaveText("Dado Kanal 0003");
+  await expect(page.locator(".cinema-facts")).toContainText("Sport am Abend");
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowUp");
+  await expect(page.getByRole("button", {name: "▶ Abspielen"})).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  expect(await kinoFocus(page)).toMatchObject({row: "nav", key: "home"});
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
+  await expect(page.locator('.cinema-nav [data-focus-key="vod"]')).toHaveAttribute("aria-current", "page");
+  expect((await kinoFocus(page)).row).toBe("actions");
+  // Back: content → navigation → home → exit question.
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Escape");
+  expect(await kinoFocus(page)).toMatchObject({row: "nav", key: "vod"});
+  await page.keyboard.press("Escape");
+  expect(await kinoFocus(page)).toMatchObject({row: "nav", key: "home"});
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".modal")).toBeVisible();
+});
+
+test("Kino: held arrows keep the focus and only nearby cards with 6000 films", async ({page}) => {
+  test.setTimeout(60000);
+  const requests = await kino(page);
+  await page.locator('.cinema-nav [data-focus-key="vod"]').click();
+  await expect(page.locator(".cinema-copy h1")).not.toHaveText("");
+  await page.keyboard.press("ArrowDown");
+  const before = requests.length;
+  for (const [key, count] of [["ArrowDown", 12], ["ArrowRight", 45], ["ArrowUp", 5], ["ArrowLeft", 3], ["ArrowDown", 3]] as const)
+    for (let i = 0; i < count; i++) {
+      await page.keyboard.press(key);
+      const state = await page.evaluate(() => {
+        const active = document.activeElement!, rows = document.querySelector(".cinema-rows")!;
+        return {card: active.matches(".cinema-row.focused .cinema-card"), cards: document.querySelectorAll(".cinema-card").length, scrolled: rows.scrollTop + rows.scrollLeft};
+      });
+      expect(state.card).toBe(true);
+      expect(state.cards).toBeLessThan(60);
+      expect(state.scrolled).toBe(0);
+    }
+  // Fast browsing asks the provider only for titles the focus rests on.
+  expect(requests.length - before).toBeLessThan(12);
+  await page.waitForTimeout(400);
+  const frame = await page.locator(".cinema-frame").boundingBox(), card = await page.locator(".cinema-card:focus").boundingBox();
+  expect(Math.abs(frame!.x - card!.x)).toBeLessThan(2);
+  expect(card!.y + card!.height).toBeLessThanOrEqual(1080);
+});
+
+test("Kino: a title opens, related titles stack up and Back returns to the same card", async ({page}) => {
+  await kino(page);
+  await page.locator('.cinema-nav [data-focus-key="vod"]').click();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight");
+  const opened = await kinoFocus(page);
+  expect(opened.column).toBe(4);
+  await page.keyboard.press("Enter");
+  const title = page.locator(".cinema-title");
+  await expect(title.getByRole("button", {name: "▶ Abspielen"})).toBeFocused();
+  await expect(title.locator(".cinema-text")).toContainText("Handlung");
+  await expect(title.locator(".cinema-facts")).toContainText("100 Min.");
+  const first = await title.locator("h1").innerText();
+  expect(first).toMatch(/^Kinofilm \d+$/);
+  await title.getByRole("button", {name: "+ Meine Liste"}).click();
+  await expect(title.getByRole("button", {name: "✓ Meine Liste"})).toBeVisible();
+  await title.getByRole("button", {name: "▶ Abspielen"}).focus();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(title.locator("h1")).not.toHaveText(first);
+  await expect(title.locator(".cinema-stage")).toHaveClass(/on-stage/);
+  await expect(title.getByRole("button", {name: "▶ Abspielen"})).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(title.locator("h1")).toHaveText(first);
+  await page.keyboard.press("Escape");
+  await expect(title).toHaveCount(0);
+  expect(await kinoFocus(page)).toEqual(opened);
+  await page.locator('.cinema-nav [data-focus-key="favorites"]').click();
+  await expect(page.locator('.cinema-row[data-row="vod"] .cinema-card')).toHaveCount(1);
+});
+
+test("Kino: a series opens at the due episode, plays it and comes back", async ({page}) => {
+  await kino(page);
+  await page.locator('.cinema-nav [data-focus-key="series"]').click();
+  await page.locator('.cinema-row[data-row="new-series"] .cinema-card[data-column="2"]').click();
+  const title = page.locator(".cinema-title");
+  await expect(title.getByRole("button", {name: /Fortsetzen/})).toContainText("Staffel 2 · Folge 1");
+  await expect(title.locator(".cinema-facts")).toContainText("2 Staffeln");
+  await title.getByRole("button", {name: /Fortsetzen/}).focus();
+  await page.keyboard.press("ArrowDown");
+  expect(await kinoFocus(page)).toMatchObject({row: "seasons", column: 1});
+  // Resting on a season shows its episodes without a press.
+  await page.keyboard.press("ArrowLeft");
+  await expect(title.locator('.cinema-row[data-row="episodes-1"] .cinema-card')).toHaveCount(2);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowRight");
+  await expect(title.locator("h1")).toHaveText("Staffel 1 · Folge 2");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => page.evaluate(() => (window as any).__avLog.filter((entry: any[]) => entry[0] === "open").map((entry: any[]) => entry[1]).pop())).toContain("/11.mp4");
+  await expect(page.locator(".vod-player")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".vod-player")).toHaveCount(0);
+  await expect(title).toBeVisible();
+  expect(await kinoFocus(page)).toMatchObject({row: "episodes-1", column: 1});
+  await page.keyboard.press("Escape");
+  expect(await kinoFocus(page)).toMatchObject({row: "new-series", column: 2});
+});
+
+test("Kino: search types with the key grid and shows results beside it", async ({page}) => {
+  await kino(page);
+  await page.locator('.cinema-nav [data-focus-key="search"]').click();
+  await expect(page.locator(".cinema-keys button").first()).toBeFocused();
+  await expect(page.locator('.cinema-row[data-row="top-vod"]')).toBeVisible();
+  for (const key of "koln") await page.locator(".cinema-keys").getByRole("button", {name: key, exact: true}).click();
+  await expect(page.locator('.cinema-row[data-row="found-series"] .cinema-card')).toHaveCount(1);
+  await expect(page.locator(".cinema-row")).toHaveCount(1);
+  // "n" stands in the second column: right to the edge, then into the results.
+  for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowRight");
+  expect((await kinoFocus(page)).row).toBe("found-series");
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.locator(".cinema-keys").getByRole("button", {name: "r", exact: true})).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".cinema-title h1")).toHaveText("Köln bei Nacht");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".cinema-pad input")).toHaveValue("koln");
+  await expect.poll(async () => (await kinoFocus(page)).row).toBe("found-series");
+  await page.getByRole("button", {name: "Leeren"}).click();
+  for (const key of "xyxy") await page.keyboard.press(key);
+  await expect(page.getByRole("heading", {name: "Keine passenden Titel"})).toBeVisible();
+});
+
+test("Kino: live TV, all categories and the settings stay reachable", async ({page}) => {
+  await kino(page);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".fullscreen")).toBeVisible();
+  await expect.poll(() => page.evaluate(() => (window as any).__avLog.some((entry: any[]) => entry[0] === "open" && /\/3\.(m3u8|ts)$/.test(entry[1])))).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".fullscreen")).toHaveCount(0);
+  await expect.poll(async () => (await kinoFocus(page)).key).toBe("live:3");
+  await page.locator('.cinema-nav [data-focus-key="live"]').click();
+  await expect(page.locator(".live-shell .channel").first()).toBeVisible();
+  await page.locator(".channel").nth(2).focus();
+  await page.keyboard.press("ArrowUp");
+  await expect.poll(async () => (await kinoFocus(page)).key).toBe("live:2");
+  await page.keyboard.press("ArrowUp");
+  await expect.poll(async () => (await kinoFocus(page)).key).toBe("live:1");
+  await page.keyboard.press("ArrowUp");
+  await expect.poll(() => kinoFocus(page)).toMatchObject({row: "nav", key: "live"});
+  await page.locator('.cinema-nav [data-focus-key="vod"]').click();
+  await page.getByRole("button", {name: "Alle Kategorien"}).click();
+  await expect(page.locator(".catalog-poster").first()).toBeVisible();
+  const poster = page.locator(".catalog-poster").nth(3), key = await poster.getAttribute("data-focus-key");
+  await poster.click();
+  await expect(page.locator(".cinema-title")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".cinema-title")).toHaveCount(0);
+  await expect(page.locator(`.catalog-poster[data-focus-key="${key}"]`)).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".cinema-stage")).toBeVisible();
+  await page.locator('.cinema-nav [data-focus-key="settings"]').click();
+  await page.getByRole("button", {name: "Allgemein"}).click();
+  await expect(page.getByText("Farbschema")).toHaveCount(0);
+  await expect(page.locator(".settings, main").getByText("Kino", {exact: true}).first()).toBeVisible();
 });

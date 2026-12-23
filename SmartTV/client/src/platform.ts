@@ -187,9 +187,18 @@ function zoneTarget(zone: HTMLElement) {
     controls[0]
   );
 }
+// Stages of the "Kino" style. A title page lies on top of the page behind it.
+const stages: Array<() => boolean> = [];
+export function registerStage(focus: () => boolean): () => void {
+  stages.push(focus);
+  return () => { stages.splice(stages.indexOf(focus), 1); };
+}
+export function focusStage(): boolean {
+  return stages.length > 0 && stages[stages.length - 1]();
+}
 export function focusNavigation(): void {
-  const zone = document.querySelector<HTMLElement>(".navigation[data-focus-zone]");
-  const target = zone && zoneTarget(zone);
+  const zone = document.querySelector<HTMLElement>(".navigation[data-focus-zone],.cinema-nav");
+  const target = zone && (zone.querySelector<HTMLElement>(".cinema-tabs .selected") || zoneTarget(zone));
   if (target) { target.focus({preventScroll: true}); scrollFocused(target); }
 }
 export function moveFocus(
@@ -243,6 +252,7 @@ export function moveFocus(
     if (!horizontal && sign > 0) return;
   }
   const zone = current.closest<HTMLElement>("[data-focus-zone]");
+  if (!horizontal && sign > 0 && zone?.matches(".cinema-nav") && focusStage()) return;
   if (!horizontal && sign > 0 && current.matches(".classic-header .settings-back")) {
     const options = document.querySelector<HTMLElement>(".settings-options");
     const first = options && focusables(options)[0];
@@ -331,7 +341,7 @@ export function moveFocus(
 
   // The classic header and dashboard action row sit above/below the content.
   // Left/Right must never jump up or down to either of them.
-  const stacked = ".classic-header,.classic-primary,.classic-actions";
+  const stacked = ".classic-header,.cinema-nav,.classic-primary,.classic-actions";
   if (horizontal && !zone.matches(stacked)) {
     const zones = [...scope.querySelectorAll<HTMLElement>("[data-focus-zone]")]
       .filter(z => z === zone || (!z.matches(stacked) && !z.contains(zone) && !zone.contains(z)));
@@ -339,13 +349,14 @@ export function moveFocus(
       if (move(zoneTarget(zones[index]))) return;
     }
   } else if (!horizontal) {
-    const destination = zone.matches(".classic-header")
+    const destination = zone.matches(".classic-header,.cinema-nav")
       ? (sign > 0 ? ".classic-primary,[data-focus-zone='categories'],main" : "")
       : zone.matches(".classic-primary")
         ? (sign > 0 ? ".classic-actions" : ".classic-header")
         : zone.matches(".classic-actions")
           ? (sign < 0 ? ".classic-primary" : "")
-          : (sign < 0 ? ".classic-header" : "");
+          : (sign < 0 ? ".classic-header,.cinema-nav" : "");
+    if (destination.includes(".cinema-nav") && scope.querySelector(".cinema-nav")) { focusNavigation(); return; }
     const section = destination && scope.querySelector<HTMLElement>(destination);
     if (section) move(nearest(section.querySelectorAll<HTMLElement>(selector)));
   }

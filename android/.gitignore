@@ -13,3 +13,4 @@ app/release/
 # Signing material - never commit
 *.jks
 *.keystore
+google-tv/src/amazon/assets/AppstoreAuthenticationKey.pem

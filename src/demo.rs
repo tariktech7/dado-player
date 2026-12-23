@@ -54,6 +54,13 @@ pub fn library() -> Library {
     ];
     // QA: a logo URL for every demo channel, to check logo drawing.
     let logo = std::env::var("IPTV_DEMO_LOGO").unwrap_or_default();
+    // QA: address in front of "<id>.jpg" for the cover of every title.
+    let art = std::env::var("IPTV_DEMO_ART").ok();
+    let cover = |id: u32| {
+        art.as_ref()
+            .map(|art| format!("{art}{id}.jpg"))
+            .unwrap_or_default()
+    };
     for (i, n) in names.iter().enumerate() {
         lib.channels.push(Channel {
             id: i as u32 + 1,
@@ -100,7 +107,7 @@ pub fn library() -> Library {
         lib.movies.push(VodMovie {
             id: 1000 + i as u32,
             name: n.to_string(),
-            cover: String::new(),
+            cover: cover(1000 + i as u32),
             category_id: lib.vod_categories[i % 3].id.clone(),
             rating: format!("{}.{}", 6 + i % 3, i % 9),
             added: Some(chrono::Utc::now().timestamp() - i as i64 * 86400),
@@ -144,8 +151,9 @@ pub fn library() -> Library {
             } else {
                 None
             },
-            cover: String::new(),
+            cover: cover(2000 + i as u32),
             category_id: lib.series_categories[i % 2].id.clone(),
+            rating: String::new(),
             // Deliberately ~500 characters. The plot sits beside a 96 dp cover,
             // so the text column is ~269 dp portrait and ~725 dp landscape — a
             // 2.7x spread. At 180 chars the landscape shot would show two lines

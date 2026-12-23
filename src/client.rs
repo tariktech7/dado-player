@@ -663,6 +663,8 @@ struct SeriesX {
     stream_icon: String,
     #[serde(default, deserialize_with = "as_i64_opt")]
     last_modified: Option<i64>,
+    #[serde(default, deserialize_with = "as_string")]
+    rating: String,
 }
 
 // The six catalogue areas are assembled step by step so that each failed
@@ -904,6 +906,7 @@ pub async fn xtream_load_library(
             },
             category_id: x.category_id,
             plot: x.plot,
+            rating: x.rating,
         })
         .collect();
 
@@ -925,6 +928,8 @@ pub async fn xtream_load_library(
 
 #[derive(Deserialize)]
 struct SeriesInfo {
+    #[serde(default)]
+    info: serde_json::Value,
     #[serde(default, deserialize_with = "season_map")]
     episodes: std::collections::HashMap<String, Vec<EpInfo>>,
 }
@@ -1007,7 +1012,7 @@ pub async fn xtream_series_info(
     pass: &str,
     series_id: u32,
     timeout_s: u64,
-) -> Result<Vec<Episode>> {
+) -> Result<(Vec<Episode>, TitleInfo)> {
     let base = normalize_host(host)?;
     let sb = if stream_base.trim().is_empty() {
         base.clone()
@@ -1026,7 +1031,86 @@ pub async fn xtream_series_info(
     // used to bubble a reqwest error whose Display contains the full URL,
     // including username and password, into the UI.
     let info: SeriesInfo = api_json(&c, &url, "Serien-Episoden").await?;
-    Ok(episodes_from_info(&info, series_id, &sb, user, pass))
+    Ok((
+        episodes_from_info(&info, series_id, &sb, user, pass),
+        title_info(&info.info),
+    ))
+}
+
+/// Description, year and wide artwork of one film.
+pub async fn xtream_movie_info(
+    host: &str,
+    user: &str,
+    pass: &str,
+    movie_id: u32,
+    timeout_s: u64,
+) -> Result<TitleInfo> {
+    let url = format!(
+        "{}/player_api.php?username={}&password={}&action=get_vod_info&vod_id={}",
+        normalize_host(host)?,
+        urlencode(user),
+        urlencode(pass),
+        movie_id
+    );
+    let answer: serde_json::Value =
+        api_json(&http_client(timeout_s), &url, "Film-Informationen").await?;
+    Ok(title_info(&answer["info"]))
+}
+
+/// Panels name the same fact differently and mix texts, numbers and lists.
+fn title_info(info: &serde_json::Value) -> TitleInfo {
+    let text = |names: &[&str]| -> String {
+        names
+            .iter()
+            .find_map(|name| match &info[*name] {
+                serde_json::Value::String(value) if !value.trim().is_empty() => {
+                    Some(value.trim().to_owned())
+                }
+                serde_json::Value::Number(value) => Some(value.to_string()),
+                _ => None,
+            })
+            .unwrap_or_default()
+    };
+    let date = text(&["releasedate", "releaseDate", "release_date", "year"]);
+    let year = date
+        .split(|c: char| !c.is_ascii_digit())
+        .find(|part| part.len() == 4 && (part.starts_with("19") || part.starts_with("20")))
+        .unwrap_or_default()
+        .to_owned();
+    let genre = text(&["genre"])
+        .split([',', '/', '|'])
+        .map(str::trim)
+        .filter(|part| !part.is_empty())
+        .take(2)
+        .collect::<Vec<_>>()
+        .join(", ");
+    let seconds = text(&["duration_secs"]).parse::<f64>().unwrap_or(0.0);
+    let clock = text(&["duration"]);
+    let mut clock = clock.split(':').map(|part| part.trim().parse::<u32>());
+    let minutes = match (clock.next(), clock.next()) {
+        _ if seconds >= 60.0 => (seconds / 60.0).round() as u32,
+        (Some(Ok(hours)), Some(Ok(minutes))) => hours.saturating_mul(60).saturating_add(minutes),
+        _ => text(&["episode_run_time"]).parse().unwrap_or(0),
+    };
+    let image = |value: &serde_json::Value| {
+        value
+            .as_str()
+            .map(str::trim)
+            .filter(|url| url.starts_with("http://") || url.starts_with("https://"))
+            .map(str::to_owned)
+    };
+    let backdrop = match &info["backdrop_path"] {
+        serde_json::Value::Array(list) => list.iter().find_map(image),
+        value => image(value),
+    };
+    TitleInfo {
+        year,
+        genre,
+        minutes: if minutes < 1000 { minutes } else { 0 },
+        rating: text(&["rating"]),
+        plot: text(&["plot", "description"]),
+        backdrop: backdrop.unwrap_or_default(),
+    }
 }
 
 /// Pure conversion so the Xtream `get_series_info` shape can be tested without
@@ -1292,6 +1376,7 @@ pub fn parse_m3u(content: &str) -> Library {
                             cover: logo.clone(),
                             category_id: category,
                             plot: String::new(),
+                            rating: String::new(),
                         });
                         id
                     });
@@ -1933,6 +2018,40 @@ mod tests {
                 .filter(|request| request.contains("action=get_vod_streams "))
                 .count(),
             2
+        );
+    }
+
+    #[test]
+    fn title_info_reads_the_spellings_of_different_panels() {
+        let info = super::title_info(&serde_json::json!({
+            "releasedate": "2024-05-01", "genre": "Drama / Krimi, Thriller", "duration_secs": 6120,
+            "rating": 7.8, "plot": " Text ", "backdrop_path": ["", "https://art.invalid/a.jpg"]
+        }));
+        assert_eq!(
+            info,
+            crate::types::TitleInfo {
+                year: "2024".into(),
+                genre: "Drama, Krimi".into(),
+                minutes: 102,
+                rating: "7.8".into(),
+                plot: "Text".into(),
+                backdrop: "https://art.invalid/a.jpg".into(),
+            }
+        );
+        let info = super::title_info(&serde_json::json!({
+            "releaseDate": "01.02.1998", "duration": "01:42:00", "description": "B",
+            "backdrop_path": "file:///etc/passwd", "rating": null
+        }));
+        assert_eq!((info.year.as_str(), info.minutes), ("1998", 102));
+        assert_eq!((info.plot.as_str(), info.backdrop.as_str()), ("B", ""));
+        // Panels answer unknown titles with an empty list.
+        assert_eq!(
+            super::title_info(&serde_json::json!([])),
+            crate::types::TitleInfo::default()
+        );
+        assert_eq!(
+            super::title_info(&serde_json::Value::Null),
+            crate::types::TitleInfo::default()
         );
     }
 

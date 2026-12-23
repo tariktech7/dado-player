@@ -44,6 +44,99 @@ test('server owns trial start; reinstall cannot renew; admin activation creates 
 });
 const awaitableSubject='a'.repeat(64);
 
+function amazonFixture(t, s) {
+ const sku='com.tarik.dadoplayer.tv.unlock';
+ const userId='amazon-fixture-user', receiptId='test/receipt=1';
+ const result={receiptId,productId:sku,productType:'ENTITLED',purchaseDate:1799999999000,cancelDate:null};
+ let respond=()=>Response.json(result);
+ let calls=0;
+ t.mock.method(globalThis,'fetch',async (request, options)=>{
+  const url=new URL(request);
+  assert.equal(url.origin,'https://appstore-sdk.amazon.com');
+  const prefix=s.env.AMAZON_IAP_RVS_ENV==='sandbox'?'/sandbox':'';
+  assert.ok(url.pathname.startsWith(prefix+'/version/1.0/verifyReceiptId/developer/'));
+  assert.ok(url.pathname.endsWith('/user/'+userId+'/receiptId/'+encodeURIComponent(receiptId)));
+  assert.equal(options.redirect,'manual'); // Workers reject "error"
+  calls++;
+  return respond();
+ });
+ Object.assign(s.env,{ROLE:'api', AMAZON_STORE_PURCHASES:'enabled', AMAZON_IAP_SHARED_SECRET:'fixture'});
+ const verify=(subject, extra={})=>s.post('/v1/store/amazon/verify',{subject,userId,receiptId,...extra});
+ return {verify, result, reply:fn=>{respond=fn;}, calls:()=>calls};
+}
+
+test('Amazon signs a verified entitlement for each device that restores the purchase',async t=>{
+ const s=await setup(), amazon=amazonFixture(t,s);
+ const first=await fingerprint('android-tv','fire-fixture'), second=await fingerprint('android-tv','replacement');
+ const responses=await Promise.all([amazon.verify(first),amazon.verify(second)]);
+ const [initial, restored]=await Promise.all(responses.map(async (response,i)=>{
+  assert.equal(response.status,200);
+  return verifyLicense((await response.json()).license,s.keys,i===0?first:second,'android-tv',s.getTime(),true);
+ }));
+ assert.equal(initial.kind,'purchase');
+ assert.equal(initial.store,'amazon');
+ assert.equal(initial.license_id,restored.license_id);
+ assert.notEqual(initial.subject,restored.subject);
+ assert.equal((await s.post('/v1/license/activation',{subject:first,platform:'android-tv'})).status,409);
+ s.env.ROLE='admin';
+ assert.equal((await s.post('/admin/revoke',{subject:first,reason:'fixture'},true)).status,200);
+ s.env.ROLE='api';
+ const blocked=await amazon.verify(first);
+ assert.equal(blocked.status,403);
+ assert.equal((await blocked.json()).code,'DEVICE_REVOKED');
+ assert.equal((await amazon.verify(second)).status,200);
+});
+
+test('Amazon refunds invalidate the paid receipt for all devices and preserve manual approval',async t=>{
+ const s=await setup(), amazon=amazonFixture(t,s);
+ const subject=await fingerprint('android-tv','refund'), other=await fingerprint('android-tv','another-fire');
+ assert.equal((await amazon.verify(subject)).status,200);
+ assert.equal((await amazon.verify(other)).status,200);
+ s.env.ROLE='admin';
+ assert.equal((await s.post('/admin/approve',{subject},true)).status,200);
+ s.env.ROLE='api';
+ amazon.result.cancelDate=1800000010000;
+ assert.equal((await amazon.verify(subject)).status,410);
+ amazon.reply(()=>{throw Error('network outage');});
+ assert.equal((await amazon.verify(other)).status,410);
+ const manual=await s.post('/v1/license/activation',{subject,platform:'android-tv'});
+ assert.equal((await verifyLicense((await manual.json()).license,s.keys,subject,'android-tv',s.getTime(),true)).kind,'permanent');
+});
+
+test('Amazon rejects foreign receipts, unexpected products and canceled RVS responses',async t=>{
+ const s=await setup(), amazon=amazonFixture(t,s), subject=await fingerprint('android-tv','foreign');
+ s.env.AMAZON_IAP_RVS_ENV='sandbox';
+ amazon.reply(()=>new Response(null,{status:497}));
+ assert.equal((await amazon.verify(subject)).status,403);
+ amazon.reply(()=>Response.json({...amazon.result, productId:'other.sku'}));
+ assert.equal((await amazon.verify(subject)).status,403);
+ amazon.reply(()=>Response.json({...amazon.result, receiptId:'foreign'}));
+ assert.equal((await amazon.verify(subject)).status,403);
+ amazon.reply(()=>Response.json({...amazon.result, productType:'CONSUMABLE'}));
+ assert.equal((await amazon.verify(subject)).status,403);
+ assert.equal(await s.env.DB.prepare('SELECT * FROM devices WHERE subject=?').bind(subject).first(),null);
+ amazon.reply(()=>new Response(null,{status:410}));
+ assert.equal((await amazon.verify(subject)).status,410);
+});
+
+test('Amazon gating and rate limits fail closed, and an RVS outage can be retried',async t=>{
+ const s=await setup(), amazon=amazonFixture(t,s), subject=await fingerprint('android-tv','offline');
+ s.env.AMAZON_STORE_PURCHASES='disabled';
+ assert.equal((await amazon.verify(subject)).status,503);
+ assert.equal(amazon.calls(),0);
+ s.env.AMAZON_STORE_PURCHASES='enabled';
+ amazon.reply(()=>{throw Error('network outage');});
+ const offline=await amazon.verify(subject);
+ assert.equal(offline.status,503);
+ assert.ok(!(await offline.text()).includes('network outage'));
+ assert.equal(await s.env.DB.prepare('SELECT * FROM devices WHERE subject=?').bind(subject).first(),null);
+ amazon.reply(()=>Response.json(amazon.result));
+ assert.equal((await amazon.verify(subject)).status,200);
+ for(let i=2;i<20;i++) assert.equal((await amazon.verify(subject)).status,200);
+ assert.equal((await amazon.verify(subject)).status,429);
+ assert.equal(amazon.calls(),20);
+});
+
 test('confirmed MAC duplicates share one license without changing the signed device ID',async()=>{
  const s=await setup(),query='00:11:22:33:44:55',mac_hash=await macAlias(query);
  const make=async (platform,key)=>({subject:await fingerprint(platform,key),platform,mac_hash});
@@ -282,4 +375,40 @@ test('Google Play issues device-scoped leases only for verified purchases', asyn
  assert.equal(claims.expires_at-s.getTime(),TRIAL_SECONDS);
  const other=await fingerprint('android','other-store-device');
  await assert.rejects(verifyLicense(verified.lease,s.keys,other,'android',s.getTime(),true));
+});
+
+test('the overview shows Google Play and Amazon purchases instead of the trial',async t=>{
+ const {playStoreLease}=await import('../google-play.mjs');
+ const s=await setup(), subject=await fingerprint('android','buyer'), now=s.getTime();
+ const list=async()=>(await s.post('/admin/devices/list',{},true)).json();
+ assert.equal((await s.post('/v1/trial/start',{subject,platform:'android'})).status,200);
+ assert.equal((await list()).devices[0].status,'trial');
+ Object.assign(s.env,{PLAY_STORE_PURCHASES:'enabled',GOOGLE_PLAY_SERVICE_ACCOUNT_EMAIL:'fixture@example.invalid',GOOGLE_PLAY_SERVICE_ACCOUNT_KEY:'fixture'});
+ const verify=(target,purchase,token='google-fixture-purchase')=>playStoreLease({subject:target,token,ip:'127.0.0.1'},s.env,now,async()=>purchase);
+ assert.equal((await verify(subject,{orderId:'A',testPurchaseContext:{}})).status,200);
+ let view=await list();
+ assert.deepEqual([view.devices[0].status,view.devices[0].store],['store_test','google']);
+ assert.equal(view.totals.paid,0);assert.equal(view.totals.trial_only,0);
+ await verify(subject,{orderId:'A'});view=await list();
+ assert.deepEqual([view.devices[0].status,view.devices[0].store],['paid','google']);
+ assert.equal(view.totals.paid,1);
+ const found=await (await s.post('/admin/lookup',{query:deviceCode(subject)},true)).json();
+ assert.equal(Boolean(found.devices[0].purchased),true);
+ // A refund removes it again.
+ assert.equal((await verify(subject,null)).status,403);
+ assert.equal((await list()).devices[0].status,'trial');
+ // A purchase without any earlier trial is listed as well.
+ const fresh=await fingerprint('android','fresh');
+ await verify(fresh,{orderId:'B'},'google-fixture-second');
+ assert.equal((await list()).devices.find(d=>d.code===deviceCode(fresh)).status,'paid');
+ // Bookkeeping problems never cost the customer the unlock.
+ const batch=s.env.DB.batch;s.env.DB.batch=async()=>{throw Error('offline');};
+ t.mock.method(console,'error',()=>{});
+ assert.equal((await verify(subject,{orderId:'A'})).status,200);
+ s.env.DB.batch=batch;
+ const amazon=amazonFixture(t,s), fire=await fingerprint('android-tv','fire');
+ assert.equal((await amazon.verify(fire)).status,200);
+ delete s.env.ROLE;
+ const row=(await list()).devices.find(d=>d.code===deviceCode(fire));
+ assert.deepEqual([row.status,row.store],['paid','amazon']);
 });

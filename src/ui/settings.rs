@@ -1378,6 +1378,7 @@ fn panel(
                         &[
                             (InterfaceLayout::Modern, t("Modern", "Modern")),
                             (InterfaceLayout::Classic, t("Klassisch", "Classic")),
+                            (InterfaceLayout::Cinema, t("Kino", "Cinema")),
                         ],
                     );
                     *changed |= select(
@@ -1392,12 +1393,15 @@ fn panel(
                         (Theme::Light, t("Hell", "Light")),
                         (Theme::System, language.text("System", "System")),
                     ];
-                    *changed |= select(
-                        ui,
-                        t("Farbschema", "Appearance"),
-                        &mut app.settings.theme,
-                        &themes,
-                    );
+                    // "Kino" brings its own dark colours.
+                    if !super::kino::enabled(app) {
+                        *changed |= select(
+                            ui,
+                            t("Farbschema", "Appearance"),
+                            &mut app.settings.theme,
+                            &themes,
+                        );
+                    }
                     if mobile && !super::desktop::active(ui.ctx()) {
                         use crate::types::TvMode;
                         *changed |= select(
@@ -1556,7 +1560,7 @@ fn panel(
                     }
                     ui.add_space(ui.spacing().item_spacing.y);
                     crate::fonts::license(ui, language);
-                    #[cfg(windows)]
+                    #[cfg(any(windows, target_os = "android"))]
                     crate::fonts::player_licenses(ui, language);
                 }
                 _ => {}

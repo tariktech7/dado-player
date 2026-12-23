@@ -706,7 +706,13 @@ pub extern "system" fn Java_com_tarik_dadoplayer_GameActivity_nativeOnKey(
     wake_ui();
 }
 
-/// Device form factor, pushed from Java once at startup. Plain `jboolean`, so
+static PLAY_STORE: AtomicBool = AtomicBool::new(false);
+
+pub fn is_play_store_build() -> bool {
+    PLAY_STORE.load(Ordering::Relaxed)
+}
+
+/// Device form factor and distribution, pushed from Java once at startup. Plain `jboolean`, so
 /// like `nativeOnKey` this callback needs no `JNIEnv` method and cannot leave a
 /// pending exception behind.
 #[no_mangle]
@@ -714,7 +720,9 @@ pub extern "system" fn Java_com_tarik_dadoplayer_GameActivity_nativeOnTvDevice(
     _env: JNIEnv,
     _class: JClass,
     is_tv: jni::sys::jboolean,
+    is_play_store: jni::sys::jboolean,
 ) {
+    PLAY_STORE.store(is_play_store != 0, Ordering::Relaxed);
     TV_DEVICE.store(is_tv != 0, Ordering::Relaxed);
 }
 

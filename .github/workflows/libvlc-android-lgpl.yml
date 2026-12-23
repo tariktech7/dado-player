@@ -1,0 +1,150 @@
+name: LibVLC for Android without GPL parts
+
+# Rebuilds the native part of org.videolan.android:libvlc-all:3.6.5 for ARM
+# with VideoLAN's LGPL contribs. The published artifact contains x264 and a GPL
+# FFmpeg, so the Play Store bundle uses this result instead.
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/libvlc-android-lgpl.yml']
+
+permissions:
+  contents: read
+
+env:
+  LIBVLCJNI: 965e8648717076654f463ae64ee1d008d7ff282d
+
+jobs:
+  build:
+    name: ${{ matrix.abi }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: arm64, abi: arm64-v8a, artifact: arm64, page: 16384 }
+          - { arch: arm, abi: armeabi-v7a, artifact: armv7, page: 4096 }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    # The image VideoLAN's own CI uses for this revision
+    container:
+      image: registry.videolan.org/vlc-debian-android:20250626142950
+      options: --user root
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # compile-libvlc.sh accepts only NDK 21 for 32-bit, as in VideoLAN's own releases.
+      - name: Install NDK 21 for the 32-bit build
+        if: matrix.abi == 'armeabi-v7a'
+        run: |
+          set -euo pipefail
+          sdkmanager=$(command -v sdkmanager || find "$ANDROID_SDK" -name sdkmanager -type f | head -1)
+          (yes || true) | "$sdkmanager" --sdk_root="$ANDROID_SDK" 'ndk;21.4.7075529' > /dev/null
+          grep Revision "$ANDROID_SDK/ndk/21.4.7075529/source.properties"
+          echo "ANDROID_NDK=$ANDROID_SDK/ndk/21.4.7075529" >> "$GITHUB_ENV"
+
+      - name: Check out the pinned revision
+        run: |
+          set -euxo pipefail
+          id; echo "$ANDROID_NDK"; grep Revision "$ANDROID_NDK/source.properties"
+          git config --global --add safe.directory '*'
+          git config --global user.email build@example.invalid
+          git config --global user.name build
+          mkdir libvlcjni && cd libvlcjni && git init -q
+          git fetch -q --depth 1 https://code.videolan.org/videolan/libvlcjni.git "$LIBVLCJNI"
+          git checkout -q FETCH_HEAD
+          ./buildsystem/get-vlc.sh
+          # `--license l` only drops GPL contribs. These modules of VLC itself are GPL too.
+          sed -i 's/^VLC_MODULE_BLACKLIST="$/&\n access_realrtsp dolby_surround_decoder headphone_channel_mixer mono lua stream_out_cycle stream_out_rtp vod_rtsp rotate file_logger syslog dummy hqdn3d/' buildsystem/compile-libvlc.sh
+          grep -A1 '^VLC_MODULE_BLACKLIST="$' buildsystem/compile-libvlc.sh | grep access_realrtsp
+          # Yadif is the only GPL part of the deinterlacer. The automatic mode uses "x".
+          cd vlc/modules/video_filter
+          python3 - <<'PY'
+          import re
+          def edit(path, *rules):
+              text = open(path, encoding='utf-8').read()
+              for pattern, count in rules:
+                  text, found = re.subn(pattern, '', text, flags=re.S)
+                  assert found == count, (path, pattern, found)
+              open(path, 'w', encoding='utf-8').write(text)
+              return text
+          code = edit('deinterlace/deinterlace.c', (r'    \{ "yadif(2x)?",.*?\},\n', 2))
+          head = edit('deinterlace/deinterlace.h', (r'#include "algo_yadif.h"\n', 1), (r'"yadif", "yadif2x", ', 1),
+                      (r'"Yadif", "Yadif \(2x\)", ', 1))
+          assert 'yadif' not in head and 'RenderYadif' not in code
+          make = open('Makefile.am', encoding='utf-8').read()
+          make = re.sub(r'.*yadif.*\n', '', make)
+          open('Makefile.am', 'w', encoding='utf-8').write(make)
+          PY
+          git rm -q deinterlace/algo_yadif.c deinterlace/algo_yadif.h deinterlace/yadif.h deinterlace/yadif_template.h
+          git commit -qam 'Remove the GPL Yadif deinterlacer'
+
+      - name: Build with LGPL contribs
+        run: |
+          set -o pipefail
+          cd libvlcjni
+          ./buildsystem/compile-libvlc.sh -a ${{ matrix.arch }} --license l --release 2>&1 | tee ../build.log | grep -vE '^(libtool|/bin/bash|checking |make\[)' | cut -c1-300
+
+      - name: Collect and check the libraries
+        run: |
+          set -euo pipefail
+          mkdir -p out/${{ matrix.abi }}
+          find libvlcjni -path '*${{ matrix.abi }}*' -name '*.so' -not -path '*/obj/*' -exec ls -l {} +
+          for name in vlc vlcjni; do
+            find libvlcjni -path '*${{ matrix.abi }}*' -name "lib$name.so" -not -path '*/obj/*' | head -1 | xargs -I{} cp {} out/${{ matrix.abi }}/
+          done
+          strip=$(find "$ANDROID_NDK" -name llvm-strip | head -1)
+          "$strip" --strip-unneeded out/${{ matrix.abi }}/*.so
+          cd out/${{ matrix.abi }}; ls -l
+          strings -n 6 libvlc.so > ../strings.txt
+          grep -E '^lib(avcodec|avformat|avutil|swscale|postproc) license' ../strings.txt
+          grep -iE 'Licensed under|General Public License' ../strings.txt | sort | uniq -c || true
+          bad=0
+          if grep -nE 'license: GPL|--enable-gpl|--enable-nonfree|x264 \[|libdvdcss|libpostproc' ../strings.txt | cut -c1-300; then bad=1; fi
+          for so in *.so; do
+            readelf -lW "$so" | awk -v so="$so" -v page=${{ matrix.page }} '$1=="LOAD" { n++; if ($NF != "0x4000" && $NF != "0x10000" && (page != 4096 || $NF != "0x1000")) b=1 } END { print so, n, b ? "schlecht ausgerichtet" : page; exit b || !n }'
+          done
+          sha256sum -- *.so > ../SHA256SUMS
+          exit $bad
+
+      - name: Check the licenses of the linked VLC modules
+        run: |
+          python3 - <<'PY'
+          import glob, re, sys
+          linked = set(re.findall(r'vlc_entry__(\w+)', open(glob.glob('libvlcjni/**/libvlcjni-modules.c', recursive=True)[0]).read()))
+          root, bad, checked = 'libvlcjni/vlc/modules/', [], 0
+          for makefile in glob.glob(root + '**/Makefile.am', recursive=True):
+              text = open(makefile, encoding='utf-8').read().replace('\\\n', ' ')
+              for name, files in re.findall(r'^lib(\w+?)_plugin_la_SOURCES\s*\+?=\s*(.*)$', text, re.M):
+                  if name not in linked:
+                      continue
+                  for file in files.split():
+                      try:
+                          head = re.sub(r'[\s*]+', ' ', open(root + file, encoding='utf-8', errors='replace').read(4000))
+                      except OSError:
+                          continue
+                      checked += 1
+                      if re.search(r'terms of the GNU General Public License', head):
+                          bad.append(f'{name}: {file}')
+          open('out/linked-modules.txt', 'w').write('\n'.join(sorted(linked)) + '\n')
+          print(len(linked), 'modules,', checked, 'sources checked')
+          print('\n'.join(sorted(set(bad))))
+          sys.exit(bool(bad) or checked < 200 or 'ts' not in linked)
+          PY
+
+      - name: Record module licenses and sources
+        if: always()
+        run: |
+          mkdir -p out; cp build.log out/ || true
+          cd libvlcjni
+          nm=$(find "$ANDROID_NDK" -name llvm-nm | head -1)
+          grep -rl 'VLC_LICENSE_GPL\|MODULE_LICENSE.*GPL\|GNU General Public License' vlc/modules --include='*.c' --include='*.cpp' --include='*.m' | sort > ../out/modules-with-gpl-text.txt || true
+          find vlc/build-android-* -name 'lib*_plugin.a' -printf '%f\n' | sort -u > ../out/built-modules.txt || true
+          cp vlc/contrib/contrib-android-*/config.mak ../out/contrib-config.mak || true
+          { echo "libvlcjni $LIBVLCJNI"; echo "vlc $(git -C vlc rev-parse HEAD)"; ls vlc/contrib/tarballs; } | tee ../out/SOURCES.txt
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: libvlc-android-lgpl-${{ matrix.artifact }}
+          path: out
