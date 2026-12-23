@@ -824,6 +824,10 @@ impl App {
                 app.settings.interface_layout = crate::types::InterfaceLayout::Modern;
                 requested = Some(view);
             }
+            if let Some(view) = requested.and_then(|view| view.strip_prefix("cinema-")) {
+                app.settings.interface_layout = crate::types::InterfaceLayout::Cinema;
+                requested = Some(view);
+            }
             app.view = match requested {
                 Some("login") => View::Login,
                 Some("live") => View::Live,

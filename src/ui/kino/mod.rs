@@ -1439,7 +1439,7 @@ fn navigation(app: &mut App, ui: &mut Ui, m: &Metrics, solid: f32) {
             widget.bg_stroke = Stroke::NONE;
         }
         widgets.inactive.weak_bg_fill = Color32::TRANSPARENT;
-        super::support::sized_button(&mut host, true, m.text(18.0, 14.0), language);
+        super::support::sized_button(&mut host, true, m.text(27.0, 19.0), language);
         left += height + 8.0 * m.scale;
     }
 
@@ -1750,10 +1750,53 @@ mod tests {
         }
 
         fn frame(&mut self, keys: &[RemoteKey]) -> (Duration, egui::FullOutput) {
+            self.frame_with(keys, Vec::new())
+        }
+
+        fn click(&mut self, at: Pos2) {
+            let button = |pressed| egui::Event::PointerButton {
+                pos: at,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: Default::default(),
+            };
+            for events in [
+                vec![egui::Event::PointerMoved(at)],
+                vec![button(true)],
+                vec![button(false)],
+            ] {
+                self.frame_with(&[], events);
+            }
+            for _ in 0..8 {
+                self.frame(&[]);
+            }
+        }
+
+        /// Where a text is painted, if it is on screen.
+        fn find(&mut self, wanted: &str) -> Option<Rect> {
+            let output = self.frame(&[]).1;
+            output
+                .shapes
+                .iter()
+                .find_map(|clipped| match &clipped.shape {
+                    Shape::Text(text) if text.galley.text() == wanted => {
+                        let rect = text.visual_bounding_rect();
+                        clipped.clip_rect.intersects(rect).then_some(rect)
+                    }
+                    _ => None,
+                })
+        }
+
+        fn frame_with(
+            &mut self,
+            keys: &[RemoteKey],
+            events: Vec<egui::Event>,
+        ) -> (Duration, egui::FullOutput) {
             self.time += 0.05;
             let input = egui::RawInput {
                 screen_rect: Some(Rect::from_min_size(Pos2::ZERO, self.size)),
                 time: Some(self.time),
+                events,
                 ..Default::default()
             };
             let started = Instant::now();
@@ -1894,6 +1937,38 @@ mod tests {
         assert!(!stage.app.kino_grid && stage.app.view == View::Movies);
         classic::back(&mut stage.app, &ctx);
         assert!(stage.app.view == View::Home);
+    }
+
+    #[test]
+    fn mouse_turns_rows_scrolls_the_page_and_opens_titles() {
+        let mut stage = Stage::new(vec2(1920.0, 1080.0));
+        stage.fill();
+        // Without ratings there is no top ten that repeats the names.
+        for movie in &mut stage.app.library.movies {
+            movie.rating.clear();
+        }
+        stage.app.view = View::Movies;
+        for _ in 0..4 {
+            stage.frame(&[]);
+        }
+        // The wheel moves the page although the pointer is above a row.
+        let over = pos2(900.0, 1000.0);
+        stage.frame_with(&[], vec![egui::Event::PointerMoved(over)]);
+        let wheel = egui::Event::Scroll(vec2(0.0, -620.0));
+        stage.frame_with(&[], vec![wheel]);
+        for _ in 0..20 {
+            stage.frame(&[]);
+        }
+        let heading = stage.find("Neue Filme").expect("the row is visible");
+        assert!(heading.top() < 700.0, "the page did not move: {heading:?}");
+
+        // The arrow at the right edge brings the next cards.
+        let first = stage.find("Film 29999").expect("newest film first");
+        stage.click(pos2(1890.0, first.top() - 100.0));
+        assert!(stage.find("Film 29999").is_none(), "the row did not move");
+        let next = stage.find("Film 29990").expect("the next cards are here");
+        stage.click(next.center() - vec2(0.0, 120.0));
+        assert_eq!(stage.app.catalog_detail(), Some((false, 29_990)));
     }
 
     #[test]
