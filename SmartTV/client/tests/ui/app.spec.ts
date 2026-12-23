@@ -4319,6 +4319,48 @@ test("Samsung live playback lets the TV refill its buffer and reconnects in grow
   expect(await plays()).toBe(2);
 });
 
+test("Samsung live playback gives an uneven channel more buffer and then the other delivery format", async ({ page }) => {
+  await fixture(page, true, true);
+  await page.addInitScript(() => {
+    const host = window as any;
+    host.__liveListeners = [];
+    host.__buffers = [];
+    host.webapis.avplay.getCurrentTime = () => Date.now();
+    host.webapis.avplay.setBufferingParam = (kind: string, _unit: string, seconds: number) => {
+      if (kind === "PLAYER_BUFFER_FOR_RESUME") host.__buffers.push(seconds);
+    };
+    host.webapis.avplay.setListener = (listener: { onbufferingstart?: () => void }) => {
+      if (listener.onbufferingstart) host.__liveListeners.push(listener);
+    };
+  });
+  await page.clock.install();
+  await page.goto("/");
+  await page.getByRole("button", { name: "▣ Live TV", exact: true }).click();
+  await page.locator(".channel").first().click();
+  const opened = () => page.evaluate(() => (window as any).__avLog.filter(([event]: string[]) => event === "open").map(([, url]: string[]) => url.split(".").pop()));
+  await expect.poll(opened).toEqual(["m3u8"]);
+  const gap = async (index: number) => {
+    await page.evaluate(index => (window as any).__liveListeners[index].onbufferingstart(), index);
+    await page.clock.runFor(1_000);
+    await page.evaluate(index => (window as any).__liveListeners[index].onbufferingcomplete(), index);
+    await page.clock.runFor(5_000);
+  };
+  await page.clock.runFor(3_000);
+  await gap(0);
+  await gap(0);
+  expect(await opened()).toEqual(["m3u8"]);
+  await expect(page.locator(".preview-panel .epg-detail")).toContainText("M3U8 · Samsung AVPlay · Aussetzer: 2");
+  await gap(0);
+  await expect.poll(opened).toEqual(["m3u8", "ts"]);
+  expect(await page.evaluate(() => (window as any).__buffers)).toEqual([8, 12]);
+  await expect(page.locator(".preview-panel .epg-detail")).toContainText("TS · Samsung AVPlay · Aussetzer: 3");
+  // The other format is tried once. More gaps do not bounce between both.
+  await gap(1);
+  await gap(1);
+  await gap(1);
+  expect(await opened()).toEqual(["m3u8", "ts"]);
+});
+
 test('late seek callbacks cannot seek or revive a decoder after leaving playback',async({page})=>{
   await fixture(page,true,true);
   await page.addInitScript(()=>{(window as any).webapis.avplay.seekTo=(_n:number,ok:()=>void)=>{(window as any).__lateSeek=ok;};});

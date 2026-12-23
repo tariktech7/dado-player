@@ -10,10 +10,20 @@ import policy from "../../../shared/product-policy.json" with { type: "json" };
 // provider that allows one connection answers the reopened one with an error.
 // So reconnect late, and then leave more time for each further attempt.
 const RECONNECT_MS = [500, 2000, 4000, 8000];
-// AVPlay's own defaults wait for 10 s of video after every gap, 20 s at most. A
-// live stream arrives in real time, so that is how long the picture would freeze.
-const REFILL_SECONDS = 5;
+// AVPlay goes on after a gap as soon as it holds this much video. Too little and
+// the next late segment stops the picture again, so an uneven line gets more.
+// The timeout ends the wait early for streams that only arrive in real time.
+const REFILL_SECONDS = 8;
+const REFILL_SECONDS_UNEVEN = 12;
 const BUFFERING_TIMEOUT_SECONDS = 8;
+const GAP_WINDOW_MS = 10 * 60_000;
+// After this many gaps on one channel the other delivery format gets its chance.
+const GAPS_BEFORE_FORMAT_CHANGE = 3;
+const XTREAM_LIVE = /(\/live\/[^?#]+)\.(m3u8|ts)(?=$|[?#])/i;
+/** The same Xtream channel as HLS instead of MPEG-TS and the other way round. */
+export function otherLiveFormat(url: string): string {
+  return url.replace(XTREAM_LIVE, (_all, path, format) => `${path}.${format.toLowerCase() === "ts" ? "m3u8" : "ts"}`);
+}
 export function resolvePackagedMedia(
   url: string,
   filesystem: any = (typeof window !== "undefined" ? (window as any).tizen : undefined)?.filesystem,
@@ -70,6 +80,10 @@ export class Player {
   private liveSample: (() => void) | null = null;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private reconnect: (() => void) | null = null;
+  /** Recent live gaps on this TV and the channel each one hit. */
+  private gaps: {at: number; id: string}[] = [];
+  /** Channels that ran badly as delivered: true = play the other format. */
+  private formats = new Map<string, boolean>();
   private hiddenPlaying = false;
   private suspended = false;
   settings: Settings;
@@ -209,6 +223,15 @@ export class Player {
     if (this.stallTimer !== null) clearTimeout(this.stallTimer);
     this.stallTimer = null;
   }
+  private recentGaps() {
+    const since = Date.now() - GAP_WINDOW_MS;
+    return this.gaps.filter(({at}) => at > since);
+  }
+  /** Delivery format on screen, for the technical line under the preview. */
+  get format(): string {
+    const url = this.current && this.formats.get(this.current.id) ? otherLiveFormat(this.current.url) : this.current?.url;
+    return url?.match(/\.([a-z0-9]{2,5})(?:[?#]|$)/i)?.[1].toUpperCase() || "STREAM";
+  }
   private clearReconnect(): void {
     if (this.reconnectTimer !== null) clearTimeout(this.reconnectTimer);
     this.reconnectTimer = this.reconnect = null;
@@ -243,6 +266,7 @@ export class Player {
       duration: 0,
       buffer: 0,
       error: "",
+      gaps: item.kind === "live" ? this.recentGaps().length : 0,
       tracks: [],
     };
     this.host.hidden = false;
@@ -255,12 +279,25 @@ export class Player {
       if (interrupted) recover();
       else if (attempt > 0 && this.status.state === "loading") {
         // The engine already played this channel. Changing it would not help.
+        // A provider without the other format answers with an error: go back.
+        if (source !== item.url) this.formats.set(item.id, false);
         this.reopen(item, htmlFallback, attempt);
       } else if (automatic && useNative && this.status.state === "loading" && (googleTv() || (window as any).webapis?.avplay)) {
         // One alternate engine, same original URL and resume point. Never rename
         // a provider's file extension or loop through failing engines forever.
         void this.open(item, Math.max(resume, this.status.time), true);
       } else this.fail(message);
+    };
+    const source = item.kind === "live" && this.formats.get(item.id) ? otherLiveFormat(item.url) : item.url;
+    const gap = () => {
+      this.gaps = [...this.recentGaps(), {at: Date.now(), id: item.id}];
+      this.status.gaps = this.gaps.length;
+      if (this.gaps.filter(({id}) => id === item.id).length < GAPS_BEFORE_FORMAT_CHANGE || googleTv() || !this.av ||
+          this.settings.liveFormat !== "default" || this.formats.has(item.id) ||
+          otherLiveFormat(item.url) === item.url) return false;
+      this.formats.set(item.id, true);
+      this.reopen(item, htmlFallback, 0);
+      return true;
     };
     let lastTime: number | undefined;
     let advanced = false;
@@ -270,6 +307,7 @@ export class Player {
     const recover = () => {
       this.clearStall();
       if (gen !== this.generation || this.status.state !== "playing" || document.hidden) return;
+      if (!buffering && gap()) return;
       this.reopen(item, htmlFallback, Date.now() - openedAt >= 30_000 ? 0 : attempt);
     };
     let openedAt = Date.now();
@@ -290,9 +328,11 @@ export class Player {
       } else if (advanced && now - lastProgressAt >= (buffering ? policy.tvLiveBufferingMs : policy.tvLiveStallMs)) recover();
     };
     const waiting = () => {
+      const again = buffering;
       buffering = true;
       if (gen !== this.generation || item.kind !== "live" || this.status.state !== "playing" ||
           this.stallTimer !== null || document.hidden) return;
+      if (!again && gap()) return;
       this.stallTimer = setTimeout(recover, policy.tvLiveBufferingMs);
     };
     const refilled = () => {
@@ -310,9 +350,9 @@ export class Player {
           object.type = "application/avplayer";
           this.replaceSurface(object);
         }
-        const source = await resolvePackagedMedia(item.url);
+        const media = await resolvePackagedMedia(source);
         if (gen !== this.generation) return;
-        native.open(source);
+        native.open(media);
         this.position();
         native.setListener({
           onbufferingstart: () => {
@@ -381,7 +421,8 @@ export class Player {
             this.settings.bufferSeconds,
           );
           if (!googleTv()) {
-            native.setBufferingParam("PLAYER_BUFFER_FOR_RESUME", "PLAYER_BUFFER_SIZE_IN_SECOND", REFILL_SECONDS);
+            native.setBufferingParam("PLAYER_BUFFER_FOR_RESUME", "PLAYER_BUFFER_SIZE_IN_SECOND",
+              this.recentGaps().length > 1 ? REFILL_SECONDS_UNEVEN : REFILL_SECONDS);
             native.setTimeoutForBuffering?.(BUFFERING_TIMEOUT_SECONDS);
           }
         } catch {
@@ -428,6 +469,7 @@ export class Player {
         });
         video.addEventListener("ended", () => {
           if (gen === this.generation) {
+            if (item.kind === "live") { recover(); return; }
             this.status.state = "ended";
             this.updateClock();
             screensaver(true);

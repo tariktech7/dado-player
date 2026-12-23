@@ -2847,13 +2847,12 @@ function App({ initialSaved }: { initialSaved: Saved }) {
                       <hr />
                       <small>
                         {session?.kind} ·{" "}
-                        {preview.url
-                          .match(/\.([a-z0-9]{2,5})(?:[?#]|$)/i)?.[1]
-                          .toUpperCase() || "STREAM"}{" "}
+                        {p?.format || "STREAM"}{" "}
                         ·{" "}
                         {saved.settings.player !== "html" && (samsung() || googleTv())
                           ? tvPlayerName
                           : "HTML-Video"}
+                        {status?.gaps ? ` · ${fmt(t("Aussetzer: {count}", "Gaps: {count}"), {count: status.gaps})}` : ""}
                       </small>
                     </div>
                   </> : <>

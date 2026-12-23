@@ -110,6 +110,8 @@ export interface PlayerStatus {
   buffer: number;
   error: string;
   notice?: string;
+  /** Live gaps on this TV within the last ten minutes. */
+  gaps?: number;
   tracks: Track[];
 }
 export const emptyCatalog = (): Catalog => ({
