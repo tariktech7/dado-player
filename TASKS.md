@@ -4,6 +4,16 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
+### Google Play: App für alle Android-Geräte (wichtig, nächstes Update)
+
+Ziel (Tarik, 23.12.): Die App lässt sich auf möglichst allen Android-Geräten installieren. Heute enthält das Play-Paket nur `arm64-v8a`; auf Tariks Beamer meldet der Play Store „Your device isn't compatible with this version“ (vermutlich 32-Bit, am Gerät noch nicht geprüft).
+
+- [ ] Architektur und Android-Version des Beamers prüfen
+- [ ] mpv und LibVLC (LGPL) sowie die Rust-Bibliothek zusätzlich für `armeabi-v7a` bauen (23.12.: Zweig `feature/play-32bit` in `../dado-play`; mpv und LibVLC bauen bei GitHub, danach mit `fetch_play_libs.py --pin` festschreiben)
+- [ ] `abiFilters`, `play-libs.json`, CI-Prüfungen und `check_play_bundle.py` für ein gemeinsames App Bundle erweitern; Google liefert jedem Gerät nur seinen Teil
+- [ ] TV-Geräte klären: eigene Android-TV-Fassung im selben Play-Eintrag
+- [ ] Gerätekatalog in der Play Console vorher/nachher vergleichen, auf einem 32-Bit-Gerät testen, dann als Update einreichen
+
 **Freigabe von Tarik, 21.12.2026 abends (er ist unterwegs):** „wenn alles fertig ist mit den updates bitte einfach pushen … bitte updates und versionen einfach pushen“. Gilt für leere Filme/Serien, TV-Tempo und Abmelden: nächste Beta auf GitHub und in den TV-Kanälen sowie das Store-Update, jeweils erst nach grünen Prüfungen. Das Dreambox-Plugin wird erst nach Klärung der GPL-Frage und Test auf einer Box veröffentlicht. Wird GPT knapp, übernimmt Antigravity. Tariks Vater hat eine Enigma2-Box, vermutlich Dreambox, Modell unbekannt.
 
 ### Dringend: Nutzungsbedingungen lassen sich nicht annehmen · GPT (Umsetzung), Antigravity (Recherche), Claude (Ursache, Prüfung, Auslieferung)
@@ -12,23 +22,36 @@ Tariks Auftrag vom 23.12.: Ein Nutzer der Windows-Store-Version sieht beim Zusti
 - [x] Plattformen: Die TV-Clients (Samsung, LG) lassen Nutzer auch bei Speicherfehlern hinein. Die native App (Windows, Android, iOS, Linux) sperrt sie aus, `src/ui/terms.rs`
 - [x] Im echten Store-Paket nachgestellt: Eine schreibgeschützte `settings.json` lässt das Ersetzen dauerhaft mit Fehler 5 scheitern. Ob es beim meldenden Nutzer genau das ist, ist unbekannt; deshalb darf kein Speicherfehler mehr sperren
 - [x] Speichern übersteht Schreibschutz, blockierte Zwischendateien und kurze Sperren; ein Speicherfehler sperrt niemanden mehr aus, auch neue Profile bleiben für die Sitzung nutzbar (GPT, von Claude ergänzt; 146 und 144 Tests grün, Clippy sauber)
-- [ ] In Arbeit auf `release/v1.0.3` (f94c6f9, Windows 70, Android 96, iOS 89, TV 70): Store-Paket 1.0.70 ist seit 23.12. eingereicht (Submission 10, Zertifizierung läuft). Nächster Schritt: `collect`, sobald iOS und Google TV gebaut sind, dann stabile 1.0.3 für alle Plattformen auf GitHub (Claude)
+- [x] Stabile 1.0.3 am 23.12. für Windows, Android, Google TV, LG, Samsung und iOS veröffentlicht (Windows 70, Android 96, iOS 89, TV 70), TV-Updates in beiden Kanälen, https://github.com/tariktech7/dado-player/releases/tag/v1.0.3. Die IPA kam wegen Mac-Engpass bei GitHub von einem Intel-Runner, Quellstand gleich
+- [ ] Store-Paket 1.0.70 ist seit 23.12. eingereicht (Submission 10). Nächster Schritt: Ergebnis der Zertifizierung prüfen
 
 ### Google Play: neueste Android-Version mit Kauf veröffentlichen · Claude (Play Console), GPT/Antigravity (Zuarbeit)
 
 Tariks Auftrag vom 23.12.: Das Play-Konto ist jetzt offiziell ein Unternehmenskonto. Neueste Android-Version bauen, hochladen, in den Store bringen und den Kauf wie besprochen einrichten (Einmalkauf 12,00 € in Deutschland, `com.tarik.dadoplayer.unlock`, 7 Tage Testzeit).
 - [x] 23.12.: Konto ist ein Organisationskonto, Produktion ist ohne 12 Tester frei. Für das Kaufprodukt fehlt noch das Google-Händlerkonto (Tarik)
-- [ ] Play-Paket (AAB) mit dem Zustimmungs-Fix aus der CI signieren und hochladen
+- [x] Play-Paket 1.0.3 (Build 96, CI-Lauf 51345886849) geprüft, signiert und am 23.12. im internen Test veröffentlicht
+- [x] 23.12.: Google-Händlerkonto angelegt, Einmalkauf `com.tarik.dadoplayer.unlock` aktiv (12,00 € in Deutschland, 174 Länder), Servicegebühr 15 % angemeldet (alles mit Tariks Zustimmung)
+- [x] 23.12.: Cloud-Projekt `dado-player-kauf`, Play-API und Dienstkonto `play-purchase-check` angelegt (Rechte nur für diese App: ansehen, Finanzdaten, Bestellungen); Lizenzserver vorbereitet, Tests 29/29; Liste „Test1“ als Lizenztester gewählt
+- [x] 23.12.: Produktion mit 96 (1.0.3) in allen Ländern zur Prüfung an Google gesendet; verwaltete Veröffentlichung ist an, live geht sie nur per Klick
+- [x] 23.12.: Tarik hat den Schlüssel in den Worker-Secrets gespeichert; `/v1/store/google/ready` meldet 200, Schlüsseldatei ist gelöscht
+- [x] Virtuelles Android-Handy mit Play Store für den Testkauf läuft (`C:\Users\Tarik\Android-Test`, AVD `playtest`); nach dem Test wieder löschen
+- [x] 23.12. Testkauf mit Googles Testkarte in der Play-Version 1.0.3 (Build 96) bestanden: „In Google Play freigeschaltet“, auch nach Unterbrechung durch einen Play-Store-Neustart und nach App-Neustart; Bestellung in der Play Console „Verarbeitet“.
+- [ ] Nach Googles Freigabe in der Play Console unter „Veröffentlichungen – Übersicht“ veröffentlichen (Stand 23.12., 17:20: wird überprüft).
+- [x] 23.12. Auftrag von Tarik: persönlicher Name aus den Nutzungsbedingungen entfernt (5 Sprachen, `shared/terms.json`). Impressum und Datenschutz behalten ihn. Kommt mit dem nächsten Update in die Apps.
+- [ ] Tarik: Bankkonto für Auszahlungen in der Play Console eintragen
 - [ ] Kaufprodukt anlegen, Kaufprüfung im Lizenzserver einrichten und einen Testkauf prüfen
-- [ ] Belegt: mpv/FFmpeg im Play-Paket melden „GPL version 3 or later“. Vor der öffentlichen Freigabe durch einen LGPL-Bau ersetzen (`feature/play-lgpl`, Ordner `../dado-play`); auch die FFmpeg-Angabe in libVLC klären
+- [x] `feature/play-lgpl`: mpv/FFmpeg und LibVLC (Lauf 51342347841) ohne GPL-Teile gebaut, Quellen geprüft, fest eingetragen
 - [ ] Produktion einreichen und Ergebnis prüfen
 
 ### Amazon Fire TV: Ablehnung beheben, Kauf über Amazon IAP · GPT (Umsetzung), Claude (Prüfung, Konsole, Einreichung)
 
 Tariks Auftrag vom 23.12.: Amazon hat 1.0.1 abgelehnt, weil die Freischaltung nicht über Amazon In-App Purchasing läuft (Funktionsprüfung bestanden). Amazon-Kauf einbauen, DadoPay in der Amazon-Version ausschalten, Preis wie bei Google Play höher als 10,00 € (12,00 €), Käufer müssen sicher freigeschaltet werden, danach neue Version hochladen und neu einreichen.
-- [ ] In Arbeit bei GPT auf `feature/amazon-iap` (Ordner `../dado-amazon`): Amazon-Ausgabe der TV-App: Kauf, Wiederherstellung und Erstattung über Amazon IAP, keine Links oder QR-Codes zu DadoPay
-- [ ] Kaufbelege im Lizenzserver über Amazons Receipt Verification prüfen, Tests grün
-- [ ] Dauerkauf-Produkt in der Amazon-Konsole anlegen (12,00 €)
+- [x] `feature/amazon-iap` (Ordner `../dado-amazon`): Kauf, Wiederherstellung und Erstattung über Amazon IAP, keine Links oder QR-Codes zu DadoPay (GPT, von Claude geprüft; Tests grün, Start und Fernbedienung im Emulator geprüft)
+- [x] Belegprüfung im Lizenzserver samt Migration 0007 am 23.12. eingespielt, noch ausgeschaltet (`AMAZON_STORE_PURCHASES=disabled`)
+- [x] Dauerkauf `com.tarik.dadoplayer.tv.unlock` angelegt (12,00 €, „Ready to Submit“); Antrag 1.0.3 (Version 96) samt Texten und 103 Fire-TV-Geräten als Entwurf gespeichert
+- [x] Shared Key hinterlegt, Bankdaten bei Amazon gespeichert (Tarik), Kaufprüfung eingeschaltet. Dabei Fehler behoben: Cloudflare kennt `redirect: "error"` nicht, jede Prüfung wäre gescheitert
+- [x] 23.12.: Steuerformulare USA und Kanada fertig (Tarik), Kaufprodukt für 12,00 € von Amazon genehmigt, Fire-TV-Version 1.0.3 (Build 96, 103 Modelle) eingereicht, Status „Submitted“
+- [ ] Prüfergebnis von Amazon abwarten. Für 80 % Umsatzanteil muss die App bis 31.12.2026 veröffentlicht sein
 - [ ] Kauf auf dem Fire TV mit dem Amazon App Tester prüfen
 - [ ] Neue Version einreichen und Status prüfen
 - [ ] Später prüfen (Tariks Wunsch): DadoPay als Alternative; in der Amazon-App selbst verbieten Amazons Regeln den Hinweis auf andere Zahlungswege
