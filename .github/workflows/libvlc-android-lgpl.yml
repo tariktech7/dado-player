@@ -37,6 +37,9 @@ jobs:
           git fetch -q --depth 1 https://code.videolan.org/videolan/libvlcjni.git "$LIBVLCJNI"
           git checkout -q FETCH_HEAD
           ./buildsystem/get-vlc.sh
+          # `--license l` only drops GPL contribs. These modules of VLC itself are GPL too.
+          sed -i 's/^VLC_MODULE_BLACKLIST="$/&\n access_realrtsp dolby_surround_decoder headphone_channel_mixer mono lua stream_out_cycle stream_out_rtp vod_rtsp rotate file_logger syslog/' buildsystem/compile-libvlc.sh
+          grep -A1 '^VLC_MODULE_BLACKLIST="$' buildsystem/compile-libvlc.sh | grep access_realrtsp
 
       - name: Build with LGPL contribs
         run: |
@@ -59,12 +62,37 @@ jobs:
           grep -E '^lib(avcodec|avformat|avutil|swscale|postproc) license' ../strings.txt
           grep -iE 'Licensed under|General Public License' ../strings.txt | sort | uniq -c || true
           bad=0
-          if grep -nE 'license: GPL|--enable-gpl|--enable-nonfree|x264 - core|libdvdcss|libpostproc' ../strings.txt | cut -c1-300; then bad=1; fi
+          if grep -nE 'license: GPL|--enable-gpl|--enable-nonfree|x264 \[|libdvdcss|libpostproc' ../strings.txt | cut -c1-300; then bad=1; fi
           for so in *.so; do
             readelf -lW "$so" | awk -v so="$so" '$1=="LOAD" { n++; if ($NF != "0x4000" && $NF != "0x10000") b=1 } END { print so, n, b ? "schlecht ausgerichtet" : "16 KB"; exit b || !n }'
           done
           sha256sum -- *.so > ../SHA256SUMS
           exit $bad
+
+      - name: Check the licenses of the linked VLC modules
+        run: |
+          python3 - <<'PY'
+          import glob, re, sys
+          linked = set(re.findall(r'vlc_entry__(\w+)', open(glob.glob('libvlcjni/**/libvlcjni-modules.c', recursive=True)[0]).read()))
+          root, bad, checked = 'libvlcjni/vlc/modules/', [], 0
+          for makefile in glob.glob(root + '**/Makefile.am', recursive=True):
+              text = open(makefile, encoding='utf-8').read().replace('\\\n', ' ')
+              for name, files in re.findall(r'^lib(\w+?)_plugin_la_SOURCES\s*\+?=\s*(.*)$', text, re.M):
+                  if name not in linked:
+                      continue
+                  for file in files.split():
+                      try:
+                          head = re.sub(r'[\s*]+', ' ', open(root + file, encoding='utf-8', errors='replace').read(4000))
+                      except OSError:
+                          continue
+                      checked += 1
+                      if re.search(r'terms of the GNU General Public License', head):
+                          bad.append(f'{name}: {file}')
+          open('out/linked-modules.txt', 'w').write('\n'.join(sorted(linked)) + '\n')
+          print(len(linked), 'modules,', checked, 'sources checked')
+          print('\n'.join(sorted(set(bad))))
+          sys.exit(bool(bad) or checked < 200 or 'ts' not in linked)
+          PY
 
       - name: Record module licenses and sources
         if: always()
