@@ -190,6 +190,9 @@ jobs:
             dado-player-debug.apk.sha256
           if-no-files-found: error
 
+      - name: Check the Google Play purchase flow
+        run: bash android/tests/store-billing/run.sh
+
       - name: Fetch pinned LGPL libraries for Google Play
         env:
           GH_TOKEN: ${{ github.token }}
