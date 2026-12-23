@@ -2373,20 +2373,15 @@ impl App {
                     .replace("{number}", &(self.profiles.len() + 1).to_string());
             }
             self.profiles.push(profile);
-            if store::save_profiles(&self.profiles).is_err() {
-                self.profiles.pop();
-                self.error = Some(
-                    language
-                        .text(
-                            "Profil konnte nicht gespeichert werden.",
-                            "Could not save the profile.",
-                        )
-                        .into(),
-                );
-                return;
-            }
+            self.error = store::save_profiles(&self.profiles).err().map(|_| {
+                language
+                    .text(
+                        "Profil konnte nicht gespeichert werden.",
+                        "Could not save the profile.",
+                    )
+                    .into()
+            });
             self.adding_profile = false;
-            self.error = None;
             self.f_pass.clear();
         }
     }
@@ -6034,6 +6029,22 @@ mod tests {
         EpgEntry, Episode, Library, PlayItem, PlayKind, Profile, ProfileKind, Track,
     };
     use crate::{store, ui};
+
+    #[test]
+    fn added_profile_remains_selectable_when_storage_fails() {
+        let mut app = App::test_app();
+        let blocked = store::license_path().with_file_name("profiles.json");
+        std::fs::create_dir_all(&blocked).unwrap();
+        app.begin_profile_add();
+        app.login_kind = ProfileKind::M3u;
+        app.f_m3u_file = "fixture.m3u".into();
+        app.save_added_profile();
+        std::fs::remove_dir(&blocked).unwrap();
+        assert!(!app.adding_profile);
+        assert!(app.error.is_some());
+        assert_eq!(app.profiles.len(), 1);
+        assert_eq!(app.profiles[0].m3u_file, "fixture.m3u");
+    }
 
     #[test]
     fn old_profile_images_do_not_overwrite_the_new_provider() {

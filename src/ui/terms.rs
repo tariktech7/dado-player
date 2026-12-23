@@ -84,7 +84,6 @@ pub(crate) fn read(ui: &mut egui::Ui, language: AppLanguage) {
 pub(crate) struct Gate {
     offset: f32,
     reached_end: bool,
-    save_failed: bool,
 }
 
 impl Gate {
@@ -101,13 +100,11 @@ impl Gate {
         if !self.reached_end {
             return false;
         }
-        let previous = settings.terms_accepted;
+        // Keep consent for this session even if saving fails. Later settings
+        // writes persist the same in-memory version when storage recovers.
         settings.terms_accepted = terms().version;
-        self.save_failed = persist(settings).is_err();
-        if self.save_failed {
-            settings.terms_accepted = previous;
-        }
-        !self.save_failed
+        let _ = persist(settings);
+        true
     }
 
     pub(crate) fn show(&mut self, ctx: &egui::Context, settings: &mut Settings) -> bool {
@@ -211,7 +208,7 @@ impl Gate {
                 });
                 if next != language {
                     settings.language = next;
-                    self.save_failed = crate::store::save_settings(settings).is_err();
+                    let _ = crate::store::save_settings(settings);
                     self.offset = 0.0;
                     self.reached_end = false;
                 }
@@ -226,15 +223,12 @@ impl Gate {
 
                 let hint = size * 1.45;
                 let gap = 8.0;
-                let footer = if self.reached_end && !self.save_failed {
-                    0.0
-                } else {
-                    hint + gap
-                } + if stacked && cfg!(not(target_os = "ios")) {
-                    2.0 * button + gap
-                } else {
-                    button
-                };
+                let footer = if self.reached_end { 0.0 } else { hint + gap }
+                    + if stacked && cfg!(not(target_os = "ios")) {
+                        2.0 * button + gap
+                    } else {
+                        button
+                    };
                 let body = Rect::from_min_max(
                     egui::pos2(inner.left(), top),
                     egui::pos2(
@@ -297,19 +291,13 @@ impl Gate {
                     Rect::from_min_max(egui::pos2(inner.left(), body.bottom() + gap), inner.max);
                 let mut actions = ui.child_ui(area, Layout::top_down(Align::Min));
                 actions.spacing_mut().item_spacing = egui::vec2(10.0, gap);
-                let note = if self.save_failed {
-                    Some(next.text(
-                        "Speichern fehlgeschlagen. Versuche es erneut.",
-                        "Could not save. Try again.",
-                    ))
-                } else if !self.reached_end {
-                    Some(terms.scroll.as_str())
-                } else {
-                    None
-                };
-                if let Some(note) = note {
+                if !self.reached_end {
                     let color = theme::accent(&actions);
-                    actions.label(RichText::new(note).font(tokens::medium(size)).color(color));
+                    actions.label(
+                        RichText::new(&terms.scroll)
+                            .font(tokens::medium(size))
+                            .color(color),
+                    );
                 }
                 let ready = self.reached_end;
                 let mut buttons = |ui: &mut egui::Ui| {
@@ -360,19 +348,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn gate_requires_scroll_and_persists_only_successful_consent() {
+    fn gate_requires_scroll_and_accepts_for_the_session_when_storage_fails() {
         let mut gate = Gate::default();
         let mut settings = Settings::default();
         gate.observe_end(99.0, 100.0, 400.0);
         assert!(!gate.accept(&mut settings, |_| panic!("premature acceptance")));
         gate.observe_end(300.0, 100.0, 400.0);
-        assert!(!gate.accept(&mut settings, |_| anyhow::bail!("disk full")));
-        assert!(required(settings.terms_accepted));
-        let mut saved = Vec::new();
-        assert!(gate.accept(&mut settings, |settings| {
-            saved = serde_json::to_vec(settings)?;
-            Ok(())
-        }));
+        assert!(gate.accept(&mut settings, |_| anyhow::bail!("disk full")));
+        assert!(!required(settings.terms_accepted));
+        let saved = serde_json::to_vec(&settings).unwrap();
         let mut restored: Settings = serde_json::from_slice(&saved).unwrap();
         restored.automatic_playback();
         assert!(!required(restored.terms_accepted));

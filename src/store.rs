@@ -3,10 +3,11 @@ use anyhow::Result;
 #[cfg(not(test))]
 use directories::ProjectDirs;
 use std::collections::{HashMap, HashSet};
-#[cfg(not(test))]
-use std::path::Path;
-use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::io::{self, Write};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+#[cfg(windows)]
+use std::time::{Duration, Instant};
 
 /// Set when the most recent write to disk failed, cleared by the next one that
 /// succeeds. Read once per frame by the phone UI and shown as a banner.
@@ -228,6 +229,11 @@ fn read_json<T: serde::de::DeserializeOwned>(path: &PathBuf) -> Option<T> {
 
 fn write_json<T: serde::Serialize + ?Sized>(path: &PathBuf, value: &T) -> Result<()> {
     let r = write_json_inner(path, value);
+    if let Err(error) = &r {
+        if let Some(error) = error.downcast_ref::<io::Error>() {
+            log_write_error(path, error);
+        }
+    }
     // Every `save_*` in this module routes through here, so this one line makes
     // a failure anywhere visible and gives any future save the same behaviour
     // for free. A successful write clears it: the banner describes the last
@@ -236,23 +242,188 @@ fn write_json<T: serde::Serialize + ?Sized>(path: &PathBuf, value: &T) -> Result
     r
 }
 
-fn write_json_inner<T: serde::Serialize + ?Sized>(path: &PathBuf, value: &T) -> Result<()> {
+fn log_write_error(path: &Path, error: &io::Error) {
+    eprintln!(
+        "dado: write failed for {} (OS error {:?})",
+        path.file_name().unwrap_or_default().to_string_lossy(),
+        error.raw_os_error(),
+    );
+}
+
+struct StagedWrite(PathBuf);
+
+impl StagedWrite {
+    fn new(path: PathBuf, data: &[u8]) -> io::Result<Self> {
+        let mut file = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&path)?;
+        let staged = Self(path);
+        let result = file.write_all(data);
+        // Close before cleanup so that Windows can remove the file on errors.
+        drop(file);
+        result?;
+        Ok(staged)
+    }
+
+    fn renamed(mut self) {
+        self.0.clear();
+    }
+}
+
+impl Drop for StagedWrite {
+    fn drop(&mut self) {
+        if self.0.as_os_str().is_empty() {
+            return;
+        }
+        if let Err(error) = std::fs::remove_file(&self.0) {
+            if error.kind() != io::ErrorKind::NotFound {
+                log_write_error(&self.0, &error);
+            }
+        }
+    }
+}
+
+fn write_json_inner<T: serde::Serialize + ?Sized>(path: &Path, value: &T) -> Result<()> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
     let data = serde_json::to_vec_pretty(value)?;
-    // Write-then-rename: a crash, a killed process or a full disk must never
-    // leave a half-written profiles.json. `fs::rename` replaces the target on
-    // Windows as well (MoveFileEx with MOVEFILE_REPLACE_EXISTING), so upgrades
-    // overwrite the previous file atomically.
-    let tmp = path.with_extension("json.tmp");
-    std::fs::write(&tmp, data)?;
-    match std::fs::rename(&tmp, path) {
-        Ok(()) => Ok(()),
-        Err(e) => {
-            let _ = std::fs::remove_file(&tmp);
-            Err(e.into())
+    #[cfg(windows)]
+    let deadline = Instant::now() + Duration::from_millis(175);
+    let temp = path.with_extension("json.tmp");
+    // A crash can leave this file behind, and it may hold credentials.
+    let _ = std::fs::remove_file(&temp);
+    let staged = match StagedWrite::new(temp, &data) {
+        Ok(staged) => staged,
+        Err(error)
+            if error.kind() == io::ErrorKind::AlreadyExists || is_write_access_error(&error) =>
+        {
+            static NEXT_TEMP: AtomicU32 = AtomicU32::new(0);
+            let stage_unique = || {
+                for _ in 0..8 {
+                    let id = NEXT_TEMP.fetch_add(1, Ordering::Relaxed);
+                    let candidate =
+                        path.with_extension(format!("json.{}.{id}.tmp", std::process::id()));
+                    match StagedWrite::new(candidate, &data) {
+                        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
+                        result => return result,
+                    }
+                }
+                Err(io::Error::from(io::ErrorKind::AlreadyExists))
+            };
+            #[cfg(windows)]
+            let stage_unique = || retry_write_access(deadline, stage_unique);
+            stage_unique()?
         }
+        Err(error) => return Err(error.into()),
+    };
+    match std::fs::rename(&staged.0, path) {
+        Ok(()) => {
+            staged.renamed();
+            Ok(())
+        }
+        #[cfg(windows)]
+        Err(error) if is_write_access_error(&error) => {
+            if let Ok(metadata) = std::fs::symlink_metadata(path) {
+                let mut permissions = metadata.permissions();
+                if metadata.is_file() && permissions.readonly() {
+                    permissions.set_readonly(false);
+                    retry_write_access(deadline, || {
+                        std::fs::set_permissions(path, permissions.clone())
+                    })?;
+                }
+            }
+            match retry_write_access(deadline, || std::fs::rename(&staged.0, path)) {
+                Ok(()) => {
+                    staged.renamed();
+                    Ok(())
+                }
+                Err(error) if is_write_access_error(&error) => {
+                    // The replacement is fully staged. Never enter this path for disk-full
+                    // or other errors, and never truncate the destination on open.
+                    replace_in_place(path, &data, |file, contents| file.write_all(contents))?;
+                    Ok(())
+                }
+                Err(error) => Err(error.into()),
+            }
+        }
+        Err(error) => Err(error.into()),
+    }
+}
+
+fn is_write_access_error(error: &io::Error) -> bool {
+    #[cfg(windows)]
+    // 17 (not same device): packaged apps see AppData through a redirected layer.
+    return matches!(error.raw_os_error(), Some(5 | 17 | 32 | 33));
+    #[cfg(not(windows))]
+    return error.kind() == io::ErrorKind::PermissionDenied;
+}
+
+#[cfg(windows)]
+fn retry_write_access<T>(
+    deadline: Instant,
+    mut write: impl FnMut() -> io::Result<T>,
+) -> io::Result<T> {
+    loop {
+        match write() {
+            Err(error) if is_write_access_error(&error) => {
+                let budget = deadline.saturating_duration_since(Instant::now());
+                if budget.is_zero() {
+                    return Err(error);
+                }
+                std::thread::sleep(budget.min(Duration::from_millis(25)));
+            }
+            result => return result,
+        }
+    }
+}
+
+#[cfg(windows)]
+fn replace_in_place(
+    path: &Path,
+    data: &[u8],
+    mut write: impl FnMut(&mut std::fs::File, &[u8]) -> io::Result<()>,
+) -> io::Result<()> {
+    use std::io::{Read, Seek, SeekFrom};
+    use std::os::windows::fs::OpenOptionsExt;
+    let mut options = std::fs::OpenOptions::new();
+    options.read(true).write(true).share_mode(0);
+    match std::fs::symlink_metadata(path) {
+        Ok(metadata) if metadata.is_file() => {
+            let mut file = options.open(path)?;
+            let mut previous = Vec::new();
+            file.read_to_end(&mut previous)?;
+            if data.len() > previous.len() {
+                // Grow first so allocation errors can surface before overwriting.
+                file.set_len(data.len() as u64)?;
+            }
+            let mut overwrite = |contents: &[u8]| -> io::Result<()> {
+                file.seek(SeekFrom::Start(0))?;
+                write(&mut file, contents)?;
+                file.set_len(contents.len() as u64)
+            };
+            if let Err(error) = overwrite(data) {
+                if let Err(restore_error) = overwrite(&previous) {
+                    log_write_error(path, &restore_error);
+                }
+                return Err(error);
+            }
+            Ok(())
+        }
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            let mut file = options.create_new(true).open(path)?;
+            let result = write(&mut file, data);
+            drop(file);
+            if result.is_err() {
+                if let Err(error) = std::fs::remove_file(path) {
+                    log_write_error(path, &error);
+                }
+            }
+            result
+        }
+        Ok(_) => Err(io::Error::from(io::ErrorKind::InvalidInput)),
+        Err(error) => Err(error),
     }
 }
 
@@ -589,6 +760,94 @@ mod tests {
         let _ = std::fs::remove_file(&path);
         let parsed: Option<Vec<String>> = read_json(&path);
         assert!(parsed.is_none());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn write_recovers_from_a_readonly_destination() {
+        let path = temp_file("readonly");
+        std::fs::write(&path, b"old value").unwrap();
+        let mut permissions = std::fs::metadata(&path).unwrap().permissions();
+        permissions.set_readonly(true);
+        std::fs::set_permissions(&path, permissions).unwrap();
+        let result = write_json_inner(&path, &"new value");
+        let content = std::fs::read(&path).unwrap();
+        let mut permissions = std::fs::metadata(&path).unwrap().permissions();
+        permissions.set_readonly(false);
+        std::fs::set_permissions(&path, permissions).unwrap();
+        std::fs::remove_file(&path).unwrap();
+        result.unwrap();
+        assert_eq!(content, b"\"new value\"");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn write_recovers_when_the_conventional_temp_is_a_directory() {
+        let path = temp_file("blocked-temp");
+        let blocked = path.with_extension("json.tmp");
+        std::fs::create_dir(&blocked).unwrap();
+        let result = write_json_inner(&path, &42);
+        std::fs::remove_dir(&blocked).unwrap();
+        result.unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"42");
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn locked_destination_keeps_the_old_content_and_removes_the_staging_file() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let path = temp_file("locked");
+        std::fs::write(&path, b"keep this").unwrap();
+        let guard = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(&path)
+            .unwrap();
+        assert!(write_json_inner(&path, &"new value").is_err());
+        drop(guard);
+        assert_eq!(std::fs::read(&path).unwrap(), b"keep this");
+        assert!(!path.with_extension("json.tmp").exists());
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn disk_full_is_not_retried_and_a_partial_direct_write_restores_the_original() {
+        let path = temp_file("disk-full");
+        let previous = b"original settings";
+        std::fs::write(&path, previous).unwrap();
+        let mut attempts = 0;
+        let result = retry_write_access(Instant::now() + Duration::from_secs(1), || {
+            attempts += 1;
+            Err::<(), _>(io::Error::from_raw_os_error(112))
+        });
+        assert_eq!(result.unwrap_err().raw_os_error(), Some(112));
+        assert_eq!(attempts, 1);
+        assert_eq!(std::fs::read(&path).unwrap(), previous);
+
+        let mut first = true;
+        let result = replace_in_place(&path, b"longer replacement settings", |file, contents| {
+            if std::mem::take(&mut first) {
+                file.write_all(&contents[..4])?;
+                return Err(io::Error::from_raw_os_error(112));
+            }
+            file.write_all(contents)
+        });
+        assert_eq!(result.unwrap_err().raw_os_error(), Some(112));
+        assert_eq!(std::fs::read(&path).unwrap(), previous);
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    #[test]
+    fn write_replaces_a_stale_temp_file() {
+        let path = temp_file("stale");
+        let stale = path.with_extension("json.tmp");
+        std::fs::write(&stale, b"left by a crash").unwrap();
+        write_json_inner(&path, &7).unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"7");
+        assert!(!stale.exists());
+        std::fs::remove_file(&path).unwrap();
     }
 
     #[test]
