@@ -35,7 +35,9 @@ Tariks Auftrag vom 23.12.: Das Play-Konto ist jetzt offiziell ein Unternehmensko
 - [x] 23.12.: Produktion mit 96 (1.0.3) in allen Ländern zur Prüfung an Google gesendet; verwaltete Veröffentlichung ist an, live geht sie nur per Klick
 - [x] 23.12.: Tarik hat den Schlüssel in den Worker-Secrets gespeichert; `/v1/store/google/ready` meldet 200, Schlüsseldatei ist gelöscht
 - [x] Virtuelles Android-Handy mit Play Store für den Testkauf läuft (`C:\Users\Tarik\Android-Test`, AVD `playtest`); nach dem Test wieder löschen
-- [ ] Testkauf, danach die geprüfte Version in der Play Console veröffentlichen
+- [x] 23.12. Testkauf mit Googles Testkarte in der Play-Version 1.0.3 (Build 96) bestanden: „In Google Play freigeschaltet“, auch nach Unterbrechung durch einen Play-Store-Neustart und nach App-Neustart; Bestellung in der Play Console „Verarbeitet“.
+- [ ] Nach Googles Freigabe in der Play Console unter „Veröffentlichungen – Übersicht“ veröffentlichen (Stand 23.12., 17:20: wird überprüft).
+- [x] 23.12. Auftrag von Tarik: persönlicher Name aus den Nutzungsbedingungen entfernt (5 Sprachen, `shared/terms.json`). Impressum und Datenschutz behalten ihn. Kommt mit dem nächsten Update in die Apps.
 - [ ] Tarik: Bankkonto für Auszahlungen in der Play Console eintragen
 - [ ] Kaufprodukt anlegen, Kaufprüfung im Lizenzserver einrichten und einen Testkauf prüfen
 - [x] `feature/play-lgpl`: mpv/FFmpeg und LibVLC (Lauf 51342347841) ohne GPL-Teile gebaut, Quellen geprüft, fest eingetragen
