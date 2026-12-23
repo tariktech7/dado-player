@@ -39,6 +39,7 @@ Tariks Auftrag (23:35 Uhr): „wenn du fertig mit allem bist und alles getestet 
 - [x] [GitHub-Release 1.0.3 Beta 1](https://github.com/tariktech7/dado-player/releases/tag/v1.0.3-beta) und TV-Updates Build 71 (beide Samsung-Profile), AltStore-Quelle Build 90; öffentliche Dateien am 24.12. mit den lokalen verglichen. Stabil bleibt 1.0.3.
 - [x] Build 99 seit 24.12., 00:17 Uhr im internen Test bei Google Play; die Prüfung von Build 96 läuft unverändert weiter.
 - [x] Signiertes Paket auf dem Haupt-TV installiert (Version 1.0.3, Build 71), App nicht gestartet.
+- [x] Rust-Prüfung auf `main` war seit dem 21.12. rot, weil der Test für die Menübilder den Kaffee-Button auf Englisch erwartete. Test korrigiert, App unverändert.
 - [x] Laptop herunterfahren (letzter Schritt nach diesem Eintrag)
 - [ ] Nächster Schritt: Rückmeldung von Tarik zu „Kino“ und zu den Samsung-Streams, danach stabile Version mit Bildern von „Kino“ für README und Website
 

@@ -347,6 +347,7 @@ fn windows_support_evidence() {
                 let mut app = fixture(layout);
                 app.view = view;
                 app.settings_section = section;
+                app.settings.language = crate::types::AppLanguage::De;
                 let ctx = audit_context();
                 let mut frame = egui::FullOutput::default();
                 for tick in 0..5 {
@@ -364,7 +365,7 @@ fn windows_support_evidence() {
                 }
                 if section.is_some() || matches!(layout, InterfaceLayout::Classic) {
                     assert!(
-                        visible(&frame, "☕ Buy me a coffee"),
+                        visible(&frame, "☕ Spendier mir einen Kaffee"),
                         "support button missing in {name} {file} at {size:?}"
                     );
                 }
