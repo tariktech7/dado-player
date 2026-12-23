@@ -10,6 +10,10 @@ const activeAmazonPurchase = subject => `EXISTS (
  SELECT 1 FROM amazon_device_purchases p LEFT JOIN device_links l ON l.subject=p.subject
  WHERE COALESCE(l.primary_subject,p.subject)=${subject}
  AND NOT EXISTS (SELECT 1 FROM amazon_cancellations WHERE license_id=p.license_id))`;
+const googlePurchase = (subject, only='') => `EXISTS (
+ SELECT 1 FROM google_device_purchases p LEFT JOIN device_links l ON l.subject=p.subject
+ WHERE COALESCE(l.primary_subject,p.subject)=${subject} ${only})`;
+const activeStorePurchase = subject => `(${activeAmazonPurchase(subject)} OR ${googlePurchase(subject)})`;
 async function body(request) {
   if (Number(request.headers.get('content-length') || 0) > 4096) throw new RangeError('Anfrage zu groß');
   const reader=request.body?.getReader();if(!reader)throw new SyntaxError('Leere Anfrage');
@@ -96,23 +100,28 @@ export function createHandler({clock=()=>Math.floor(Date.now()/1000), authentica
      const {offset=0}=await body(request);
      if(!Number.isSafeInteger(offset) || offset<0) return json({error:'Ungültige Seite'},400);
      const enabled=env.CHECKOUT_PURCHASES==='enabled';
-     const state=`WITH inventory AS (
+     const state=`WITH base AS (
       SELECT d.subject,d.code,d.platform,d.started_at,d.approved_at,r.revoked_at,
        ${enabled?"EXISTS (SELECT 1 FROM checkout_orders WHERE subject=d.subject AND (paid_amount IS NOT NULL OR state='paid'))":'0'} AS bought,
-       ${enabled?"EXISTS (SELECT 1 FROM checkout_orders WHERE subject=d.subject AND state='paid' AND manual_hold=0)":'0'} AS paid
+       ${enabled?"EXISTS (SELECT 1 FROM checkout_orders WHERE subject=d.subject AND state='paid' AND manual_hold=0)":'0'} AS dadopay,
+       ${activeAmazonPurchase('d.subject')} AS amazon,
+       ${googlePurchase('d.subject','AND p.is_test=0')} AS google,
+       ${googlePurchase('d.subject','AND p.is_test=1')} AS google_test
       FROM devices d LEFT JOIN device_revocations r ON r.subject=d.subject
       WHERE NOT EXISTS (SELECT 1 FROM device_links WHERE subject=d.subject)
-     )`;
+     ), inventory AS (SELECT *,(dadopay OR amazon OR google) AS paid,
+      (bought OR amazon OR google OR google_test) AS purchased FROM base)`;
      const totals=await env.DB.prepare(state+` SELECT COUNT(*) AS devices,COUNT(CASE WHEN bought THEN 1 END) AS bought,
        COUNT(CASE WHEN paid AND revoked_at IS NULL THEN 1 END) AS paid,
        COUNT(CASE WHEN approved_at IS NOT NULL AND revoked_at IS NULL AND NOT paid THEN 1 END) AS manual,
-       COUNT(CASE WHEN NOT bought AND approved_at IS NULL AND started_at>0 THEN 1 END) AS trial_only,
-       COUNT(CASE WHEN NOT bought AND approved_at IS NULL AND started_at=0 AND revoked_at IS NULL THEN 1 END) AS registered_only,
+       COUNT(CASE WHEN NOT purchased AND approved_at IS NULL AND started_at>0 THEN 1 END) AS trial_only,
+       COUNT(CASE WHEN NOT purchased AND approved_at IS NULL AND started_at=0 AND revoked_at IS NULL THEN 1 END) AS registered_only,
        COUNT(CASE WHEN revoked_at IS NOT NULL THEN 1 END) AS revoked FROM inventory`).first();
      const {results}=await env.DB.prepare(state+` SELECT code,platform,started_at,
        CASE WHEN revoked_at IS NOT NULL THEN 'revoked' WHEN paid THEN 'paid'
-       WHEN approved_at IS NOT NULL THEN 'manual' WHEN bought THEN 'inactive'
+       WHEN approved_at IS NOT NULL THEN 'manual' WHEN google_test THEN 'store_test' WHEN bought THEN 'inactive'
        WHEN started_at=0 THEN 'registered' WHEN started_at+?>? THEN 'trial' ELSE 'expired' END AS status,
+       CASE WHEN dadopay THEN 'dadopay' WHEN google OR google_test THEN 'google' WHEN amazon THEN 'amazon' END AS store,
        (SELECT group_concat(alias.code,',') FROM device_links link JOIN devices alias ON alias.subject=link.subject
         WHERE link.primary_subject=inventory.subject) AS linked_codes
        FROM inventory ORDER BY started_at DESC,code LIMIT 51 OFFSET ?`).bind(TRIAL_SECONDS,clock(),offset).all();
@@ -130,7 +139,7 @@ export function createHandler({clock=()=>Math.floor(Date.now()/1000), authentica
      const rows=await env.DB.prepare(`WITH matched AS (${matched}), owners AS (
        SELECT DISTINCT COALESCE(link.primary_subject,matched.subject) AS subject
        FROM matched LEFT JOIN device_links link ON link.subject=matched.subject
-      ) SELECT d.*, r.revoked_at, r.reason AS revoked_reason, (${paid} OR ${activeAmazonPurchase('d.subject')}) AS purchased,
+      ) SELECT d.*, r.revoked_at, r.reason AS revoked_reason, (${paid} OR ${activeStorePurchase('d.subject')}) AS purchased,
        (SELECT group_concat(alias.code, ',') FROM device_links link
         JOIN devices alias ON alias.subject=link.subject WHERE link.primary_subject=d.subject) AS linked_codes
       FROM owners JOIN devices d ON d.subject=owners.subject LEFT JOIN device_revocations r ON r.subject=d.subject
@@ -190,7 +199,7 @@ export function createHandler({clock=()=>Math.floor(Date.now()/1000), authentica
       revoke ? env.DB.prepare(`INSERT INTO device_revocations(subject,revoked_at,reason)
         SELECT devices.subject,?,? FROM devices
         WHERE subject=COALESCE((SELECT primary_subject FROM device_links WHERE subject=?),?)
-        AND (approved_at IS NOT NULL ${paid} OR ${activeAmazonPurchase('devices.subject')}) ON CONFLICT(subject) DO NOTHING`).bind(now,reason,subject,subject)
+        AND (approved_at IS NOT NULL ${paid} OR ${activeStorePurchase('devices.subject')}) ON CONFLICT(subject) DO NOTHING`).bind(now,reason,subject,subject)
        : env.DB.prepare(`DELETE FROM device_revocations
         WHERE subject=COALESCE((SELECT primary_subject FROM device_links WHERE subject=?),?)`).bind(subject,subject),
       env.DB.prepare(`INSERT INTO audit(at,actor,subject,action,reference)

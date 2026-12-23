@@ -376,3 +376,39 @@ test('Google Play issues device-scoped leases only for verified purchases', asyn
  const other=await fingerprint('android','other-store-device');
  await assert.rejects(verifyLicense(verified.lease,s.keys,other,'android',s.getTime(),true));
 });
+
+test('the overview shows Google Play and Amazon purchases instead of the trial',async t=>{
+ const {playStoreLease}=await import('../google-play.mjs');
+ const s=await setup(), subject=await fingerprint('android','buyer'), now=s.getTime();
+ const list=async()=>(await s.post('/admin/devices/list',{},true)).json();
+ assert.equal((await s.post('/v1/trial/start',{subject,platform:'android'})).status,200);
+ assert.equal((await list()).devices[0].status,'trial');
+ Object.assign(s.env,{PLAY_STORE_PURCHASES:'enabled',GOOGLE_PLAY_SERVICE_ACCOUNT_EMAIL:'fixture@example.invalid',GOOGLE_PLAY_SERVICE_ACCOUNT_KEY:'fixture'});
+ const verify=(target,purchase,token='google-fixture-purchase')=>playStoreLease({subject:target,token,ip:'127.0.0.1'},s.env,now,async()=>purchase);
+ assert.equal((await verify(subject,{orderId:'A',testPurchaseContext:{}})).status,200);
+ let view=await list();
+ assert.deepEqual([view.devices[0].status,view.devices[0].store],['store_test','google']);
+ assert.equal(view.totals.paid,0);assert.equal(view.totals.trial_only,0);
+ await verify(subject,{orderId:'A'});view=await list();
+ assert.deepEqual([view.devices[0].status,view.devices[0].store],['paid','google']);
+ assert.equal(view.totals.paid,1);
+ const found=await (await s.post('/admin/lookup',{query:deviceCode(subject)},true)).json();
+ assert.equal(Boolean(found.devices[0].purchased),true);
+ // A refund removes it again.
+ assert.equal((await verify(subject,null)).status,403);
+ assert.equal((await list()).devices[0].status,'trial');
+ // A purchase without any earlier trial is listed as well.
+ const fresh=await fingerprint('android','fresh');
+ await verify(fresh,{orderId:'B'},'google-fixture-second');
+ assert.equal((await list()).devices.find(d=>d.code===deviceCode(fresh)).status,'paid');
+ // Bookkeeping problems never cost the customer the unlock.
+ const batch=s.env.DB.batch;s.env.DB.batch=async()=>{throw Error('offline');};
+ t.mock.method(console,'error',()=>{});
+ assert.equal((await verify(subject,{orderId:'A'})).status,200);
+ s.env.DB.batch=batch;
+ const amazon=amazonFixture(t,s), fire=await fingerprint('android-tv','fire');
+ assert.equal((await amazon.verify(fire)).status,200);
+ delete s.env.ROLE;
+ const row=(await list()).devices.find(d=>d.code===deviceCode(fire));
+ assert.deepEqual([row.status,row.store],['paid','amazon']);
+});
