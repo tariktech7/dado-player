@@ -241,7 +241,7 @@ class PageTests(PluginCase):
             for language, label in labels.items():
                 screen._setting("language", language)
                 screen.render()
-                key = ("nav", 6) if layout == "cinema" else ("header", "refresh")
+                key = ("nav", 7) if layout == "cinema" else ("header", "refresh")
                 box = screen.scene.targets[key][0]
                 self.shows(label)
                 # Nothing in the same row covers it, and it ends before the clock.

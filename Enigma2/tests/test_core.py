@@ -32,7 +32,7 @@ PLUGIN_PARENT = os.path.join(
 if PLUGIN_PARENT not in sys.path:
     sys.path.insert(0, PLUGIN_PARENT)
 
-from DadoPlayer.async_jobs import AsyncJobs
+from DadoPlayer.async_jobs import AsyncJobs, Workers
 from DadoPlayer.catalog_ui import Catalogue, follow, nearest, resume_episode
 from DadoPlayer.client import (
     IptvClient,
@@ -277,6 +277,30 @@ class Enigma2CoreTests(unittest.TestCase):
             time.sleep(0.02)
         self.assertTrue(done_event.is_set())
         self.assertNotEqual(seen[0], threading.current_thread().ident)
+
+    def test_threads_are_used_again_and_no_job_gets_lost(self):
+        workers = Workers()
+        workers.REST = .002
+        lock, seen = threading.Lock(), []
+
+        def job():
+            with lock:
+                seen.append(threading.current_thread().ident)
+        for index in range(600):
+            workers.run(job)
+            if index % 7 == 0:
+                time.sleep(.003)
+        deadline = time.time() + 3
+        while len(seen) < 600 and time.time() < deadline:
+            time.sleep(.01)
+        self.assertEqual(len(seen), 600)
+
+    def test_a_blocked_job_does_not_hold_up_the_next(self):
+        workers, gate, done = Workers(), threading.Event(), threading.Event()
+        workers.run(gate.wait)
+        workers.run(done.set)
+        self.assertTrue(done.wait(3))
+        gate.set()
 
 
 if __name__ == "__main__":

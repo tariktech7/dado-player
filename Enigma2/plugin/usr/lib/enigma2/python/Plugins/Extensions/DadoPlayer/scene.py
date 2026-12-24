@@ -31,9 +31,20 @@ WIDTHS = [dict(zip(_metrics["chars"], row)) for row in _metrics["widths"]]
 del _metrics
 _pixels = {}
 _wrapped = {}
+_widths = {}
 
 
 def text_width(text, weight, pixels):
+    key = text, weight, pixels
+    total = _widths.get(key)
+    if total is None:
+        if len(_widths) >= 3000:
+            _widths.clear()
+        total = _widths[key] = _text_width(text, weight, pixels)
+    return total
+
+
+def _text_width(text, weight, pixels):
     cache = _pixels.setdefault((weight, pixels), {})
     total = 0
     for char in text:
@@ -207,8 +218,9 @@ class Scene(object):
 
     def bounds(self, box):
         x, y, width, height = box
-        left, top = self.px(x), self.px(y)
-        return left, top, self.px(x + width) - left, self.px(y + height) - top
+        scale, floor = self.scale, math.floor
+        left, top = int(floor(x * scale + .5)), int(floor(y * scale + .5))
+        return left, top, int(floor((x + width) * scale + .5)) - left, int(floor((y + height) * scale + .5)) - top
 
     def color(self, value):
         return self.theme.colors[value] if isinstance(value, type("")) else value
@@ -262,10 +274,10 @@ class Scene(object):
         on = self.ground(x, y) if on is None else self.color(on)
         if middle:
             y += (height - leading * len(rows)) / 2.0
+        start, room = self.px(x), self.px(width)
         for row in rows:
-            used = text_width(row, weight, pixels) + 2 * max(2, pixels // 8)
-            left, room = self.px(x), self.px(width)
-            used = min(used, max(room, 1))
+            left = start
+            used = min(text_width(row, weight, pixels) + 2 * max(2, pixels // 8), max(room, 1))
             if align == "center":
                 left += (room - used) // 2
             elif align == "right":
@@ -404,28 +416,34 @@ def damage(old, new):
         command[1] for command in new if command not in before]
     if not boxes:
         return []
-    texts = [command[1] for command in new if command[0] == "text"]
+    # Edges instead of sizes: this runs on every key press and the box is slow.
+    boxes = [(x, y, x + width, y + height) for x, y, width, height in boxes]
+    texts = [(x, y, x + width, y + height) for x, y, width, height in [
+        command[1] for command in new if command[0] == "text"]]
     changed = True
     while changed:
         changed = False
         merged = []
-        for box in boxes:
+        for left, top, right, bottom in boxes:
             index = 0
             while index < len(merged):
-                if intersect(box, merged[index]):
-                    box = union(box, merged.pop(index))
+                x, y, end, low = merged[index]
+                if x < right and end > left and y < bottom and low > top:
+                    left, top, right, bottom = min(left, x), min(top, y), max(right, end), max(bottom, low)
+                    del merged[index]
                     index = 0
                 else:
                     index += 1
-            merged.append(box)
+            merged.append((left, top, right, bottom))
         boxes = merged
         # Text cannot be cut. A touched line is painted as a whole.
-        for text in texts:
-            for index, box in enumerate(boxes):
-                if intersect(text, box) and not contains(box, text):
-                    boxes[index] = union(box, text)
+        for x, y, end, low in texts:
+            for index, (left, top, right, bottom) in enumerate(boxes):
+                if (x < right and end > left and y < bottom and low > top and
+                        (x < left or y < top or end > right or low > bottom)):
+                    boxes[index] = min(left, x), min(top, y), max(right, end), max(bottom, low)
                     changed = True
-    return boxes
+    return [(left, top, right - left, bottom - top) for left, top, right, bottom in boxes]
 
 
 _corners = {}
@@ -506,64 +524,134 @@ def paint(commands, area, fill, text, scale):
     """Paint the commands inside one area. Texts are only written whole."""
     # What a ground covers completely need not be painted.
     start = max([0] + [index for index, command in enumerate(commands) if command[0] == "ground" and contains(command[1], area)])
+    left, top, right, bottom = area[0], area[1], area[0] + area[2], area[1] + area[3]
     for command in commands[start:]:
-        kind, box = command[:2]
-        seen = intersect(box, area)
-        if not seen:
+        kind, box = command[0], command[1]
+        x, y, width, height = box
+        if x >= right or y >= bottom or x + width <= left or y + height <= top:
             continue
         if kind == "text":
             text(command)
-        elif kind == "fill":
+            continue
+        seen = intersect(box, area)
+        if not seen:
+            continue
+        if kind == "fill":
             fill(seen, command[2])
         elif kind == "ground":
             _paint_ground(command, seen, fill, scale)
         elif kind == "shade":
-            for cell, color in shade_cells(command[2], scale, command[3], command[4] if len(command) > 4 else 0):
-                cell = intersect(cell, area)
-                if cell:
-                    fill(cell, color)
+            _paint_parts(shade_cells(command[2], scale, command[3], command[4] if len(command) > 4 else 0),
+                         0, 0, None, seen, fill)
         else:
             _, _, radius, color, edge, thick, end, clip, across = command
             if clip:
                 seen = intersect(seen, clip)
                 if not seen:
                     continue
-            if edge is not None:
-                _paint_round(box, radius, edge, None, seen, fill)
-                x, y, width, height = box
-                box = x + thick, y + thick, width - 2 * thick, height - 2 * thick
-                radius = max(0, radius - thick)
-            _paint_round(box, radius, color, end, seen, fill, across)
+            _paint_parts(_round_parts(width, height, radius, color, edge, thick, end, across), x, y, box, seen, fill)
 
 
-def _paint_round(box, radius, color, end, area, fill, across=False):
-    if end is None:
-        for band in bands(box, radius):
-            band = intersect(band, area)
-            if band:
-                fill(band, color)
+def _paint_parts(parts, x, y, whole, seen, fill):
+    if whole == seen:
+        for (left, top, width, height), color in parts:
+            fill((x + left, y + top, width, height), color)
         return
+    first, upper, last, lower = seen[0] - x, seen[1] - y, seen[0] + seen[2] - x, seen[1] + seen[3] - y
+    for (left, top, width, height), color in parts:
+        right, bottom = left + width, top + height
+        if left >= last or top >= lower or right <= first or bottom <= upper:
+            continue
+        if left < first:
+            left = first
+        if top < upper:
+            top = upper
+        fill((x + left, y + top, (right if right < last else last) - left,
+              (bottom if bottom < lower else lower) - top), color)
+
+
+_rounds = {}
+
+
+def _round_parts(width, height, radius, color, edge, thick, end, across):
+    """The plain boxes of a round one, seen from its corner. The same few shapes return all the time."""
+    key = width, height, radius, color, edge, thick, end, across
+    parts = _rounds.get(key)
+    if parts is None:
+        box, parts = (0, 0, width, height), []
+        if edge is not None:
+            parts += _shape(box, radius, edge, None)
+            box = thick, thick, width - 2 * thick, height - 2 * thick
+            radius = max(0, radius - thick)
+        parts += _shape(box, radius, color, end, across)
+        if len(_rounds) >= 300:
+            _rounds.clear()
+        _rounds[key] = parts
+    return parts
+
+
+def _shape(box, radius, color, end, across=False):
+    plain = [band for band in bands(box, radius) if band[2] > 0 and band[3] > 0]
+    if end is None:
+        return [(band, color) for band in plain]
     left, top, whole, height = box
+    parts = []
     if across:
         step = max(8, whole // 40)
-        for x, y, width, tall in bands(box, radius):
+        for x, y, width, tall in plain:
+            run = None
             while width > 0:
                 part = min(step - (x - left) % step, width)
-                band = intersect((x, y, part, tall), area)
-                if band:
-                    fill(band, mix(color, end, (x + part / 2.0 - left) / whole))
+                shade = mix(color, end, (x + part / 2.0 - left) / whole)
+                if run and run[1] == shade:
+                    run = (run[0][0], y, run[0][2] + part, tall), shade
+                    parts[-1] = run
+                else:
+                    run = (x, y, part, tall), shade
+                    parts.append(run)
                 x += part
                 width -= part
-        return
+        return parts
     step = max(4, height // 48)
-    for x, y, width, tall in bands(box, radius):
+    for x, y, width, tall in plain:
+        run = None
         while tall > 0:
             part = min(step, tall)
-            band = intersect((x, y, width, part), area)
-            if band:
-                fill(band, mix(color, end, (y + part / 2.0 - top) / height))
+            shade = mix(color, end, (y + part / 2.0 - top) / height)
+            if run and run[1] == shade:
+                run = (x, run[0][1], width, run[0][3] + part), shade
+                parts[-1] = run
+            else:
+                run = (x, y, width, part), shade
+                parts.append(run)
             y += part
             tall -= part
+    return parts
+
+
+_grounds = {}
+
+
+def _ground_row(theme, dim, scale, row):
+    """One line of the background, equal neighbours in one."""
+    key = id(theme), dim, scale, row
+    found = _grounds.get(key)
+    if found is None or found[0] is not theme:
+        size, runs = CELL * scale, []
+        top, bottom = int(math.floor(row * size + .5)), int(math.floor((row + 1) * size + .5))
+        for column in range(int(math.ceil(WIDTH / float(CELL)))):
+            color = theme.ground(column * CELL, row * CELL)
+            end = int(math.floor((column + 1) * size + .5))
+            if runs and runs[-1][1] == color:
+                x, _, width, _ = runs[-1][0]
+                runs[-1] = (x, top, end - x, bottom - top), color
+            else:
+                x = int(math.floor(column * size + .5))
+                runs.append(((x, top, end - x, bottom - top), color))
+        if len(_grounds) >= 400:
+            _grounds.clear()
+        found = _grounds[key] = theme, [(box, mix(color, 0, dim) if dim else color) for box, color in runs]
+    return found[1]
 
 
 def _paint_ground(command, area, fill, scale):
@@ -572,22 +660,5 @@ def _paint_ground(command, area, fill, scale):
         fill(area, mix(theme["background"], 0, dim))
         return
     size = CELL * scale
-    left, top, width, height = area
-    for row in range(int(top / size), int((top + height - 1) / size) + 1):
-        y, bottom = int(math.floor(row * size + .5)), int(math.floor((row + 1) * size + .5))
-        start, last = None, None
-        columns = range(int(left / size), int((left + width - 1) / size) + 1)
-        for column in columns:
-            color = theme.ground(column * CELL, row * CELL)
-            if color != last:
-                if last is not None:
-                    _ground_run(start, column, y, bottom, size, last, dim, area, fill)
-                start, last = column, color
-        _ground_run(start, columns[-1] + 1, y, bottom, size, last, dim, area, fill)
-
-
-def _ground_run(start, stop, top, bottom, size, color, dim, area, fill):
-    left = int(math.floor(start * size + .5))
-    box = intersect((left, top, int(math.floor(stop * size + .5)) - left, bottom - top), area)
-    if box:
-        fill(box, mix(color, 0, dim) if dim else color)
+    for row in range(int(area[1] / size), int((area[1] + area[3] - 1) / size) + 1):
+        _paint_parts(_ground_row(theme, dim, scale, row), 0, 0, None, area, fill)

@@ -150,7 +150,7 @@ def count_of(entry):
 KEYS = "abcdefghijklmnopqrstuvwxyz1234567890"
 TABS = (("search", None, None), ("home", "Startseite", "Home"), ("series", "Serien", "Series"), ("vod", "Filme", "Movies"),
         ("live", "Live TV", "Live TV"), ("favorites", "Meine Liste", "My list"))
-TOOLS = (("refresh", "Liste aktualisieren", "Refresh library"), ("settings", None, None))
+TOOLS = (("multiview", None, None), ("refresh", "Liste aktualisieren", "Refresh library"), ("settings", None, None))
 TABS += TOOLS
 
 
@@ -223,7 +223,7 @@ class CinemaPages(Pages):
                 s.text(box, self.t(de, en), 28, ink, SEMIBOLD, "center", on)
             else:
                 s.icon((x + 13, 39, 30, 30), key, ink)
-            s.target(("nav", index), box, lambda key=key: ui.refresh() if key == "refresh" else ui.go(key))
+            s.target(("nav", index), box, lambda key=key: ui.press(key))
             x += width + 8
         s.text((1797, 26, 123, 56), ui.clock(), 28)
 

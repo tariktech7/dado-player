@@ -1,7 +1,7 @@
-Dado Player für OpenATV 8.1 · Testversion 0.5.0
+Dado Player für OpenATV 8.1 · Testversion 0.6.0
 ==============================================
 
-1. Kopiere enigma2-plugin-extensions-dadoplayer_0.5.0-r0_all.ipk
+1. Kopiere enigma2-plugin-extensions-dadoplayer_0.6.0-r0_all.ipk
    auf einen FAT32-USB-Stick. Bei einem Update bleiben die Profile erhalten.
 2. Installiere das Paket über Menü > Einstellungen > Softwareverwaltung >
    Lokale Erweiterung installieren. Wähle die Datei und bestätige mit OK.
@@ -13,12 +13,17 @@ Dado Player für OpenATV 8.1 · Testversion 0.5.0
    M3U-Link in einer Zeile oder Server, Benutzername und Passwort in
    jeweils einer Zeile. Bewahre die Datei privat auf.
 
-Neu in 0.5.0
+Neu in 0.6.0
 ------------
-Die App sieht aus und bedient sich wie Dado Player auf dem Fernseher, mit
-den Oberflächen Modern, Klassisch und Kino (Einstellungen > Allgemein >
-Oberfläche). Nach der Anmeldung öffnet sie sich, sobald die Sender da sind.
-Filme und Serien laden im Hintergrund nach.
+Multiview zeigt zwei Sender nebeneinander. Du findest es auf der Startseite,
+in Kino in der oberen Leiste. OK auf einem leeren Fenster öffnet die
+Senderauswahl. OK auf einem Sender holt den Ton dorthin, ein weiteres OK
+öffnet das Vollbild. Kann die Box nur ein Video zeigen, läuft der
+ausgewählte Sender und der andere bleibt gespeichert.
+
+Die Oberfläche rechnet beim Bewegen und Scrollen weniger. Das Logo im
+Pluginbrowser hat einen blauen Hintergrund, und der Knopf "Liste
+aktualisieren" ist beschriftet.
 
 Bedienung
 ---------

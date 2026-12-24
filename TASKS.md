@@ -10,7 +10,19 @@ Befund von Tarik: Multiview geht auf Tizen 5 mit keinem Player und keiner Einste
 
 - [x] Ursache im Code: Vor Tizen 7 liefen zwei HTML-Videos, unabhängig vom eingestellten Player. Samsung dokumentiert zwei gleichzeitige Bilder (`IN_APP_MULTIVIEW`) erst ab Tizen 7
 - [x] Tizen 5 bis 6.5: ein Bild zur Zeit über den normalen Live-TV-Player samt dessen Einstellungen, der zweite Sender bleibt gespeichert, Hinweis in fünf Sprachen, neuer UI-Test
-- [ ] Mit Tariks Ja als nächste Beta veröffentlichen, danach auf dem Tizen-5-Fernseher prüfen
+- [x] Mit Tariks Auftrag vom 24.12. als [1.0.3 Beta 4](https://github.com/tariktech7/dado-player/releases/tag/v1.0.3-beta.4) veröffentlicht (Windows 74, Android 102, iOS 93, TV 74). Dabei behoben: Das Windows-Paketskript übernahm bei umgeleitetem Cargo-Ordner das Programm der Vorversion und bricht jetzt bei falscher Version ab
+- [ ] Multiview auf dem Tizen-5-Fernseher prüfen (Tarik)
+
+### Enigma2: Multiview und mehr Tempo · 24.12.2026 · Claude · `feature/enigma2-multiview`
+
+Tariks Auftrag vom 24.12.: Der nächste Build bekommt Multiview, hier auf höchstens zwei Bilder begrenzt. Außerdem ist die App etwas langsam und soll schneller werden, wo es noch geht.
+
+- [x] Multiview mit zwei Fenstern wie im Original, erreichbar aus Modern, Klassisch und Kino (`multiview.py`). 12 neue Tests grün, im echten Enigma2 bedient. Ton liegt auf dem Hauptdecoder, das zweite Bild läuft stumm auf dem zweiten; beim Tonwechsel starten beide Streams neu
+- [x] Logo im Pluginbrowser mit blauem Hintergrund statt durchsichtiger Ecken (Tariks Wunsch vom 24.12.), im Pluginbrowser des echten Enigma2 gesehen
+- [x] Tempo: Rechenzeit je Taste beim Scrollen der Senderliste im echten Enigma2 am PC in Modern von rund 10 auf 6 ms, in Klassisch von 20 auf 10,5 ms (Median aus 40 Tasten). Runde Formen, Verläufe und Hintergrund werden gemerkt, `damage` rechnet mit Kanten, Threads für Bilder werden wiederverwendet. 984 gezeichnete Bereiche pixelgleich mit vorher. Das Zeichnen in Enigma2 selbst (rund 14 ms im eigenen Thread) ist unverändert
+- [x] 0.6.0 gebaut: 86 Tests grün, Rundgang mit dem fertigen IPK in Modern, Klassisch (HD) und Kino ohne Fehler, opkg aktualisiert 0.5.0 auf 0.6.0. Pakete in `Enigma2/dist`
+- [x] 0.6.0 nach Tariks Ja ohne Box-Test veröffentlicht und in `main` übernommen: [enigma2-v0.6.0](https://github.com/tariktech7/dado-player/releases/tag/enigma2-v0.6.0) als Vorabversion, neuestes Release bleibt v1.0.3
+- [ ] Test auf der Box (zwei Bilder gleichzeitig, Tempo)
 
 ### Enigma2-Plugin an die Original-Builds angleichen · 24.12.2026 · Claude · `fix/enigma2-parity`
 
@@ -23,7 +35,7 @@ Tariks Meldung vom 24.12.: Der Enigma2-Build lädt nach dem Anmelden sehr lange 
 - [x] 71 Tests grün, im echten Enigma2 (HD und Full HD) geprüft, Pakete 0.5.0 gebaut und mit opkg installiert
 - [x] Mit Tariks Ja vom 24.12. ohne vorherigen Boxtest als [enigma2-v0.5.0](https://github.com/tariktech7/dado-player/releases/tag/enigma2-v0.5.0) veröffentlicht (Beta, 1cb38d6). Geprüft: Der Updater von 0.4.0 findet, lädt und prüft das öffentliche Paket, opkg aktualisiert von 0.4.0 auf 0.5.0
 - [x] Tariks Auftrag vom 24.12.: Knopf „Liste aktualisieren“ mit Text wie in 1.0.3 Beta 3, in allen Oberflächen und fünf Sprachen. Bilder mit dem Original verglichen, 72 Tests grün
-- [ ] Stand ohne neues Release nach `main` übernehmen
+- [x] Stand ohne neues Release nach `main` übernommen (b0b590c)
 - [ ] Rückmeldung von der Box: Videobild, Vorschau und Tempo. Nächster Schritt: Vater aktualisiert im Plugin unter Einstellungen → Updates
 
 ### Knopf „Liste aktualisieren“ und mittige Knöpfe · 24.12.2026 · Claude · `feature/refresh-label`
@@ -34,7 +46,7 @@ Tariks Auftrag: Der Aktualisieren-Knopf oben rechts trägt in allen Builds und S
 - [x] Lupe auf Samsung 2019 bis 2021: Chromium vor 83 ignoriert `grid` auf Knöpfen, jetzt `flex`. Neuer Test prüft alle Knöpfe auf allen Seiten
 - [x] Als [1.0.3 Beta 3](https://github.com/tariktech7/dado-player/releases/tag/v1.0.3-beta.3) veröffentlicht (Windows 73, Android 101, iOS 92, TV 73)
 - [x] iPhone-Paket wird immer lokal gebaut: `python scripts/release_beta.py build-ios`, 4,5 Minuten statt Warten auf GitHub
-- [ ] Lokal gebautes iPhone-Paket Build 92 auf einem echten iPhone öffnen (Tarik)
+- [ ] Lokal gebautes iPhone-Paket (jetzt Build 93) auf einem echten iPhone öffnen (Tarik)
 
 ### Klarname, Privatadresse und Handynummer aus der Öffentlichkeit · 24.12.2026 · Claude
 

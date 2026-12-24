@@ -26,6 +26,7 @@ from .client import IptvClient, normalize_host_url, normalize_http_url, parse_ac
 from .compat import to_text
 from .models import KIND_EPISODE, KIND_LIVE, KIND_SERIES, KIND_VOD, PLAYER_AUTO, PLAYER_EXTEPLAYER3, PLAYER_GSTPLAYER
 from .models import PLAYER_GSTREAMER, PROFILE_M3U, PROFILE_XTREAM, ProviderError, custom_profile_name, item_key, make_profile
+from .multiview import Multiview
 from .pages import compose
 from .presentation import AUDIO_LANGUAGES, LANGUAGES, NAV, play_time
 from .stage import Stage
@@ -277,6 +278,32 @@ class Browser(Stage):
             self._prepare_search()
         self.changed()
 
+    def press(self, key):
+        """An entry of the menu, or one of the buttons beside it."""
+        if key == "refresh":
+            self.refresh()
+        elif key == "multiview":
+            self.open_multiview()
+        else:
+            self.go(key)
+
+    def open_multiview(self):
+        if self.profile and not self.modal:
+            self.stop_preview()
+            self["video"].place(None)
+            self.session.open(Multiview, self)
+
+    def channels(self, category):
+        """The channels of one category, whatever the live page shows."""
+        section, hidden = self.catalogue.section(KIND_LIVE), self.hidden()[KIND_LIVE]
+        if category == "favorites":
+            return self.favorite_rows(KIND_LIVE) if self.page != "favorites" else [
+                item for item in self.favorites() if item["kind"] == KIND_LIVE]
+        if category != "all":
+            return section.groups.get(category, [])
+        return self.memo("all channels", lambda: [item for item in section.items if item["category"] not in hidden]
+                         if hidden else section.items)
+
     def shortcut(self, page):
         """The buttons of the classic home page and the colour keys."""
         if self.modal or self.page in ("loading", "form", "profiles"):
@@ -289,7 +316,7 @@ class Browser(Stage):
             self.held = ("options", None)
             self.changed()
         else:
-            self.go(page)
+            self.press(page)
 
     def back(self):
         if self.modal:
