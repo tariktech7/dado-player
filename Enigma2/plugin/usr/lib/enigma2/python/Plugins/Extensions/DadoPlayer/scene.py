@@ -31,9 +31,20 @@ WIDTHS = [dict(zip(_metrics["chars"], row)) for row in _metrics["widths"]]
 del _metrics
 _pixels = {}
 _wrapped = {}
+_widths = {}
 
 
 def text_width(text, weight, pixels):
+    key = text, weight, pixels
+    total = _widths.get(key)
+    if total is None:
+        if len(_widths) >= 3000:
+            _widths.clear()
+        total = _widths[key] = _text_width(text, weight, pixels)
+    return total
+
+
+def _text_width(text, weight, pixels):
     cache = _pixels.setdefault((weight, pixels), {})
     total = 0
     for char in text:
@@ -207,8 +218,9 @@ class Scene(object):
 
     def bounds(self, box):
         x, y, width, height = box
-        left, top = self.px(x), self.px(y)
-        return left, top, self.px(x + width) - left, self.px(y + height) - top
+        scale, floor = self.scale, math.floor
+        left, top = int(floor(x * scale + .5)), int(floor(y * scale + .5))
+        return left, top, int(floor((x + width) * scale + .5)) - left, int(floor((y + height) * scale + .5)) - top
 
     def color(self, value):
         return self.theme.colors[value] if isinstance(value, type("")) else value
@@ -262,10 +274,10 @@ class Scene(object):
         on = self.ground(x, y) if on is None else self.color(on)
         if middle:
             y += (height - leading * len(rows)) / 2.0
+        start, room = self.px(x), self.px(width)
         for row in rows:
-            used = text_width(row, weight, pixels) + 2 * max(2, pixels // 8)
-            left, room = self.px(x), self.px(width)
-            used = min(used, max(room, 1))
+            left = start
+            used = min(text_width(row, weight, pixels) + 2 * max(2, pixels // 8), max(room, 1))
             if align == "center":
                 left += (room - used) // 2
             elif align == "right":

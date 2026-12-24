@@ -1,4 +1,4 @@
-# Dado Player für Enigma2 · 0.5.0
+# Dado Player für Enigma2 · 0.6.0
 
 Eigenständiges Plugin für OpenATV 8.1 und ähnliche Enigma2-Receiver. Aufbau, Bezeichnungen, Farben, Schrift
 und Bedienung folgen der TV-App in `SmartTV/client`. Es gibt dieselben drei Oberflächen: Modern, Klassisch
@@ -6,9 +6,9 @@ und Kino.
 
 ## Installieren und aktualisieren
 
-- OpenATV und OpenPLi verwenden `enigma2-plugin-extensions-dadoplayer_0.5.0-r0_all.ipk`.
+- OpenATV und OpenPLi verwenden `enigma2-plugin-extensions-dadoplayer_0.6.0-r0_all.ipk`.
 - Für DreamOS gibt es ein DEB. Die Installation auf DreamOS ist noch nicht getestet.
-- Installiere 0.5.0 über der vorhandenen Version und starte die Bedienoberfläche neu. Profile, Favoriten,
+- Installiere 0.6.0 über der vorhandenen Version und starte die Bedienoberfläche neu. Profile, Favoriten,
   Verlauf und Elternsperre bleiben in `/etc/enigma2/dado_player.json` erhalten.
 - Öffne Dado Player aus dem Hauptmenü, dem Pluginbrowser unter **Erweiterungen** oder der Erweiterungsliste der
   blauen Taste.
@@ -33,9 +33,19 @@ wird erst nach Bestätigung. Auf OpenATV prüft es Paketgröße und SHA-256 von 
 | 0 | Zum vorherigen Sender | Zum vorherigen Sender |
 | Info / EPG | Programm oder Beschreibung | Tonspuren / Programm |
 
+## Multiview
+
+Multiview zeigt zwei Sender nebeneinander, mehr sind auf Enigma2 nicht vorgesehen. Du öffnest es auf der Startseite,
+in Kino in der oberen Leiste. OK auf einem leeren Fenster öffnet die Senderauswahl. Der Ton gehört zum Fenster mit dem
+Punkt, OK holt ihn in das andere, ein weiteres OK öffnet das Vollbild. Beim Tonwechsel starten beide Streams neu.
+
+Zwei Bilder gleichzeitig brauchen einen zweiten Videodecoder. Hat die Box nur einen, läuft der ausgewählte Sender und
+der andere bleibt gespeichert.
+
 ## Unterschiede zur TV-App
 
-- Multiview, Lizenz und Gerät, Synchronisierung, Dado Connect, Beta-Updates und die Versionsliste brauchen Dienste
+- Multiview ist auf zwei statt vier Fenster begrenzt.
+- Lizenz und Gerät, Synchronisierung, Dado Connect, Beta-Updates und die Versionsliste brauchen Dienste
   der anderen Apps und fehlen.
 - Untertitel, Testvideo, Expertenmodus und eine eigene XMLTV-Adresse gibt es nicht. Das Programm kommt vom Anbieter.
 - Modern und Klassisch öffnen zum Schreiben die Bildschirmtastatur der Box.
@@ -46,6 +56,7 @@ wird erst nach Bestätigung. Auf OpenATV prüft es Paketgröße und SHA-256 von 
 | Datei | Aufgabe |
 | --- | --- |
 | `browser.py`, `player.py`, `stage.py` | Bildschirme: Anmeldung, Seiten, Tasten, Wiedergabe |
+| `multiview.py` | Zwei Sender nebeneinander |
 | `pages.py`, `cinema.py` | Aufbau der Seiten für Modern und Klassisch bzw. Kino |
 | `scene.py` | Zeichenbefehle in den Maßen der TV-App (1920 × 1080), Fokuswege |
 | `canvas_ui.py` | Zeichnen auf der Box. Es werden nur geänderte Flächen neu gemalt |
@@ -83,4 +94,4 @@ Der Bild-Cache auf der Box hält höchstens 24 MiB und 240 Dateien.
 - Tastenbelegung und Dialoglebenszyklus. [OpenATV-Keymap](https://github.com/openatv/enigma2/blob/master/data/keymap.xml) · [Screen](https://github.com/openatv/enigma2/blob/master/lib/python/Screens/Screen.py) · [Skin-Parser](https://github.com/openatv/enigma2/blob/master/lib/python/skin.py)
 
 Die Quellprüfung bezieht sich auf den öffentlich zugänglichen OpenATV-Stand. Oberfläche und Tasten sind im echten
-Enigma2 unter WSL geprüft. Dort gibt es kein Videobild. Bild, Vorschau und Tempo auf einer Box stehen für 0.5.0 aus.
+Enigma2 unter WSL geprüft. Dort gibt es kein Videobild. Bild, Vorschau, Multiview und Tempo auf einer Box stehen für 0.6.0 aus.

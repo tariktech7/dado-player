@@ -7,6 +7,46 @@ import threading
 from .compat import queue_mod
 
 
+class Workers(object):
+    """Threads that wait a moment for the next job. Starting one for every picture holds up the remote."""
+    REST = 5
+
+    def __init__(self):
+        self._jobs = queue_mod.Queue()
+        self._idle = 0
+        self._lock = threading.Lock()
+
+    def run(self, job):
+        with self._lock:
+            waiting = self._idle > 0
+            if waiting:
+                self._idle -= 1  # Reserved, so that no second job counts on the same thread.
+        if waiting:
+            self._jobs.put(job)
+            return
+        thread = threading.Thread(target=self._work, args=(job,))
+        thread.daemon = True
+        thread.start()
+
+    def _work(self, job):
+        while job is not None:
+            job()
+            job = None  # Do not hold on to it while waiting.
+            with self._lock:
+                self._idle += 1
+            try:
+                job = self._jobs.get(True, self.REST)
+            except queue_mod.Empty:
+                with self._lock:
+                    if self._idle > 0:
+                        self._idle -= 1
+                        return
+                job = self._jobs.get()  # One was promised at the last moment.
+
+
+WORKERS = Workers()
+
+
 class AsyncJobs(object):
     """Background worker pool posting results into a UI-polled queue.
 
@@ -48,9 +88,7 @@ class AsyncJobs(object):
                 error = exc
             self._queue.put((token, result, error, on_done, on_error))
 
-        thread = threading.Thread(target=runner)
-        thread.daemon = True
-        thread.start()
+        WORKERS.run(runner)
         return token
 
     def drain(self, ready=lambda: True):

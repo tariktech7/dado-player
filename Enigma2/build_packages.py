@@ -15,7 +15,7 @@ import time
 ROOT = os.path.dirname(os.path.abspath(__file__))
 PLUGIN_ROOT = os.path.join(ROOT, "plugin")
 PACKAGE_NAME = "enigma2-plugin-extensions-dadoplayer"
-DEFAULT_VERSION = "0.5.0-r0"
+DEFAULT_VERSION = "0.6.0-r0"
 # The typeface of all Dado Players is kept once in the project.
 FONTS = os.path.join(os.path.dirname(ROOT), "assets", "fonts")
 FONT_FILES = "SourceSans3-Regular.ttf", "SourceSans3-Semibold.ttf", "SourceSans3-Bold.ttf", "LICENSE.md"
