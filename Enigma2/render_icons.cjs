@@ -28,6 +28,8 @@ const glyphs = {
   success: [d('m5 12 4.5 4.5L19 7'), 1.8, 28, 30, 32],
   error: [d('m6 6 12 12M18 6 6 18'), 1.8, 28, 30, 32],
   settings: [gear, 1.8, 30, 32, 45, 50],
+  multiview: ['<g transform="scale(.5) translate(0 8)" stroke-width="2.5"><rect x="3" y="3" width="42" height="26" rx="4"/>'
+    + d('M24 3v26M3 16h42') + '</g>', 1.8, 30, 32, 45],
   star: [d(star, solid), 1.7, 22, 24], 'star-open': [d(star), 1.7, 22],
   heart: [d(heart), 1.8, 32], 'heart-filled': [d(heart, solid), 1.8, 32],
   check: [d('m5 12 4.5 4.5L19 7'), 3.2, 30],

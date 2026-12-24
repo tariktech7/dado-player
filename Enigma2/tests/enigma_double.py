@@ -102,6 +102,41 @@ class Tracks(object):
         return type(str("Info"), (), {"getLanguage": lambda self: language, "getDescription": lambda self: "AAC"})()
 
 
+class SilentService(Service):
+    """What eServiceCenter hands out for the second decoder."""
+    refuses = False
+    width = 0
+
+    def __init__(self, ref):
+        self.ref, self.running, self.target = ref, False, None
+
+    def setTarget(self, *target):
+        self.target = target
+        return -1 if self.refuses else 0
+
+    def start(self):
+        self.running = True
+
+    def stop(self):
+        self.running = False
+
+    def info(self):
+        return type(str("Info"), (), {"getInfo": lambda _, _what: self.width})()
+
+
+class ServiceCenter(object):
+    opened = []
+
+    @classmethod
+    def getInstance(cls):
+        return cls
+
+    @classmethod
+    def play(cls, ref):
+        cls.opened.append(SilentService(ref))
+        return cls.opened[-1]
+
+
 class Nav(object):
     def __init__(self):
         self.played = []
@@ -262,7 +297,8 @@ def install_double():
 
     playable.evVideoSizeChanged = 3
     module("enigma", eServiceReference=Reference, eTimer=Timer, iPlayableService=playable,
-           getDesktop=lambda _n: desktop, eCanvas=object, ePicLoad=object, ePoint=tuple,
+           getDesktop=lambda _n: desktop, eServiceCenter=ServiceCenter,
+           iServiceInformation=type(str("iServiceInformation"), (), {"sVideoWidth": 1}), eCanvas=object, ePicLoad=object, ePoint=tuple,
            eRect=tuple, eSize=tuple, gFont=tuple, gRGB=int, RT_HALIGN_CENTER=0,
            RT_HALIGN_LEFT=1, RT_HALIGN_RIGHT=2, RT_VALIGN_CENTER=4)
     for package in ("Plugins", "Screens", "Components", "Tools"):
@@ -278,6 +314,7 @@ def install_double():
     module("Components.GUIComponent", GUIComponent=Component)
     module("Components.Pixmap", Pixmap=Component)
     module("Components.VideoWindow", VideoWindow=VideoWindow)
+    module("Components.SystemInfo", BoxInfo=type(str("BoxInfo"), (), {"getItem": staticmethod(lambda _name, other=None: 2)}))
     module("Components.Input", Input=type("Input", (), {"PIN": 1}))
     module("Components.ServiceEventTracker", ServiceEventTracker=Tracker)
     module("Tools.LoadPixmap", LoadPixmap=lambda path: None)

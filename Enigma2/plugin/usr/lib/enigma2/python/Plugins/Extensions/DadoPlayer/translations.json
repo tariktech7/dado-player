@@ -4,6 +4,11 @@
   "it": "1 stagione",
   "tr": "1 sezon"
  },
+ "About Multiview": {
+  "fr": "À propos de Multiview",
+  "it": "Info su Multiview",
+  "tr": "Multiview hakkında"
+ },
  "Active · locked content requires the parental PIN": {
   "fr": "Actif · le contenu bloqué demande le PIN",
   "it": "Attivo · i contenuti bloccati richiedono il PIN",
@@ -148,6 +153,11 @@
   "fr": "Changer le PIN",
   "it": "Cambia PIN",
   "tr": "PIN değiştir"
+ },
+ "Change channel": {
+  "fr": "Changer de chaîne",
+  "it": "Cambia canale",
+  "tr": "Kanal değiştir"
  },
  "Channel density": {
   "fr": "Densité des chaînes",
@@ -459,6 +469,11 @@
   "it": "Limite GitHub raggiunto. Riprova più tardi.",
   "tr": "GitHub sınırına ulaşıldı. Daha sonra tekrar dene."
  },
+ "Got it": {
+  "fr": "Compris",
+  "it": "Ho capito",
+  "tr": "Anladım"
+ },
  "Hello, {name}.": {
   "fr": "Bonjour, {name}.",
   "it": "Ciao, {name}.",
@@ -589,6 +604,11 @@
   "it": "Caricamento della libreria",
   "tr": "Kütüphanen yükleniyor"
  },
+ "Loading…": {
+  "fr": "Chargement…",
+  "it": "Caricamento…",
+  "tr": "Yükleniyor…"
+ },
  "Locked series protect all seasons and episodes.": {
   "fr": "Les séries verrouillées protègent toutes les saisons et tous les épisodes.",
   "it": "Le serie bloccate proteggono tutte le stagioni e gli episodi.",
@@ -638,6 +658,11 @@
   "fr": "Films, séries, chaînes",
   "it": "Film, serie, canali",
   "tr": "Filmler, diziler, kanallar"
+ },
+ "Multiview plays several channels at once. If your provider allows only one connection, playback can stop and stutter repeatedly.": {
+  "fr": "Multiview lit plusieurs chaînes à la fois. Si ton fournisseur n'autorise qu'une connexion, la lecture peut se bloquer ou saccader.",
+  "it": "Multiview riproduce più canali insieme. Se il tuo fornitore consente una sola connessione, la riproduzione può bloccarsi o scattare.",
+  "tr": "Multiview birden fazla kanalı aynı anda oynatır. Sağlayıcın tek bağlantıya izin veriyorsa yayın durabilir veya takılabilir."
  },
  "My list": {
   "fr": "Ma liste",
@@ -693,6 +718,11 @@
   "fr": "Aucune autre piste audio disponible.",
   "it": "Nessun'altra traccia audio disponibile.",
   "tr": "Başka ses parçası yok."
+ },
+ "No channels in this category.": {
+  "fr": "Aucune chaîne dans cette catégorie.",
+  "it": "Nessun canale in questa categoria.",
+  "tr": "Bu kategoride kanal yok."
  },
  "No current programme data.": {
   "fr": "Aucune donnée de programme actuelle.",
@@ -999,6 +1029,11 @@
   "it": "Seleziona",
   "tr": "Seç"
  },
+ "Select to play": {
+  "fr": "Sélectionner pour lire",
+  "it": "Seleziona per riprodurre",
+  "tr": "Oynatmak için seç"
+ },
  "Select with arrows · OK confirm · Back cancel": {
   "fr": "Flèches pour choisir · OK valider · Retour annuler",
   "it": "Frecce per scegliere · OK conferma · Indietro annulla",
@@ -1089,6 +1124,11 @@
   "it": "Formato stream",
   "tr": "Yayın biçimi"
  },
+ "Stream unavailable": {
+  "fr": "Flux indisponible",
+  "it": "Stream non disponibile",
+  "tr": "Yayın kullanılamıyor"
+ },
  "Stretch": {
   "fr": "Étirer",
   "it": "Allunga",
@@ -1128,6 +1168,11 @@
   "fr": "Cet épisode n’est plus disponible.",
   "it": "Questo episodio non è più disponibile.",
   "tr": "Bu bölüm artık kullanılamıyor."
+ },
+ "This receiver can only show one video at a time. The selected channel plays, the other one stays assigned.": {
+  "fr": "Ce récepteur ne peut afficher qu’une vidéo à la fois. La chaîne sélectionnée est lue, l’autre reste enregistrée.",
+  "it": "Questo ricevitore può mostrare un solo video alla volta. Viene riprodotto il canale selezionato, l’altro resta salvato.",
+  "tr": "Bu alıcı aynı anda yalnızca bir video gösterebilir. Seçilen kanal oynatılır, diğeri kayıtlı kalır."
  },
  "Time format": {
   "fr": "Format de l'heure",

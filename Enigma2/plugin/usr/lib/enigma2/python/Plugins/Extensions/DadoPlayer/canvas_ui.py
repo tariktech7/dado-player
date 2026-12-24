@@ -98,8 +98,8 @@ class Canvas(GUIComponent):
 class VideoHole(VideoWindow):
     """Where the preview plays. Enigma2 returns to the full screen as soon as it is hidden."""
 
-    def __init__(self, scale):
-        VideoWindow.__init__(self, 0, int(round(WIDTH * scale)), int(round(HEIGHT * scale)))
+    def __init__(self, scale, decoder=0):
+        VideoWindow.__init__(self, decoder, int(round(WIDTH * scale)), int(round(HEIGHT * scale)))
         self.scale = scale
         self.box = None
         self.hide()

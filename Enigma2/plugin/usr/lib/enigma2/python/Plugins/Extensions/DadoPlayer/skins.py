@@ -12,7 +12,10 @@ def skin(fhd, player=False):
     full = 'position="0,0" size="%d,%d"' % (width, height)
     small = 'position="0,0" size="1,1"'
     art, icons = PLAYER_SLOTS if player else (ART_SLOTS, ICON_SLOTS)
-    if player:
+    if player == "multiview":
+        widgets = ('<widget name="video" %s zPosition="0" /><widget name="second" %s zPosition="0" />'
+                   '<widget name="canvas" %s zPosition="1" />') % (small, small, full)
+    elif player:
         widgets = '<widget name="canvas" %s zPosition="1" alphatest="blend" />' % full
     else:
         widgets = ('<widget name="video" %s zPosition="0" /><widget name="backdrop" %s zPosition="0" />'

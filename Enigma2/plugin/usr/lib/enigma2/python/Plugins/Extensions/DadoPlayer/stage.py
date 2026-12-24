@@ -40,7 +40,7 @@ class Stage(Screen):
         for name in self.QUEUES:
             setattr(self, name, AsyncJobs())
         self["canvas"] = Canvas(self.factor)
-        if not player:
+        if not player:  # The player and multiview only show video behind the page.
             self["backdrop"] = Pixmap()
         self.art = Artwork(self, files, *(PLAYER_SLOTS if player else (ART_SLOTS, ICON_SLOTS)))
         self.timers = []

@@ -215,7 +215,7 @@ class Pages(object):
             s.icon((55 if wide else 60, y + 18, 32, 32), name, tint)
             if wide:
                 s.text((126, y, 236, 68), self.t(de, en), 30, ink, on=on)
-            s.target(("nav", index), box, lambda key=key: ui.refresh() if key == "refresh" else ui.go(key))
+            s.target(("nav", index), box, lambda key=key: ui.press(key))
         if wide:
             s.text((36, 976, 326, 32), ui.profile_name(), 24, "muted")
             s.text((36, 1016, 326, 32), "Enigma2 " + VERSION, 24, "muted")
@@ -780,6 +780,15 @@ class Pages(object):
                t("Guten Tag.", "Hello."), 46, "text", SEMIBOLD)
         s.text((x + 4, 253, width - 253, 39), t("Alles an einem Ort. Einfach weiterschauen.",
                                               "Everything in one place. Just keep watching."), 28, "muted")
+        wide = s.measure("Multiview", 28) + 100
+        box = (x + width - wide, 195, wide, 72)
+        on = self.surface(("multiview", 0), box, 18)
+        s.icon((box[0] + 29, 215, 32, 32), "multiview", "text")
+        s.text((box[0] + 71, 195, wide - 71, 72), "Multiview", 28, on=on)
+        s.target(("multiview", 0), box, ui.open_multiview)
+        s.exits["multiview"] = {"up": "~header", "left": "nav", "down": "hero" if ui.featured()[0] else below,
+                                "right": "now" if width < 1500 - self.shift else None}
+        s.exits["hero"]["up"] = "multiview"
         box = (x, 316, width, high)
         s.round(box, 24, mix(s.color("panel"), 0xFFFFFF, .05), "line", 1, "panel", True)
         on = "panel"
@@ -857,7 +866,8 @@ class Pages(object):
             s.text((x, 605, width, 58), label, 52, 0xFFFFFF, BOLD, "center", mix(upper, lower, .75))
             s.target(("library", index), box, lambda kind=kind: ui.go(kind))
         actions = [("history", "play", t("Fortsetzen", "Continue"))] if ui.settings["watch_history"] else []
-        actions += [("favorites", "action-favorites", t("Favoriten", "Favorites")), ("profiles", "action-profiles", t("Profile", "Profiles")),
+        actions += [("favorites", "action-favorites", t("Favoriten", "Favorites")), ("multiview", "multiview", "Multiview"),
+                    ("profiles", "action-profiles", t("Profile", "Profiles")),
                     ("settings", "settings", t("Einstellungen", "Settings"))]
         step = (1722 + 22) / float(len(actions))
         s.exits["actions"] = {"up": "~library"}
