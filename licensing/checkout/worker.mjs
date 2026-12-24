@@ -1,5 +1,6 @@
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { deviceCode, fingerprint, macAlias, signLicense } from "../shared/protocol.mjs";
+import { activeStorePurchase } from "../shared/store-purchases.mjs";
 import { paymentSnapshot, stripeRequest, validSignature } from "./stripe.mjs";
 import { requestWithdrawal, sendWithdrawalReceipt, withdrawalReady } from "./withdrawal.mjs";
 import { requestRecovery, finishRecovery, recoveryReady, sendRecoveryLink } from "./recovery.mjs";
@@ -92,7 +93,11 @@ const relatedPurchaseSQL = `SELECT 1 FROM aliases a JOIN aliases b ON a.mac_hash
     JOIN devices owner ON owner.subject=COALESCE(link.primary_subject,related.subject)
     WHERE a.subject=? AND owner.subject<>? AND (owner.approved_at IS NOT NULL OR EXISTS(
       SELECT 1 FROM checkout_orders o WHERE o.subject=owner.subject AND o.state IN ('paid','pending','disputed')
-    )) LIMIT 1`;
+    ) OR ${activeStorePurchase("owner.subject")}) LIMIT 1`;
+
+async function storePurchase(db, subject) {
+  return db.prepare(`SELECT 1 FROM devices WHERE subject=? AND ${activeStorePurchase("devices.subject")}`).bind(subject).first();
+}
 
 async function relatedPurchase(db, subject) {
   return db.prepare(relatedPurchaseSQL).bind(subject,subject).first();
@@ -378,6 +383,7 @@ export function createCheckoutHandler({ stripe = stripeRequest, clock = () => Ma
         if (device.revoked_at != null) return json({ ...summary, existing: "held" });
         if (device.approved_at != null) return json({ ...summary, existing: "paid" });
         if (existing) return json({ ...summary, existing: existing.manual_hold ? "held" : existing.state });
+        if (live && await storePurchase(db,device.subject)) return json({ ...summary, existing: "paid" });
         if (live && await relatedPurchase(db,device.subject)) return json({ ...summary, existing: "recovery" });
         if (live && device.purchase_registered_at == null) {
           return json({ ...summary, existing: "update-app" });
@@ -394,13 +400,15 @@ export function createCheckoutHandler({ stripe = stripeRequest, clock = () => Ma
             AND NOT EXISTS (SELECT 1 FROM device_links WHERE subject=?)
             AND NOT EXISTS (SELECT 1 FROM device_revocations WHERE subject=devices.subject)`).bind(device.subject,device.subject).first();
           if (!current || current.approved_at != null) return fail(409, "Gerät erneut prüfen. Die Zuordnung wurde geändert oder es ist bereits freigeschaltet.");
+          if (await storePurchase(db,device.subject)) return fail(409, "Dieses Gerät ist bereits über einen App-Store freigeschaltet.");
           if (await relatedPurchase(db,device.subject)) return fail(409, "Für diese Geräteadresse besteht bereits eine Freischaltung oder Bestellung.");
         }
         const openOrder = async () => {
           const registered = `EXISTS (SELECT 1 FROM devices WHERE subject=? AND approved_at IS NULL
               AND (checkout_registered_at IS NOT NULL OR EXISTS (SELECT 1 FROM device_links l JOIN devices sibling ON sibling.subject=l.subject
                 WHERE l.primary_subject=devices.subject AND sibling.checkout_registered_at IS NOT NULL))
-              AND NOT EXISTS (SELECT 1 FROM device_revocations WHERE subject=devices.subject))
+              AND NOT EXISTS (SELECT 1 FROM device_revocations WHERE subject=devices.subject)
+              AND NOT ${activeStorePurchase("devices.subject")})
             AND NOT EXISTS (SELECT 1 FROM device_links WHERE subject=?)`;
           const guard = live ? `WHERE ${registered} AND NOT EXISTS (${relatedPurchaseSQL})` : "";
           await db.prepare(`INSERT OR IGNORE INTO checkout_orders(id,subject,amount,currency,created_at,updated_at)

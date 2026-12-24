@@ -1,19 +1,12 @@
 import {PRODUCT, TRIAL_SECONDS, PURCHASE_SECONDS, decode, deviceCode, macAlias, signLicense, verifyLicense} from './shared/protocol.mjs';
 import {playStoreLease, playStoreReady} from './google-play.mjs';
 import {amazonStoreLease} from './amazon-iap.mjs';
+import {activeAmazonPurchase, activeStorePurchase, googlePurchase} from './shared/store-purchases.mjs';
 import {adminPage} from './admin.mjs';
 import {overviewPage} from './overview.mjs';
 import {handleAdmin as connectAdmin} from '../connect/admin.mjs';
 
 const json = (value, status=200) => new Response(JSON.stringify(value), {status,headers:{'Content-Type':'application/json','Cache-Control':'no-store','Access-Control-Allow-Origin':'*','X-Content-Type-Options':'nosniff'}});
-const activeAmazonPurchase = subject => `EXISTS (
- SELECT 1 FROM amazon_device_purchases p LEFT JOIN device_links l ON l.subject=p.subject
- WHERE COALESCE(l.primary_subject,p.subject)=${subject}
- AND NOT EXISTS (SELECT 1 FROM amazon_cancellations WHERE license_id=p.license_id))`;
-const googlePurchase = (subject, only='') => `EXISTS (
- SELECT 1 FROM google_device_purchases p LEFT JOIN device_links l ON l.subject=p.subject
- WHERE COALESCE(l.primary_subject,p.subject)=${subject} ${only})`;
-const activeStorePurchase = subject => `(${activeAmazonPurchase(subject)} OR ${googlePurchase(subject)})`;
 async function body(request) {
   if (Number(request.headers.get('content-length') || 0) > 4096) throw new RangeError('Anfrage zu groß');
   const reader=request.body?.getReader();if(!reader)throw new SyntaxError('Leere Anfrage');
@@ -290,6 +283,12 @@ export function createHandler({clock=()=>Math.floor(Date.now()/1000), authentica
     await env.DB.prepare('UPDATE devices SET checkout_registered_at=COALESCE(checkout_registered_at,?) WHERE subject=?')
      .bind(now,input.subject).run();
     return json({registered:true});
+   }
+   // The Fire TV app from the Amazon Appstore never links to DadoPay, so it does not call the
+   // registration endpoint. A TV app that understands purchase leases may still be unlocked there.
+   if(input.platform==='android-tv' && input.purchase_version===2 && purchasesEnabled) {
+    await env.DB.prepare('UPDATE devices SET checkout_registered_at=? WHERE subject=? AND checkout_registered_at IS NULL')
+     .bind(now,input.subject).run();
    }
    if(row.approved_at==null && input.purchase_version===2 && purchasesEnabled) {
     const order=await env.DB.prepare(`SELECT o.id,o.state,o.manual_hold,c.sent_at

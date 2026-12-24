@@ -15,7 +15,7 @@ const iso = new URL("./schema.sql", import.meta.url);
 function database() {
   const sqlite = new DatabaseSync(":memory:");
   sqlite.exec(readFileSync(iso, "utf8"));
-  for (const migration of ["0001_licenses.sql","0002_device_links.sql","0003_device_link_exclusions.sql","0004_device_revocations.sql","0005_device_registration.sql","0006_checkout_registration.sql"]) {
+  for (const migration of ["0001_licenses.sql","0002_device_links.sql","0003_device_link_exclusions.sql","0004_device_revocations.sql","0005_device_registration.sql","0006_checkout_registration.sql","0007_amazon_purchases.sql","0008_google_purchases.sql"]) {
     sqlite.exec(readFileSync(new URL(`../migrations/${migration}`,import.meta.url),"utf8"));
   }
   const prepare = (sql, args = []) => ({
@@ -214,7 +214,7 @@ test("the app can retrieve a signed purchase only after the payment and its emai
   assert.equal((await verified()).expired,true);
 });
 
-test("registered devices can use the live path only when configured and linked MACs cannot create a second order",async()=>{
+function liveSetup() {
   const db=database();
   const env={CHECKOUT_MODE:"live",PAYMENTS_DB:db,STRIPE_SECRET_KEY:"rk_live_fixture",STRIPE_WEBHOOK_SECRET:"fixture",
     STRIPE_DEVICE_PRICE_ID:"price_fixture",STRIPE_PAYMENT_METHOD_CONFIGURATION_ID:"pmc_fixture",RESEND_API_KEY:"fixture",
@@ -228,6 +228,11 @@ test("registered devices can use the live path only when configured and linked M
   }});
   const post=(path,input)=>handler(new Request(origin+path,{method:"POST",
     headers:{Origin:origin,"Content-Type":"application/json"},body:JSON.stringify(input)}),env);
+  return {db,env,post};
+}
+
+test("registered devices can use the live path only when configured and linked MACs cannot create a second order",async()=>{
+  const {db,env,post}=liveSetup();
   const subject=await fingerprint("android-tv","live-fixture"),another=await fingerprint("android-tv","new-fixture");
   const alias=await fingerprint("mac-alias","00:11:22:33:44:55");
   for(const candidate of [subject,another]){
@@ -254,6 +259,47 @@ test("registered devices can use the live path only when configured and linked M
   const duplicate=await select(orders[0].status===200 ? another : subject);
   assert.equal(duplicate.existing,"recovery");
   assert.equal(duplicate.selection,undefined);
+});
+
+test("a Fire TV from the Amazon Appstore can buy on DadoPay without a link in the app, but never pays twice",async()=>{
+  const {db,env,post}=liveSetup();
+  env.CHECKOUT_LIVE_APPROVED="true";
+  const pair=await crypto.subtle.generateKey({name:"ECDSA",namedCurve:"P-256"},true,["sign","verify"]);
+  const service={DB:db,SIGNING_JWK:JSON.stringify(await crypto.subtle.exportKey("jwk",pair.privateKey)),
+    KEY_ID:"fixture",CHECKOUT_PURCHASES:"enabled"};
+  const api=createLicenseHandler({clock:()=>now});
+  const app=(path,input)=>api(new Request(origin+path,{method:"POST",body:JSON.stringify(input)}),service);
+  const select=async subject=>(await post("/api/device",{identifier:deviceCode(subject)})).json();
+  const start=async(name,platform,extra={purchase_version:2})=>{
+    const subject=await fingerprint(platform,name);
+    assert.equal((await app("/v1/trial/start",{subject,platform,...extra})).status,200);
+    return subject;
+  };
+  // Only TV apps that can use a purchase lease are opened up.
+  assert.equal((await select(await start("old-tv","android-tv",{}))).existing,"update-app");
+  assert.equal((await select(await start("phone","android"))).existing,"update-app");
+
+  const subject=await start("appstore","android-tv");
+  const {selection,existing}=await select(subject);
+  assert.equal(existing,undefined);
+  await db.prepare("INSERT INTO amazon_device_purchases VALUES(?,'amazon-license')").bind(subject).run();
+  const paid=await select(subject);
+  assert.equal(paid.existing,"paid");
+  assert.equal(paid.selection,undefined);
+  assert.equal((await post("/api/checkout",{selection,confirmed:true})).status,409);
+  assert.equal(await db.prepare("SELECT 1 FROM checkout_orders").first(),undefined);
+
+  // A second ID of the same TV, for example after a reinstall, is recognised by its address.
+  const alias=await fingerprint("mac-alias","00:11:22:33:44:55");
+  const again=await start("appstore-reinstalled","android-tv");
+  for(const id of [subject,again])await db.prepare("INSERT INTO aliases VALUES(?,?)").bind(alias,id).run();
+  assert.equal((await select(again)).existing,"recovery");
+
+  // After a refund by Amazon the device can be bought here.
+  await db.prepare("INSERT INTO amazon_cancellations VALUES('amazon-license')").run();
+  const refunded=await select(subject);
+  assert.equal(refunded.existing,undefined);
+  assert.equal((await post("/api/checkout",{selection:refunded.selection,confirmed:true})).status,200);
 });
 
 test("a Stripe-confirmed expired checkout can be restarted before its webhook arrives", async () => {
