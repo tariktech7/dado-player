@@ -10,7 +10,8 @@ Tariks Meldung vom 24.12.: Der Enigma2-Build lädt nach dem Anmelden sehr lange 
 
 - [ ] Ladezeit nach der Anmeldung gemessen und größte Ursache behoben
 - [ ] Scrollen in Sendern, Kategorien, Rastern, Folgen und Menüs wie im Original, kein Sprung in die Nachbarspalte
-- [ ] Weitere Abweichungen zum Original geprüft und angeglichen
+- [ ] Bezeichnungen, Menüs, Abläufe und Aufbau von Modern und Klassisch 1:1 wie im Original (Tariks Ergänzung: „viele Sachen sind plötzlich umbenannt“)
+- [ ] Kino als dritte Oberfläche neben Modern und Klassisch (Tariks Ergänzung)
 - [ ] Tests grün, im echten Enigma2 geprüft, Pakete gebaut
 
 ### 1.0.3 Beta 2 veröffentlichen · 24.12.2026 · Claude · `release/v1.0.3-beta.2`
