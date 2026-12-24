@@ -8,11 +8,12 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 Tariks Meldung vom 24.12.: Der Enigma2-Build lädt nach dem Anmelden sehr lange im Profil-Bildschirm, das Scrollen ist falsch (Seitensprung, am letzten Kanal springt der Fokus nach links in die Kategorien) und die App weicht zu stark von den echten Builds ab. Maßstab ist der TV-Client: Der Fokus bleibt bei Zeile 6 bis 7 stehen und die Liste läuft weiter. Prüfung im echten Enigma2 (WSL, gedrosselt auf Box-Tempo).
 
-- [ ] Ladezeit nach der Anmeldung gemessen und größte Ursache behoben
-- [ ] Scrollen in Sendern, Kategorien, Rastern, Folgen und Menüs wie im Original, kein Sprung in die Nachbarspalte
-- [ ] Bezeichnungen, Menüs, Abläufe und Aufbau von Modern und Klassisch 1:1 wie im Original (Tariks Ergänzung: „viele Sachen sind plötzlich umbenannt“)
-- [ ] Kino als dritte Oberfläche neben Modern und Klassisch (Tariks Ergänzung)
-- [ ] Tests grün, im echten Enigma2 geprüft, Pakete gebaut
+- [x] Ladezeit: Ursache war das Warten auf den ganzen Katalog. Jetzt öffnet die App, sobald die Sender da sind (gemessen mit 10 % CPU und 23.000 Titeln: 1,8 bis 2,7 s statt 7,7 bis 9,7 s), Filme und Serien laden nach
+- [x] Scrollen wie im Original: Fokus bleibt bei Zeile 7 stehen, am Listenende kein Sprung nach links. Tests gehen in allen drei Oberflächen eine Liste ganz durch
+- [x] Bezeichnungen, Menüs, Abläufe und Aufbau von Modern und Klassisch wie im Original (Tariks Ergänzung: „viele Sachen sind plötzlich umbenannt“), Bild für Bild mit dem TV-Client verglichen; `Enigma2/update_texts.py` meldet abweichende Texte
+- [x] Kino als dritte Oberfläche neben Modern und Klassisch (Tariks Ergänzung)
+- [x] 71 Tests grün, im echten Enigma2 (HD und Full HD) geprüft, Pakete 0.5.0 gebaut und mit opkg installiert
+- [ ] Prüfung auf der Box (Videovorschau, Tempo) und Veröffentlichung nach Tariks Ja. Nächster Schritt: `Enigma2/dist/enigma2-plugin-extensions-dadoplayer_0.5.0-r0_all.ipk` auf der Box testen
 
 ### 1.0.3 Beta 2 veröffentlichen · 24.12.2026 · Claude · `release/v1.0.3-beta.2`
 

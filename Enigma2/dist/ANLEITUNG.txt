@@ -1,7 +1,7 @@
-Dado Player für OpenATV 8.1 · Testversion 0.4.0
+Dado Player für OpenATV 8.1 · Testversion 0.5.0
 ==============================================
 
-1. Kopiere enigma2-plugin-extensions-dadoplayer_0.4.0-r0_all.ipk
+1. Kopiere enigma2-plugin-extensions-dadoplayer_0.5.0-r0_all.ipk
    auf einen FAT32-USB-Stick. Bei einem Update bleiben die Profile erhalten.
 2. Installiere das Paket über Menü > Einstellungen > Softwareverwaltung >
    Lokale Erweiterung installieren. Wähle die Datei und bestätige mit OK.
@@ -13,30 +13,32 @@ Dado Player für OpenATV 8.1 · Testversion 0.4.0
    M3U-Link in einer Zeile oder Server, Benutzername und Passwort in
    jeweils einer Zeile. Bewahre die Datei privat auf.
 
-Seit 0.3.1 gibt es Senderlogos, Poster und einheitliche Menüsymbole.
-Die Startseite zeigt auch bei einem neuen Profil Sender und Filme.
+Neu in 0.5.0
+------------
+Die App sieht aus und bedient sich wie Dado Player auf dem Fernseher, mit
+den Oberflächen Modern, Klassisch und Kino (Einstellungen > Allgemein >
+Oberfläche). Nach der Anmeldung öffnet sie sich, sobald die Sender da sind.
+Filme und Serien laden im Hintergrund nach.
 
-Pfeile bewegen den Fokus, OK öffnet, Exit geht zurück. Auf der Startseite
-fragt Dado Player vor dem Beenden. Menü zeigt die verfügbaren Aktionen.
-Kanal +/− blättert bzw. schaltet live um. Im Film spulen Links und Rechts
-je 30 Sekunden. Gelb speichert den ausgewählten Titel als Favorit.
+Bedienung
+---------
+Pfeile bewegen den Fokus, OK öffnet, Zurück geht eine Ebene zurück. In
+langen Listen bleibt der Fokus stehen und die Liste läuft weiter. Bei
+Sendern startet OK die Vorschau, ein zweites OK das Vollbild. Dort wechseln
+Hoch und Runter den Sender, OK führt zurück zur Liste. Im Film spulen Links
+und Rechts, Hoch und Runter führen zu den Knöpfen.
+
+Menü öffnet die Einstellungen, Rot die Elternsperre, Gelb merkt einen
+Favoriten. Blau öffnet in Live-TV das Vollbild. Kanal +/- blättert.
 
 In Einstellungen > Profile findest du Abmelden und Entfernen. Abmelden
-behält deine Zugangsdaten. Das gespeicherte Profil meldet dich mit OK
-wieder an. Entfernen fragt nach und löscht die lokalen Zugangsdaten.
+behält deine Zugangsdaten. Entfernen fragt nach und löscht sie.
 
-Unter Einstellungen > Player-Auswahl steht GStreamer zur Verfügung.
-Zusätzliche Dienste erscheinen, wenn ServiceApp und der jeweilige Player
-installiert sind. Unter Info steht die Plugin-Version.
+Unter Einstellungen > Player-Auswahl probiert "Automatisch" alle
+installierten Player der Box nacheinander.
 
-Layout und Updates
--------------------
-Unter Einstellungen > Allgemein wechselt Layout zwischen Modern und Klassisch.
-Unter Einstellungen > Updates steht die installierte Version. Automatisch
-sucht das Plugin höchstens einmal täglich beim Start nach einem Update. Der
-Schalter ist standardmäßig an. Die Installation beginnt erst nach Bestätigung.
-Auf OpenATV prüft das Plugin Paketgröße und SHA-256 von GitHub und installiert
-per opkg. Ohne opkg führt die GitHub-Seite zum Paket für die Box.
-Beim Verlassen des Update-Menüs wird ein laufender Download verworfen. Eine
-bereits gestartete Installation läuft zu Ende. Danach fragt die Box nach dem
-Neustart der Bedienoberfläche.
+Updates
+-------
+Unter Einstellungen > App-Updates sucht das Plugin höchstens einmal täglich
+nach einer neuen Version. Die Installation beginnt erst nach Bestätigung.
+Danach fragt die Box nach dem Neustart der Bedienoberfläche.
