@@ -6,6 +6,8 @@ import hashlib
 import os
 import struct
 import tempfile
+import threading
+import zlib
 from array import array
 
 from .compat import to_text, urlopen, urlparse
@@ -14,6 +16,7 @@ MAX_FILE = 2 * 1024 * 1024
 MAX_DISK = 24 * 1024 * 1024
 MAX_PIXELS = 2560 * 1440
 MAX_DISK_FILES = 240
+HEAD = 256 * 1024  # Photos may carry previews and profiles before their size.
 
 
 class ImageUrls(object):
@@ -29,10 +32,12 @@ class ImageUrls(object):
 
     def add(self, url):
         url = to_text(url).strip()
-        if not url.lower().startswith(("http://", "https://")):
+        start = url.find("://") + 3
+        if url[:start].lower() not in ("http://", "https://"):
             return None
-        start = url.index("://") + 3
-        stop = min([i for i in (url.find(ch, start) for ch in "/?#") if i >= 0] + [len(url)])
+        stop = url.find("/", start)
+        if stop < 0 or "?" in url[start:stop] or "#" in url[start:stop]:
+            stop = min([i for i in (url.find(ch, start) for ch in "/?#") if i >= 0] + [len(url)])
         if stop == start:
             return None
         origin = url[:stop]
@@ -87,9 +92,18 @@ def image_dimensions(data):
     return None, (0, 0)
 
 
+def tinted(data, color):
+    """The same palette picture in another colour. Its transparency stays."""
+    start = data.index(b"PLTE")
+    size = struct.unpack(">I", data[start - 4:start])[0]
+    chunk = b"PLTE" + struct.pack(">I", color)[1:] * (size // 3)
+    return data[:start] + chunk + struct.pack(">I", zlib.crc32(chunk) & 0xFFFFFFFF) + data[start + size + 8:]
+
+
 class ImageFiles(object):
     def __init__(self, path):
         self.path = path
+        self.lock = threading.Lock()
 
     def _entries(self):
         if not os.path.isdir(self.path):
@@ -112,6 +126,7 @@ class ImageFiles(object):
             os.unlink(path)
 
     def get(self, url):
+        """Return path and size of the picture, or None. Runs in a worker thread."""
         if urlparse(url).scheme.lower() not in ("http", "https"):
             return None
         key = hashlib.sha256(url.encode("utf-8")).hexdigest()
@@ -119,7 +134,8 @@ class ImageFiles(object):
             path = os.path.join(self.path, key + ext)
             if os.path.isfile(path):
                 os.utime(path, None)
-                return path
+                with open(path, "rb") as handle:
+                    return path, image_dimensions(handle.read(HEAD))[1]
         response = urlopen(url, timeout=5)
         try:
             data = response.read(MAX_FILE + 1)
@@ -131,7 +147,11 @@ class ImageFiles(object):
         if not ext or w < 1 or h < 1 or max(w, h) > 4096 or w*h > MAX_PIXELS:
             return None
         if not os.path.isdir(self.path):
-            os.makedirs(self.path, 0o700)
+            try:
+                os.makedirs(self.path, 0o700)
+            except OSError:  # Another picture was faster.
+                if not os.path.isdir(self.path):
+                    raise
         path = os.path.join(self.path, key + "." + ext)
         fd, scratch = tempfile.mkstemp(dir=self.path)
         try:
@@ -141,7 +161,11 @@ class ImageFiles(object):
         finally:
             if os.path.exists(scratch):
                 os.unlink(scratch)
-        total = len(data)
+        with self.lock:
+            self._trim(path, len(data))
+        return path, (w, h)
+
+    def _trim(self, path, total):
         index = 1
         for _, size, entry in self._entries():
             if entry == path:
@@ -150,4 +174,3 @@ class ImageFiles(object):
             index += 1
             if total > MAX_DISK or index > MAX_DISK_FILES:
                 os.unlink(entry)
-        return path
