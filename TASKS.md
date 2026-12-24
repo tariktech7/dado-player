@@ -4,6 +4,14 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
+### Store-Skripte für Amazon und Google Play · vorgemerkt am 24.12.2026 · noch nicht begonnen
+
+Tariks Auftrag: wie `scripts/release_store.py` für Microsoft auch je ein Skript für Amazon und Google Play. Erst auf die Liste, Tarik bald daran erinnern.
+
+- [ ] Tarik daran erinnern und Startzeitpunkt klären
+- [ ] Skript für den Amazon Appstore
+- [ ] Skript für Google Play
+
 ### Microsoft Store aktuell halten · 24.12.2026 · Claude · `feature/store-release-script`
 
 Tariks Auftrag: Store-Version regelmäßig nachziehen, am besten mit einem Skript, das Zeit und Kontingent spart. Stand: Store hat 1.0.70, das Projekt 1.0.74 (1.0.3 Beta 4).
