@@ -105,10 +105,11 @@ Tariks Auftrag vom 23.12.: Amazon hat 1.0.1 abgelehnt, weil die Freischaltung ni
 - [x] Dauerkauf `com.tarik.dadoplayer.tv.unlock` angelegt (12,00 €, „Ready to Submit“); Antrag 1.0.3 (Version 96) samt Texten und 103 Fire-TV-Geräten als Entwurf gespeichert
 - [x] Shared Key hinterlegt, Bankdaten bei Amazon gespeichert (Tarik), Kaufprüfung eingeschaltet. Dabei Fehler behoben: Cloudflare kennt `redirect: "error"` nicht, jede Prüfung wäre gescheitert
 - [x] 23.12.: Steuerformulare USA und Kanada fertig (Tarik), Kaufprodukt für 12,00 € von Amazon genehmigt, Fire-TV-Version 1.0.3 (Build 96, 103 Modelle) eingereicht, Status „Submitted“
-- [ ] Prüfergebnis von Amazon abwarten (Stand 23.12., 22 Uhr: „In Review“). Für 80 % Umsatzanteil muss die App bis 31.12.2026 veröffentlicht sein
+- [x] Von Amazon freigegeben und im Appstore für Fire TV veröffentlicht (laut Tarik, 24.12.2026). Damit vor der Frist 31.12.2026 für 80 % Umsatzanteil
 - [ ] Kauf auf dem Fire TV mit dem Amazon App Tester prüfen
 - [ ] Neue Version einreichen und Status prüfen
-- [ ] Später prüfen (Tariks Wunsch): DadoPay als Alternative; in der Amazon-App selbst verbieten Amazons Regeln den Hinweis auf andere Zahlungswege
+- [x] DadoPay in der Amazon-App geprüft (24.12.): bleibt aus. Amazons Vertrag verbietet in der App jeden anderen Zahlungsweg und jeden Hinweis darauf, auch nachträglich per Update. Eine über DadoPay gekaufte Lizenz nimmt die Amazon-Version aber an (7 Fire-TV- und 30 Lizenztests grün)
+- [ ] Vorschlag, wartet auf Tariks Ja: Website und DadoPay-Seite um Fire TV aus dem Amazon Appstore ergänzen
 
 ### Plugins, Graphify, Motion Design und Opus 5.6 für alle Projekte · Claude (Plan, Einrichtung), Antigravity (Bewertung)
 
