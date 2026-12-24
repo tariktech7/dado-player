@@ -9,8 +9,9 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 Tariks Auftrag vom 24.12.: Der nächste Build bekommt Multiview, hier auf höchstens zwei Bilder begrenzt. Außerdem ist die App etwas langsam und soll schneller werden, wo es noch geht.
 
 - [x] Multiview mit zwei Fenstern wie im Original, erreichbar aus Modern, Klassisch und Kino (`multiview.py`). 12 neue Tests grün, im echten Enigma2 bedient. Ton liegt auf dem Hauptdecoder, das zweite Bild läuft stumm auf dem zweiten; beim Tonwechsel starten beide Streams neu
-- [ ] Tempo: noch nichts verbessert. Gemessen am PC: etwa 14 ms je Taste im Haupt-Thread, davon 2 bis 6 ms Python, der Rest vermutlich 100 bis 470 einzelne `fillRect`-Aufrufe. Verdeckte Flächen in `scene.paint` auszulassen brachte keinen belegten Gewinn und ist verworfen. Nächster Schritt: Messung wiederholen (der Testlauf traf die Senderliste nicht sicher), dann weniger Flächen für runde Ecken und Fokusrahmen, `intersect` in `damage` und `paint` direkt ausrechnen
-- [ ] Tests, Prüfung im echten Enigma2, Pakete bauen
+- [x] Logo im Pluginbrowser mit blauem Hintergrund statt durchsichtiger Ecken (Tariks Wunsch vom 24.12.), im Pluginbrowser des echten Enigma2 gesehen
+- [x] Tempo: Rechenzeit je Taste beim Scrollen der Senderliste im echten Enigma2 am PC in Modern von rund 10 auf 6 ms, in Klassisch von 20 auf 10,5 ms (Median aus 40 Tasten). Runde Formen, Verläufe und Hintergrund werden gemerkt, `damage` rechnet mit Kanten, Threads für Bilder werden wiederverwendet. 984 gezeichnete Bereiche pixelgleich mit vorher. Das Zeichnen in Enigma2 selbst (rund 14 ms im eigenen Thread) ist unverändert
+- [x] 0.6.0 gebaut: 86 Tests grün, Rundgang mit dem fertigen IPK in Modern, Klassisch (HD) und Kino ohne Fehler, opkg aktualisiert 0.5.0 auf 0.6.0. Pakete in `Enigma2/dist`, nichts veröffentlicht
 - [ ] Test auf der Box (zwei Bilder gleichzeitig, Tempo); Veröffentlichung nach Tariks Ja
 
 ### Enigma2-Plugin an die Original-Builds angleichen · 24.12.2026 · Claude · `fix/enigma2-parity`
