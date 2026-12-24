@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { resolvePackagedMedia } from "./player";
-import type { Item } from "./types";
+import { Player, resolvePackagedMedia } from "./player";
+import type { Item, Settings } from "./types";
 
 interface Playback {
   open(url: string): void;
@@ -37,6 +37,13 @@ export function canUseSamsungTiles() {
     return true;
   }
 }
+
+/**
+ * Before Tizen 7 apps get a single video plane: IN_APP_MULTIVIEW does not exist
+ * and two HTML videos take the decoder from each other, so neither keeps playing.
+ */
+export const samsungSingleStream = () => samsungMultiview() && !canUseSamsungTiles() &&
+  !!(window as any).webapis?.avplay;
 
 type PositionUpdate = "normal" | "immediate" | "after-paint";
 
@@ -379,6 +386,51 @@ export function SamsungTile({ item, index, audible, visible, expanded, fullscree
 
   return <>
     <object ref={surface} type="application/avplayer" aria-hidden="true" />
+    {state !== "ready" && <span class="multiview-video-status" data-mv-unavailable={state === "failed" ? "" : undefined}>
+      {state === "loading" ? loading : unavailable}
+    </span>}
+  </>;
+}
+
+/** The selected window on older Samsung TVs, played by the same player as Live TV. */
+export function SinglePlayerTile({ item, settings, visible, expanded, loading, unavailable, onState }: {
+  item: Item; settings: Settings; visible: boolean; expanded: boolean;
+  loading: string; unavailable: string; onState?: (state: TileState | null) => void;
+}) {
+  const surface = useRef<HTMLSpanElement>(null);
+  const player = useRef<Player | null>(null);
+  const [state, setState] = useState<TileState>("loading");
+  const report = useRef(onState);
+  report.current = onState;
+  useEffect(() => { report.current?.(state); }, [state]);
+  useEffect(() => () => report.current?.(null), []);
+  useEffect(() => {
+    const element = surface.current;
+    if (!element) return;
+    const current = new Player({ ...settings, aspect: "fit", subtitles: false }, () => {
+      const { state } = current.status;
+      setState(state === "playing" || state === "paused" ? "ready" : state === "error" ? "failed" : "loading");
+    }, () => surface.current, () => {}, element);
+    player.current = current;
+    const resize = () => current.position();
+    const visibility = () => current.visibility(document.hidden);
+    window.addEventListener("resize", resize);
+    document.addEventListener("visibilitychange", visibility);
+    void current.open(item);
+    return () => {
+      window.removeEventListener("resize", resize);
+      document.removeEventListener("visibilitychange", visibility);
+      player.current = null;
+      current.dispose();
+    };
+  }, [item.url]);
+  useEffect(() => {
+    // The grid sizes its windows after this tile has rendered.
+    const frame = requestAnimationFrame(() => player.current?.position());
+    return () => cancelAnimationFrame(frame);
+  }, [visible, expanded, state]);
+  return <>
+    <span ref={surface} class="multiview-single" aria-hidden="true" />
     {state !== "ready" && <span class="multiview-video-status" data-mv-unavailable={state === "failed" ? "" : undefined}>
       {state === "loading" ? loading : unavailable}
     </span>}

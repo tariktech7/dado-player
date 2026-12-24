@@ -1061,7 +1061,10 @@ async function fixture(page: Page, seed = true, native = false, licenseKind: 'pe
   const serialized = JSON.stringify(s, (key, value) => withoutLayout && key === 'interfaceLayout' ? undefined : value);
   await page.addInitScript((value) => {
     if (!localStorage.getItem("dado.tv.v1")) localStorage.setItem("dado.tv.v1", value);
-    if (!sessionStorage.getItem("show-multiview-notice")) localStorage.setItem("dado.tv.multiview-notice", "1");
+    if (!sessionStorage.getItem("show-multiview-notice")) {
+      localStorage.setItem("dado.tv.multiview-notice", "1");
+      localStorage.setItem("dado.tv.multiview-single-notice", "1");
+    }
   }, serialized);
   if (native) {
     await page.route("**/$WEBAPIS/webapis/webapis.js", (route) =>
@@ -3831,6 +3834,7 @@ test("multiview opens channel selection from an unavailable tile and can retry t
     const host = window as any;
     host.tizen.systeminfo = { getCapability: () => "5.0" };
     host.webapis.avplaystore = { getPlayer: () => { throw Error("Tizen 5 should use one playback API for both tiles"); } };
+    delete host.webapis.avplay;
     HTMLMediaElement.prototype.play = function () {
       if (!host.__acceptStream) return Promise.reject(Error("Stream unavailable"));
       this.dispatchEvent(new Event("playing"));
@@ -4103,6 +4107,7 @@ test("multiview keeps the screen awake only while a tile plays and retries rejec
     const host = window as any;
     host.tizen.systeminfo = { getCapability: () => "5.0" };
     host.webapis.avplaystore = { getPlayer: () => { throw Error("Tizen 5 uses HTML video tiles"); } };
+    delete host.webapis.avplay;
     host.__rejectScreensaver = 0;
     host.webapis.appcommon.setScreenSaver = (state: number, ok: () => void, fail: () => void) => {
       host.__avLog.push(["screensaver", state]);
@@ -4155,6 +4160,7 @@ test("stale AppCommon callbacks do not drive screensaver retries", async ({ page
     const host = window as any;
     host.tizen.systeminfo = { getCapability: () => "5.0" };
     host.webapis.avplaystore = { getPlayer: () => { throw Error("Tizen 5 uses HTML video tiles"); } };
+    delete host.webapis.avplay;
     // Callbacks stay pending until the test settles them, in any order.
     host.__saverCalls = [];
     host.webapis.appcommon.setScreenSaver = (state: number, ok: () => void, fail: () => void) => {
@@ -4214,6 +4220,68 @@ test("stale AppCommon callbacks do not drive screensaver retries", async ({ page
       expect((await states()).length).toBe(latest + 4);
     }
   }
+});
+
+test("Samsung before Tizen 7 plays one multiview window at a time with the Live TV player", async ({ page }, info) => {
+  await page.addInitScript(() => sessionStorage.setItem("show-multiview-notice", "1"));
+  await fixture(page, true, true);
+  await page.addInitScript(() => {
+    const host = window as any;
+    host.tizen.systeminfo = { getCapability: () => "5.0" };
+    host.webapis.avplaystore = { getPlayer: () => { throw Error("Tizen 5 has a single video plane"); } };
+    host.webapis.avplay.getCurrentTime = () => Date.now();
+    HTMLMediaElement.prototype.play = () => { throw Error("HTML video takes the decoder from AVPlay"); };
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Multiview" }).click();
+  await expect(page.getByRole("alertdialog")).toContainText("nur einen Sender gleichzeitig");
+  await page.keyboard.press("Enter");
+  const tiles = page.locator("[data-mv-tile]");
+  await expect(tiles).toHaveCount(2);
+  const log = () => page.evaluate(() => (window as any).__avLog as any[][]);
+  const opened = async () => (await log()).filter(([event]) => event === "open").map(([, url]) => url);
+  for (const index of [0, 1]) {
+    await tiles.nth(index).click();
+    await page.getByRole("button", { name: "Alle Sender" }).click();
+    await page.locator("[data-mv-channel]").nth(index).click();
+    await expect(tiles.nth(index).locator("object")).toHaveCount(1);
+    await expect(tiles.nth(index).locator(".multiview-video-status")).toHaveCount(0);
+  }
+  await expect(page.locator(".multiview object, .multiview video")).toHaveCount(1);
+  await expect(tiles.first().getByText("Zum Abspielen auswählen")).toBeVisible();
+  // The first window closes its stream before the second one opens.
+  const order = (await log()).map(([event]) => event).filter(event => event === "open" || event === "close");
+  expect(order.join(",")).toMatch(/open,close(,close)*,open$/);
+  const urls = await opened();
+  expect(new Set(urls).size).toBe(2);
+  const lastRect = async () => (await log()).filter(([event]) => event === "rect").slice(-1)[0].slice(1);
+  const matches = (index: number) => expect.poll(async () => {
+    const box = (await tiles.nth(index).locator(".multiview-picture").boundingBox())!;
+    const [x, y, width, height] = await lastRect();
+    return Math.max(Math.abs(x - box.x), Math.abs(y - box.y), Math.abs(width - box.width), Math.abs(height - box.height));
+  }).toBeLessThanOrEqual(1);
+  await matches(1);
+  // No ancestor may clip with round corners: old Chromium would hide the video plane.
+  expect(await tiles.nth(1).locator("object").evaluate(object => {
+    for (let node = object.parentElement; node && node.id !== "app"; node = node.parentElement) {
+      const style = getComputedStyle(node);
+      if (style.overflow !== "visible" && parseFloat(style.borderTopLeftRadius) > 0) return node.className;
+    }
+    return "";
+  })).toBe("");
+  await page.screenshot({ path: info.outputPath("tizen5-multiview.png") });
+  await tiles.first().click();
+  await matches(0);
+  expect((await opened()).slice(-1)[0]).toBe(urls[0]);
+  await tiles.first().click();
+  await expect.poll(lastRect).toEqual([0, 0, 1920, 1080]);
+  const count = (await opened()).length;
+  await page.keyboard.press("Escape");
+  await matches(0);
+  expect((await opened()).length).toBe(count);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".multiview")).toHaveCount(0);
+  expect((await log()).filter(([event]) => event === "screensaver").slice(-1)[0][1]).toBe(1);
 });
 
 test("LG multiview keeps channel assignments with one active video", async ({ page }) => {

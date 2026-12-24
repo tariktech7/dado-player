@@ -4,6 +4,14 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
+### Multiview auf Samsung vor Tizen 7 · 24.12.2026 · Claude · `fix/tizen5-multiview`
+
+Befund von Tarik: Multiview geht auf Tizen 5 mit keinem Player und keiner Einstellung.
+
+- [x] Ursache im Code: Vor Tizen 7 liefen zwei HTML-Videos, unabhängig vom eingestellten Player. Samsung dokumentiert zwei gleichzeitige Bilder (`IN_APP_MULTIVIEW`) erst ab Tizen 7
+- [x] Tizen 5 bis 6.5: ein Bild zur Zeit über den normalen Live-TV-Player samt dessen Einstellungen, der zweite Sender bleibt gespeichert, Hinweis in fünf Sprachen, neuer UI-Test
+- [ ] Mit Tariks Ja als nächste Beta veröffentlichen, danach auf dem Tizen-5-Fernseher prüfen
+
 ### Enigma2-Plugin an die Original-Builds angleichen · 24.12.2026 · Claude · `fix/enigma2-parity`
 
 Tariks Meldung vom 24.12.: Der Enigma2-Build lädt nach dem Anmelden sehr lange im Profil-Bildschirm, das Scrollen ist falsch (Seitensprung, am letzten Kanal springt der Fokus nach links in die Kategorien) und die App weicht zu stark von den echten Builds ab. Maßstab ist der TV-Client: Der Fokus bleibt bei Zeile 6 bis 7 stehen und die Liste läuft weiter. Prüfung im echten Enigma2 (WSL, gedrosselt auf Box-Tempo).

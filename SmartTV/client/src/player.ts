@@ -92,12 +92,15 @@ export class Player {
     private changed: () => void,
     private surface: () => HTMLElement | null,
     private ticked: () => void = changed,
+    /** A multiview window that holds the video itself instead of the app-wide layer. */
+    private mount?: HTMLElement,
   ) {
     this.settings = settings;
     this.host = document.createElement("div");
-    this.host.id = "video-host";
+    if (mount) this.host.className = "tile-video-host";
+    else this.host.id = "video-host";
     this.host.hidden = true;
-    (document.getElementById("app") || document.body).append(this.host);
+    (mount || document.getElementById("app") || document.body).appendChild(this.host);
   }
   private emit(): void {
     this.changed();
@@ -146,7 +149,7 @@ export class Player {
       rect.height / scale,
     ];
     const cssKey = cssRect.join(",");
-    if (cssKey !== this.lastCssRect) {
+    if (!this.mount && cssKey !== this.lastCssRect) {
       const [left, top, width, height] = cssRect.map((value) => `${value}px`);
       Object.assign(this.host.style, { left, top, width, height });
       const object = this.host.querySelector("object");

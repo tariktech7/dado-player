@@ -1254,6 +1254,11 @@
     "fr": "Multiview lit plusieurs chaînes à la fois. Si ton fournisseur n'autorise qu'une connexion, la lecture peut se bloquer ou saccader.",
     "it": "Multiview riproduce più canali insieme. Se il tuo fornitore consente una sola connessione, la riproduzione può bloccarsi o scattare."
   },
+  "This TV can only show one channel at a time. Fill both windows and switch with OK. The other channel stays assigned.": {
+    "tr": "Bu televizyon aynı anda yalnızca tek kanal gösterebilir. İki pencereyi de doldur ve OK ile geçiş yap, diğer kanal kayıtlı kalır.",
+    "fr": "Ce téléviseur ne peut afficher qu'une chaîne à la fois. Remplis les deux fenêtres et change avec OK, l'autre chaîne reste enregistrée.",
+    "it": "Questo televisore può mostrare un solo canale alla volta. Riempi entrambe le finestre e cambia con OK, l'altro canale resta assegnato."
+  },
   "Name of this device": {
     "tr": "Bu cihazın adı",
     "fr": "Nom de cet appareil",

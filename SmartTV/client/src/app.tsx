@@ -3455,7 +3455,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
       )}
       {multiview && <Multiview
         channels={catalog.live} categories={catalog.categories.live} isFavorite={isFavorite}
-        timeout={saved.settings.timeoutSeconds} t={t} keys={multiviewKeys}
+        settings={saved.settings} t={t} keys={multiviewKeys}
         authorize={(item) => parental.request(savedRef.current.activeProfile || "", item)}
         streamUrl={(item) => session?.kind === "Xtream" && providerRef.current
           ? providerRef.current.stream("live", item.id, "m3u8") : item.url}

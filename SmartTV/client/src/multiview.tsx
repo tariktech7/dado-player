@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { flushSync } from "preact/compat";
 import { tvMediaUrl } from "./google-tv";
-import { canUseSamsungTiles, samsungMultiview, SamsungTile, type TileState } from "./multiview-samsung";
+import { canUseSamsungTiles, samsungMultiview, samsungSingleStream, SamsungTile, SinglePlayerTile, type TileState } from "./multiview-samsung";
 import { focusables, isBackKey, keepScreenAwake, moveFocus, refreshScreenAwake, webosTv } from "./platform";
-import type { Category, Item } from "./types";
+import type { Category, Item, Settings } from "./types";
 import { VirtualChannels } from "./virtual-channels";
 import policy from "../../../shared/product-policy.json" with { type: "json" };
 import "./multiview.css";
@@ -24,6 +24,7 @@ export function MultiviewIcon({ count = 4 }: { count?: Layout }) {
 }
 
 const noticeStorage = "dado.tv.multiview-notice";
+const singleNoticeStorage = "dado.tv.multiview-single-notice";
 
 type ReportState = (state: TileState | null) => void;
 
@@ -134,10 +135,12 @@ function TileVideo({ item, audible, timeout, t, onState }: {
   </>;
 }
 
-function StreamTile({ item, index, audible, visible, expanded, fullscreen, nativeSamsung, timeout, t, onState }: {
+function StreamTile({ item, index, audible, visible, expanded, fullscreen, nativeSamsung, singleSamsung, settings, timeout, t, onState }: {
   item: Item; index: number; audible: boolean; visible: boolean; expanded: boolean;
-  fullscreen: boolean; nativeSamsung: boolean; timeout: number; t: Translate; onState: ReportState;
+  fullscreen: boolean; nativeSamsung: boolean; singleSamsung: boolean; settings: Settings; timeout: number; t: Translate; onState: ReportState;
 }) {
+  if (singleSamsung) return <SinglePlayerTile item={item} settings={settings} visible={visible} expanded={expanded}
+    loading={t("Lädt …", "Loading…")} unavailable={t("Stream nicht verfügbar", "Stream unavailable")} onState={onState} />;
   return nativeSamsung
     ? <SamsungTile item={item} index={index} audible={audible} visible={visible} expanded={expanded} fullscreen={fullscreen}
         timeout={timeout} loading={t("Lädt …", "Loading…")} unavailable={t("Stream nicht verfügbar", "Stream unavailable")}
@@ -145,8 +148,8 @@ function StreamTile({ item, index, audible, visible, expanded, fullscreen, nativ
     : <TileVideo item={item} audible={audible} timeout={timeout} t={t} onState={onState} />;
 }
 
-export function Multiview({ channels, categories, timeout, authorize, streamUrl, close, keys, t, isFavorite }: {
-  channels: Item[]; categories: Category[]; timeout: number;
+export function Multiview({ channels, categories, settings, authorize, streamUrl, close, keys, t, isFavorite }: {
+  channels: Item[]; categories: Category[]; settings: Settings;
   authorize: (item: Item) => Promise<boolean>; streamUrl: (item: Item) => string;
   close: () => void; keys: KeyHandler; t: Translate;
   isFavorite: (item: Item) => boolean;
@@ -155,14 +158,17 @@ export function Multiview({ channels, categories, timeout, authorize, streamUrl,
   const grid = useRef<HTMLDivElement>(null);
   const mounted = useRef(true);
   const selecting = useRef(false);
+  const timeout = settings.timeoutSeconds;
   const samsungLimit = samsungMultiview();
+  const [singleSamsung] = useState(samsungSingleStream);
   const [layout, setLayout] = useState<Layout | null>(samsungLimit ? 2 : null);
   const [tiles, setTiles] = useState<(Assignment | null)[]>(() => samsungLimit ? [null, null] : []);
   const [audible, setAudible] = useState<number | null>(null);
-  // Shown once per device. LG plays a single stream and needs no warning.
-  const [notice, setNotice] = useState(() => !webosTv() && !localStorage.getItem(noticeStorage));
+  // Shown once per device. LG explains its single stream in the layout choice.
+  const noticeKey = singleSamsung ? singleNoticeStorage : noticeStorage;
+  const [notice, setNotice] = useState(() => !webosTv() && !localStorage.getItem(noticeKey));
   const closeNotice = () => {
-    try { localStorage.setItem(noticeStorage, "1"); } catch { /* It only appears again next time. */ }
+    try { localStorage.setItem(noticeKey, "1"); } catch { /* It only appears again next time. */ }
     setNotice(false);
   };
   const [focusTile, setFocusTile] = useState(0);
@@ -188,7 +194,7 @@ export function Multiview({ channels, categories, timeout, authorize, streamUrl,
   const [opened, setOpened] = useState<string | null>(null);
   const [returnCategory, setReturnCategory] = useState<string | null>(null);
   useEffect(() => () => { mounted.current = false; }, []);
-  const singleStream = webosTv();
+  const singleStream = webosTv() || singleSamsung;
   // Decide the engine once. A flipping capability check during a rerender
   // (e.g. an audio switch) would swap the tile component and reopen it.
   const [nativeSamsung] = useState(canUseSamsungTiles);
@@ -325,7 +331,8 @@ export function Multiview({ channels, categories, timeout, authorize, streamUrl,
     selecting.current = true;
     try {
       if (!await authorize(item) || !mounted.current) return;
-      const stream = { ...item, url: streamUrl(item) };
+      // The single window plays the channel exactly as Live TV does.
+      const stream = singleSamsung ? item : { ...item, url: streamUrl(item) };
       setTiles(previous => previous.map((entry, slot) =>
         slot === index ? { ...stream, revision: (entry?.revision ?? 0) + 1 } : entry));
       setAudible(index);
@@ -387,11 +394,11 @@ export function Multiview({ channels, categories, timeout, authorize, streamUrl,
               }
               else setAudible(index);
             }}>
-            <span class="multiview-picture">
+            <span class={singleSamsung ? "multiview-picture multiview-picture-plain" : "multiview-picture"}>
               {item ? (!parked || visible) && (!singleStream || audible === index)
                 ? <StreamTile key={item.revision} item={item} index={index} audible={audible === index}
                     visible={visible && picker === null} expanded={full === index} fullscreen={full !== null}
-                    nativeSamsung={nativeSamsung} timeout={timeout} t={t}
+                    nativeSamsung={nativeSamsung} singleSamsung={singleSamsung} settings={settings} timeout={timeout} t={t}
                     onState={state => tileState(index, state)} />
                 : <span class="multiview-video-status">{t("Zum Abspielen auswählen", "Select to play")}</span>
                 : <span class="multiview-add" aria-hidden="true">+</span>}
@@ -420,7 +427,8 @@ export function Multiview({ channels, categories, timeout, authorize, streamUrl,
     {notice && <div class="multiview-notice">
       <div class="multiview-dialog" role="alertdialog" aria-modal="true" aria-label={t("Hinweis zu Multiview", "About Multiview")}>
         <header><h2>{t("Hinweis zu Multiview", "About Multiview")}</h2></header>
-        <p>{t("Multiview spielt mehrere Sender gleichzeitig. Erlaubt dein Anbieter nur eine Verbindung, kann es immer wieder zu Stopps und Rucklern kommen.",
+        <p>{singleSamsung ? t("Dieser Fernseher kann immer nur einen Sender gleichzeitig zeigen. Belege beide Fenster und wechsle mit OK, der andere Sender bleibt gespeichert.",
+          "This TV can only show one channel at a time. Fill both windows and switch with OK. The other channel stays assigned.") : t("Multiview spielt mehrere Sender gleichzeitig. Erlaubt dein Anbieter nur eine Verbindung, kann es immer wieder zu Stopps und Rucklern kommen.",
           "Multiview plays several channels at once. If your provider allows only one connection, playback can stop and stutter repeatedly.")}</p>
         <button onClick={closeNotice}>{t("Verstanden", "Got it")}</button>
       </div>

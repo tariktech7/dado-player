@@ -180,6 +180,12 @@
 }
 .multiview-tile video, .multiview-tile object { position: absolute; width: 100%; height: 100%; top: 0; left: 0; object-fit: contain; pointer-events: none; }
 
+/* Old Chromium draws rounded clips on their own layer, which covers the video plane. */
+.multiview-picture-plain { overflow: visible; border-radius: 0; }
+.multiview-single, .tile-video-host { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #000; pointer-events: none; }
+.tile-video-host[hidden] { display: none; }
+.multiview-tile .tile-video-host object, .multiview-tile .tile-video-host video { position: static; display: block; }
+
 .multiview-add, .multiview-video-status {
   position: absolute;
   top: 50%;
