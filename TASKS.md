@@ -4,13 +4,32 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
+### Knopf „Liste aktualisieren“ und mittige Knöpfe · 24.12.2026 · Claude · `feature/refresh-label`
+
+Tariks Auftrag: Der Aktualisieren-Knopf oben rechts trägt in allen Builds und Sprachen den Text „Liste aktualisieren“; Symbole und Texte sitzen in allen Knöpfen mittig (auf Tizen 5 saß die Lupe daneben).
+
+- [x] Text in Klassisch, Modern und Kino, TV-App und native App, fünf Sprachen. In sehr schmalen Fenstern bleibt das Symbol
+- [x] Lupe auf Samsung 2019 bis 2021: Chromium vor 83 ignoriert `grid` auf Knöpfen, jetzt `flex`. Neuer Test prüft alle Knöpfe auf allen Seiten
+- [ ] Mit der nächsten Version veröffentlichen, wenn Tarik zustimmt
+
+### Klarname, Privatadresse und Handynummer aus der Öffentlichkeit · 24.12.2026 · Claude
+
+Tariks Auftrag: überall nur „Dado IT Solutions“, wo es rechtlich geht.
+
+- [x] Fundstellen: Google Play (Organisationsname, Adresse, Nummer), Microsoft Store (Copyright-Zeile), Impressum, Datenschutzseiten, Dado Connect, PayPal-Link in der Windows-App
+- [x] Datenschutzseiten, Dado Connect und Dokumente im Repository geändert. Das Impressum behält den Namen (Pflicht bei Einzelunternehmen)
+- [ ] Website und Dado Connect mit den neuen Texten veröffentlichen, wenn Tarik zustimmt
+- [ ] Microsoft Store: Copyright-Zeile bei der nächsten Einreichung auf „Dado IT Solutions“ ändern
+- [ ] Tarik: geschäftliche Nummer und Geschäftsadresse besorgen, danach bei Google, D&B und im Impressum ändern; PayPal-Link auf ein Geschäftskonto umstellen
+- [ ] Amazon, LG und Samsung: öffentliche Anbieterangaben ansehen
+
 ### 1.0.3 Beta 2 veröffentlichen · 24.12.2026 · Claude · `release/v1.0.3-beta.2`
 
 Tariks Auftrag vom 24.12.: die neuen Top-10-Zahlen für alle Plattformen veröffentlichen. Windows Build 72, Android und Google TV Build 100, iOS Build 91, TV Build 72. Stabil bleibt 1.0.3, laufende Store-Prüfungen bleiben unberührt.
 
 - [x] Version gesetzt. Der rote iPhone-Lauf zu 032c9db lag nur an einem fehlenden Mac bei GitHub, der Wiedergabetest im Simulator war grün
-- [ ] Alle sieben Pakete gebaut, Tests und CI grün
-- [ ] GitHub-Release, TV-Updates (beide Samsung-Profile) und AltStore-Quelle veröffentlicht und öffentlich geprüft
+- [x] Alle sieben Pakete gebaut, Tests und CI grün
+- [x] [GitHub-Release](https://github.com/tariktech7/dado-player/releases/tag/v1.0.3-beta.2) und TV-Updates Build 72 veröffentlicht und öffentlich geprüft, AltStore-Quelle aktualisiert
 
 ### Kino: Top-10-Zahlen nicht mehr hinter den Postern · Claude
 
@@ -364,7 +383,7 @@ Ziel: Für jede Version jede Funktion erfassen, unerwünschte Unterschiede der S
 - [ ] 18.12. Store-Fehler behoben: Die Store-Variante spielt nur über VLC, prüfte beim Start aber trotzdem auf `libmpv-2.dll` und brach auf Windows 10 ab (Tariks Vater). `entry.rs` überspringt die Prüfung jetzt mit `windows-store`, das MSIX-Skript prüft die VLC-Dateien. Paket `Releases/Tests/Dado-Store/Dado-Player-1.0.56.0-x64.msix` (71 MB, ohne libmpv) startet entpackt ohne MPV. In Partner Center als Übermittlung 2 hochgeladen, Pflichtupdate ab 19.12., am 18.12. zur Zertifizierung übermittelt. Nächster Schritt: Ergebnis abwarten, danach Start auf Windows 10 prüfen.
 - [x] Namen reserviert, Produkt `9MTC7Z11S75B` und Übermittlung `1152921505702759904` angelegt. Hinweise zum Windows-Testvideo im Partner Center gespeichert und nach Neuladen geprüft. [Entwurf](https://partner.microsoft.com/de-DE/dashboard/products/9MTC7Z11S75B/overview)
 - [x] Windows-Release aus `ee1e191` kompiliert. Lokaler MSIX-Kandidat `Releases/Tests/Dado-Store/Dado-Player-1.0.54.0-x64.msix` entspricht App-Version `1.0.1 Beta 2`, Windows-Build 54. Paketidentität, ZIP-Integrität, EXE und Laden der libmpv-DLL geprüft. SHA-256 `b702b3fb99e72158c4f79e37af46b9fd7ff00a0eaed50e951b60eb5d958dcd56`.
-- [x] 18.12. Claude, Auftrag von Tarik: Windows ist kostenlos. `licensing::enabled()` ist auf Windows immer aus, keine Testzeit, kein Sperrbildschirm, keine Anfrage an den Lizenzdienst. Nur Windows zeigt „☕ Buy me a coffee“ (Navigation, Kopfleiste Klassisch, Einstellungskachel „Unterstützen“) mit Link auf `paypal.me/TarikCiftci`. Android, iOS und TV unverändert. Store-Variante (`--features windows-store`) blendet App-Updates aus und prüft nicht selbst auf Updates. Windows-Datenschutzseite DE/EN und Doku angepasst. 122 Rust-Tests und `windows_support_evidence` (12 Screenshots) bestanden.
+- [x] 18.12. Claude, Auftrag von Tarik: Windows ist kostenlos. `licensing::enabled()` ist auf Windows immer aus, keine Testzeit, kein Sperrbildschirm, keine Anfrage an den Lizenzdienst. Nur Windows zeigt „☕ Buy me a coffee“ (Navigation, Kopfleiste Klassisch, Einstellungskachel „Unterstützen“) mit Link auf PayPal. Android, iOS und TV unverändert. Store-Variante (`--features windows-store`) blendet App-Updates aus und prüft nicht selbst auf Updates. Windows-Datenschutzseite DE/EN und Doku angepasst. 122 Rust-Tests und `windows_support_evidence` (12 Screenshots) bestanden.
 - [x] Neues Store-Paket `Releases/Tests/Dado-Store/Dado-Player-1.0.54.0-x64.msix` aus `d773b84` (kostenlos, Spendenknopf, ohne Selbst-Update, nur VLC, keine mpv-Datei). SHA-256 `92c21914447899531f6a9773c2db6ba8471e07ef3f94927beaf0b6276f54f2eb`. Codex' älteres Paket mit Lizenzabfrage liegt daneben als `…-codex-mit-lizenz.msix` und darf nicht hochgeladen werden.
 - [x] 18.12. Angepasste Windows-Datenschutzseite nach Tariks Ja auf Netlify live geschaltet, DE und EN geprüft (HTTP 200, keine Testzeit mehr). [Seite](https://dadoplayer.netlify.app/de/windows-privacy/)
 - [ ] Vor Upload korrespondierende Quellen der statisch eingebundenen Medienbibliotheken ergänzen oder einen eigenen nachvollziehbaren LGPL-Build verwenden. [Upstream-Build](https://github.com/mpv-player/mpv/actions/runs/41936479105/job/126946096816) · [Offene Upstream-Frage für genau dieses Archiv](https://github.com/mpv-player/mpv/discussions/18938)

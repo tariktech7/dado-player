@@ -294,20 +294,46 @@ pub(super) fn show_header(app: &mut App, ui: &mut Ui, header: Rect, scale: f32, 
                         search_editor = Some(response);
                     }
                     let size = control_height;
-                    let (rect, response) = ui.allocate_exact_size(vec2(size, size), Sense::click());
+                    // The words give way on narrow phones, the search field does not.
+                    let words = (icon == Icon::Refresh)
+                        .then(|| {
+                            ui.painter().layout_no_wrap(
+                                label.to_owned(),
+                                tokens::medium((20.0 * scale).max(13.0)),
+                                ui.visuals().text_color(),
+                            )
+                        })
+                        .filter(|words| {
+                            words.size().x + size * 1.3 + size + 150.0 < ui.available_width()
+                        });
+                    let width = words
+                        .as_ref()
+                        .map_or(size, |words| words.size().x + size * 1.3);
+                    let (rect, response) =
+                        ui.allocate_exact_size(vec2(width, size), Sense::click());
                     ui.painter().rect_filled(
                         rect,
                         (desktop::appearance().control_radius * scale).max(10.0),
                         ui.visuals().widgets.inactive.bg_fill,
                     );
                     if icon == Icon::Refresh {
-                        desktop::refresh_icon(
-                            app,
-                            ui,
-                            rect.shrink(size * 0.18),
-                            theme::accent(ui),
-                            response.id,
-                        );
+                        let mark = match words {
+                            Some(words) => {
+                                // Icon, gap and words are centred together.
+                                let icon = size * 0.64;
+                                let gap = size * 0.16;
+                                let left = rect.center().x - (icon + gap + words.size().x) * 0.5;
+                                let middle = rect.center().y;
+                                let at = pos2(left + icon + gap, middle - words.size().y * 0.5);
+                                ui.painter().galley(at, words, Color32::WHITE);
+                                Rect::from_min_size(
+                                    pos2(left, middle - icon * 0.5),
+                                    vec2(icon, icon),
+                                )
+                            }
+                            None => rect.shrink(size * 0.18),
+                        };
+                        desktop::refresh_icon(app, ui, mark, theme::accent(ui), response.id);
                     } else {
                         components::icon(
                             ui,

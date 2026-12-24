@@ -1,5 +1,6 @@
 import { defineConfig } from "@playwright/test";
-const port = process.env.DADO_AMAZON_STORE === "true" ? 18498 : 18497;
+// DADO_UI_PORT keeps two working copies from testing against each other's server.
+const port = Number(process.env.DADO_UI_PORT) || (process.env.DADO_AMAZON_STORE === "true" ? 18498 : 18497);
 const baseURL = `http://127.0.0.1:${port}`;
 
 export default defineConfig({

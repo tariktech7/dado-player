@@ -2156,7 +2156,8 @@ hr {
 .header-search-field { width: 322px; min-width: 0; max-width: 25vw; font-size: inherit; }
 .classic-header .header-search-field, .classic-header .header-search button, .classic-header .refresh-library { height: 52px; min-height: 52px; border-radius: 14px; }
 .classic-header .header-search button {
-  display: grid; align-items: center; justify-items: center; width: 52px; padding: 0;
+  /* Chromium before 83 ignores grid on buttons and would push the icon aside. */
+  display: flex; align-items: center; justify-content: center; width: 52px; padding: 0;
 }
 .classic-header .header-search button svg { width: 28px; height: 28px; }
 .shell:not(.classic-shell) { grid-template-rows: var(--classic-header-height) minmax(0, 1fr); }
@@ -2164,7 +2165,8 @@ hr {
 .shell > .modern-header { grid-column: 2 / -1; grid-row: 1; }
 .classic-header button { font-size: 24px; }
 .classic-header .classic-back { min-height: 0; height: 52px; padding: 0 20px; border-radius: 14px; white-space: nowrap; }
-.classic-header .refresh-library { display: flex; align-items: center; justify-content: center; width: 52px; padding: 0; }
+.classic-header .refresh-library { display: flex; align-items: center; justify-content: center; flex: none; padding: 0 20px; white-space: nowrap; }
+.refresh-label { margin-left: 12px; }
 .classic-header .refresh-icon { display: block; flex-basis: 28px; width: 28px; height: 28px; }
 .classic-header .refresh-icon svg { width: 100%; height: 100%; }
 .shell.classic-shell main { grid-column: 1 / -1; padding: 0; min-height: 0; }

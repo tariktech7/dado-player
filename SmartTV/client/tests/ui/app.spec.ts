@@ -5177,3 +5177,89 @@ test("Kino: live TV, all categories and the settings stay reachable", async ({pa
   await expect(page.getByText("Farbschema")).toHaveCount(0);
   await expect(page.locator(".settings, main").getByText("Kino", {exact: true}).first()).toBeVisible();
 });
+
+// Text or icon next to the middle of its button. Chromium before 83 (Samsung 2019 to 2021)
+// ignores grid on buttons, so such a rule looks fine here and wrong on those TVs.
+const buttonFaults = () => [...document.querySelectorAll<HTMLElement>('button')].flatMap(button => {
+  const box = button.getBoundingClientRect(), style = getComputedStyle(button);
+  if (!box.width || !box.height || style.visibility === 'hidden') return [];
+  const name = `${button.className || button.dataset.focusKey || ''} "${(button.getAttribute('aria-label') || button.textContent || '').trim().slice(0, 30)}"`;
+  const faults = /grid/.test(style.display) ? [`${name}: grid`] : [];
+  const icon = button.children.length === 1 && !button.textContent?.trim() ? button.querySelector('svg')?.getBoundingClientRect() : null;
+  const centred = icon || (style.textAlign === 'center' && !button.children.length && button.textContent?.trim()
+    ? (() => { const range = document.createRange(); range.selectNodeContents(button); return range.getBoundingClientRect(); })() : null);
+  if (centred && centred.width && centred.width <= box.width) {
+    const x = centred.left + centred.width / 2 - box.left - box.width / 2, y = centred.top + centred.height / 2 - box.top - box.height / 2;
+    if (Math.abs(x) > 1.5 || Math.abs(y) > 2.5) faults.push(`${name}: ${x.toFixed(1)} / ${y.toFixed(1)}`);
+  }
+  return faults;
+});
+
+for (const layout of ['classic', 'modern', 'cinema']) test(`${layout}: the refresh button says what it does and buttons are centred`, async ({page}) => {
+  await fixture(page, true, layout === 'classic', 'permanent', true);
+  await page.goto('/');
+  await page.locator('.shell').first().waitFor();
+  for (const [language, label] of [['de', 'Liste aktualisieren'], ['en', 'Refresh library'], ['tr', 'Listeyi yenile'], ['fr', 'Actualiser la liste'], ['it', 'Aggiorna elenco']]) {
+    await page.evaluate(([layout, language]) => {
+      const saved = JSON.parse(localStorage.getItem('dado.tv.v1')!);
+      Object.assign(saved.settings, { interfaceLayout: layout, language });
+      localStorage.setItem('dado.tv.v1', JSON.stringify(saved));
+    }, [layout, language]);
+    await page.reload();
+    await page.locator('.shell').first().waitFor();
+    const header = page.locator(layout === 'cinema' ? '.cinema-nav' : '.classic-header');
+    const button = header.locator('.refresh-library');
+    await expect(button.locator('.refresh-label')).toHaveText(label);
+    await expect(button.locator('.refresh-label')).toBeVisible();
+    // The trial badge needs room in the same row.
+    await header.evaluate((el, language) => {
+      const badge = document.createElement('small');
+      badge.className = 'trial-badge';
+      badge.textContent = ({"de": "Noch 7 Tage Testzeit", "en": "7 days trial left", "tr": "7 gün deneme süresi kaldı", "fr": "7 jours d'essai restants", "it": "7 giorni di prova rimasti"} as Record<string, string>)[language];
+      if (!el.classList.contains('modern-header')) (el.querySelector('.cinema-tools') || el).insertBefore(badge, el.querySelector('.cinema-tools > *, .header-search'));
+    }, language);
+    const layoutFaults = await header.evaluate(el => {
+      const parts = [...el.querySelectorAll<HTMLElement>('button, time, strong, .cinema-brand, .trial-badge, .header-date, .header-search-field')]
+        .map(node => node.getBoundingClientRect()).filter(box => box.width).sort((a, b) => a.left - b.left);
+      const refresh = el.querySelector('.refresh-library')!, box = refresh.getBoundingClientRect();
+      const icon = refresh.querySelector('.refresh-icon')!.getBoundingClientRect(), text = refresh.querySelector('.refresh-label')!.getBoundingClientRect();
+      return [parts.slice(1).some((part, i) => part.left < parts[i].right - 1) && 'overlap', parts[parts.length - 1].right > el.getBoundingClientRect().right + 1 && 'too wide',
+        [...el.querySelectorAll<HTMLElement>('.cinema-brand')].some(brand => brand.scrollWidth > brand.clientWidth + 1) && 'brand cut',
+        Math.abs((icon.left + text.right) / 2 - (box.left + box.right) / 2) > 1.5 && 'content off centre'].filter(Boolean);
+    });
+    expect(layoutFaults, `${layout} ${language}`).toEqual([]);
+    expect(await page.evaluate(buttonFaults), `${layout} ${language}`).toEqual([]);
+  }
+});
+
+test('buttons are centred on every page of every style', async ({page}) => {
+  test.setTimeout(90000);
+  await fixture(page, true, true, 'permanent', true);
+  await page.goto('/');
+  await page.locator('.shell').first().waitFor();
+  for (const layout of ['classic', 'modern', 'cinema']) {
+    await page.evaluate(layout => {
+      const saved = JSON.parse(localStorage.getItem('dado.tv.v1')!);
+      saved.settings.interfaceLayout = layout;
+      localStorage.setItem('dado.tv.v1', JSON.stringify(saved));
+    }, layout);
+    await page.reload();
+    await page.locator('.shell').first().waitFor();
+    for (const view of ['live', 'vod', 'series', 'favorites', 'settings']) {
+      await page.locator(`.shell [data-focus-key="${view}"]:visible`).first().click();
+      await page.locator(`.shell[data-focus-scope="${view}"]`).waitFor();
+      await page.waitForTimeout(250);
+      expect(await page.evaluate(buttonFaults), `${layout} ${view}`).toEqual([]);
+      if (view === 'settings') {
+        const tiles = page.locator('.settings-sections button');
+        for (let i = 0; i < await tiles.count(); i++) {
+          await tiles.nth(i).click();
+          await page.waitForTimeout(120);
+          expect(await page.evaluate(buttonFaults), `${layout} settings ${i}`).toEqual([]);
+          await page.keyboard.press('Escape');
+        }
+      }
+      if (layout === 'classic') await page.locator('.classic-back').click();
+    }
+  }
+});

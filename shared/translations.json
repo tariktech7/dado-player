@@ -1046,8 +1046,8 @@
   },
   "Library refreshed": {
     "tr": "Liste güncellendi",
-    "fr": "Bibliothèque actualisée",
-    "it": "Libreria aggiornata"
+    "fr": "Liste actualisée",
+    "it": "Elenco aggiornato"
   },
   "Licence & activation": {
     "tr": "Lisans ve etkinleştirme",
@@ -1836,8 +1836,8 @@
   },
   "Refresh library": {
     "tr": "Listeyi yenile",
-    "fr": "Actualiser la bibliothèque",
-    "it": "Aggiorna libreria"
+    "fr": "Actualiser la liste",
+    "it": "Aggiorna elenco"
   },
   "Refresh profile list": {
     "tr": "Profil listesini güncelle",

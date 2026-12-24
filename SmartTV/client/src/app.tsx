@@ -2767,13 +2767,14 @@ function App({ initialSaved }: { initialSaved: Saved }) {
                     }}>{label}</button>)}
               </nav>
               <div class="cinema-tools">
-                {license.claims?.kind === "trial" && <small class="trial-badge" data-trial-badge>{t("Testversion", "Trial")} · {license.text}</small>}
+                {license.claims?.kind === "trial" && <small class="trial-badge" data-trial-badge>{license.text}</small>}
                 <button class="cinema-icon" data-focus-key="multiview" aria-label="Multiview" title="Multiview"
                   onClick={() => { stop(); setMultiview(true); }}><MultiviewIcon /></button>
                 <button class="cinema-icon refresh-library" data-focus-key="refresh-library" title={t("Liste aktualisieren", "Refresh library")}
                   aria-label={t("Liste aktualisieren", "Refresh library")} aria-busy={refreshing}
                   data-refresh-status={refreshStatus} onClick={() => void refreshCatalog()}>
                   <span class="refresh-icon"><RailIcon kind="refresh" /><RailIcon kind="success" /><RailIcon kind="error" /></span>
+                  <span class="refresh-label">{t("Liste aktualisieren", "Refresh library")}</span>
                 </button>
                 <button class={`cinema-icon${view === "settings" ? " selected" : ""}`} data-focus-key="settings" aria-label={t("Einstellungen", "Settings")}
                   title={t("Einstellungen", "Settings")} onClick={() => {
@@ -2818,6 +2819,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
                 aria-label={t("Liste aktualisieren", "Refresh library")} aria-busy={refreshing}
                 data-refresh-status={refreshStatus} onClick={() => void refreshCatalog()}>
                 <span class="refresh-icon"><RailIcon kind="refresh" /><RailIcon kind="success" /><RailIcon kind="error" /></span>
+                <span class="refresh-label">{t("Liste aktualisieren", "Refresh library")}</span>
               </button>
               <time>{clock(Date.now() / 1000, saved.settings.clockFormat)}</time>
             </header>}

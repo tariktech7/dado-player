@@ -1505,14 +1505,35 @@ fn navigation(app: &mut App, ui: &mut Ui, m: &Metrics, solid: f32) {
         Color32::WHITE,
     );
     let mut tools = vec![Tool::Settings, Tool::Multiview, Tool::Refresh, Tool::Clock];
-    let tool_width = |tool: &Tool| match tool {
+    let refresh_label = t("Liste aktualisieren", "Refresh library");
+    let refresh_words = ui.painter().layout_no_wrap(
+        refresh_label.to_owned(),
+        tokens::medium(m.text(20.0, 14.0)),
+        Color32::WHITE,
+    );
+    let refresh_mark = height * 0.52;
+    let refresh_wide = refresh_mark + height * 0.16 + refresh_words.size().x + height * 0.7;
+    let room = row.right() - left;
+    let base = |tool: &Tool| match tool {
         Tool::Clock => clock.size().x + 14.0 * m.scale,
         _ => height + gap,
     };
+    // The words are the first to go when the row gets tight.
+    let worded = tabs_width(pad)
+        + tools.iter().map(base).sum::<f32>()
+        + (refresh_wide - height)
+        + field_width
+        + 10.0 * m.scale
+        <= room;
+    let refresh_width = if worded { refresh_wide } else { height };
     let used = |tools: &[Tool], field: f32| {
-        tools.iter().map(tool_width).sum::<f32>() + field + 10.0 * m.scale
+        let words = if tools.contains(&Tool::Refresh) {
+            refresh_width - height
+        } else {
+            0.0
+        };
+        tools.iter().map(base).sum::<f32>() + words + field + 10.0 * m.scale
     };
-    let room = row.right() - left;
     while tools.len() > 1 && tabs_width(pad) + used(&tools, field_width) > room {
         tools.pop();
     }
@@ -1569,17 +1590,17 @@ fn navigation(app: &mut App, ui: &mut Ui, m: &Metrics, solid: f32) {
         );
         x -= 14.0 * m.scale;
     }
-    let mut slot = |shown: bool| {
+    let mut slot = |shown: bool, width: f32| {
         shown.then(|| {
-            x -= height;
-            let area = Rect::from_min_size(pos2(x, middle - height * 0.5), Vec2::splat(height));
+            x -= width;
+            let area = Rect::from_min_size(pos2(x, middle - height * 0.5), vec2(width, height));
             x -= gap;
             area
         })
     };
-    let settings = slot(true);
-    let refresh = slot(has(Tool::Refresh));
-    let multiview = slot(has(Tool::Multiview));
+    let settings = slot(true, height);
+    let refresh = slot(has(Tool::Refresh), refresh_width);
+    let multiview = slot(has(Tool::Multiview), height);
     if let Some(area) = multiview {
         if nav_button(app, ui, area, "multiview", "Multiview", |ui, ink| {
             multiview_icon(ui, area.shrink(height * 0.27), ink);
@@ -1590,11 +1611,28 @@ fn navigation(app: &mut App, ui: &mut Ui, m: &Metrics, solid: f32) {
         }
     }
     if let Some(area) = refresh {
-        let label = t("Liste aktualisieren", "Refresh library");
         let id = ui.id().with("kino-refresh-icon");
         let state = &*app;
-        if nav_button(state, ui, area, "refresh", label, |ui, ink| {
-            desktop::refresh_icon(state, ui, area.shrink(height * 0.24), ink, id);
+        if nav_button(state, ui, area, "refresh", refresh_label, |ui, ink| {
+            let content = if worded {
+                refresh_mark + height * 0.16 + refresh_words.size().x
+            } else {
+                refresh_mark
+            };
+            let left = area.center().x - content * 0.5;
+            let mark = Rect::from_min_size(
+                pos2(left, middle - refresh_mark * 0.5),
+                Vec2::splat(refresh_mark),
+            );
+            desktop::refresh_icon(state, ui, mark, ink, id);
+            if worded {
+                let at = pos2(
+                    left + refresh_mark + height * 0.16,
+                    middle - refresh_words.size().y * 0.5,
+                );
+                ui.painter()
+                    .galley_with_override_text_color(at, refresh_words.clone(), ink);
+            }
         }) {
             app.refresh_catalog();
         }
