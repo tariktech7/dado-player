@@ -226,7 +226,7 @@ async function privacy(lang) {
   if (lang === 'de') return `<article class="wrap legal">${(await readFile(here('./copy/datenschutz.de.html'), 'utf8')).replace('<!-- beta -->', esc(l.beta))}</article>`;
   const part = (title, ...texts) => `<h2>${esc(title)}</h2>${texts.map(text => `<p>${esc(text)}</p>`).join('')}`;
   return `<article class="wrap legal"><h1>${esc(l.privacyTitle)}</h1>
-<h2>${esc(l.controller)}</h2><p>Dado IT Solutions, Tarik Ciftci. <a href="/${lang}/impressum/">${esc(t.nav.imprint)}</a></p>
+<h2>${esc(l.controller)}</h2><p>Dado IT Solutions. <a href="/${lang}/impressum/">${esc(t.nav.imprint)}</a></p>
 <p><a href="/en/windows-privacy/" hreflang="en">Dado Player for Windows · Privacy</a></p>
 <p><a href="/en/android-privacy/" hreflang="en">Dado Player for Android · Privacy</a></p>
 ${part(t.nav.language, l.storageText)}${part(l.hosting, l.hostingText)}${part(l.contact, l.contactText)}${part(l.downloads, l.downloadsText, l.beta)}${part(l.rights, l.rightsText)}

@@ -191,7 +191,7 @@
 | DadoPay QR-Code & Checkout-Link | B | B | G | B | B | B | G | G | G | G | TV: `SmartTV/client/src/checkout.tsx`, `app.tsx:1876,2170,2750` (inkl. Startseiten-Hinweis ab TV-Beta 3/4); Android GH: `src/licensing.rs`. |
 | In-App-Kauf (Google Play / StoreKit 2) | B | B | B | O | B | ? | B | B | B | B | Play: `src/platform/android/purchase.rs` + `build.gradle:117` (Billing 8.1.0), aber Produkt `com.tarik.dadoplayer.unlock` wartet auf D-U-N-S (`TASKS.md`). iOS: `AppStoreLicense.swift`, zurückgestellt. |
 | Kostenlose Edition (ohne Lizenzabfrage) | G | G | B | B | G | B | B | B | B | B | `src/licensing.rs:41` (`!cfg!(target_os = "windows")`); iOS AltStore bis IAP ohne Sperre (`docs/PLATFORM-PARITY.md`). |
-| „Buy me a coffee“ (PayPal, Tooltip ohne Namen) | G | G | B | B | B | B | B | B | B | B | `src/ui/support.rs` (`paypal.me/TarikCiftci`, Tooltip-Test `tooltip_names_no_person_or_account`), nur `cfg!(target_os = "windows")` (`sidebar.rs:102,133`, `desktop.rs:1188`, `classic.rs:260`, `settings.rs:1435`). |
+| „Buy me a coffee“ (PayPal, Tooltip ohne Namen) | G | G | B | B | B | B | B | B | B | B | `src/ui/support.rs` (PayPal-Link, Tooltip-Test `tooltip_names_no_person_or_account`), nur `cfg!(target_os = "windows")` (`sidebar.rs:102,133`, `desktop.rs:1188`, `classic.rs:260`, `settings.rs:1435`). |
 | In-App-Lizenzhinweise (VLC / mpv / FFmpeg) | R | R | R | R | O | O | B | B | B | B | `TASKS.md` (Microsoft Store: „VLC-Lizenzhinweis und Quellenlink in der App ergänzen“ offen); `src/fonts.rs` zeigt nur Schriftlizenzen; Assets `VLC-Notices.txt` / `ThirdPartyNotices.txt` liegen im Paket (`docs/THIRD-PARTY-DOWNLOADS.md`), aber kein UI-Dialog für VLC/mpv/FFmpeg. |
 
 ---

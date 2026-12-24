@@ -4,7 +4,7 @@ Entwurf für den Microsoft Store. Vor der Veröffentlichung den endgültigen Pak
 
 ## Verantwortlicher und Kontakt
 
-Dado IT Solutions, Tarik Ciftci. Die Postanschrift steht im [Impressum](https://dadoplayer.netlify.app/de/impressum/). Für Datenschutzanfragen erreichst du uns unter dado7player@gmail.com.
+Dado IT Solutions. Die Postanschrift steht im [Impressum](https://dadoplayer.netlify.app/de/impressum/). Für Datenschutzanfragen erreichst du uns unter dado7player@gmail.com.
 
 ## Playlist, Wiedergabe und Einstellungen
 
@@ -14,7 +14,7 @@ Die App speichert Einstellungen, Favoriten und den Wiedergabefortschritt lokal. 
 
 ## Kostenlose Nutzung und freiwillige Unterstützung
 
-Dado Player für Windows ist kostenlos (Tarik, 18.12.2026). Die App fragt keine Lizenz ab und sendet keine Daten an den Dado-Lizenzdienst. „Buy me a coffee“ öffnet `paypal.me/TarikCiftci` im Browser, ohne Daten zu übermitteln. Eine Unterstützung ist freiwillig und schaltet nichts frei. Für die Zahlung gelten die [Datenschutzhinweise von PayPal](https://www.paypal.com/de/legalhub/privacy-full).
+Dado Player für Windows ist kostenlos (Tarik, 18.12.2026). Die App fragt keine Lizenz ab und sendet keine Daten an den Dado-Lizenzdienst. „Buy me a coffee“ öffnet PayPal im Browser, ohne Daten zu übermitteln. Eine Unterstützung ist freiwillig und schaltet nichts frei. Für die Zahlung gelten die [Datenschutzhinweise von PayPal](https://www.paypal.com/de/legalhub/privacy-full).
 
 ## Optionale Profilübertragung und Gerätesynchronisierung
 
