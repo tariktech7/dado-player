@@ -4,6 +4,13 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
+### Microsoft Store aktuell halten · 24.12.2026 · Claude · `feature/store-release-script`
+
+Tariks Auftrag: Store-Version regelmäßig nachziehen, am besten mit einem Skript, das Zeit und Kontingent spart. Stand: Store hat 1.0.70, das Projekt 1.0.74 (1.0.3 Beta 4).
+
+- [ ] `scripts/release_store.py`: Store-Stand vergleichen, testen, bauen, prüfen, für den Upload bereitstellen
+- [ ] Store-Update 1.0.74 einreichen
+
 ### Multiview auf Samsung vor Tizen 7 · 24.12.2026 · Claude · `fix/tizen5-multiview`
 
 Befund von Tarik: Multiview geht auf Tizen 5 mit keinem Player und keiner Einstellung.
