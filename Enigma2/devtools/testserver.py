@@ -1,5 +1,8 @@
-"""Xtream-Testserver mit erfundenen Daten: python3 testserver.py (Port 8098, test/test)."""
-import base64, io, json, time
+"""Xtream-Testserver mit erfundenen Daten: python3 testserver.py (Port 8098, test/test).
+
+BEDENKZEIT=1.0 lässt jede Liste eine Sekunde warten, TEMPO=2000000 begrenzt auf 2 MB/s je Verbindung.
+"""
+import base64, gzip, io, json, os, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 from PIL import Image, ImageDraw
@@ -15,12 +18,22 @@ VOD = [{"num": i, "name": "Der lange Film mit Umlauten äöü %d" % i if i % 5 =
 SERIES = [{"num": i, "name": "Serie %d" % i, "series_id": i, "cover": HOST + "/img/s%d.jpg" % i, "plot": "Eine erfundene Serie.",
            "genre": "Drama", "releaseDate": "2024-01-01", "rating": "8", "category_id": str(i % 15 + 1)} for i in range(1, 3001)]
 
+DELAY = float(os.environ.get("BEDENKZEIT", 0)); RATE = int(os.environ.get("TEMPO", 0)); PACKED = {}
+
 
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
 
     def out(self, body, kind="application/json"):
-        self.send_response(200); self.send_header("Content-Type", kind); self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
+        self.send_response(200); self.send_header("Content-Type", kind)
+        if len(body) > 1000 and "gzip" in self.headers.get("Accept-Encoding", ""):
+            if body not in PACKED: PACKED[body] = gzip.compress(body, 5)
+            body = PACKED[body]; self.send_header("Content-Encoding", "gzip")
+        self.send_header("Content-Length", str(len(body))); self.end_headers()
+        step = RATE // 20 or len(body) or 1
+        for at in range(0, len(body), step):
+            self.wfile.write(body[at:at + step])
+            if RATE: time.sleep(.05)
 
     def do_GET(self):
         u = urlparse(self.path); q = {k: v[0] for k, v in parse_qs(u.query).items()}
@@ -44,6 +57,7 @@ class H(BaseHTTPRequestHandler):
         if a == "get_series_info":
             i = int(q["series_id"]); r = {"info": dict(info("Serie %d" % i), cover=SERIES[i - 1]["cover"]), "seasons": [{"season_number": s, "name": "Staffel %d" % s} for s in (1, 2, 3)],
                 "episodes": {str(s): [{"id": str(500000 + i * 100 + s * 20 + e), "episode_num": e, "title": "Folge %d: Ein Titel" % e, "container_extension": "mp4", "season": s, "info": {"plot": "Folgentext", "duration_secs": 2700}} for e in range(1, 13)] for s in (1, 2, 3)}}
+        if a and "info" not in a and "epg" not in a: time.sleep(DELAY)
         self.out(json.dumps(r if r is not None else []).encode())
 
 

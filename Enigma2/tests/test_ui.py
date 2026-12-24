@@ -1,815 +1,448 @@
 # -*- coding: utf-8 -*-
-"""Drive the real plugin screens against a small Enigma2 double.
-
-The session double enforces OpenATV's rule that a dialog may only be opened
-from the screen in front; breaking it crashes a real receiver.
-"""
+"""Sign-in, pages, focus and settings of the library, driven by the remote control."""
 from __future__ import unicode_literals
 
 import os
-import shutil
-import sys
-import tempfile
+import threading
 import time
-import types
 import unittest
 import xml.etree.ElementTree as ElementTree
-
-HERE = os.path.dirname(os.path.abspath(__file__))
-PLUGIN_PARENT = os.path.join(
-    os.path.dirname(HERE), "plugin", "usr", "lib", "enigma2", "python", "Plugins", "Extensions"
-)
-if PLUGIN_PARENT not in sys.path:
-    sys.path.insert(0, PLUGIN_PARENT)
-
-TIMERS = []
-
-
-class Timer(object):
-    def __init__(self):
-        self.callback = []
-        self.active = False
-        self.once = False
-        TIMERS.append(self)
-
-    def start(self, _ms, once=False):
-        self.active = True
-        self.once = once
-
-    def stop(self):
-        self.active = False
-
-
-def tick():
-    for timer in list(TIMERS):
-        if timer.active:
-            if timer.once:
-                timer.active = False
-            for callback in list(timer.callback):
-                callback()
-
-
-class Seek(object):
-    def __init__(self, service):
-        self.service = service
-
-    def getLength(self):
-        return [0, self.service.length]
-
-    def getPlayPosition(self):
-        return [0, self.service.position]
-
-    def seekTo(self, value):
-        self.service.position = value
-
-
-class Service(object):
-    length = 0
-    position = 0
-
-    def seek(self):
-        return Seek(self)
-
-    def pause(self):
-        return self
-
-    def unpause(self):
-        pass
-
-
-class Nav(object):
-    def __init__(self):
-        self.played = []
-        self.service = None
-
-    def getCurrentlyPlayingServiceReference(self):
-        return "satellite"
-
-    def playService(self, ref):
-        self.played.append(ref)
-        self.service = Service()
-
-    def stopService(self):
-        self.service = None
-
-    def getCurrentService(self):
-        return self.service
-
-
-class Reference(object):
-    def __init__(self, kind, _flags, path):
-        self.kind, self.path = kind, path
-
-    def setName(self, name):
-        self.name = name
-
-
-class Widget(object):
-    def __init__(self, text=""):
-        self.text, self.visible = text, True
-
-    def setText(self, text):
-        self.text = text
-
-    def show(self):
-        self.visible = True
-
-    def hide(self):
-        self.visible = False
-
-
-class Component(Widget):
-    instance = None
-
-
-class ActionMap(object):
-    def __init__(self, _contexts, actions, _prio=0):
-        self.actions = actions
-
-
-class Screen(dict):
-    def __init__(self, session):
-        dict.__init__(self)
-        self.session = session
-        self.execing = False
-        self.onFirstExecBegin = []
-        self.onShown = []
-        self.onClose = []
-
-    def __setattr__(self, name, value):
-        # A real Screen is a dict and calls items() while closing.
-        if name in dir(Screen):
-            raise AttributeError("a screen must not replace dict." + name)
-        dict.__setattr__(self, name, value)
-
-    def close(self, *result):
-        self.session.close(self, *result)
-
-
-class Dialog(Screen):
-    TYPE_YESNO, TYPE_INFO, TYPE_WARNING, TYPE_ERROR = 1, 2, 3, 4
-
-    def __init__(self, session, *args, **kwargs):
-        Screen.__init__(self, session)
-        self.args, self.kwargs = args, kwargs
-
-
-class Keyboard(Dialog):
-    pass
-
-
-class Session(object):
-    def __init__(self):
-        self.nav = Nav()
-        self.stack = []
-
-    @property
-    def top(self):
-        return self.stack[-1]
-
-    def open(self, screen, *args, **kwargs):
-        if self.stack and not self.top.execing:
-            raise RuntimeError("Modal open are allowed only from a screen which is modal!")
-        if self.stack:
-            self.top.execing = False
-        dialog = screen(self, *args, **kwargs)
-        dialog.callback = None
-        self.stack.append(dialog)
-        for method in dialog.onFirstExecBegin:
-            method()
-        dialog.execing = True
-        for method in dialog.onShown:
-            method()
-        return dialog
-
-    def openWithCallback(self, callback, screen, *args, **kwargs):
-        dialog = self.open(screen, *args, **kwargs)
-        dialog.callback = callback
-        return dialog
-
-    def close(self, screen, *result):
-        assert screen is self.top, "Attempt to close non-current screen!"
-        screen.execing = False
-        self.stack.pop()
-        for method in screen.onClose:
-            method()
-        if self.stack:
-            self.top.execing = True
-            for method in self.top.onShown:
-                method()
-        if screen.callback:
-            screen.callback(*result)
-
-    def press(self, key):
-        self.top["actions"].actions[key]()
-
-
-def install_double():
-    def module(name, **members):
-        mod = types.ModuleType(str(name))
-        for key, value in members.items():
-            setattr(mod, key, value)
-        sys.modules[str(name)] = mod
-
-    size = type(str("Size"), (), {"width": lambda self: 1920})()
-    desktop = type(str("Desktop"), (), {"size": lambda self: size})()
-    playable = type(str("iPlayableService"), (), {"evEOF": 1, "evTuneFailed": 2, "evUser": 100})
-    descriptor = type(str("PluginDescriptor"), (), {
-        "WHERE_PLUGINMENU": 3, "WHERE_EXTENSIONSMENU": 1, "WHERE_MENU": 5,
-        "__init__": lambda self, **kwargs: self.__dict__.update(kwargs),
-    })
-
-    class Tracker(object):
-        def __init__(self, screen, eventmap):
-            screen.eventmap = eventmap
-
-    module("enigma", eServiceReference=Reference, eTimer=Timer, iPlayableService=playable,
-           getDesktop=lambda _n: desktop, eCanvas=object, ePicLoad=object, ePoint=tuple,
-           eRect=tuple, eSize=tuple, gFont=tuple, gRGB=int, RT_HALIGN_CENTER=0,
-           RT_HALIGN_LEFT=1, RT_HALIGN_RIGHT=2, RT_VALIGN_CENTER=4)
-    for package in ("Plugins", "Screens", "Components", "Tools"):
-        module(package)
-    module("Plugins.Plugin", PluginDescriptor=descriptor)
-    module("Screens.MessageBox", MessageBox=Dialog)
-    module("Screens.Screen", Screen=Screen)
-    module("Screens.VirtualKeyBoard", VirtualKeyBoard=Keyboard)
-    module("Screens.ChoiceBox", ChoiceBox=Dialog)
-    module("Screens.InputBox", InputBox=Keyboard)
-    module("Components.ActionMap", ActionMap=ActionMap)
-    module("Components.Label", Label=Widget)
-    module("Components.GUIComponent", GUIComponent=Component)
-    module("Components.Pixmap", Pixmap=Component)
-    module("Components.Input", Input=type("Input", (), {"PIN": 1}))
-    module("Components.ServiceEventTracker", ServiceEventTracker=Tracker)
-    module("Tools.LoadPixmap", LoadPixmap=lambda path: None)
-
-
-install_double()
-from DadoPlayer import client as client_mod  # noqa: E402
-from DadoPlayer import artwork, plugin, skins, storage  # noqa: E402
-from DadoPlayer.catalog_ui import Catalogue  # noqa: E402
-from DadoPlayer.models import ProviderError, empty_catalog, make_item, make_profile  # noqa: E402
-from DadoPlayer.presentation import NAV  # noqa: E402
-
-ANSWERS = {
-    "": {"user_info": {"auth": 1}},
-    "get_live_categories": [{"category_id": "1", "category_name": "News"}],
-    "get_live_streams": [
-        {"stream_id": n, "name": "Sender %d" % n, "category_id": "1",
-         "stream_icon": "https://images.invalid/live/%d.png" % n} for n in range(1, 31)
-    ],
-    "get_vod_categories": [{"category_id": "2", "category_name": "Kino"}],
-    "get_vod_streams": [{"stream_id": 7, "name": "Film", "category_id": "2", "container_extension": "mkv",
-                         "stream_icon": "https://images.invalid/vod/7.jpg"}],
-    "get_series_categories": [{"category_id": "3", "category_name": "Drama"}],
-    "get_series": [{"series_id": 9, "name": "Serie", "category_id": "3", "cover": "https://images.invalid/series/9.jpg"}],
-    "get_series_info": {"episodes": [[{"id": 91, "title": "Folge 1", "container_extension": "mp4",
-                                       "info": {"movie_image": "https://images.invalid/episodes/91.jpg"}}]]},
-    "get_short_epg": {"epg_listings": [{"title": "Nachrichten"}]},
-}
-
-
-class PluginScreenTests(unittest.TestCase):
-    def setUp(self):
-        self.tmpdir = tempfile.mkdtemp(prefix="dado-e2-ui-")
-        self.path = os.path.join(self.tmpdir, "state.json")
-        self.requests = []
-        self.accept = True
-        del TIMERS[:]
-        test = self
-
-        def fetch(_client, url):
-            query = client_mod.parse_qs(client_mod.urlparse(url).query)
-            action = query.get("action", [""])[0]
-            test.requests.append(action)
-            if not test.accept:
-                raise ProviderError("Anbieter nicht erreichbar")
-            return ANSWERS[action]
-
-        self.saved = (client_mod.IptvClient._fetch_json, plugin.Store, plugin.ACCESS_FILES)
-        fetch_art = artwork.ImageFiles.get
-        artwork.ImageFiles.get = lambda _cache, _url: None
-        self.addCleanup(setattr, artwork.ImageFiles, "get", fetch_art)
-        client_mod.IptvClient._fetch_json = fetch
-        plugin.Store = lambda: storage.Store(self.path)
-        plugin.ACCESS_FILES = (os.path.join(self.tmpdir, "*.txt"),)
-        self.session = Session()
-
-    def tearDown(self):
-        client_mod.IptvClient._fetch_json, plugin.Store, plugin.ACCESS_FILES = self.saved
-        shutil.rmtree(self.tmpdir, ignore_errors=True)
-
-    def settle(self, screen):
-        queues = (screen.jobs, screen.detail_jobs, screen.epg_jobs, screen.art_jobs, screen.episode_art_jobs,
-                  screen.update_jobs)
-        end = time.time() + 5
-        while any(queue.has_pending() for queue in queues) and time.time() < end:
-            tick()
-            time.sleep(0.01)
-        self.assertFalse(any(queue.has_pending() for queue in queues))
-
-    def choose(self, label):
-        screen = self.session.top
-        screen.focus = ("row", next(i for i, row in enumerate(screen.rows) if row[0].startswith(label)))
-        self.session.press("ok")
-
-    def sign_in(self):
-        with open(os.path.join(self.tmpdir, "dado.txt"), "wb") as handle:
-            handle.write(b"\xef\xbb\xbfhttp://tv.example/get.php?username=u&password=p&type=m3u_plus\r\n")
-        main = self.session.open(plugin.DadoMainScreen)
-        self.choose("Zugang aus dado.txt laden")
-        self.settle(main)
-        self.assertIs(self.session.top, main)
-        self.assertEqual(main.view, "home")
-        self.assertEqual(len(main.catalogue.data["live"]), 30)
-        return main
-
-    def open_first(self, action):
-        screen = self.session.top
-        screen.focus = ("nav", action)
-        self.session.press("ok")
-        screen.focus = ("category", 0)
-        self.session.press("ok")
-        self.assertEqual(screen.focus, ("item", 0))
-        return screen
-
-    def test_series_result_waits_while_another_dialog_is_open(self):
-        self.sign_in()
-        browser = self.open_first("series")
-        self.session.press("ok")
-        self.session.press("green")
-        self.assertIsInstance(self.session.top, Keyboard)
-        time.sleep(0.1)
-        tick()
-        self.assertIsInstance(self.session.top, Keyboard)
-        self.session.top.close(None)
-        self.settle(browser)
-        self.assertEqual(self.session.top.episodes[0]["name"], "Folge 1")
-        self.assertEqual(self.requests.count("get_series_info"), 1)
-        self.session.press("cancel")
-        self.assertIs(self.session.top, browser)
-        self.assertEqual(browser.view, "series")
-
-    def test_leaving_during_a_request_is_safe(self):
-        main = self.sign_in()
-        self.open_first("series")
-        self.session.press("ok")
-        self.session.press("cancel")
-        time.sleep(0.1)
-        tick()
-        self.session.press("cancel")
-        self.assertIs(self.session.top, main)
-        self.assertEqual(main.view, "home")
-
-    def test_epg_is_requested_only_where_the_cursor_rests(self):
-        self.sign_in()
-        browser = self.open_first("live")
-        for _ in range(20):
-            self.session.press("down")
-        self.assertEqual(self.requests.count("get_short_epg"), 0)
-        tick()
-        self.settle(browser)
-        self.assertEqual(self.requests.count("get_short_epg"), 1)
-        self.assertIn("Nachrichten", str(browser.scene.commands))
-
-    def test_channels_zap_and_satellite_returns(self):
-        self.sign_in()
-        self.open_first("live")
-        self.session.press("ok")
-        nav = self.session.nav
-        self.assertEqual(nav.played[-1].path, "http://tv.example/live/u/p/1.ts")
-        self.session.press("chplus")
-        self.assertEqual(nav.played[-1].path, "http://tv.example/live/u/p/2.ts")
-        self.session.press("down")
-        self.session.press("down")
-        self.assertEqual(nav.played[-1].path, "http://tv.example/live/u/p/30.ts")
-        self.session.press("cancel")
-        self.assertEqual(nav.played[-1], "satellite")
-
-    def test_player_debounces_epg_while_zapping(self):
-        self.sign_in()
-        self.open_first("live")
-        self.session.press("ok")
-        player = self.session.top
-        for _ in range(10):
-            self.session.press("chplus")
-        self.assertEqual(self.requests.count("get_short_epg"), 0)
-        tick()
-        end = time.time() + 2
-        while player.epg_jobs.has_pending() and time.time() < end:
-            tick()
-            time.sleep(.01)
-        self.assertEqual(self.requests.count("get_short_epg"), 1)
-        self.assertEqual(player.item["id"], "11")
-
-    def test_film_seeks_pauses_and_resumes(self):
-        self.sign_in()
-        self.open_first("vod")
-        self.session.press("ok")
-        self.session.press("ok")
-        nav = self.session.nav
-        nav.service.length = 6000 * plugin.PTS
-        nav.service.position = 600 * plugin.PTS
-        tick()
-        self.session.press("right")
-        self.assertEqual(nav.service.position, 630 * plugin.PTS)
-        self.session.press("ok")
-        self.assertIn("0:10:30 / 1:40:00", self.session.top.status)
-        self.session.press("cancel")
-        # Leaving before the stream reports its length keeps the saved spot.
-        self.session.press("ok")
-        self.session.press("cancel")
-        self.session.press("ok")
-        nav.service.length = 6000 * plugin.PTS
-        tick()
-        self.assertEqual(nav.service.position, 630 * plugin.PTS)
-        self.session.top.eventmap[1]()
-        self.assertEqual(storage.Store(self.path).load()["history"].popitem()[1][0]["position"], 0)
-
-    def test_broken_stream_says_so(self):
-        self.sign_in()
-        self.open_first("vod")
-        self.session.press("ok")
-        self.session.press("ok")
-        self.session.top.eventmap[112]()
-        tick()
-        self.assertTrue(self.session.top.status_visible)
-        self.assertIn("nicht abspielen", self.session.top.status)
+from unittest.mock import patch
+
+import enigma_double as double
+from support import LAYOUTS, PluginCase
+from DadoPlayer import client, install_update, plugin, skins, storage, updater
+from DadoPlayer.catalog_ui import Section
+from DadoPlayer.models import make_item, make_profile
+from DadoPlayer.presentation import NAV
+
+
+class SignInTests(PluginCase):
+    def test_home_opens_with_the_channels_while_films_still_load(self):
+        gate = threading.Event()
+        load = client.IptvClient.load_section
+
+        def slow(this, kind):
+            if kind != "live":
+                gate.wait(5)
+            return load(this, kind)
+
+        with patch.object(client.IptvClient, "load_section", slow):
+            screen = self.open_plugin()
+            screen.connect(make_profile("one", "Wohnzimmer", "Xtream", "http://tv.example", "u", "p"))
+            self.assertEqual(screen.page, "loading")
+            end = time.time() + 5
+            while screen.page != "home":
+                self.assertLess(time.time(), end)
+                double.tick()
+            try:
+                self.assertEqual(len(screen.catalogue.items("live")), 60)
+                self.assertEqual(len(screen.catalogue.items("vod")), 0)
+                screen.go("vod")
+                self.assertEqual(screen.page, "vod")
+                screen.go("live")
+                self.press("right")
+                self.assertEqual(screen.held[0], "titles")
+            finally:
+                gate.set()
+            self.settle()
+        self.assertEqual(screen.held, ("titles", 0))
+        self.assertEqual(len(screen.catalogue.items("vod")), 80)
+
+    def test_failed_sign_in_returns_to_the_form_with_what_was_typed(self):
+        self.online = False
+        screen = self.open_plugin()
+        screen.new_profile()
+        for field, text in (("host", "tv.example:8080"), ("username", "u"), ("password", "wrong")):
+            screen.edit_field(field)
+            self.assertIsInstance(self.top, double.Keyboard)
+            self.top.close(text)
+        screen.save_form()
+        self.settle()
+        self.assertEqual(screen.page, "form")
+        self.shows("Anmeldung fehlgeschlagen")
+        screen.edit_field("host")
+        self.assertIn("tv.example:8080", self.top.kwargs["text"])
+
+    def test_start_without_network_keeps_the_profile(self):
+        self.session.close(self.sign_in())
+        self.online = False
+        screen = self.open_plugin()
+        self.assertEqual((screen.page, len(screen.store.state["profiles"])), ("profiles", 1))
+        self.shows("Anmeldung fehlgeschlagen")
+        self.online = True
+        self.focus("profiles", 0)
+        self.press("ok")
+        self.settle()
+        self.assertEqual(screen.page, "home")
+
+    def test_cancelled_sign_in_never_opens_the_library(self):
+        screen = self.open_plugin()
+        screen.connect(make_profile("one", "", "Xtream", "http://tv.example", "u", "p"))
+        self.press("cancel")
+        self.settle()
+        self.assertEqual((screen.page, screen.profile), ("profiles", None))
+
+    def test_access_file_formats(self):
+        parsed = client.parse_access_file(b"tv.example:80\nuser\npw\n")
+        self.assertEqual((parsed["host"], parsed["username"]), ("http://tv.example:80", "user"))
+        self.assertRaises(client.ProviderError, client.parse_access_file, b"a\nb")
 
     def test_sign_out_keeps_and_removal_deletes_the_login(self):
-        main = self.sign_in()
-        main.focus = ("nav", "profiles")
-        self.session.press("ok")
-        self.choose("Abmelden")
-        self.session.press("ok")
-        self.settle(main)
-        self.assertEqual(main.view, "home")
-        main.focus = ("nav", "profiles")
-        self.session.press("ok")
-        self.choose("Entfernen")
-        self.session.top.close(True)
+        screen = self.sign_in()
+        screen.sign_out()
+        self.assertEqual((screen.page, len(screen.store.state["profiles"])), ("profiles", 1))
+        self.press("ok")
+        self.settle()
+        self.assertEqual(screen.page, "home")
+        screen.ask_remove(screen.profile)
+        self.click("Abbrechen")
+        self.assertEqual(len(screen.store.state["profiles"]), 1)
+        screen.ask_remove(screen.profile)
+        self.click("Entfernen")
+        self.assertEqual(screen.page, "profiles")
         with open(self.path, "rb") as handle:
             self.assertNotIn(b"tv.example", handle.read())
 
-    def test_failed_sign_in_keeps_the_typed_server(self):
-        self.accept = False
-        main = self.session.open(plugin.DadoMainScreen)
-        self.choose("Xtream-Profil hinzufügen")
-        for text in ("tv.example:8080", "u", "wrong"):
-            self.session.top.close(text)
-        self.settle(main)
-        self.assertIn("Anmeldung fehlgeschlagen", main.status)
-        self.choose("Xtream-Profil hinzufügen")
-        self.assertEqual(self.session.top.kwargs["text"], "tv.example:8080")
-
-    def test_access_file_formats(self):
-        parsed = client_mod.parse_access_file(b"tv.example:80\nuser\npw\n")
-        self.assertEqual((parsed["host"], parsed["username"]), ("http://tv.example:80", "user"))
-        self.assertRaises(ProviderError, client_mod.parse_access_file, b"a\nb")
-
-    def test_skins_are_valid_and_name_every_widget(self):
-        for fhd in (True, False):
-            for player in (False, True):
-                names = {"canvas"} if player else {"canvas"} | {"art%d" % i for i in range(skins.ART_SLOTS)}
-                root = ElementTree.fromstring(skins.skin(fhd, player).strip().encode("utf-8"))
-                self.assertEqual({w.get("name") for w in root.iter("widget")}, names)
-                self.assertEqual(root.get("size"), "1920,1080" if fhd else "1280,720")
-
-    def test_openatv_menu_descriptors_and_icon_for_each_resolution(self):
-        for fhd, icon in ((True, "plugin-fhd.png"), (False, "plugin.png")):
-            from unittest.mock import patch
-            with patch.object(plugin, "_is_fhd", return_value=fhd):
-                launch, primary = plugin.Plugins()
-                self.assertEqual(launch.where, [3, 1])
-                self.assertEqual(launch.icon, icon)
-                self.assertEqual(primary.where, 5)
-                self.assertEqual(primary.fnc("mainmenu")[0][2], "dado_player")
-                self.assertEqual(primary.fnc("setup"), [])
-
-    def test_sidebar_context_and_back_across_all_views(self):
+    def test_profiles_have_neutral_names_and_keep_their_own(self):
         screen = self.sign_in()
-        self.assertEqual([key[1] for key, _ in screen.targets if key[0] == "nav"], [row[0] for row in NAV])
-        self.session.press("down")
-        self.assertEqual(screen.focus, ("nav", "live"))
-        self.session.press("ok")
-        self.assertEqual(screen.view, "live")
-        self.session.press("right")
-        self.assertEqual(screen.focus, ("category", 0))
-        self.session.press("ok")
-        self.assertEqual(screen.focus, ("item", 0))
-        self.session.press("chplus")
-        self.assertEqual(screen.slice[0]["id"], "9")
-        self.session.press("menu")
-        self.assertEqual(screen.view, "context")
-        self.assertTrue(any(label == "Favorit" for label, _ in screen.rows))
-        self.session.press("cancel")
-        self.assertEqual((screen.view, screen.number), ("live", 1))
-        self.session.press("cancel")
-        for key in ("vod", "series", "history", "favorites", "search", "settings", "profiles"):
-            screen.focus = ("nav", key)
-            self.session.press("ok")
-            if key == "search":
-                self.assertIsInstance(self.session.top, Keyboard)
-                self.session.top.close("Film")
-                self.assertEqual([item["name"] for item in screen.slice], ["Film"])
-            self.assertEqual(screen.view, key)
-            self.session.press("menu")
-            self.assertEqual(screen.view, "context")
-            self.session.press("cancel")
-            self.session.press("cancel")
-            self.assertEqual(screen.view, "home")
-        self.session.press("cancel")
-        self.assertEqual(self.session.top.kwargs["default"], True)
-        self.session.top.close(False)
-        self.assertIs(self.session.top, screen)
+        self.assertEqual(screen.profile_name(), "Mein Profil")
+        legacy = make_profile("legacy", "https://legacy.invalid/", "Xtream", "https://legacy.invalid", "u", "p")
+        named = make_profile("named", "Wohnzimmer", "Xtream", "https://other.invalid", "u", "p")
+        for profile in (legacy, named, screen.profile):
+            screen.store.upsert_profile(profile)
+        self.assertEqual([screen.name_of(row) for row in (screen.profile, legacy, named)],
+                         ["Mein Profil 1", "Mein Profil 2", "Wohnzimmer"])
+        for profile, greeting in ((legacy, "Guten Tag."), (named, "Guten Tag, Wohnzimmer.")):
+            screen.connect(profile)
+            self.settle()
+            self.assertIn(greeting, self.texts())
+        screen.ask_remove(legacy)
+        self.shows("Mein Profil 2")
+        self.assertNotIn("legacy.invalid", " ".join(self.texts()))
 
-    def test_all_settings_actions_and_persistence(self):
-        providers = plugin.service_types
-        plugin.service_types = lambda: [4097, 5002]
-        self.addCleanup(setattr, plugin, "service_types", providers)
+
+class FocusTests(PluginCase):
+    def test_the_focus_stays_on_one_row_and_the_list_scrolls_to_its_end(self):
+        """No jump into the categories at the last visible channel, in any style."""
+        for layout in LAYOUTS:
+            with self.subTest(layout):
+                double.TIMERS[:] = []
+                self.session = double.Session()
+                screen = self.sign_in(layout)
+                screen.go("live")
+                if screen.held[0] != "titles":
+                    self.press("right")
+                self.assertEqual(screen.held, ("titles", 0))
+                heights = []
+                for place in range(1, 60):
+                    self.press("down")
+                    self.assertEqual(screen.held, ("titles", place))
+                    self.assertIn(screen.held, screen.scene.targets)
+                    heights.append(screen.scene.targets[screen.held][0][1])
+                step = heights[1] - heights[0]
+                parked = [height for height in heights if height == heights[20]]
+                row = int(round((heights[20] - heights[0]) / float(step))) + 2
+                self.assertIn(row, (6, 7, 8), "row of the resting focus")
+                self.assertGreater(len(parked), 40)
+                self.press("down")
+                self.assertEqual(screen.held, ("titles", 59))
+                self.press("up")
+                self.assertEqual(screen.held, ("titles", 58))
+
+    def test_long_category_lists_scroll_as_well(self):
         screen = self.sign_in()
+        screen.go("live")
+        self.assertEqual(screen.held[0], "categories")
+        seen = []
+        for _ in range(30):
+            self.press("down")
+            self.assertEqual(screen.held[0], "categories")
+            seen.append(screen.held[1])
+        self.assertEqual(seen, list(range(1, 17)) + [16] * 14)
+        self.shows("Gruppe 15")
 
-        def enter_settings():
-            screen.focus = ("nav", "settings")
-            self.session.press("ok")
-
-        enter_settings()
-        self.choose("Allgemein")
-        self.choose("Startansicht")
-        self.choose("Live TV")
-        self.choose("Kategorien ausblenden")
-        self.choose("Live TV")
-        self.choose("News")
-        self.assertEqual(screen.store.hidden(screen.pid, "live"), {"1"})
-        self.choose("News")
-        self.session.press("cancel")
-        self.session.press("cancel")
-        self.session.press("cancel")
-
-        self.choose("Streamformat")
-        self.choose("Live-Format")
-        self.choose("HLS")
-        self.session.press("cancel")
-        self.choose("Player-Auswahl")
-        self.choose("Player / Dienstart")
-        self.choose("exteplayer3")
-        self.session.press("cancel")
-
-        fixture = make_item("8", "vod", "Kurzfilm")
-        screen.store.remember(screen.pid, fixture, 30, 600)
-        self.choose("Wiedergabe")
-        self.choose("Verlauf leeren")
-        self.session.top.close(True)
-        self.assertEqual(screen.store.history_for(screen.pid), [])
-        self.session.press("cancel")
-
-        self.choose("Elternsperre")
-        self.choose("PIN festlegen")
-        self.session.top.close("4837")
-        self.session.top.close("4837")
-        self.assertTrue(screen.store.has_pin())
-        self.choose("PIN ändern")
-        self.session.top.close("4837")
-        self.session.top.close("5938")
-        self.session.top.close("5938")
-        self.assertTrue(screen.store.verify_pin("5938"))
-        self.session.press("cancel")
-
-        self.choose("Cache leeren")
-        cache = screen.art.files.path
-        os.makedirs(cache)
-        cache_entry = os.path.join(cache, "b" * 64 + ".png")
-        with open(cache_entry, "wb") as target:
-            target.write(b"synthetic cache entry")
-        self.choose("Bild-Zwischenspeicher leeren")
-        self.session.top.close(True)
-        self.settle(screen)
-        self.assertFalse(os.path.exists(cache_entry))
-        self.session.press("cancel")
-        self.choose("Info")
-        self.assertIn("0.4.0", screen.rows[0][0])
-        self.session.press("cancel")
-        self.choose("Profile")
-        self.assertEqual(screen.view, "profiles")
-        self.session.press("cancel")
-
-        self.choose("Allgemein")
-        self.choose("Kategorien ausblenden")
-        self.choose("Filme")
-        self.choose("Kino")
+    def test_down_in_a_film_grid_never_leaves_it(self):
+        screen = self.sign_in()
+        screen.go("vod")
+        self.press("right")
+        columns = screen.scene.flows["titles"].columns
+        for row in range(1, 80 // columns):
+            self.press("down")
+            self.assertEqual(screen.held, ("titles", row * columns))
         for _ in range(3):
-            self.session.press("cancel")
-        self.choose("Allgemein")
-        self.choose("Sprache")
-        self.choose("Français")
-        self.assertEqual(screen.rows[0][0], "Langue")
-        restored = storage.Store(self.path)
-        settings = restored.load()["settings"]
-        self.assertEqual((settings["language"], settings["start_view"], settings["live_format"],
-                          settings["player_type"]), ("fr", "live", "m3u8", 5002))
-        self.assertEqual(restored.hidden(screen.pid, "vod"), {"2"})
-        self.assertEqual(restored.history_for(screen.pid), [])
-        self.assertTrue(restored.verify_pin("5938"))
-        self.session.close(screen)
-        restarted = self.session.open(plugin.DadoMainScreen)
-        self.settle(restarted)
-        self.assertEqual(restarted.view, "live")
-        restarted.focus = ("item", 0)
-        self.session.press("ok")
-        self.assertTrue(self.session.nav.played[-1].path.endswith(".m3u8"))
-        self.assertEqual(self.session.nav.played[-1].kind, 5002)
+            self.press("down")
+        self.assertEqual(screen.held[0], "titles")
+        self.press("left")
+        self.assertIn(screen.held[0], ("titles", "categories"))
 
-    def test_parental_lock_blocks_the_player_and_survives_reload(self):
+    def test_menu_follows_the_order_of_the_other_players(self):
         screen = self.sign_in()
-        self.open_first("vod")
-        screen.store.set_pin("4837")
-        self.session.press("red")
-        self.assertIsInstance(self.session.top, Keyboard)
-        self.session.top.close("4837")
-        self.assertTrue(screen.store.locked(screen.pid, screen.selected()))
-        self.session.press("ok")
-        self.session.press("ok")
-        self.session.top.close("0317")
-        self.assertIsInstance(self.session.top, Dialog)
-        self.assertEqual(self.session.nav.played, [])
-        self.session.top.close()
-        self.session.press("ok")
-        self.session.top.close("4837")
-        self.assertIsInstance(self.session.top, plugin.DadoPlayerScreen)
-        self.session.press("cancel")
+        self.press("left")
+        self.assertEqual(screen.held[0], "nav")
+        for place, row in enumerate(NAV):
+            self.focus("nav", place)
+            self.press("ok")
+            self.assertEqual(screen.page, row[0])
+        self.assertEqual([row[1] for row in NAV], ["Startseite", "Live TV", "Filme", "Serien", "Fortsetzen", "Favoriten",
+                                                   "Suche", "Einstellungen"])
+
+    def test_no_page_loses_the_focus(self):
+        keys = ("down", "right", "down", "down", "right", "up", "left", "left", "left", "down", "chminus", "right", "right",
+                "up", "up", "up", "up", "down", "chplus")
+        for layout in LAYOUTS:
+            double.TIMERS[:] = []
+            self.session = double.Session()
+            screen = self.sign_in(layout)
+            for page in ("live", "vod", "series", "history", "favorites", "search", "settings", "home"):
+                screen.go(page)
+                self.settle()
+                for key in keys:
+                    self.press(key)
+                    self.assertIn(screen.held, screen.scene.targets, (layout, page, key))
+                self.assertIs(self.top, screen)
+
+    def test_back_leads_home_and_asks_before_leaving(self):
+        for layout in LAYOUTS:
+            double.TIMERS[:] = []
+            self.session = double.Session()
+            screen = self.sign_in(layout)
+            screen.go("vod")
+            for _ in range(5):
+                self.press("cancel")
+                if screen.modal:
+                    break
+            self.shows("Dado Player beenden?")
+            self.press("ok")
+            self.assertFalse(screen.modal)
+            self.assertIs(self.top, screen)
+            if layout != "modern":
+                self.assertEqual(screen.page, "home")
+
+    def test_home_is_the_same_in_the_whole_family(self):
+        screen = self.sign_in()
+        for text in ("Guten Tag.", "Alles an einem Ort. Einfach weiterschauen.", "Live-TV entdecken", "D E I N"):
+            self.shows(text)
+        screen._setting("layout", "classic")
+        screen.go("home")
+        for text in ("Live-TV", "Filme", "Serien"):
+            self.shows(text)
+        screen._setting("layout", "cinema")
+        screen.go("home")
+        self.shows("Kanal 1")
+
+
+class PageTests(PluginCase):
+    def test_programme_is_requested_for_visible_channels_after_a_pause(self):
+        screen = self.sign_in()
+        screen.go("live")
+        self.settle()
+        self.requests[:] = []
+        self.press("right", *["down"] * 20)
+        self.assertEqual(self.requests.count("get_short_epg"), 0)
+        self.settle()
+        self.shows("Nachrichten")
+        self.assertLessEqual(self.requests.count("get_short_epg"), 14)
+
+    def test_series_page_plays_the_chosen_episode_and_returns_to_it(self):
+        screen = self.sign_in()
+        screen.go("series")
+        self.press("right", "ok")
+        self.settle()
+        self.shows("Serientext")
+        self.assertEqual(sorted(screen.opened["episodes"]), [1, 2, 3])
+        screen.choose_season(2)
+        self.focus("episodes", 3)
+        name = screen.selected()["name"]
+        self.press("ok")
+        self.assertIsInstance(self.top, plugin.Player)
+        self.assertEqual(self.top.item["name"], name)
+        self.press("cancel")
+        self.assertIs(self.top, screen)
+        self.assertEqual((screen.opened["season"], screen.held), (2, ("episodes", 3)))
+        self.press("cancel")
+        self.assertEqual((screen.page, screen.opened, screen.held), ("series", None, ("titles", 0)))
+
+    def test_leaving_a_series_that_still_loads_is_safe(self):
+        screen = self.sign_in()
+        screen.go("series")
+        self.press("right", "ok", "cancel")
+        self.settle()
+        self.assertEqual((screen.page, screen.opened), ("series", None))
+
+    def test_favourites_history_and_search_use_the_titles_of_the_catalogue(self):
+        screen = self.sign_in()
+        film = screen.catalogue.items("vod")[0]
+        channel = screen.catalogue.items("live")[4]
+        screen.favorite(film)
+        screen.favorite(channel)
+        screen.remember(film, 600, 6000)
+        self.assertNotIn("logo", screen.store.favorites_for(screen.pid)[0])
+        screen.go("favorites")
+        self.settle()
+        self.shows("Kanal")
+        self.assertIn("https://images.invalid/", str(screen.scene.pictures))
+        screen.go("history")
+        screen.choose_tab("history", "vod")
+        self.settle()
+        self.shows(film["name"])
+        screen.go("search")
+        screen.search()
+        self.top.close("Film 7")
+        self.settle()
+        self.shows("Film 7")
+        self.assertNotIn("Film 8", self.texts())
+
+    def test_colour_keys(self):
+        screen = self.sign_in()
+        screen.go("live")
+        self.press("right", "down", "yellow")
+        self.assertEqual([row["id"] for row in screen.store.favorites_for(screen.pid)], ["2"])
+        self.press("green")
+        self.assertEqual(screen.held[0], "categories")
+        self.press("right", "ok")
+        self.assertIsNotNone(screen.preview)
+        self.press("blue")
+        self.assertIsInstance(self.top, plugin.Player)
+        self.press("cancel")
+        screen.go("vod")
+        self.assertEqual(screen.titles("vod")[1]["name"], "Film 2")
+        self.press("blue")
+        self.assertEqual(screen.titles("vod")[1]["name"], "Film 10")
+        self.press("green")
+        self.assertEqual(screen.held, ("header", "field"))
+
+    def test_large_catalogues_only_draw_what_is_visible(self):
+        screen = self.sign_in()
+        section = Section("vod")
+        section.items = [make_item(n, "vod", "Titel %d" % n) for n in range(20000)]
+        screen.catalogue.put(section)
+        screen.invalidate()
+        screen.go("vod")
+        self.press("right")
+        started = time.time()
+        for _ in range(200):
+            self.press("down")
+        self.assertLess(time.time() - started, 4)
+        self.assertLess(len(screen.scene.commands), 250)
+        self.press("chminus")
+        self.assertEqual(screen.held[0], "titles")
+
+    def test_empty_library_says_so(self):
+        self.sizes = {"live": 0, "vod": 0, "series": 0}
+        screen = self.sign_in()
+        for page in ("live", "vod", "series", "history", "favorites", "home"):
+            screen.go(page)
+            self.settle()
+            self.assertIn(screen.held, screen.scene.targets, page)
+            self.press("down", "right", "left", "up")
+        self.assertIs(self.top, screen)
+
+
+class SettingsTests(PluginCase):
+    def test_every_section_opens_and_returns_to_its_tile(self):
+        for layout in LAYOUTS:
+            double.TIMERS[:] = []
+            self.session = double.Session()
+            screen = self.sign_in(layout)
+            screen.go("settings")
+            tiles = [key for key in screen.scene.targets if key[0] == "tiles"]
+            self.assertGreaterEqual(len(tiles), 9)
+            for tile in tiles:
+                self.focus(*tile)
+                self.press("ok")
+                self.settle()
+                self.assertTrue(screen.section, tile)
+                self.assertIn(screen.held, screen.scene.targets)
+                self.press("down", "down", "up")
+                self.press("cancel")
+                self.assertEqual((screen.section, screen.held), (None, tile))
+
+    def test_choices_are_saved_for_the_next_start(self):
+        screen = self.sign_in()
+        self.assertEqual(screen.layout, "modern")
+        for key, value in (("layout", "cinema"), ("language", "fr"), ("live_format", "m3u8"), ("player_type", 4097)):
+            screen._setting(key, value)
+        self.session.close(screen)
+        screen = self.open_plugin()
+        self.assertEqual((screen.page, screen.layout, screen.settings["language"]), ("home", "cinema", "fr"))
+        self.shows("Accueil")
+        screen.play(screen.catalogue.items("live")[0])
+        self.assertTrue(self.session.nav.played[-1].path.endswith(".m3u8"))
+
+    def test_three_styles_can_be_chosen(self):
+        screen = self.sign_in()
+        screen.open_section("general")
+        screen.go("settings")
+        screen.open_section("general")
+        for name, value in (("Klassisch", "classic"), ("Kino", "cinema"), ("Modern", "modern")):
+            self.focus("options", "layout")
+            self.press("ok")
+            self.click(name)
+            self.assertEqual(screen.layout, value)
+            self.assertEqual(screen.held, ("options", "layout"))
+
+    def test_hidden_categories_disappear_everywhere(self):
+        screen = self.sign_in()
+        screen.store.toggle_category(screen.pid, "live", "2")
+        screen.invalidate()
+        screen.go("live")
+        self.assertNotIn("Gruppe 2", self.texts())
+        self.assertEqual(len(screen.titles("live")), 56)
+
+    def test_parental_lock_blocks_the_player_and_survives_a_restart(self):
+        screen = self.sign_in()
+        screen.go("vod")
+        self.press("right", "red")
+        for digits in ("4837", "4830", "4837", "4837"):
+            for digit in digits:
+                self.press(digit)
+            self.press("ok")
+        self.assertEqual(screen.modal["kind"], "list")
+        self.press("down", "down", "down", "down", "ok", "cancel")
+        film = screen.titles("vod")[0]
+        self.assertTrue(screen.store.locked(screen.pid, film))
+        for digits in ("0317", "4837"):
+            if digits == "0317":
+                screen.play(film)
+            self.assertEqual(self.session.nav.played, [])
+            self.press(*digits)
+            self.press("ok")
+        self.assertIsInstance(self.top, plugin.Player)
+        self.press("cancel")
         store = storage.Store(self.path)
         store.load()
-        self.assertTrue(store.locked(screen.pid, screen.payload))
+        self.assertTrue(store.locked(screen.pid, film))
+        with open(self.path, "rb") as handle:
+            self.assertNotIn(b"4837", handle.read())
 
-    def test_20000_items_only_draw_one_page_and_empty_list_can_go_back(self):
+    def test_three_wrong_pins_cost_half_a_minute(self):
         screen = self.sign_in()
-        data = empty_catalog()
-        data["vod"] = [make_item(n, "vod", "Titel %d" % n) for n in range(20000)]
-        screen.catalogue = Catalogue(data)
-        screen.filter_revision += 1
-        self.open_first("vod")
-        self.assertEqual(len(screen.slice), 12)
-        self.assertLess(len(screen.scene.commands), 120)
-        screen.number = 9999
-        screen.render()
-        self.assertEqual(len(screen.slice), 8)
-        self.assertEqual(screen.slice[-1]["name"], "Titel 19999")
-        self.session.press("chminus")
-        self.assertEqual(len(screen.slice), 12)
-        self.session.press("cancel")
-        screen.focus = ("nav", "series")
-        self.session.press("ok")
-        self.assertEqual(screen.slice, [])
-        messages = " ".join(entry[2] for entry in screen.scene.commands if entry[0] == "text")
-        self.assertIn("keine Titel geliefert", messages)
-        self.session.press("cancel")
-        self.assertEqual(screen.view, "home")
+        screen.store.set_pin("4837")
+        done = []
+        screen.authorize(lambda: done.append(True))
+        for _ in range(3):
+            self.press(*"1111")
+            self.press("ok")
+        self.press(*"4837")
+        self.press("ok")
+        self.shows("Zu viele Versuche. Bitte 30 Sekunden warten.")
+        self.assertEqual(done, [])
+        screen.store.pin_after = 0
+        self.press(*"4837")
+        self.press("ok")
+        self.assertEqual(done, [True])
 
-    def test_profiles_switch_cancel_remove_and_resume_after_restart(self):
+
+class UpdateTests(PluginCase):
+    def test_leaving_updates_before_the_download_ends_never_installs(self):
         screen = self.sign_in()
-        active = screen.pid
-        other = make_profile("extra", "Gästezimmer", "Xtream", "http://tv.example")
-        screen.store.upsert_profile(other)
-        screen.store.upsert_profile(screen.profile)
-        screen.focus = ("nav", "profiles")
-        self.session.press("ok")
-        self.choose("Entfernen · Gästezimmer")
-        self.assertFalse(self.session.top.kwargs["default"])
-        self.session.top.close(False)
-        self.choose("Gästezimmer")
-        self.settle(screen)
-        self.assertEqual(screen.pid, "extra")
-        screen.focus = ("nav", "profiles")
-        self.session.press("ok")
-        self.choose("Entfernen · ")
-        self.session.top.close(True)
-        self.assertEqual(screen.view, "login")
-        self.session.press("ok")
-        self.settle(screen)
-        self.assertEqual(screen.pid, active)
-        screen.focus = ("nav", "profiles")
-        self.session.press("ok")
-        self.choose("Abmelden")
-        self.session.close(screen)
-        screen = self.session.open(plugin.DadoMainScreen)
-        self.assertEqual((screen.view, screen.focus), ("login", ("row", 0)))
-        self.session.press("ok")
-        self.settle(screen)
-        self.assertEqual(screen.pid, active)
-
-    def test_artwork_roundtrip_for_new_home_and_saved_views(self):
-        screen = self.sign_in()
-
-        def art_urls():
-            return {op[2] for op in screen.scene.commands if op[0] == "art"}
-
-        self.assertTrue({"https://images.invalid/live/1.png", "https://images.invalid/vod/7.jpg"} <= art_urls())
-        self.assertIn("Guten Tag.", [op[2] for op in screen.scene.commands if op[0] == "text"])
-        self.open_first("series")
-        self.assertIn("https://images.invalid/series/9.jpg", art_urls())
-        self.session.press("ok")
-        self.settle(screen)
-        poster = next(op for op in screen.scene.commands if op[0] == "art" and op[2].endswith("/series/9.jpg"))
-        self.assertLess(poster[1][2], poster[1][3])
-        self.assertIn("https://images.invalid/episodes/91.jpg", art_urls())
-        episode = screen.episodes[0]
-        screen.store.toggle_favorite(screen.pid, screen.catalogue.data["vod"][0])
-        screen.store.toggle_favorite(screen.pid, episode)
-        screen.store.remember(screen.pid, episode, 90, 1800)
-        self.assertNotIn("logo", screen.store.favorites_for(screen.pid)[-1])
-        self.assertNotIn("logo", screen.store.history_for(screen.pid)[0]["item"])
-        self.session.close(screen)
-        screen = self.session.open(plugin.DadoMainScreen)
-        self.settle(screen)
-        for view in ("favorites", "history"):
-            screen.focus = ("nav", view)
-            self.session.press("ok")
-            self.settle(screen)
-            self.assertIn("https://images.invalid/episodes/91.jpg", art_urls())
-            if view == "favorites":
-                self.assertIn("https://images.invalid/vod/7.jpg", art_urls())
-        screen.focus = ("nav", "search")
-        self.session.press("ok")
-        self.session.top.close("Film")
-        self.assertIn("https://images.invalid/vod/7.jpg", art_urls())
-
-    def test_address_profiles_have_neutral_labels_and_custom_names_are_preserved(self):
-        screen = self.sign_in()
-        active = screen.profile
-        self.assertEqual(active["name"], "")
-        self.assertEqual(screen._profile_name(active), "Mein Profil")
-        legacy = make_profile("legacy", "https://legacy.invalid/", "Xtream", "https://legacy.invalid")
-        named = make_profile("named", "Wohnzimmer", "Xtream", "https://other.invalid")
-        screen.store.upsert_profile(legacy)
-        screen.store.upsert_profile(named)
-        screen.store.upsert_profile(active)
-        self.assertEqual(screen._profile_name(active), "Mein Profil 1")
-        self.assertEqual(screen._profile_name(legacy), "Mein Profil 2")
-        self.assertEqual(screen._profile_name(named), "Wohnzimmer")
-        for profile in (legacy, named):
-            screen.connect(profile)
-            self.settle(screen)
-            header = [op[2] for op in screen.scene.commands if op[0] == "text"]
-            self.assertIn("Guten Tag." if profile is legacy else "Guten Tag, Wohnzimmer.", header)
-        screen._change("profiles")
-        self.choose("Entfernen · Mein Profil 2")
-        self.assertIn("Profil Mein Profil 2 entfernen?", self.session.top.args[0])
-        self.assertNotIn("legacy.invalid", self.session.top.args[0])
-        self.session.top.close(False)
-
-    def test_layout_switch_navigation_and_restart(self):
-        from DadoPlayer import modern
-        if modern.classic is None:
-            from DadoPlayer.presentation import Scene
-            def placeholder(state, fhd):
-                scene = Scene(fhd)
-                if state["view"] == "home":
-                    scene.target(("nav", "live"), (10, 10, 100, 40))
-                    scene.target(("nav", "settings"), (130, 10, 100, 40))
-                else:
-                    scene.target(("back", 0), (10, 10, 100, 40))
-                    for index, _ in enumerate(state.get("items", state.get("rows", []))):
-                        scene.target(("item" if "items" in state else "row", index), (10, 60 + index*45, 100, 40))
-                return scene
-            modern.classic = types.SimpleNamespace(LIVE_ROWS=9, CATEGORY_ROWS=12, GRID_ROWS=2, GRID_COLUMNS=6,
-                                                   compose_classic=placeholder)
-            self.addCleanup(setattr, modern, "classic", None)
-        screen = self.sign_in()
-        screen.focus = ("nav", "settings")
-        self.session.press("ok")
-        self.choose("Allgemein")
-        self.choose("Layout")
-        self.choose("Klassisch")
-        self.assertEqual(screen.settings["layout"], "classic")
-        screen.back()
-        screen.back()
-        self.assertEqual(screen.focus, ("nav", "settings"))
-        screen.focus = ("nav", "live")
-        self.session.press("ok")
-        self.assertEqual((screen.view, screen.focus), ("live", ("item", 0)))
-        self.assertFalse(any(key[0] == "nav" for key, _ in screen.targets))
-        self.session.press("chplus")
-        self.assertEqual(screen.slice[0]["id"], "10")
-        self.session.press("cancel")
-        self.assertEqual((screen.view, screen.focus), ("home", ("nav", "live")))
-        self.session.close(screen)
-        screen = self.session.open(plugin.DadoMainScreen)
-        self.settle(screen)
-        self.assertEqual(screen.settings["layout"], "classic")
-        self.assertEqual(screen.focus, ("nav", "live"))
-
-    def test_leaving_updates_before_background_result_never_installs(self):
-        import threading
-        from unittest.mock import patch
-        from DadoPlayer import install_update, updater
-        screen = self.sign_in()
-        screen._change("setting", "updates")
-        screen.update_offer = {"version": "0.5.0"}
-        directory = os.path.join(self.tmpdir, "private")
+        screen.go("settings")
+        screen.open_section("updates")
+        directory = os.path.join(self.folder, "private")
         os.mkdir(directory)
         path = os.path.join(directory, "fixture.ipk")
-        ready = threading.Event()
-        finish = threading.Event()
+        ready, finish = threading.Event(), threading.Event()
 
         def delayed(*_args):
             ready.set()
@@ -818,35 +451,48 @@ class PluginScreenTests(unittest.TestCase):
                 target.write(b"synthetic")
             return path
 
-        with (
-            patch.object(updater, "download", side_effect=delayed),
-            patch.object(install_update, "opkg_path", return_value="/usr/bin/opkg"),
-            patch.object(install_update.Installation, "start") as install,
-        ):
-            screen._confirm_update()
-            self.session.top.close(True)
+        with patch.object(updater, "download", side_effect=delayed), \
+                patch.object(install_update, "opkg_path", return_value="/usr/bin/opkg"), \
+                patch.object(install_update.Installation, "start") as install:
+            screen.update_offer = {"version": "9.0.0"}
+            screen._download_update()
             self.assertTrue(ready.wait(1))
-            self.session.press("cancel")
+            self.press("cancel")
             finish.set()
-            self.settle(screen)
+            self.settle()
             install.assert_not_called()
         self.assertFalse(os.path.exists(directory))
 
-    def test_auto_check_only_once_across_restart_and_offline_stays_quiet(self):
-        from unittest.mock import patch
-        from DadoPlayer import install_update, updater
-        with (
-            patch.object(install_update, "opkg_path", return_value="/usr/bin/opkg"),
-            patch.object(updater, "check", side_effect=updater.UpdateError("network")) as check,
-        ):
-            first = self.session.open(plugin.DadoMainScreen)
-            self.settle(first)
-            self.assertEqual(first.update_note, "")
+    def test_automatic_check_runs_once_and_stays_quiet_offline(self):
+        with patch.object(install_update, "opkg_path", return_value="/usr/bin/opkg"), \
+                patch.object(updater, "check", side_effect=updater.UpdateError("network")) as check:
+            first = self.open_plugin()
+            self.assertEqual((first.update_note, first.modal), ("", None))
             self.session.close(first)
-            second = self.session.open(plugin.DadoMainScreen)
-            self.settle(second)
+            second = self.open_plugin()
             self.assertEqual(check.call_count, 1)
             self.assertGreater(second.settings["last_update_check"], 0)
+
+
+class EntryTests(unittest.TestCase):
+    def test_skins_are_valid_and_name_every_widget(self):
+        for fhd in (True, False):
+            for player in (False, True):
+                art, icons = skins.PLAYER_SLOTS if player else (skins.ART_SLOTS, skins.ICON_SLOTS)
+                names = {"canvas"} | {"art%d" % n for n in range(art)} | {"icon%d" % n for n in range(icons)}
+                if not player:
+                    names |= {"video", "backdrop"}
+                root = ElementTree.fromstring(skins.skin(fhd, player).strip().encode("utf-8"))
+                self.assertEqual({widget.get("name") for widget in root.iter("widget")}, names)
+                self.assertEqual(root.get("size"), "1920,1080" if fhd else "1280,720")
+
+    def test_menu_entries_and_icon_for_each_resolution(self):
+        for fhd, icon in ((True, "plugin-fhd.png"), (False, "plugin.png")):
+            with patch.object(plugin, "_is_fhd", return_value=fhd):
+                launch, primary = plugin.Plugins()
+                self.assertEqual((launch.where, launch.icon), ([3, 1], icon))
+                self.assertEqual(primary.fnc("mainmenu")[0][2], "dado_player")
+                self.assertEqual(primary.fnc("setup"), [])
 
 
 if __name__ == "__main__":

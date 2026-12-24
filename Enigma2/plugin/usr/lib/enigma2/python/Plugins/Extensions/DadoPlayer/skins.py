@@ -2,21 +2,22 @@
 """HD and FHD fullscreen Enigma2 skins."""
 from __future__ import unicode_literals
 
-from .presentation import PALETTE
-
-ART_SLOTS = 40
+ART_SLOTS = 48
+ICON_SLOTS = 72
+PLAYER_SLOTS = 1, 12
 
 
 def skin(fhd, player=False):
     width, height = (1920, 1080) if fhd else (1280, 720)
+    full = 'position="0,0" size="%d,%d"' % (width, height)
+    small = 'position="0,0" size="1,1"'
+    art, icons = PLAYER_SLOTS if player else (ART_SLOTS, ICON_SLOTS)
     if player:
-        y = height * 7 // 9
-        widgets = '<widget name="canvas" position="0,%d" size="%d,%d" alphatest="blend" />' % (
-            y, width, height - y)
+        widgets = '<widget name="canvas" %s zPosition="1" alphatest="blend" />' % full
     else:
-        widgets = '<widget name="canvas" position="0,0" size="%d,%d" />' % (width, height)
-        widgets += "".join(
-            '<widget name="art%d" position="0,0" size="1,1" zPosition="1" alphatest="blend" />' % index
-            for index in range(ART_SLOTS))
-    return ('<screen position="0,0" size="%d,%d" flags="wfNoBorder" backgroundColor="%s">'
-            '%s</screen>') % (width, height, "#ff000000" if player else PALETTE["background"], widgets)
+        widgets = ('<widget name="video" %s zPosition="0" /><widget name="backdrop" %s zPosition="0" />'
+                   '<widget name="canvas" %s zPosition="1" />') % (small, full, full)
+    widgets += "".join('<widget name="art%d" %s zPosition="2" alphatest="blend" />' % (index, small) for index in range(art))
+    widgets += "".join('<widget name="icon%d" %s zPosition="3" alphatest="blend" />' % (index, small) for index in range(icons))
+    return ('<screen %s flags="wfNoBorder" backgroundColor="%s">%s</screen>') % (
+        full, "#ff000000" if player else "#000000", widgets)

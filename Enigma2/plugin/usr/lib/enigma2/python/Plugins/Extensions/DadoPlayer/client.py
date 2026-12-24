@@ -4,13 +4,16 @@
 Supports Python 2.7 (DreamOS) and Python 3.x (OpenATV/OpenPLi).
 Credentials and full URLs are never logged or leaked into error messages.
 """
-from __future__ import unicode_literals
+from __future__ import division, unicode_literals
 
+import codecs
 import json
 import re
+import threading
+import zlib
 
 from .artwork import ImageUrls
-from .catalog_ui import epg_timestamp
+from .catalog_ui import Section, epg_timestamp
 from .compat import (
     HTTPError,
     Request,
@@ -20,6 +23,7 @@ from .compat import (
     safe_error_text,
     safe_quote,
     stable_hash,
+    text_type,
     to_text,
     urlencode,
     urlopen,
@@ -34,6 +38,7 @@ from .models import (
     PROFILE_XTREAM,
     ProviderError,
     empty_catalog,
+    episode_name,
     make_category,
     make_item,
     make_profile,
@@ -43,8 +48,19 @@ VIDEO_EXT_RE = re.compile(r"\.(mp4|mkv|avi|mov|m4v|webm|wmv|flv|mpg|mpeg)$", re.
 SERIES_EP_RE = re.compile(r"\bS(\d{1,2})\s*E(\d{1,3})\b", re.IGNORECASE)
 ATTR_RE_CACHE = {}
 MAX_FALLBACK_CATEGORIES = 40
-DEFAULT_PAGE_SIZE = 200
-USER_AGENT = "DadoPlayer-Enigma2/0.1"
+USER_AGENT = "DadoPlayer-Enigma2/0.5"
+CHUNK = 65536
+MAX_ROW = 1024 * 1024
+LIVE_FIRST_SECONDS = 15
+SECTIONS = {
+    KIND_LIVE: (u"get_live_categories", u"get_live_streams", "stream_id", ()),
+    KIND_VOD: (u"get_vod_categories", u"get_vod_streams", "stream_id", (u"series", u"live")),
+    KIND_SERIES: (u"get_series_categories", u"get_series", "series_id", (u"movie", u"vod", u"live")),
+}
+TMDB_RE = re.compile(r"(//image\.tmdb\.org/t/p/)[^/]+/", re.IGNORECASE)
+YEAR_RE = re.compile(r"\b(?:19|20)\d\d\b")
+GENRE_RE = re.compile(r"\s*[,/|]\s*")
+SEPARATORS = re.compile(r"[\s,]*")
 
 
 def normalize_http_url(value):
@@ -148,12 +164,12 @@ def parse_m3u_with_episodes(raw_text):
             continue
         if line.startswith(u"#"):
             continue
-        try:
-            url = normalize_http_url(line)
-            pathname = urlparse(url).path
-        except ProviderError:
+        lower_path = line.lower()
+        if not lower_path.startswith((u"http://", u"https://")):
             meta = u""
             continue
+        url = line
+        lower_path = lower_path.partition(u"?")[0].partition(u"#")[0]
         ordinal += 1
         comma = meta.rfind(u",")
         name = meta[comma + 1:].strip() if comma >= 0 else u""
@@ -164,7 +180,6 @@ def parse_m3u_with_episodes(raw_text):
         epg_id = _get_attr(meta, u"tvg-id")
         meta = u""
 
-        lower_path = pathname.lower()
         parsed_ep = _parse_series_title(name)
         is_series = (u"/series/" in lower_path) or (parsed_ep is not None)
         is_movie = (u"/movie/" in lower_path) or bool(VIDEO_EXT_RE.search(lower_path))
@@ -182,11 +197,10 @@ def parse_m3u_with_episodes(raw_text):
             season = parsed_ep[1] if parsed_ep else 1
             ep_num = parsed_ep[2] if parsed_ep else (len(episodes[sid]) + 1)
             ep_id = u"m3u-e-" + stable_hash(url)
-            ep_name = u"Staffel %d · Folge %d" % (season, ep_num)
             episodes[sid].append(make_item(
                 ep_id,
                 KIND_EPISODE,
-                ep_name,
+                episode_name(season, ep_num),
                 category=group,
                 url=url,
                 logo=logo,
@@ -242,31 +256,45 @@ def check_list_response(data):
     return u"Ungültige Antwort statt einer Liste."
 
 
-def paginate_items(items, page_index=0, page_size=DEFAULT_PAGE_SIZE):
-    """Return a bounded slice for low-RAM Enigma2 receivers (e.g. 15,000 movies)."""
-    total = len(items)
-    if total == 0:
-        return [], 0, 1
-    size = max(1, int(page_size))
-    pages = (total + size - 1) // size
-    index = max(0, min(int(page_index), pages - 1))
-    start = index * size
-    return items[start:start + size], index, pages
+def sized_art(url, width):
+    """TMDB serves the same picture in fixed widths. A box should not decode 4K posters."""
+    return TMDB_RE.sub(r"\g<1>w%d/" % width, url)
 
 
-def filter_items(items, category_id=u"all", query=u""):
-    needle = to_text(query).strip().lower()
-    use_cat = category_id and category_id != u"all"
-    if not use_cat and not needle:
-        return items
-    result = []
-    for row in items:
-        if use_cat and row.get("category") != category_id:
-            continue
-        if needle and needle not in row.get("name", u"").lower():
-            continue
-        result.append(row)
+def title_info(raw):
+    """Panels name the same fact differently and mix texts, numbers and lists."""
+    info = raw if isinstance(raw, dict) else {}
+    result = {}
+    year = YEAR_RE.search(to_text(info.get("releasedate") or info.get("releaseDate") or
+                                  info.get("release_date") or info.get("year")))
+    genres = [part for part in GENRE_RE.split(to_text(info.get("genre"))) if part]
+    backdrops = info.get("backdrop_path")
+    backdrops = backdrops if isinstance(backdrops, list) else [backdrops]
+    minutes = _amount(info.get("duration_secs")) / 60
+    if not minutes:
+        parts = to_text(info.get("duration")).split(u":")
+        minutes = (_amount(parts[0]) * 60 + _amount(parts[1]) if len(parts) > 1 else 0) or _amount(
+            info.get("episode_run_time"))
+    backdrop = next((to_text(url) for url in backdrops if to_text(url).startswith((u"http://", u"https://"))), u"")
+    for key, value in (
+        ("year", year.group(0) if year else u""),
+        ("genre", u", ".join(genres[:2])),
+        ("minutes", int(round(minutes))),
+        ("rating", _amount(info.get("rating"))),
+        ("description", to_text(info.get("plot") or info.get("description")).strip()),
+        ("backdrop", sized_art(backdrop, 1280)),
+        ("logo", to_text(info.get("movie_image") or info.get("cover") or info.get("cover_big"))),
+    ):
+        if value:
+            result[key] = value
     return result
+
+
+def _amount(value):
+    try:
+        return max(0, float(value))
+    except (TypeError, ValueError):
+        return 0
 
 
 class IptvClient(object):
@@ -277,21 +305,36 @@ class IptvClient(object):
         self.timeout_seconds = max(3, int(timeout_seconds))
         self.live_format = normalize_extension(live_format, u"ts")
         self.upgraded_profile = None
+        self.cancelled = False
+        self.signed_in = threading.Event()
+        self.live_done = threading.Event()
         self._m3u_episodes = {}
+        self._stream_base = None
 
-    def _fetch_raw(self, url):
-        safe_url = normalize_http_url(url)
-        req = Request(safe_url, headers={"User-Agent": USER_AGENT})
+    def cancel(self):
+        """Give up all transfers. Waiting sections wake up and end."""
+        self.cancelled = True
+        self.signed_in.set()
+        self.live_done.set()
+
+    def _chunks(self, url):
+        """Yield the unpacked answer piece by piece. Panels pack lists to about a tenth."""
+        request = Request(normalize_http_url(url), headers={"User-Agent": USER_AGENT, "Accept-Encoding": "gzip"})
         try:
-            resp = urlopen(req, timeout=self.timeout_seconds)
+            response = urlopen(request, timeout=self.timeout_seconds)
             try:
-                data = resp.read()
+                data = response.read(CHUNK)
+                yield b""  # The answer has started: callers may wait before they read on.
+                unpack = zlib.decompressobj(16 + zlib.MAX_WBITS).decompress if data[:2] == b"\x1f\x8b" else None
+                while data:
+                    if self.cancelled:
+                        raise ProviderError(u"Abgebrochen.")
+                    yield unpack(data) if unpack else data
+                    data = response.read(CHUNK)
             finally:
-                try:
-                    resp.close()
-                except Exception:
-                    pass
-            return data
+                response.close()
+        except ProviderError:
+            raise
         except HTTPError as exc:
             raise ProviderError(u"HTTP-Fehler %s vom Anbieter." % exc.code)
         except URLError as exc:
@@ -299,15 +342,56 @@ class IptvClient(object):
         except Exception as exc:
             raise ProviderError(u"Verbindungsfehler: %s" % safe_error_text(exc))
 
+    def _fetch_text(self, url):
+        return b"".join(self._chunks(url)).decode("utf-8", "replace")
+
     def _fetch_json(self, url):
-        raw = self._fetch_raw(url)
         try:
-            return json.loads(raw.decode("utf-8", "replace"))
-        except Exception:
+            return json.loads(self._fetch_text(url))
+        except ValueError:
             raise ProviderError(u"Ungültige JSON-Antwort vom Anbieter.")
 
-    def _fetch_text(self, url):
-        return self._fetch_raw(url).decode("utf-8", "replace")
+    def _rows(self, url, started=None):
+        """Read a JSON list entry by entry, so a weak box never holds it whole."""
+        decode = codecs.getincrementaldecoder("utf-8")("replace").decode
+        scan = json.JSONDecoder().raw_decode
+        skip = SEPARATORS.match
+        buffer, position, opened = u"", 0, False
+        for chunk in self._chunks(url):
+            if not chunk:
+                if started:
+                    started()
+                continue
+            buffer = buffer[position:] + decode(chunk)
+            position = 0
+            if opened is False:
+                buffer = buffer.lstrip(u"\ufeff \t\r\n")
+                if not buffer:
+                    continue
+                opened = buffer[0] == u"["
+                position = 1
+            if not opened:
+                opened, position = None, 0  # Not a list. Keep the answer for the error text.
+                continue
+            while True:
+                position = skip(buffer, position).end()
+                if position >= len(buffer):
+                    break
+                if buffer[position] == u"]":
+                    return
+                try:
+                    row, position = scan(buffer, position)
+                except ValueError:
+                    if len(buffer) - position > MAX_ROW:
+                        raise ProviderError(u"Ungültige JSON-Antwort vom Anbieter.")
+                    break
+                yield row
+        if opened:
+            raise ProviderError(u"Die Antwort vom Anbieter ist unvollständig.")
+        try:
+            raise ProviderError(check_list_response(json.loads(buffer)))
+        except ValueError:
+            raise ProviderError(u"Ungültige JSON-Antwort vom Anbieter.")
 
     def endpoint(self, action=u"", category_id=u""):
         host = normalize_host_url(self.profile.get("host", u""))
@@ -322,58 +406,117 @@ class IptvClient(object):
         return u"%s/player_api.php?%s" % (host, urlencode(params))
 
     def stream_url(self, kind, item_id, ext):
-        host = normalize_host_url(self.profile.get("host", u""))
-        user = safe_quote(self.profile.get("username", u""))
-        pw = safe_quote(self.profile.get("password", u""))
-        sid = safe_quote(item_id)
-        return u"%s/%s/%s/%s/%s.%s" % (host, kind, user, pw, sid, normalize_extension(ext))
+        if self._stream_base is None:
+            self._stream_base = u"%s/%%s/%s/%s/" % tuple(part.replace(u"%", u"%%") for part in (
+                normalize_host_url(self.profile.get("host", u"")), safe_quote(self.profile.get("username", u"")),
+                safe_quote(self.profile.get("password", u""))))
+        return self._stream_base % kind + safe_quote(item_id) + u"." + normalize_extension(ext)
+
+    def item_url(self, item):
+        """Address of a channel or film. The catalogue stores none, they repeat the sign-in."""
+        if item.get("url") or self.profile.get("kind") == PROFILE_M3U:
+            return item.get("url", u"")
+        if item["kind"] == KIND_LIVE:
+            return self.stream_url(u"live", item["id"], self.live_format)
+        if item["kind"] == KIND_VOD:
+            return self.stream_url(u"movie", item["id"], item.get("ext", u"mp4"))
+        return u""
 
     def _map_xtream_rows(self, kind, rows, images=None):
         """Convert Xtream API JSON into compact item dicts without keeping unused fields."""
         items = []
         append = items.append
+        try:
+            for entry in self._map_rows(kind, rows, images):
+                append(entry)
+        except ProviderError as exc:
+            exc.items = items  # A list that breaks off still has usable entries.
+            raise
+        return items
+
+    def _map_rows(self, kind, rows, images):
+        _, _, id_key, foreign = SECTIONS[kind]
+        categories = {}
         for row in rows:
             if not isinstance(row, dict):
                 continue
-            raw_id = row.get("series_id") if kind == KIND_SERIES else row.get("stream_id")
-            if raw_id is None or to_text(raw_id) == u"0":
+            get = row.get
+            item_id = get(id_key)
+            if type(item_id) is not text_type:
+                item_id = to_text(item_id)
+            if not item_id or item_id == u"0":
                 continue
-            row_type = to_text(row.get("stream_type", u"")).lower()
-            if kind == KIND_VOD and row_type in (u"series", u"live"):
+            if foreign and to_text(get("stream_type")).lower() in foreign:
                 continue
-            if kind == KIND_SERIES and row_type in (u"movie", u"vod", u"live"):
-                continue
-            item_id = to_text(raw_id)
-            if kind == KIND_SERIES:
-                url = u""
-                ext = u""
-            elif kind == KIND_LIVE:
-                ext = self.live_format
-                url = self.stream_url(u"live", item_id, ext)
-            else:
-                ext = normalize_extension(row.get("container_extension"), u"mp4")
-                url = self.stream_url(u"movie", item_id, ext)
-            # Keep memory small for 15,000+ movies: omit empty description/logo fields.
+            raw = get("category_id")
+            category = categories.get(raw) if not isinstance(raw, (list, dict)) else u""
+            if category is None:
+                category = categories[raw] = to_text(raw)
+            name = get("name")
             entry = {
                 "id": item_id,
                 "kind": kind,
-                "name": to_text(row.get("name") or u"Ohne Titel"),
-                "category": to_text(row.get("category_id") if row.get("category_id") is not None else u""),
-                "url": url,
+                "name": name if type(name) is text_type and name else to_text(name) or u"Ohne Titel",
+                "category": category,
             }
-            if kind == KIND_SERIES and row.get("plot"):
-                entry["description"] = to_text(row.get("plot"))
-            logo = row.get("stream_icon")
-            if kind == KIND_SERIES:
-                logo = row.get("cover") or logo
+            if kind == KIND_LIVE:
+                self._number(entry, "number", get("num"), int)
+            else:
+                self._number(entry, "added", get("added") or get("last_modified"), int)
+                self._number(entry, "rating", get("rating"), float)
+                if kind == KIND_VOD:
+                    ext = get("container_extension")
+                    if ext and ext != u"mp4":
+                        entry["ext"] = normalize_extension(ext)
+                elif get("plot"):
+                    entry["description"] = to_text(get("plot"))
+            logo = get("cover") or get("stream_icon")
             if logo:
                 address = images.add(logo) if images is not None else to_text(logo).strip()
                 if address:
                     entry["logo"] = address
-            append(entry)
-        return items
+            yield entry
 
-    def _load_xtream(self):
+    @staticmethod
+    def _number(entry, key, value, kind):
+        if value:
+            try:
+                value = kind(value)
+            except (TypeError, ValueError, OverflowError):
+                return
+            if value > 0:
+                entry[key] = value
+
+    def sign_in(self):
+        """Check the account. A plain playlist is complete afterwards and comes back."""
+        self.upgraded_profile = None
+        try:
+            if self.profile.get("kind") != PROFILE_M3U:
+                self._check_account()
+                return None
+            address = self.profile.get("m3u_url", u"")
+            derived = parse_xtream_from_m3u_url(address)
+            if derived:
+                original = self.profile
+                self.profile = make_profile(
+                    original.get("id", u"m3u"), original.get("name", u"Profil"), PROFILE_XTREAM,
+                    host=derived[0], username=derived[1], password=derived[2])
+                self._stream_base = None
+                try:
+                    self._check_account()
+                    self.upgraded_profile = self.profile
+                    return None
+                except ProviderError:
+                    self.profile = original
+            catalog, self._m3u_episodes = parse_m3u_with_episodes(self._fetch_text(address))
+            return catalog
+        except Exception:
+            self.cancel()
+            raise
+        finally:
+            self.signed_in.set()
+
+    def _check_account(self):
         auth = self._fetch_json(self.endpoint())
         if not isinstance(auth, dict):
             raise ProviderError(u"Anmeldung fehlgeschlagen: ungültige Antwort.")
@@ -381,96 +524,69 @@ class IptvClient(object):
         if not isinstance(user_info, dict) or to_text(user_info.get("auth")) != u"1":
             raise ProviderError(u"Anmeldung abgelehnt. Zugangsdaten prüfen.")
 
-        catalog = empty_catalog()
-        images = catalog["image_urls"] = ImageUrls()
-        for kind, cat_action, list_action in (
-            (KIND_LIVE, u"get_live_categories", u"get_live_streams"),
-            (KIND_VOD, u"get_vod_categories", u"get_vod_streams"),
-            (KIND_SERIES, u"get_series_categories", u"get_series"),
-        ):
-            cat_error = None
-            list_error = None
+    def load_section(self, kind):
+        """Load one area with its categories. Live TV is read first, the others wait for it."""
+        images, issues, categories = ImageUrls(), [], []
+        category_action, list_action, _, _ = SECTIONS[kind]
+
+        def load_categories():
             try:
-                raw_cats = self._fetch_json(self.endpoint(cat_action))
-                bad = check_list_response(raw_cats)
-                if bad:
-                    raise ProviderError(bad)
-                catalog["categories"][kind] = [
-                    make_category(c.get("category_id"), c.get("category_name"))
-                    for c in raw_cats if isinstance(c, dict)
-                ]
+                categories.extend(make_category(row.get("category_id"), row.get("category_name"))
+                                  for row in self._rows(self.endpoint(category_action)) if isinstance(row, dict))
             except ProviderError as exc:
-                cat_error = exc.message
+                issues.append(u"%s: %s" % (kind, exc.message))
+        worker = threading.Thread(target=load_categories)
+        worker.daemon = True
+        worker.start()
+        started = None if kind == KIND_LIVE else lambda: self.live_done.wait(LIVE_FIRST_SECONDS)
+        try:
+            items = self._map_xtream_rows(kind, self._rows(self.endpoint(list_action), started), images)
+            worker.join()
+            if not items and categories and kind != KIND_LIVE:
+                items = self._recover(kind, list_action, categories, images)
+        except ProviderError as exc:
+            items = getattr(exc, "items", [])
+            issues.append(u"%s: %s" % (kind, exc.message))
+            worker.join()
+        finally:
+            if kind == KIND_LIVE:
+                self.live_done.set()
+        return Section(kind, items, categories, images, issues)
 
+    def _recover(self, kind, action, categories, images):
+        """Ask once more, then category by category: some panels refuse the whole list."""
+        try:
+            items = self._map_xtream_rows(kind, self._rows(self.endpoint(action)), images)
+            if items:
+                return items
+        except ProviderError:
+            pass
+        found, seen = [], set()
+        for category in categories[:MAX_FALLBACK_CATEGORIES]:
+            if self.cancelled:
+                break
             try:
-                raw_items = self._fetch_json(self.endpoint(list_action))
-                bad = check_list_response(raw_items)
-                if bad:
-                    raise ProviderError(bad)
-                catalog[kind] = self._map_xtream_rows(kind, raw_items, images)
-            except ProviderError as exc:
-                list_error = exc.message
-
-            if kind in (KIND_VOD, KIND_SERIES) and not list_error:
-                if not catalog[kind] and catalog["categories"][kind]:
-                    # Retry bulk endpoint once, then fall back per category (bounded).
-                    try:
-                        retry_rows = self._fetch_json(self.endpoint(list_action))
-                        if isinstance(retry_rows, list):
-                            catalog[kind] = self._map_xtream_rows(kind, retry_rows, images)
-                    except ProviderError:
-                        pass
-                    if not catalog[kind]:
-                        seen = set()
-                        collected = []
-                        for cat in catalog["categories"][kind][:MAX_FALLBACK_CATEGORIES]:
-                            try:
-                                cat_rows = self._fetch_json(self.endpoint(list_action, cat["id"]))
-                                if not isinstance(cat_rows, list):
-                                    continue
-                                for item in self._map_xtream_rows(kind, cat_rows):
-                                    if item["id"] not in seen:
-                                        seen.add(item["id"])
-                                        if item.get("logo"):
-                                            item["logo"] = images.add(item["logo"])
-                                        collected.append(item)
-                            except ProviderError:
-                                continue
-                        catalog[kind] = collected
-
-            if cat_error:
-                catalog["issues"].append(u"%s: %s" % (kind, cat_error))
-            if list_error:
-                catalog["issues"].append(u"%s: %s" % (kind, list_error))
-        return catalog
+                rows = self._map_xtream_rows(kind, self._rows(self.endpoint(action, category["id"])), images)
+            except ProviderError:
+                continue
+            for item in rows:
+                if item["id"] not in seen:
+                    seen.add(item["id"])
+                    found.append(item)
+        return found
 
     def load_catalog(self):
-        self.upgraded_profile = None
-        if self.profile.get("kind") == PROFILE_M3U:
-            m3u_url = self.profile.get("m3u_url", u"")
-            derived = parse_xtream_from_m3u_url(m3u_url)
-            if derived:
-                original = dict(self.profile)
-                candidate = make_profile(
-                    original.get("id", u"m3u"),
-                    original.get("name", u"Profil"),
-                    PROFILE_XTREAM,
-                    host=derived[0],
-                    username=derived[1],
-                    password=derived[2],
-                )
-                try:
-                    self.profile = candidate
-                    catalog = self._load_xtream()
-                    self.upgraded_profile = candidate
-                    return catalog
-                except ProviderError:
-                    self.profile = original
-            raw = self._fetch_text(m3u_url)
-            catalog, episodes = parse_m3u_with_episodes(raw)
-            self._m3u_episodes = episodes
-            return catalog
-        return self._load_xtream()
+        """Everything at once, for tools and tests."""
+        catalog = self.sign_in()
+        if catalog is None:
+            catalog = empty_catalog()
+            for kind in (KIND_LIVE, KIND_VOD, KIND_SERIES):
+                section = self.load_section(kind)
+                catalog[kind] = section.items
+                catalog["categories"][kind] = section.categories
+                catalog["image_urls"][kind] = section.images
+                catalog["issues"] += section.issues
+        return catalog
 
     def load_short_epg(self, item, limit=4):
         if self.profile.get("kind") == PROFILE_M3U:
@@ -502,11 +618,7 @@ class IptvClient(object):
         if self.profile.get("kind") == PROFILE_M3U:
             return {}
         data = self._fetch_json(self.endpoint("get_vod_info") + "&vod_id=" + safe_quote(item["id"]))
-        info = data.get("info") if isinstance(data, dict) else None
-        if not isinstance(info, dict):
-            return {}
-        return {"description": to_text(info.get("plot") or info.get("description")),
-                "logo": to_text(info.get("movie_image") or info.get("cover_big"))}
+        return title_info(data.get("info")) if isinstance(data, dict) else {}
 
     def load_episodes(self, series_item, details=None):
         sid = to_text(series_item.get("id", u""))
@@ -516,10 +628,8 @@ class IptvClient(object):
         data = self._fetch_json(url)
         if not isinstance(data, dict):
             raise ProviderError(u"Serieninfos konnten nicht geladen werden.")
-        if details is not None and isinstance(data.get("info"), dict):
-            info = data["info"]
-            details.update(description=to_text(info.get("plot") or info.get("description")),
-                           logo=to_text(info.get("cover") or info.get("cover_big")))
+        if details is not None:
+            details.update(title_info(data.get("info")))
         ep_map = data.get("episodes")
         if isinstance(ep_map, list):
             # Some panels send a list of seasons instead of a map.
@@ -546,15 +656,14 @@ class IptvClient(object):
                 except Exception:
                     ep_num = 1
                 ext = normalize_extension(entry.get("container_extension"), u"mp4")
-                ep_title = to_text(entry.get("title") or (u"Staffel %d · Folge %d" % (season, ep_num)))
                 info = entry.get("info") if isinstance(entry.get("info"), dict) else {}
                 result.append(make_item(
                     ep_id,
                     KIND_EPISODE,
-                    ep_title,
+                    episode_name(season, ep_num),
                     category=series_item.get("category", u""),
                     url=self.stream_url(u"series", ep_id, ext),
-                    logo=info.get("movie_image") or series_item.get("logo", ""),
+                    logo=info.get("movie_image"),
                     description=info.get("plot", ""),
                     season=season,
                     episode=ep_num,

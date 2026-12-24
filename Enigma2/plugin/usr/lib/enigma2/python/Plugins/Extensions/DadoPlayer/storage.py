@@ -14,10 +14,10 @@ import tempfile
 import time
 
 from .compat import to_text
-from .models import PLAYER_GSTREAMER, item_key
+from .models import PLAYER_AUTO, item_key
 
 DEFAULT_PATH = u"/etc/enigma2/dado_player.json"
-HISTORY_LIMIT = 80
+HISTORY_LIMIT = 150
 SCHEMA_VERSION = 1
 TEMP_PREFIX = ".dado-player-settings-"
 
@@ -29,12 +29,18 @@ def default_state():
         "active_profile": None,
         "signed_out": False,
         "settings": {
-            "player_type": PLAYER_GSTREAMER,
-            "live_format": u"ts",
-            "timeout_seconds": 15,
+            "player_type": PLAYER_AUTO,
+            "aspect": u"fill",
+            "live_format": u"default",
+            "timeout_seconds": 20,
             "language": u"de",
-            "start_view": u"home",
             "layout": u"modern",
+            "theme": u"blue",
+            "density": u"compact",
+            "clock_format": u"H24",
+            "watch_history": True,
+            "autoplay_last": False,
+            "audio_language": u"",
             "auto_update_check": True,
             "last_update_check": 0,
             "hidden_categories": {},
@@ -56,6 +62,8 @@ class Store(object):
     def __init__(self, path=DEFAULT_PATH):
         self.path = to_text(path)
         self.state = default_state()
+        self.pin_tries = 0  # Wrong ones in a row, and when the next one is allowed.
+        self.pin_after = 0
 
     def load(self):
         if not os.path.exists(self.path):
@@ -101,7 +109,7 @@ class Store(object):
                 os.unlink(tmp_path)
         _restrict_permissions(self.path)
 
-    def upsert_profile(self, profile):
+    def upsert_profile(self, profile, activate=True):
         profiles = self.state["profiles"]
         replaced = False
         for idx, existing in enumerate(profiles):
@@ -111,8 +119,9 @@ class Store(object):
                 break
         if not replaced:
             profiles.append(profile)
-        self.state["active_profile"] = profile.get("id")
-        self.state["signed_out"] = False
+        if activate:
+            self.state["active_profile"] = profile.get("id")
+            self.state["signed_out"] = False
         self.save()
 
     def sign_out(self):
@@ -163,8 +172,11 @@ class Store(object):
         hidden.setdefault(profile_id, {})[kind] = sorted(values)
         self.save()
 
-    def clear_history(self, profile_id):
-        self.state["history"].pop(profile_id, None)
+    def forget(self, profile_id, item):
+        """Take one title out of the history."""
+        key = item_key(item)
+        rows = self.state["history"].get(profile_id, [])
+        self.state["history"][profile_id] = [row for row in rows if item_key(row.get("item", {})) != key]
         self.save()
 
     def has_pin(self):
@@ -260,6 +272,8 @@ class Store(object):
         return 0
 
     def remember(self, profile_id, item, position=0, duration=0, now=None):
+        if not self.state["settings"]["watch_history"]:
+            return
         key = item_key(item)
         rows = [
             row for row in self.state["history"].get(profile_id, [])

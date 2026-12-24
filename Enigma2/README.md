@@ -1,102 +1,72 @@
-# Dado Player für Enigma2 · 0.4.0
+# Dado Player für Enigma2 · 0.5.0
 
-Eigenständiges Plugin für OpenATV 8.1 und ähnliche Enigma2-Receiver. Die Oberfläche
-verwendet die Modern-Menüreihenfolge und die Blaupalette der TV-App. Die
-Startseite führt zu Fortsetzen, Favoriten, zuletzt gesehenen Sendern und den
-drei Katalogen. Live-TV zeigt Senderlogos sowie Jetzt/Danach mit Fortschritt,
-wenn der Anbieter Zeitangaben liefert. Filme und Serien haben Poster, Details
-und Wiedergabeaktionen. Serien lassen sich nach Staffel und Folge öffnen.
-Seit 0.3.1 übernimmt das Plugin Xtream-Poster, Senderlogos und Folgenbilder. Auf einer frischen
-Startseite erscheinen die ersten sichtbaren Sender und eine Posterreihe aus dem Katalog.
-Profile ohne eigenen Namen heißen „Mein Profil“. Die Startseite zeigt in diesem Fall „Guten Tag.“.
+Eigenständiges Plugin für OpenATV 8.1 und ähnliche Enigma2-Receiver. Aufbau, Bezeichnungen, Farben, Schrift
+und Bedienung folgen der TV-App in `SmartTV/client`. Es gibt dieselben drei Oberflächen: Modern, Klassisch
+und Kino.
 
 ## Installieren und aktualisieren
 
-- OpenATV und OpenPLi verwenden das [IPK](dist/enigma2-plugin-extensions-dadoplayer_0.4.0-r0_all.ipk).
-- Für DreamOS ist das [DEB](dist/enigma2-plugin-extensions-dadoplayer_0.4.0-r0_all.deb) lokal gebaut. Die Installation auf DreamOS ist offen.
-- Installiere 0.4.0 über dem vorhandenen 0.3.1 oder 0.2.0 und starte die Bedienoberfläche
-  neu. Das Plugin nutzt weiter `/etc/enigma2/dado_player.json`. Profile,
-  Favoriten und Wiedergabeverlauf bleiben erhalten.
-- Öffne Dado Player aus dem Hauptmenü, dem Pluginbrowser unter **Erweiterungen**
-  oder der Erweiterungsliste der blauen Taste. Der Pluginbrowser zeigt das
-  Dado-Logo. Die blaue Liste verwendet in OpenATV einen eigenen Text-Eintrag,
-  der das Plugin-Icon nicht ausliest.
+- OpenATV und OpenPLi verwenden `enigma2-plugin-extensions-dadoplayer_0.5.0-r0_all.ipk`.
+- Für DreamOS gibt es ein DEB. Die Installation auf DreamOS ist noch nicht getestet.
+- Installiere 0.5.0 über der vorhandenen Version und starte die Bedienoberfläche neu. Profile, Favoriten,
+  Verlauf und Elternsperre bleiben in `/etc/enigma2/dado_player.json` erhalten.
+- Öffne Dado Player aus dem Hauptmenü, dem Pluginbrowser unter **Erweiterungen** oder der Erweiterungsliste der
+  blauen Taste.
 - Die LAN-/USB-Anleitung für OpenATV steht in [ANLEITUNG.txt](dist/ANLEITUNG.txt).
+
+Unter Einstellungen > App-Updates sucht das Plugin höchstens einmal täglich nach einer neuen Version. Installiert
+wird erst nach Bestätigung. Auf OpenATV prüft es Paketgröße und SHA-256 von GitHub und installiert per opkg.
 
 ## Bedienung
 
 | Taste | In der Oberfläche | Im Player |
 | --- | --- | --- |
-| Pfeile und OK | Fokus bewegen, Bereich oder Titel öffnen | Kanal wechseln oder 30 Sekunden spulen. OK zeigt bei Live-TV die Leiste und pausiert bzw. setzt Filme fort |
-| Zurück / Exit | Vorherige Ansicht mit Auswahl. Auf der Startseite fragt die App vor dem Beenden | Zurück zur vorherigen Ansicht |
-| Menü | Optionen des Bereichs oder Titels | Programm, Favorit und je nach Medium Wiedergabe und Spulen |
-| Rot | Titel sperren oder entsperren. Ohne Titel zurück | Zurück |
-| Grün | Live-TV-Kategorien oder Suche. Auf der Anmeldeseite Xtream hinzufügen | Player-Leiste anzeigen |
-| Gelb | Favorit umschalten | Favorit umschalten |
-| Blau | In Live-TV Vollbild öffnen, sonst Optionen | Player-Leiste anzeigen |
-| Kanal +/− | Seiten wechseln | Live-Sender wechseln |
-| EPG / Info | Programm oder Titelbeschreibung | Titel und Programm oder Zeit anzeigen |
+| Pfeile | Fokus bewegen. In langen Listen bleibt er ungefähr in Zeile 7 stehen und die Liste läuft weiter | Live: hoch und runter wechseln den Sender. Film: links und rechts spulen, hoch und runter führen zu den Knöpfen |
+| OK | Öffnen. Bei Sendern startet das erste OK die Vorschau, das zweite das Vollbild | Live: zurück zur Senderliste. Film: Pause und Knöpfe |
+| Zurück | Eine Ebene zurück, am Ende die Frage vor dem Beenden | Zurück zur Ansicht |
+| Menü | Einstellungen | Live: Tonspuren. Film: Knöpfe |
+| Rot | Elternsperre | Elternsperre |
+| Grün | Kategorien in Live-TV, Suche oder Sortierung bei Filmen und Serien | Senderliste oder Live-TV |
+| Gelb | Favorit | Favorit |
+| Blau | Vollbild in Live-TV, Sortierung bei Filmen und Serien | Bildformat |
+| Kanal +/− | Seite blättern, bei laufender Vorschau Sender wechseln | Sender wechseln |
+| 0 | Zum vorherigen Sender | Zum vorherigen Sender |
+| Info / EPG | Programm oder Beschreibung | Tonspuren / Programm |
 
-Unter **Einstellungen** lassen sich Sprache, Startansicht, Kategorien,
-Live-Format für Xtream und der Player wählen. GStreamer (4097) ist der Standard.
-GstPlayer (5001) und exteplayer3 (5002) erscheinen, wenn das zugehörige
-Programm und ServiceApp auf der Box installiert sind. Profile können
-hinzugefügt, gewechselt und entfernt werden. Abmelden behält die Zugangsdaten.
-Ein gespeichertes Profil meldet dich mit OK erneut an. Unter **Elternsperre**
-wird die PIN verwaltet. Über Rot oder das Titelmenü lässt sich ein Titel sperren.
-Die App kann den Verlauf des aktiven Profils und den Bild-Cache leeren.
-**Info** zeigt die Plugin-Version. Die App-Sprache lässt sich auf Deutsch,
-Englisch, Türkisch, Französisch oder Italienisch umstellen. Die Systemdialoge
-der Box behalten deren Sprache.
+## Unterschiede zur TV-App
 
-### Unterschiede zur Web-TV-App
+- Multiview, Lizenz und Gerät, Synchronisierung, Dado Connect, Beta-Updates und die Versionsliste brauchen Dienste
+  der anderen Apps und fehlen.
+- Untertitel, Testvideo, Expertenmodus und eine eigene XMLTV-Adresse gibt es nicht. Das Programm kommt vom Anbieter.
+- Modern und Klassisch öffnen zum Schreiben die Bildschirmtastatur der Box.
+- Die Oberfläche zeichnet ohne Animationen. Hinter Dialogen werden Poster ausgeblendet statt abgedunkelt.
 
-- Die Box nutzt den Enigma2-Dienst für Vollbild. Die Live-Ansicht zeigt
-  Senderlogo und EPG, eine laufende Videovorschau oder Multiview gibt es dort
-  nicht.
-- Modern und die Blaupalette sind fest. Klassisch, Farbschema,
-  Senderdichte, Zeitformat, Bildformat, automatischer Wiedergabestart und
-  der Schalter zum Pausieren der Verlaufserfassung sind nicht als
-  Plugin-Einstellungen umgesetzt.
-- Audio-/Untertitelpräferenzen sowie Expertenregler für Puffer und Timeout
-  sind nicht integriert. Dafür wäre eine einheitliche Anbindung für die
-  jeweiligen Enigma2-Wiedergabedienste nötig.
-- Web-Updates, Beta-Kanal, Lizenz/Geräteverwaltung und Geräteabgleich
-  verwenden Dienste der anderen Dado-Apps. Das Enigma2-Plugin wird lokal
-  per Paketmanager aktualisiert und nutzt lokalen Profilspeicher.
+## Aufbau
 
-## Prüfen, Vorschauen erzeugen, bauen
+| Datei | Aufgabe |
+| --- | --- |
+| `browser.py`, `player.py`, `stage.py` | Bildschirme: Anmeldung, Seiten, Tasten, Wiedergabe |
+| `pages.py`, `cinema.py` | Aufbau der Seiten für Modern und Klassisch bzw. Kino |
+| `scene.py` | Zeichenbefehle in den Maßen der TV-App (1920 × 1080), Fokuswege |
+| `canvas_ui.py` | Zeichnen auf der Box. Es werden nur geänderte Flächen neu gemalt |
+| `client.py`, `catalog_ui.py`, `storage.py` | Anbieter, Listen, Speicher |
+
+Nach der Anmeldung lädt zuerst Live-TV und die App ist bedienbar, Filme und Serien kommen im Hintergrund nach.
+
+## Prüfen und bauen
 
 ```powershell
 python Enigma2/check_syntax.py
 python -m unittest discover -s Enigma2/tests
-python Enigma2/measure_catalog_images.py
-powershell -NoProfile -ExecutionPolicy RemoteSigned -File Enigma2/render_preview.ps1
 python Enigma2/build_packages.py --out Enigma2/dist
 ```
 
-Der Windows-Vorschaurenderer liest die Canvas-Größe aus den produktiven
-HD- und FHD-Skins und zeichnet dieselben Befehle wie das Plugin, mit
-erfundenen Bildern und Daten. Die Ausgabe liegt in [preview](preview/).
-Die Box verwendet `eCanvas` und ihre Schrift. Die PNGs zeigen Layout
-und Platzbedarf ohne Enigma2-Hardware.
+- `update_texts.py` übernimmt die Übersetzungen aus `shared/` und zeigt Texte, die von der TV-App abweichen.
+- `render_icons.cjs` zeichnet die Symbole aus den Vektoren der TV-App (Playwright und Edge nötig),
+  `render_fonts.py` misst die Schrift.
+- [devtools](devtools/README.md) startet das Plugin im echten Enigma2 unter WSL und misst die Ladezeit.
 
-Die Listen zeichnen höchstens zwölf Medienkarten pro Seite. Das Bildladen
-läuft seriell im Hintergrund. `ePicLoad` dekodiert asynchron auf Zielgröße.
-Der Festplatten-Cache hält höchstens 24 MiB und 240 Bilddateien. Die
-Pixmap-Historie ist auf 32 Einträge und ein RAM-Budget von 6 MiB begrenzt.
-Die Datenmodule nutzen nur die Python-Standardbibliothek.
-
-Die PNG-Symbole sind in 24 × 24 (HD) und 36 × 36 (FHD) enthalten. Sie lassen sich
-mit `node Enigma2/render_icons.cjs` aus den Symbolformen der TV-App neu rendern.
-Dieser Schritt benötigt Playwright und Chromium auf dem Entwicklungsrechner.
-Der Betrieb auf der Box nutzt die mitgelieferten PNGs.
-
-Mit 8.000 Sendern, 12.000 Filmen und 3.000 Serien belegten die Bildadressen
-zusätzlich **3,30 MiB** dauerhaft im Python-Heap bei drei fiktiven Bild-Hosts.
-Volle URL-Strings führten im selben Versuch zu **4,01 MiB** Mehrbedarf.
-Gemessen wurde per `tracemalloc` unter Python 3.15 auf Windows, ohne Dekodierung
-und ohne die Pixmaps, die separat begrenzt sind.
+Der Bild-Cache auf der Box hält höchstens 24 MiB und 240 Dateien.
 
 ## OpenATV-Quelltext
 
@@ -112,19 +82,5 @@ und ohne die Pixmaps, die separat begrenzt sind.
   [Canvas](https://github.com/openatv/enigma2/blob/master/lib/gui/ecanvas.h) · [ePicLoad](https://github.com/openatv/enigma2/blob/master/lib/gdi/picload.h) · [LoadPixmap](https://github.com/openatv/enigma2/blob/master/lib/python/Tools/LoadPixmap.py) · [MultiContent](https://github.com/openatv/enigma2/blob/master/lib/python/Components/MultiContent.py)
 - Tastenbelegung und Dialoglebenszyklus. [OpenATV-Keymap](https://github.com/openatv/enigma2/blob/master/data/keymap.xml) · [Screen](https://github.com/openatv/enigma2/blob/master/lib/python/Screens/Screen.py) · [Skin-Parser](https://github.com/openatv/enigma2/blob/master/lib/python/skin.py)
 
-Die Quellprüfung bezieht sich auf den öffentlich zugänglichen OpenATV-Stand.
-Die Archive und simulierten Tests sind lokal prüfbar. Die Installation,
-OSD- und Fernbedienungsdarstellung sowie native Wiedergabe auf einer Box
-stehen für 0.4.0 aus. Die Pakete bleiben lokal bis zur separaten Freigabe.
-
-## Layout und Updates
-
-Unter Einstellungen > Allgemein wechselt Layout zwischen Modern und Klassisch.
-Unter Einstellungen > Updates steht die installierte Version. Automatisch
-sucht das Plugin höchstens einmal täglich beim Start nach einem Update. Der
-Schalter ist standardmäßig an. Die Installation beginnt erst nach Bestätigung.
-Auf OpenATV prüft das Plugin Paketgröße und SHA-256 von GitHub und installiert
-per opkg. Ohne opkg führt die GitHub-Seite zum Paket für die Box.
-Beim Verlassen des Update-Menüs wird ein laufender Download verworfen. Eine
-bereits gestartete Installation läuft zu Ende. Danach fragt die Box nach dem
-Neustart der Bedienoberfläche.
+Die Quellprüfung bezieht sich auf den öffentlich zugänglichen OpenATV-Stand. Oberfläche und Tasten sind im echten
+Enigma2 unter WSL geprüft. Dort gibt es kein Videobild. Bild, Vorschau und Tempo auf einer Box stehen für 0.5.0 aus.

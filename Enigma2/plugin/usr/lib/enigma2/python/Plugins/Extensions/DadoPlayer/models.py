@@ -12,6 +12,7 @@ KIND_EPISODE = u"episode"
 PROFILE_XTREAM = u"Xtream"
 PROFILE_M3U = u"M3u"
 
+PLAYER_AUTO = 0  # The first one that can play the title.
 PLAYER_GSTREAMER = 4097
 PLAYER_GSTPLAYER = 5001
 PLAYER_EXTEPLAYER3 = 5002
@@ -111,6 +112,10 @@ def make_item(
     return entry
 
 
+def episode_name(season, episode):
+    return u"Staffel %d · Folge %d" % (season, episode)
+
+
 def empty_catalog():
     return {
         "live": [],
@@ -121,5 +126,6 @@ def empty_catalog():
             "vod": [],
             "series": [],
         },
+        "image_urls": {},
         "issues": [],
     }

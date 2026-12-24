@@ -37,6 +37,11 @@ def check_file(path):
     except Exception as exc:
         errors.append("Compile failed: %s" % exc)
 
+    if any(ord(letter) > 127 for letter in source) and "coding: utf-8" not in "".join(source.splitlines()[:2]):
+        errors.append("Python 2.7 needs the coding line")
+    divides = any(isinstance(node, ast.ImportFrom) and node.module == "__future__" and
+                  "division" in [row.name for row in node.names] for node in tree.body)
+
     # Disallow Python-3-only AST constructs that fail on DreamOS Python 2.7.
     for node in ast.walk(tree):
         lineno = getattr(node, "lineno", "?")
@@ -67,11 +72,31 @@ def check_file(path):
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
             if node.func.id == "super" and not node.args:
                 errors.append("line %s: zero-arg super() is not supported in Python 2.7" % lineno)
+            if node.func.id in ("min", "max") and any(word.arg == "default" for word in node.keywords):
+                errors.append("line %s: min/max with a default is not supported in Python 2.7" % lineno)
+        if isinstance(node, ast.Call):
+            stars = [index for index, value in enumerate(node.args) if isinstance(value, ast.Starred)]
+            if stars and stars != [len(node.args) - 1] or len([1 for word in node.keywords if word.arg is None]) > 1:
+                errors.append("line %s: arguments after *args are not supported in Python 2.7" % lineno)
+            if any(word.arg == "exist_ok" for word in node.keywords):
+                errors.append("line %s: exist_ok is not supported in Python 2.7" % lineno)
+        if isinstance(node, (ast.List, ast.Tuple, ast.Set)) and any(isinstance(value, ast.Starred) for value in node.elts):
+            errors.append("line %s: unpacking with * is not supported in Python 2.7" % lineno)
+        if isinstance(node, ast.Dict) and None in node.keys:
+            errors.append("line %s: unpacking with ** is not supported in Python 2.7" % lineno)
+        if isinstance(node, ast.Raise) and node.cause is not None:
+            errors.append("line %s: raise from is not supported in Python 2.7" % lineno)
+        if isinstance(node, ast.Name) and node.id in ("FileNotFoundError", "PermissionError", "TimeoutError", "ConnectionError"):
+            errors.append("line %s: %s does not exist in Python 2.7" % (lineno, node.id))
+        if isinstance(node, ast.Attribute) and node.attr in ("casefold", "monotonic", "perf_counter", "to_bytes", "from_bytes"):
+            errors.append("line %s: %s does not exist in Python 2.7" % (lineno, node.attr))
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div) and not divides:
+            errors.append("line %s: / needs from __future__ import division" % lineno)
 
     # Check that pure data modules never import Enigma2 UI/runtime modules.
     base = os.path.basename(path)
     if base in ("compat.py", "models.py", "storage.py", "client.py", "async_jobs.py", "skins.py",
-                "artwork.py", "catalog_ui.py", "presentation.py", "updater.py", "classic.py"):
+                "artwork.py", "catalog_ui.py", "presentation.py", "updater.py", "scene.py", "pages.py", "cinema.py"):
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
                 for alias in node.names:
