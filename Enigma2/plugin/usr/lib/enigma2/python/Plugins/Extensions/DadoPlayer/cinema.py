@@ -148,9 +148,10 @@ def count_of(entry):
 
 
 KEYS = "abcdefghijklmnopqrstuvwxyz1234567890"
-TABS = (("search", None, None, 570, 56), ("home", "Startseite", "Home", 634, 164), ("series", "Serien", "Series", 806, 125),
-        ("vod", "Filme", "Movies", 939, 115), ("live", "Live TV", "Live TV", 1062, 133),
-        ("favorites", "Meine Liste", "My list", 1203, 183), ("refresh", None, None, 1655, 56), ("settings", None, None, 1719, 56))
+TABS = (("search", None, None), ("home", "Startseite", "Home"), ("series", "Serien", "Series"), ("vod", "Filme", "Movies"),
+        ("live", "Live TV", "Live TV"), ("favorites", "Meine Liste", "My list"))
+TOOLS = (("refresh", "Liste aktualisieren", "Refresh library"), ("settings", None, None))
+TABS += TOOLS
 
 
 class Pad(Flow):
@@ -195,12 +196,16 @@ class CinemaPages(Pages):
         s.text((154, 26, 300, 56), "Dado Player", 28, "text", BOLD)
         self.cursor("nav", len(TABS), len(TABS), len(TABS), start=ui.nav_index(), rule=edge)
         s.exits["nav"] = {"down": "main"}
-        widths = [width if not de else s.measure(self.t(de, en), 28, SEMIBOLD) + 48 for _, de, en, _, width in TABS]
-        x = 978 - (sum(widths[:6]) + 40) / 2.0
-        for index, (key, de, en, left, _) in enumerate(TABS):
+        widths = [56 if not de else s.measure(self.t(de, en), 24, SEMIBOLD) + 78 if key == "refresh" else
+                  s.measure(self.t(de, en), 28, SEMIBOLD) + 40 for key, de, en in TABS]
+        # The tools end before the clock. The pages stand in the middle of what is left beside the name.
+        tabs = len(TABS) - len(TOOLS)
+        tools = 1783 - sum(widths[tabs:]) - 8 * len(TOOLS)
+        x = 500 + (min(tools, 1460) - 500 - sum(widths[:tabs]) - 8 * (tabs - 1)) / 2.0
+        for index, (key, de, en) in enumerate(TABS):
             width = widths[index]
-            if index > 5:
-                x = left
+            if index == tabs:
+                x = tools
             box = (x, 26, width, 56)
             focused = self.focused("nav", index)
             selected = key == ui.page or key == "favorites" and ui.page == "history"
@@ -211,11 +216,13 @@ class CinemaPages(Pages):
                 on, ink = self.s.tint(0, 0, 0xFFFFFF, .16), 0xFFFFFF
             if focused or selected:
                 s.round(box, 28, on)
-            if de:
+            if key == "refresh":
+                s.icon((x + 18, 39, 30, 30), ui.refresh_icon, ink if focused or ui.refresh_tint == "text" else ui.refresh_tint)
+                s.text((x + 60, 26, width - 60, 56), self.t(de, en), 24, ink, SEMIBOLD, on=on)
+            elif de:
                 s.text(box, self.t(de, en), 28, ink, SEMIBOLD, "center", on)
             else:
-                name, tint = (ui.refresh_icon, ui.refresh_tint) if key == "refresh" else (key, "text")
-                s.icon((x + 13, 39, 30, 30), name, "ink" if focused else tint)
+                s.icon((x + 13, 39, 30, 30), key, ink)
             s.target(("nav", index), box, lambda key=key: ui.refresh() if key == "refresh" else ui.go(key))
             x += width + 8
         s.text((1797, 26, 123, 56), ui.clock(), 28)

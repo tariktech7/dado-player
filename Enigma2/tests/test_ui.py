@@ -233,6 +233,24 @@ class FocusTests(PluginCase):
 
 
 class PageTests(PluginCase):
+    def test_the_refresh_button_says_what_it_does_in_every_language(self):
+        labels = {"de": "Liste aktualisieren", "en": "Refresh library", "tr": "Listeyi yenile",
+                  "fr": "Actualiser la liste", "it": "Aggiorna elenco"}
+        for layout in LAYOUTS:
+            screen = self.sign_in(layout)
+            for language, label in labels.items():
+                screen._setting("language", language)
+                screen.render()
+                key = ("nav", 6) if layout == "cinema" else ("header", "refresh")
+                box = screen.scene.targets[key][0]
+                self.shows(label)
+                # Nothing in the same row covers it, and it ends before the clock.
+                row = sorted(target[0] for name, target in screen.scene.targets.items() if name[0] == key[0] and target[0][1] == box[1])
+                for left, right in zip(row, row[1:]):
+                    self.assertLessEqual(left[0] + left[2], right[0], (layout, language))
+                self.assertLess(box[0] + box[2], 1797)
+            self.session.close(screen)
+
     def test_programme_is_requested_for_visible_channels_after_a_pause(self):
         screen = self.sign_in()
         screen.go("live")

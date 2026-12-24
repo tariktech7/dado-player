@@ -889,6 +889,11 @@
   "it": "Canali visti di recente",
   "tr": "Son izlenen kanallar"
  },
+ "Refresh library": {
+  "fr": "Actualiser la liste",
+  "it": "Aggiorna elenco",
+  "tr": "Listeyi yenile"
+ },
  "Reload": {
   "fr": "Recharger",
   "it": "Ricarica",

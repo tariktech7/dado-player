@@ -160,10 +160,15 @@ class Pages(object):
                              "~library" if ui.page == "home" and not self.modern else "*"}
         if self.modern:
             box, top = (140 + self.shift, 36, 1748 - self.shift, 80), 50
-            search, field, refresh, time = 1334, 1396, 1734, 1802
+            time = 1802
         else:
             box, top = (34, 22, 1852, 80), 36
-            search, field, refresh, time = 1332, 1394, 1732, 1800
+            time = 1800
+        # The refresh button grows with its label, the search moves aside for it.
+        renew = t("Liste aktualisieren", "Refresh library")
+        wide = s.measure(renew, 24) + 82
+        refresh = time - 16 - wide
+        search, field = refresh - 400, refresh - 338
         self.glass(box, 18)
         x = box[0] + 15 + (8 if self.modern else 0)
         if section or not self.modern and ui.page != "home":
@@ -181,9 +186,11 @@ class Pages(object):
         query = ui.query if ui.page != "home" else ""
         s.text((field + 18, top, 286, 52), query or t("Suchen", "Search"), 28, "text" if query else "muted", on=on)
         s.target(("header", "field"), (field, top, 322, 52), ui.search)
-        self.surface(("header", "refresh"), (refresh, top, 52, 52), 14)
-        s.icon((refresh + 12, top + 12, 28, 28), ui.refresh_icon, ui.refresh_tint)
-        s.target(("header", "refresh"), (refresh, top, 52, 52), ui.refresh)
+        button = (refresh, top, wide, 52)
+        on = self.surface(("header", "refresh"), button, 14)
+        s.icon((refresh + 21, top + 12, 28, 28), ui.refresh_icon, ui.refresh_tint)
+        s.text((refresh + 61, top, wide - 61, 52), renew, 24, on=on)
+        s.target(("header", "refresh"), button, ui.refresh)
         s.text((time, top, 1880 - time, 52), ui.clock(), 28, on=self.on_glass(box, time))
 
     def rail(self):
