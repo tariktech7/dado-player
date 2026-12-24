@@ -5,7 +5,8 @@
     python scripts/release_beta.py bump --play   increment only the Android build number
     python scripts/release_beta.py bump --stable  end the beta series early with the next stable version
     python scripts/release_beta.py build     Windows, Samsung, LG and signed TV updates (local)
-    python scripts/release_beta.py collect   wait for CI, then sign Android and Google TV, take the IPA
+    python scripts/release_beta.py build-ios iPhone package (local, WSL with the Apple SDK, never wait for a GitHub Mac)
+    python scripts/release_beta.py collect   wait for CI, then sign Android and Google TV
     python scripts/release_beta.py publish NOTES.md
     python scripts/release_beta.py build-tv  build, sign and index only the four TV packages
     python scripts/release_beta.py prepare-tv  build the local widgets, LG IPK and signed web updates
@@ -42,8 +43,10 @@ if not shutil.which("git") and GIT.exists():
 ARTIFACTS = {
     "dado-player-google-tv-release-unsigned": ("google-tv-release-unsigned.apk", "google-tv.apk"),
     "dado-player-debug-apk": (".apk", "android.apk"),
-    "dado-player-ios-ipa": (".ipa", "Dado-Player-unsigned.ipa"),
 }
+# The iPhone toolchain (Swift, Rust, Apple SDK) belongs to this WSL user.
+IOS_WSL = ("wsl", "-d", "Ubuntu-24.04", "-u", "dado-build", "--")
+IPA = "Dado-Player-unsigned.ipa"
 APKS = {
     "google-tv.apk": ("Dado-Player-Google-TV.apk", "com.tarik.dadoplayer.tv"),
     "android.apk": ("Dado-Player-arm64-debug.apk", "com.tarik.dadoplayer"),
@@ -138,6 +141,15 @@ def build():
     run("powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "windows/package.ps1", env={"CARGO_BUILD_JOBS": "2"})
     shutil.copy2(ROOT / "Releases/Dado-Player.exe", folder)
     print("Lokale Pakete:", *sorted(p.name for p in folder.iterdir()), sep="\n  ")
+
+
+def build_ios():
+    folder = stage()
+    (folder / IPA).unlink(missing_ok=True)
+    # ios/build.sh checks the bridge symbols and the finished package itself.
+    run(*IOS_WSL, "bash", "scripts/build_ios_wsl.sh")
+    shutil.copy2(ROOT / "Releases" / IPA, folder)
+    print("iPhone-Paket:", folder / IPA)
 
 
 def build_tv_release():
@@ -249,6 +261,8 @@ def collect_tv():
 
 def collect():
     folder, release = stage(), read_release()
+    if not (folder / IPA).exists():
+        sys.exit("iPhone-Paket fehlt: zuerst python scripts/release_beta.py build-ios")
     previous = previous_stage(release)
     env, tools = android_env(), android_tools()
     with tempfile.TemporaryDirectory(prefix="dado-ci-") as scratch:
@@ -266,7 +280,6 @@ def collect():
             badge = badging.splitlines()[0]
             if f"name='{package}' versionCode='{release['androidBuild']}' versionName='{release['version']}'" not in badge:
                 sys.exit(f"Unerwartete Kennung: {badge}")
-        shutil.copy2(scratch / "Dado-Player-unsigned.ipa", folder)
     write_index(folder, previous, release)
     print("Vollständig:", folder)
 
@@ -322,7 +335,7 @@ def publish(notes, *, tv_only=False):
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    steps = {"bump": bump, "build": build, "build-tv": build_tv_release,
+    steps = {"bump": bump, "build": build, "build-ios": build_ios, "build-tv": build_tv_release,
              "prepare-tv": build_tv, "collect-tv": collect_tv, "collect": collect}
     if len(sys.argv) == 2 and sys.argv[1] in steps:
         steps[sys.argv[1]]()
