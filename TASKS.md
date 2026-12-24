@@ -11,8 +11,9 @@ Tariks Auftrag vom 24.12.: Der nächste Build bekommt Multiview, hier auf höchs
 - [x] Multiview mit zwei Fenstern wie im Original, erreichbar aus Modern, Klassisch und Kino (`multiview.py`). 12 neue Tests grün, im echten Enigma2 bedient. Ton liegt auf dem Hauptdecoder, das zweite Bild läuft stumm auf dem zweiten; beim Tonwechsel starten beide Streams neu
 - [x] Logo im Pluginbrowser mit blauem Hintergrund statt durchsichtiger Ecken (Tariks Wunsch vom 24.12.), im Pluginbrowser des echten Enigma2 gesehen
 - [x] Tempo: Rechenzeit je Taste beim Scrollen der Senderliste im echten Enigma2 am PC in Modern von rund 10 auf 6 ms, in Klassisch von 20 auf 10,5 ms (Median aus 40 Tasten). Runde Formen, Verläufe und Hintergrund werden gemerkt, `damage` rechnet mit Kanten, Threads für Bilder werden wiederverwendet. 984 gezeichnete Bereiche pixelgleich mit vorher. Das Zeichnen in Enigma2 selbst (rund 14 ms im eigenen Thread) ist unverändert
-- [x] 0.6.0 gebaut: 86 Tests grün, Rundgang mit dem fertigen IPK in Modern, Klassisch (HD) und Kino ohne Fehler, opkg aktualisiert 0.5.0 auf 0.6.0. Pakete in `Enigma2/dist`, nichts veröffentlicht
-- [ ] Test auf der Box (zwei Bilder gleichzeitig, Tempo); Veröffentlichung nach Tariks Ja
+- [x] 0.6.0 gebaut: 86 Tests grün, Rundgang mit dem fertigen IPK in Modern, Klassisch (HD) und Kino ohne Fehler, opkg aktualisiert 0.5.0 auf 0.6.0. Pakete in `Enigma2/dist`
+- [x] 0.6.0 nach Tariks Ja ohne Box-Test veröffentlicht und in `main` übernommen: [enigma2-v0.6.0](https://github.com/tariktech7/dado-player/releases/tag/enigma2-v0.6.0) als Vorabversion, neuestes Release bleibt v1.0.3
+- [ ] Test auf der Box (zwei Bilder gleichzeitig, Tempo)
 
 ### Enigma2-Plugin an die Original-Builds angleichen · 24.12.2026 · Claude · `fix/enigma2-parity`
 
