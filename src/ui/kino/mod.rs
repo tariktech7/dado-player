@@ -1170,7 +1170,11 @@ fn draw_card(
     let mut frame = area;
     if kind == Kind::Top {
         frame.min.x += 128.0 * m.card;
-        rank(ui, m, column + 1, frame);
+        let space = Rect::from_min_max(
+            pos2(area.left() - 16.0 * m.card, area.top()),
+            frame.left_bottom(),
+        );
+        rank(ui, m, column + 1, space);
     }
     let frame = frame.expand(raised * 5.0 * m.card);
     let rounding = 8.0 * m.card;
@@ -1305,29 +1309,46 @@ fn channel(
     caption(ui, m, area, &[(&card.title, true), (&programme, bright)]);
 }
 
-/// Large outlined number behind a top ten poster.
-fn rank(ui: &Ui, m: &Metrics, place: usize, frame: Rect) {
-    let font = FontId::new(250.0 * m.card, tokens::bold(1.0).family);
-    let galley = ui
-        .painter()
-        .layout_no_wrap(place.to_string(), font, Color32::WHITE);
-    let bounds = galley.mesh_bounds;
-    // The poster covers the last part of the number.
-    let at = pos2(
-        frame.left() + 22.0 * m.card - bounds.right(),
-        frame.bottom() - 4.0 * m.card - bounds.bottom(),
-    );
+/// Large outlined number in the space between two top ten posters.
+fn rank(ui: &Ui, m: &Metrics, place: usize, space: Rect) {
+    // Two digits are smaller, overlap a little and keep clear of the raised poster.
+    let (size, overlap, aside) = if place < 10 {
+        (222.0, 0.0, 0.0)
+    } else {
+        (156.0, 13.0, 4.0)
+    };
+    let font = FontId::new(size * m.card, tokens::bold(1.0).family);
+    let overlap = overlap * m.card;
+    let digits: Vec<_> = place
+        .to_string()
+        .chars()
+        .map(|digit| {
+            ui.painter()
+                .layout_no_wrap(digit.to_string(), font.clone(), Color32::WHITE)
+        })
+        .collect();
+    let total = digits.iter().map(|d| d.mesh_bounds.width()).sum::<f32>()
+        - overlap * (digits.len() - 1) as f32;
+    let mut left = space.center().x - total * 0.5 - aside * m.card;
     let width = (3.0 * m.card).max(1.3);
-    for step in 0..12 {
-        let angle = step as f32 * std::f32::consts::TAU / 12.0;
-        ui.painter().galley_with_override_text_color(
-            at + width * Vec2::angled(angle),
-            galley.clone(),
-            Color32::from_rgb(0x7D, 0x86, 0x96),
+    for galley in digits {
+        let bounds = galley.mesh_bounds;
+        let at = pos2(
+            left - bounds.left(),
+            space.bottom() - 6.0 * m.card - bounds.bottom(),
         );
+        left += bounds.width() - overlap;
+        for step in 0..12 {
+            let angle = step as f32 * std::f32::consts::TAU / 12.0;
+            ui.painter().galley_with_override_text_color(
+                at + width * Vec2::angled(angle),
+                galley.clone(),
+                Color32::from_rgb(0x7D, 0x86, 0x96),
+            );
+        }
+        ui.painter()
+            .galley_with_override_text_color(at, galley, INK);
     }
-    ui.painter()
-        .galley_with_override_text_color(at, galley, INK);
 }
 
 /// Search field above the results. Returns where the rows begin.

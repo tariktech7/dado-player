@@ -151,10 +151,14 @@
 .cinema-below small { color: var(--muted); font-size: 22px; line-height: 28px; }
 .cinema-progress { position: absolute; right: 10px; bottom: 10px; left: 10px; height: 6px; overflow: hidden; border-radius: 3px; background: rgba(255, 255, 255, .4); }
 .cinema-progress span { display: block; height: 100%; background: var(--accent); transform-origin: 0 0; }
+/* Centred in the space between two posters, so that nothing covers the number. */
 .cinema-rank {
-  position: absolute; left: 0; bottom: -18px; width: 150px; color: #0b0c0f; font-size: 262px; line-height: 262px; font-weight: 700;
-  letter-spacing: -.09em; text-align: right; -webkit-text-stroke: 5px #7d8696;
+  position: absolute; left: -16px; bottom: -.12em; width: 144px; color: #0b0c0f; font-size: 228px; line-height: 1; font-weight: 700;
+  text-align: center; white-space: nowrap; -webkit-text-stroke: 5px #7d8696;
 }
+.cinema-rank span { display: inline-block; }
+.cinema-rank-ten { left: -18px; font-size: 156px; }
+.cinema-rank-ten span { margin: 0 -.085em; }
 .cinema-top .cinema-picture { left: 128px; }
 .cinema-chips { border-radius: 32px; }
 .cinema-card.cinema-chips, #app .cinema-card.cinema-chips:focus { border-radius: 32px; background: rgba(255, 255, 255, .13); color: #fff; font-size: 27px; font-weight: 600; text-align: center; }

@@ -649,7 +649,8 @@ fn cinema_evidence() {
         for (name, view, down) in [
             ("home", View::Home, 0),
             ("home-rows", View::Home, 3),
-            ("home-top", View::Home, 5),
+            ("home-top", View::Home, 3),
+            ("home-top-end", View::Home, 3),
             ("movies", View::Movies, 0),
             ("movies-grid", View::Movies, 0),
             ("series", View::Series, 0),
@@ -669,6 +670,9 @@ fn cinema_evidence() {
             }
             let ctx = audit_context();
             crate::theme::apply_cinema(&ctx);
+            // The remote control remembers its place across pictures.
+            super::mobile::focus::begin(&[], 0, true, false, true);
+            super::mobile::focus::end();
             let mut app = cinema_fixture(&ctx);
             app.view = view;
             match name {
@@ -686,8 +690,13 @@ fn cinema_evidence() {
             for tick in 0..6 {
                 frame.append(cinema_frame(&ctx, &mut app, size, tick, &[]));
             }
-            for step in 0..down {
-                let keys = [crate::platform::RemoteKey::Down];
+            let right = if name == "home-top-end" { 9 } else { 0 };
+            for step in 0..down + right {
+                let keys = [if step < down {
+                    crate::platform::RemoteKey::Down
+                } else {
+                    crate::platform::RemoteKey::Right
+                }];
                 frame.append(cinema_frame(&ctx, &mut app, size, 6 + step * 5, &keys));
                 for tick in 1..5 {
                     frame.append(cinema_frame(&ctx, &mut app, size, 6 + step * 5 + tick, &[]));

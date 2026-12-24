@@ -5035,6 +5035,30 @@ test("Kino: held arrows keep the focus and only nearby cards with 6000 films", a
   expect(card!.y + card!.height).toBeLessThanOrEqual(1080);
 });
 
+test("Kino: posters do not cover the numbers of the top ten", async ({page}) => {
+  await kino(page);
+  await page.locator('.cinema-nav [data-focus-key="vod"]').click();
+  await expect.poll(async () => (await kinoFocus(page)).row).toBe("actions");
+  const row = page.locator('.cinema-row[data-row="top-vod"]');
+  await row.locator(".cinema-card").first().focus();
+  const seen = new Set<string>();
+  for (let step = 0; step < 10; step++) {
+    await expect.poll(() => kinoFocus(page)).toMatchObject({row: "top-vod", column: step});
+    const cards = await row.evaluate((node) => Array.from(node.querySelectorAll<HTMLElement>(".cinema-card.cinema-top")).map((card) => {
+      const digits = Array.from(card.querySelectorAll(".cinema-rank span")).map((digit) => digit.getBoundingClientRect());
+      const poster = card.querySelector(".cinema-picture")!.getBoundingClientRect();
+      return {rank: card.querySelector(".cinema-rank")!.textContent!, left: digits[0].left, right: digits[digits.length - 1].right, poster: poster.left, end: poster.right};
+    }).sort((a, b) => a.poster - b.poster));
+    cards.forEach((card, index) => {
+      seen.add(card.rank);
+      expect(card.right, `number ${card.rank}`).toBeLessThanOrEqual(card.poster);
+      if (index) expect(card.left, `number ${card.rank}`).toBeGreaterThanOrEqual(cards[index - 1].end);
+    });
+    if (step < 9) await page.keyboard.press("ArrowRight");
+  }
+  expect(seen.size).toBe(10);
+});
+
 test("Kino: a title opens, related titles stack up and Back returns to the same card", async ({page}) => {
   await kino(page);
   await page.locator('.cinema-nav [data-focus-key="vod"]').click();

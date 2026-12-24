@@ -4,6 +4,15 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
+### Kino: Top-10-Zahlen nicht mehr hinter den Postern · Claude
+
+Tariks Rückmeldung vom 24.12.: „Kino“ sieht auf den ersten Blick super aus, aber bei den Top 10 stecken die Zahlen hinter den Postern.
+- [x] TV-Client (Samsung, LG, Google TV, Fire TV): Zahl vollständig neben dem Poster, auch die „10“
+- [x] App (Windows, Android, iPhone, Linux): Zahl vollständig neben dem Poster, auch die „10“
+- [x] Vorher-Nachher-Bilder geprüft; 158 Rust-, 132 TV-Oberflächen- und 70 TV-Tests grün. Neuer Test meldet verdeckte Zahlen
+- [ ] Als 1.0.3 Beta 2 veröffentlichen, wenn Tarik zustimmt
+- [x] Tariks Wunsch, DadoPay unten rechts in der Amazon-App zu zeigen (24.12.): nicht umgesetzt. Amazon hat 1.0.1 genau deshalb abgelehnt und verbietet den Hinweis im Vertrag. Weg für Käufer ohne Amazon ist die Website
+
 ### Builds prüfen, Fehler beheben, Last beim Abspielen senken · 23.12.2026 · Claude · `perf/playback-load`
 
 Tariks Auftrag: alle Builds und Fehler prüfen, App so schnell und sparsam wie möglich machen, damit Streams flüssig laufen. Maßstab: gemessene CPU-/GPU-Last beim Abspielen und im Leerlauf, vorher und nachher; Aussehen und Funktionen bleiben gleich.

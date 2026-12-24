@@ -80,7 +80,9 @@ function Card({ item, row, index, active, context, open }: {
       data-column={index} data-focus-key={itemKey(item)} tabIndex={active ? 0 : -1} aria-label={name}
       aria-pressed={row.kind === "chips" ? item.url === "selected" : undefined}
       style={{ left: `${index * step(row)}px` }} onClick={open}>
-      {row.kind === "top" && <span class="cinema-rank" aria-hidden="true">{index + 1}</span>}
+      {row.kind === "top" && <span class={index < 9 ? "cinema-rank" : "cinema-rank cinema-rank-ten"} aria-hidden="true">
+        {String(index + 1).split("").map((digit) => <span>{digit}</span>)}
+      </span>}
       {row.kind === "chips" ? item.name : <span class="cinema-picture">
         <span class="cinema-fallback">{titleParts(subject.name).title}</span>
         {art && <img src={tvMediaUrl(sizedArt(art, 342))} alt="" decoding="async"
