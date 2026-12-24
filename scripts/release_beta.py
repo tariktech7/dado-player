@@ -139,6 +139,8 @@ def build():
     build_tv()
     folder = stage()
     run("powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "windows/package.ps1", env={"CARGO_BUILD_JOBS": "2"})
+    if release_title(read_release()).encode() not in (ROOT / "dist/Dado-Player.exe").read_bytes():
+        sys.exit("Dado-Player.exe enthält eine andere Version")
     shutil.copy2(ROOT / "Releases/Dado-Player.exe", folder)
     print("Lokale Pakete:", *sorted(p.name for p in folder.iterdir()), sep="\n  ")
 

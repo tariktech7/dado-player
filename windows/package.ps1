@@ -5,6 +5,8 @@ try {
     & $Python scripts/release_version.py --check
     if ($LASTEXITCODE) { throw 'Produktversionen sind nicht synchron.' }
     if ($SigningThumbprint) { $env:DADO_SIGN_CERT_THUMBPRINT = $SigningThumbprint }
+    # The steps below copy from target/, so a redirected build would package an old program.
+    $env:CARGO_TARGET_DIR = $null
     cargo build --locked --release --bin Dado-Player
     if ($LASTEXITCODE) { throw 'Windows-Build fehlgeschlagen.' }
     cargo fetch --locked --manifest-path packaging/launcher/Cargo.toml
