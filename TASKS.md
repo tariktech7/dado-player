@@ -4,6 +4,15 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
+### Enigma2-Plugin an die Original-Builds angleichen · 24.12.2026 · Claude · `fix/enigma2-parity`
+
+Tariks Meldung vom 24.12.: Der Enigma2-Build lädt nach dem Anmelden sehr lange im Profil-Bildschirm, das Scrollen ist falsch (Seitensprung, am letzten Kanal springt der Fokus nach links in die Kategorien) und die App weicht zu stark von den echten Builds ab. Maßstab ist der TV-Client: Der Fokus bleibt bei Zeile 6 bis 7 stehen und die Liste läuft weiter. Prüfung im echten Enigma2 (WSL, gedrosselt auf Box-Tempo).
+
+- [ ] Ladezeit nach der Anmeldung gemessen und größte Ursache behoben
+- [ ] Scrollen in Sendern, Kategorien, Rastern, Folgen und Menüs wie im Original, kein Sprung in die Nachbarspalte
+- [ ] Weitere Abweichungen zum Original geprüft und angeglichen
+- [ ] Tests grün, im echten Enigma2 geprüft, Pakete gebaut
+
 ### 1.0.3 Beta 2 veröffentlichen · 24.12.2026 · Claude · `release/v1.0.3-beta.2`
 
 Tariks Auftrag vom 24.12.: die neuen Top-10-Zahlen für alle Plattformen veröffentlichen. Windows Build 72, Android und Google TV Build 100, iOS Build 91, TV Build 72. Stabil bleibt 1.0.3, laufende Store-Prüfungen bleiben unberührt.
