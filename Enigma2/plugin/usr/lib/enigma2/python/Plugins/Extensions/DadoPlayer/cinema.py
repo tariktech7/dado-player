@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """The Kino style: a stage that shows the focused title, and rows that slide under a standing frame."""
-from __future__ import unicode_literals
+from __future__ import division, unicode_literals
 
 import re
 import time

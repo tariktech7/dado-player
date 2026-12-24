@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Full screen playback: channels with zapping, films and episodes with a time line."""
-from __future__ import unicode_literals
+from __future__ import division, unicode_literals
 
 import os
 import time

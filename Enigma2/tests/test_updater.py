@@ -1,13 +1,14 @@
 import errno
 import hashlib
 import io
+import sys
 import tempfile
 import threading
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import test_ui
+import enigma_double  # noqa: F401
 from DadoPlayer import install_update, updater
 from DadoPlayer.compat import HTTPError, URLError
 
@@ -25,16 +26,16 @@ def release(number, preview=False, draft=False):
 
 class UpdaterTests(unittest.TestCase):
     def setUp(self):
-        self.offer = updater.select_release([release("0.4.10")])
+        self.offer = updater.select_release([release("5.4.10")])
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
 
     def test_numeric_version_stable_priority_and_drafts(self):
-        data = [release("0.4.9"), release("0.4.10"), release("9.0.0", draft=True),
-                release("0.5.0", preview=True), dict(release("8.5.0"), tag_name="v8.5.0")]
-        self.assertEqual(updater.select_release(data)["version"], "0.4.10")
-        self.assertEqual(updater.select_release(data, "0.4.10")["version"], "0.5.0")
-        self.assertIsNone(updater.select_release(data, "0.5.0"))
+        data = [release("5.4.9"), release("5.4.10"), release("9.0.0", draft=True),
+                release("5.5.0", preview=True), dict(release("8.5.0"), tag_name="v8.5.0")]
+        self.assertEqual(updater.select_release(data)["version"], "5.4.10")
+        self.assertEqual(updater.select_release(data, "5.4.10")["version"], "5.5.0")
+        self.assertIsNone(updater.select_release(data, "5.5.0"))
 
     def test_verified_download_and_cleanup(self):
         with patch.object(updater, "_request", return_value=io.BytesIO(PAYLOAD)) as request:
@@ -106,7 +107,7 @@ class UpdaterTests(unittest.TestCase):
                 path = directory / "package.ipk"
                 path.write_bytes(PAYLOAD)
                 called = []
-                with patch.object(test_ui.sys.modules["enigma"], "eConsoleAppContainer", FakeConsole, create=True):
+                with patch.object(sys.modules["enigma"], "eConsoleAppContainer", FakeConsole, create=True):
                     installation = install_update.Installation(str(path), called.append)
                     installation.start("/usr/bin/opkg")
                 self.assertEqual(installation.console.args, ("/usr/bin/opkg", "/usr/bin/opkg", "install", str(path)))

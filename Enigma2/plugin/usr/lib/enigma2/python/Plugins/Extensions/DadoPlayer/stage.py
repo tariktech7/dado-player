@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Focus, dialogs and drawing shared by the browser and the player."""
-from __future__ import unicode_literals
+from __future__ import division, unicode_literals
 
 import time
 

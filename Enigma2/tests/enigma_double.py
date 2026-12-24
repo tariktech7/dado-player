@@ -243,6 +243,7 @@ class Session(object):
 def install_double():
     def module(name, **members):
         mod = types.ModuleType(str(name))
+        mod.__path__ = []  # Python looks at it when it prints an error.
         for key, value in members.items():
             setattr(mod, key, value)
         sys.modules[str(name)] = mod

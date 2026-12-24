@@ -4,7 +4,7 @@
 All sizes are those of the other Dado Players on their 1920 x 1080 stage. The
 scene converts them to the pixels of the skin, so HD and Full HD look alike.
 """
-from __future__ import unicode_literals
+from __future__ import division, unicode_literals
 
 import json
 import math
@@ -504,7 +504,9 @@ def shade_cells(kind, scale, color, dim=0):
 
 def paint(commands, area, fill, text, scale):
     """Paint the commands inside one area. Texts are only written whole."""
-    for command in commands:
+    # What a ground covers completely need not be painted.
+    start = max([0] + [index for index, command in enumerate(commands) if command[0] == "ground" and contains(command[1], area)])
+    for command in commands[start:]:
         kind, box = command[:2]
         seen = intersect(box, area)
         if not seen:

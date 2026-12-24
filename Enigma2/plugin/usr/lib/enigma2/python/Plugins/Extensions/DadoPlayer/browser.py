@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """The library: profiles, pages, settings and what the remote control does on them."""
-from __future__ import unicode_literals
+from __future__ import division, unicode_literals
 
 import glob
 import os

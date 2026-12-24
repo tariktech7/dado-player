@@ -3,7 +3,7 @@
 
 Every number is the size or place of the same element in the other Dado Players.
 """
-from __future__ import unicode_literals
+from __future__ import division, unicode_literals
 
 from .catalog_ui import AREAS, follow
 from .models import KIND_EPISODE, KIND_LIVE, KIND_SERIES, KIND_VOD, item_key
@@ -79,12 +79,12 @@ class Pages(object):
     def button(self, key, box, label, action, size=28, weight=REGULAR, primary=False, selected=False, radius=18,
                align="center", pad=21, enabled=True, item=None, color=None):
         s = self.s
-        ink = "primary_text" if primary else "select_text" if selected else "text"
+        ink = 0xFFFFFF if color == "back" else "primary_text" if primary else "select_text" if selected else "text"
         on = self.surface(key, box, radius, color or ("primary" if primary else "select" if selected else "tile"),
                           None if primary or selected else "edge")
         x, y, width, height = box
         if not enabled:
-            ink = mix(on, s.color("text"), .45)
+            ink = mix(on, s.color(ink), .45)
         s.text((x + pad, y, width - 2 * pad, height), label, size, ink, weight, align, on)
         if enabled:
             s.target(key, box, action, item)
@@ -562,11 +562,10 @@ class Pages(object):
 
     def heart(self, key, box, item):
         marked = item_key(item) in self.ui.favorite_keys
-        color = mix(self.s.color("panel"), self.s.color("shade"), .15)
-        self.surface(key, box, 18, color, "edge")
+        self.surface(key, box, 18, 0x20384F, 0x7592B5)
         inset = (box[2] - 32) / 2.0
         self.s.icon((box[0] + inset, box[1] + inset, 32, 32), "heart-filled" if marked else "heart",
-                    "danger" if marked else "text")
+                    0xFF879D if marked else 0xF5F8FE)
         self.s.target(key, box, lambda: self.ui.favorite(item), item)
 
     # Continue watching, favourites and search
@@ -1198,7 +1197,7 @@ class Pages(object):
     def modal_pin(self, modal):
         s, ui, t = self.s, self.ui, self.t
         extra = (44 if modal.get("error") else 0) + (52 if modal.get("name") else 0)
-        x, y, width, height = self.window(620, 726 + extra)
+        x, y, width, height = self.window(620, 625 + extra)
         s.text((x, y + 45, width, 52), t("Elternsperre", "Parental lock"), 44, "text", BOLD, "center", self.paper)
         y += 108
         if modal.get("error"):
@@ -1218,7 +1217,8 @@ class Pages(object):
             row, column = divmod(index if digit != "0" else 10, 3)
             self.modal_button(("modal", index), (left + 122.6 * column, y + 70 * row, 114.6, 62), digit,
                               lambda digit=digit: ui.pin_digit(digit), pad=4)
-        self.modal_button(("modal", 10), (left + 245.3, y + 210, 114.6, 62), t("Löschen", "Delete"), ui.pin_delete, size=24, pad=4)
+        self.modal_button(("modal", 10), (left + 245.3, y + 210, 114.6, 62), "", ui.pin_delete, pad=4)
+        s.icon((left + 287.6, y + 226, 30, 30), "delete", "text")
         y += 296
         self.modal_button(("modal", 11), (left, y, 176, 62), modal["accept"], ui.pin_accept, primary=True, size=26, pad=4,
                           enabled=count == 4)

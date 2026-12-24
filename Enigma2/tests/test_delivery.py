@@ -1,6 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Package payloads, layout bounds and 0.2.0 data migration."""
-import ast
+"""Package payloads, texts and the data of older versions."""
 import io
 import json
 import struct
@@ -17,13 +16,12 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(PACKAGE))
 
 import build_packages
-import preview_scenes
+import update_texts
 from DadoPlayer import __version__, artwork
-from DadoPlayer.catalog_ui import Catalogue
+from DadoPlayer.catalog_ui import Catalogue, Section
 from DadoPlayer.client import IptvClient, parse_access_file, parse_m3u_with_episodes
 from DadoPlayer.models import make_item, make_profile
-from DadoPlayer.presentation import NAV, STRINGS, SECTIONS
-from DadoPlayer.skins import ART_SLOTS
+from DadoPlayer.presentation import STRINGS
 from DadoPlayer.storage import Store
 
 
@@ -54,8 +52,7 @@ class DeliveryTests(unittest.TestCase):
             "series": [{"series_id": 3, "name": "Serie", "cover": prefix + "/cover.jpg", "stream_icon": "ignored"}],
         }
         data = {kind: client._map_xtream_rows(kind, rows, urls) for kind, rows in raw.items()}
-        data["image_urls"] = urls
-        catalogue = Catalogue(data)
+        catalogue = Catalogue(Section(kind, rows, images=urls) for kind, rows in data.items())
         self.assertEqual(urls.origins, [prefix])
         for kind, rows in raw.items():
             fixture = rows[0]
@@ -75,7 +72,7 @@ https://local.invalid/movie.mp4
 https://local.invalid/episode.mp4
 """
         data, grouped = parse_m3u_with_episodes(raw)
-        catalogue = Catalogue(data)
+        catalogue = Catalogue.from_data(data)
         self.assertEqual(catalogue.logo_for(data["live"][0]), "https://images.invalid/stream.png")
         self.assertEqual(catalogue.logo_for(data["vod"][0]), "https://images.invalid/movie.png")
         self.assertEqual(catalogue.logo_for(next(iter(grouped.values()))[0]), "https://images.invalid/episode.png")
@@ -83,10 +80,7 @@ https://local.invalid/episode.mp4
         self.assertEqual(parse_access_file(b"https://local.invalid\nplaceholder\nplaceholder")["name"], "")
 
     def test_packages_contain_icons_and_correct_version(self):
-        sizes = {"plugin.png": (100, 40), "plugin-fhd.png": (150, 60), "brand.png": (60, 60)}
-        for icon in {row[1] for row in NAV} | {"refresh", "favorite-filled", "play", "back", "selected"}:
-            sizes[icon + "-hd.png"] = (24, 24)
-            sizes[icon + "-fhd.png"] = (36, 36)
+        sizes = {"plugin.png": (100, 40), "plugin-fhd.png": (150, 60), "heart-32.png": (32, 32)}
         self.assertEqual(__version__ + "-r0", build_packages.DEFAULT_VERSION)
         with tempfile.TemporaryDirectory() as temp:
             paths = build_packages.build(temp, build_packages.DEFAULT_VERSION, "all")
@@ -94,11 +88,12 @@ https://local.invalid/episode.mp4
                 parts = ar_members(path)
                 self.assertEqual(parts["debian-binary"], b"2.0\n")
                 with tarfile.open(fileobj=io.BytesIO(parts["control.tar.gz"])) as archive:
-                    self.assertIn(b"Version: 0.4.0-r0\n", archive.extractfile("./control").read())
+                    self.assertIn(("Version: %s-r0\n" % __version__).encode("ascii"), archive.extractfile("./control").read())
                 with tarfile.open(fileobj=io.BytesIO(parts["data.tar.gz"])) as archive:
                     files = {Path(p.name).name: p for p in archive.getmembers() if p.isfile()}
-                    self.assertIn("modern.py", files)
-                    self.assertIn("settings-sections.json", files)
+                    for name in ("pages.py", "cinema.py", "settings-sections.json", "SourceSans3-Regular.ttf",
+                                 "SourceSans3-Semibold.ttf", "SourceSans3-Bold.ttf", "LICENSE.md"):
+                        self.assertIn(name, files)
                     for name, size in sizes.items():
                         png = archive.extractfile(files[name]).read(24)
                         self.assertEqual(artwork.image_dimensions(png), ("png", size))
@@ -133,24 +128,10 @@ https://local.invalid/episode.mp4
             self.assertNotIn("local.invalid", path.read_text(encoding="utf-8"))
             self.assertEqual(restarted.position_for("old", movie), 325)
 
-    def test_all_preview_frames_fit_the_real_skinned_canvas(self):
-        frames = list(preview_scenes.frames())
-        self.assertEqual(len(frames), 52)
-        for frame in frames:
-            expected = (1920, 1080) if frame["name"].endswith("-fhd") else (1280, 720)
-            self.assertEqual(frame["size"], expected)
-            self.assertLessEqual(len([op for op in frame["commands"] if op[0] in ("art", "icon")]), ART_SLOTS)
-
     def test_every_visible_translation_has_three_localizations_and_matching_placeholders(self):
         import string
-        keys = {row[-1] for row in NAV} | {row["en"] for row in SECTIONS}
-        for name in ("modern.py", "plugin.py", "presentation.py"):
-            tree = ast.parse((PACKAGE / "DadoPlayer" / name).read_text(encoding="utf-8"))
-            for node in ast.walk(tree):
-                fn = node.func if isinstance(node, ast.Call) else None
-                if (getattr(fn, "id", None) == "t" or getattr(fn, "attr", None) == "t") and len(node.args) == 2:
-                    if all(isinstance(part, ast.Constant) for part in node.args):
-                        keys.add(node.args[1].value)
+        keys = {english for _, english in update_texts.plugin_texts()}
+        self.assertEqual(keys, set(STRINGS), "run python Enigma2/update_texts.py")
         formatter = string.Formatter()
         def fields(value):
             return {field for _, field, _, _ in formatter.parse(value) if field}
@@ -168,8 +149,8 @@ https://local.invalid/episode.mp4
             with patch.object(artwork, "urlopen", side_effect=[io.BytesIO(header), io.BytesIO(large_header),
                                                                io.BytesIO(b"x" * (artwork.MAX_FILE+1))]) as request:
                 got = cache.get("http://local.invalid/one")
-                self.assertTrue(Path(got).is_file())
-                self.assertEqual(len(Path(got).stem), 64)
+                self.assertTrue(Path(got[0]).is_file())
+                self.assertEqual((len(Path(got[0]).stem), got[1]), (64, (20, 10)))
                 self.assertEqual(cache.get("http://local.invalid/one"), got)
                 self.assertIsNone(cache.get("http://local.invalid/oversized"))
                 self.assertIsNone(cache.get("http://local.invalid/too-much-data"))

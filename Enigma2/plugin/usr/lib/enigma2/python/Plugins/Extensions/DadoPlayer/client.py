@@ -4,7 +4,7 @@
 Supports Python 2.7 (DreamOS) and Python 3.x (OpenATV/OpenPLi).
 Credentials and full URLs are never logged or leaked into error messages.
 """
-from __future__ import unicode_literals
+from __future__ import division, unicode_literals
 
 import codecs
 import json
@@ -470,7 +470,7 @@ class IptvClient(object):
                         entry["ext"] = normalize_extension(ext)
                 elif get("plot"):
                     entry["description"] = to_text(get("plot"))
-            logo = get("stream_icon") or get("cover")
+            logo = get("cover") or get("stream_icon")
             if logo:
                 address = images.add(logo) if images is not None else to_text(logo).strip()
                 if address:

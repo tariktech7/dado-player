@@ -1,7 +1,7 @@
 #!/bin/bash
 # Startet echtes Enigma2 (OpenATV) in WSL mit dem Plugin und führt Tasten aus.
 # bash start.sh <Ausgabeordner> <fhd|hd> <Schritte...>
-# Schritt: Taste (xdotool-Name), foto:<Name> oder warte:<Sekunden>
+# Schritt: Taste (xdotool-Name), foto:<Name>, warte:<Sekunden> oder cpu:<Name> (bisher verbrauchte Rechenzeit)
 # Tasten: Return=OK Escape=Zurück Menu F1-F4=rot/grün/gelb/blau F5=Info F11=EPG Prior/Next=Kanal+/-
 OUT=$1; MODE=$2; shift 2; HERE=$(cd "$(dirname "$0")" && pwd)
 EXT=/usr/lib/enigma2/python/Plugins/Extensions
@@ -18,7 +18,7 @@ Xvfb :77 -screen 0 1920x1080x24 >/dev/null 2>&1 & sleep 1
 export DISPLAY=:77 SDL_VIDEODRIVER=x11 SDL_RENDER_DRIVER=software
 enigma2 > /tmp/e2.log 2>&1 & 
 for i in $(seq 60); do grep -aq "InfoBar'" /tmp/e2.log && break; sleep 0.4; done; sleep 2.5; xdotool mousemove 300 300
-for s in "$@"; do case $s in foto:*) e2foto "$OUT/${s#foto:}.png";; warte:*) sleep ${s#warte:};; *) xdotool key $s; sleep ${PAUSE:-0.7};; esac; done
+for s in "$@"; do case $s in foto:*) e2foto "$OUT/${s#foto:}.png";; warte:*) sleep ${s#warte:};; cpu:*) cat /proc/$(pgrep -x enigma2 | head -1)/task/*/stat | awk -v n="${s#cpu:}" '{t=($14+$15)*10; a+=t; if (t>99) l=l" "t; } END {print "CPU " n ": " a " ms, je Thread" l}';; *) xdotool key $s; sleep ${PAUSE:-0.7};; esac; done
 grep -av 'FLUSH\|gSDLDC\|eSDLInput' /tmp/e2.log | grep -aE -A14 'Traceback|DadoPlayer.*(rror|issing)' | cut -c1-220 | tail -${LOG:-40}
 pgrep -x enigma2 >/dev/null && echo "ENIGMA2 LAEUFT NOCH" || echo "ENIGMA2 ABGESTUERZT"
 pkill -9 -x enigma2; pkill -f 'Xvfb :77'; pkill -f testserver.py

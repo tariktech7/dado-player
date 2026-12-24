@@ -33,10 +33,9 @@ if PLUGIN_PARENT not in sys.path:
     sys.path.insert(0, PLUGIN_PARENT)
 
 from DadoPlayer.async_jobs import AsyncJobs
+from DadoPlayer.catalog_ui import Catalogue, follow, nearest, resume_episode
 from DadoPlayer.client import (
     IptvClient,
-    filter_items,
-    paginate_items,
     parse_m3u_with_episodes,
     parse_xtream_from_m3u_url,
 )
@@ -153,12 +152,9 @@ class Enigma2CoreTests(unittest.TestCase):
             self.assertEqual(client.upgraded_profile["kind"], PROFILE_XTREAM)
             self.assertEqual(len(catalog["live"]), 1)
             self.assertEqual(len(catalog["vod"]), 15000)
-            page_rows, idx, pages = paginate_items(catalog["vod"], 74, 200)
-            self.assertEqual(len(page_rows), 200)
-            self.assertEqual(idx, 74)
-            self.assertEqual(pages, 75)
-            hits = filter_items(catalog["vod"], "all", "14999")
-            self.assertEqual(len(hits), 1)
+            films = Catalogue.from_data(catalog).section("vod")
+            self.assertEqual([item["name"] for item in films.search("14999")], ["Film 14999"])
+            self.assertEqual(len(films.groups["1"]), 5000)
             epg = client.load_short_epg(catalog["live"][0])
             self.assertEqual(epg[0]["title"], u"Tagesschau")
             eps = client.load_episodes(catalog["series"][0])
@@ -238,6 +234,29 @@ class Enigma2CoreTests(unittest.TestCase):
         reloaded.remove_profile("p1")
         self.assertEqual(reloaded.state["profiles"], [])
         self.assertEqual(len(reloaded.favorites_for("p1")), 1)
+
+    def test_a_list_scrolls_under_the_focus_and_walks_on_at_both_ends(self):
+        offset, shown = 0, []
+        for index in range(100):
+            offset = follow(offset, index, 9, 100)
+            shown.append(index - offset)
+        self.assertEqual(shown[:7], [0, 1, 2, 3, 4, 5, 5])
+        self.assertEqual(set(shown[5:97]), {5})
+        self.assertEqual(shown[-3:], [6, 7, 8])
+        self.assertEqual([follow(4, index, 9, 6) for index in range(6)], [0] * 6)
+
+    def test_the_next_box_lies_in_the_direction_of_the_key(self):
+        boxes = [("above", (0, 0, 100, 40)), ("beside", (120, 100, 100, 40)), ("below", (0, 200, 100, 40))]
+        here = 0, 100, 100, 40
+        self.assertEqual([nearest(here, boxes, *step) for step in ((0, -1), (1, 0), (0, 1), (-1, 0))],
+                         ["above", "beside", "below", None])
+
+    def test_a_series_goes_on_where_it_stopped(self):
+        rows = [{"id": str(n), "kind": "episode", "series_id": "1"} for n in range(3)]
+        self.assertEqual(resume_episode(rows, []), (rows[0], 0))
+        self.assertEqual(resume_episode(rows, [{"item": rows[1], "position": 300, "duration": 2700}]), (rows[1], 300))
+        self.assertEqual(resume_episode(rows, [{"item": rows[1], "position": 2690, "duration": 2700}]), (rows[2], 0))
+        self.assertEqual(resume_episode([], []), (None, 0))
 
     def test_async_jobs_runs_off_calling_thread(self):
         jobs = AsyncJobs()

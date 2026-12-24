@@ -15,7 +15,11 @@ import time
 ROOT = os.path.dirname(os.path.abspath(__file__))
 PLUGIN_ROOT = os.path.join(ROOT, "plugin")
 PACKAGE_NAME = "enigma2-plugin-extensions-dadoplayer"
-DEFAULT_VERSION = "0.4.0-r0"
+DEFAULT_VERSION = "0.5.0-r0"
+# The typeface of all Dado Players is kept once in the project.
+FONTS = os.path.join(os.path.dirname(ROOT), "assets", "fonts")
+FONT_FILES = "SourceSans3-Regular.ttf", "SourceSans3-Semibold.ttf", "SourceSans3-Bold.ttf", "LICENSE.md"
+FONT_TARGET = "usr/lib/enigma2/python/Plugins/Extensions/DadoPlayer/fonts/"
 
 
 def _add_bytes_to_tar(tar, name, data, mode=0o644):
@@ -30,38 +34,42 @@ def _add_bytes_to_tar(tar, name, data, mode=0o644):
     tar.addfile(info, io.BytesIO(data))
 
 
+def _payload():
+    """(place on the box, file here) of everything in the package."""
+    rows = [(FONT_TARGET + name, os.path.join(FONTS, name)) for name in FONT_FILES]
+    for dirpath, dirnames, filenames in os.walk(PLUGIN_ROOT):
+        dirnames[:] = [name for name in dirnames if name != "__pycache__"]
+        for filename in filenames:
+            if not filename.endswith((".pyc", ".pyo")):
+                path = os.path.join(dirpath, filename)
+                rows.append((os.path.relpath(path, PLUGIN_ROOT).replace("\\", "/"), path))
+    return sorted(rows)
+
+
 def _build_data_tar_gz():
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w:gz", format=tarfile.USTAR_FORMAT) as tar:
         seen_dirs = set()
-        for dirpath, dirnames, filenames in os.walk(PLUGIN_ROOT):
-            dirnames[:] = sorted(d for d in dirnames if d != "__pycache__")
-            for filename in sorted(filenames):
-                if filename.endswith((".pyc", ".pyo")):
-                    continue
-                full = os.path.join(dirpath, filename)
-                rel = os.path.relpath(full, PLUGIN_ROOT).replace("\\", "/")
-                arcname = "./" + rel
-                parts = rel.split("/")[:-1]
-                cur = "."
-                for part in parts:
-                    cur = cur + "/" + part
-                    if cur not in seen_dirs:
-                        seen_dirs.add(cur)
-                        dinfo = tarfile.TarInfo(name=cur + "/")
-                        dinfo.type = tarfile.DIRTYPE
-                        dinfo.mode = 0o755
-                        dinfo.uid = 0
-                        dinfo.gid = 0
-                        dinfo.uname = "root"
-                        dinfo.gname = "root"
-                        dinfo.mtime = int(time.time())
-                        tar.addfile(dinfo)
-                with open(full, "rb") as handle:
-                    data = handle.read()
-                if filename.endswith(".py"):
-                    data = data.replace(b"\r\n", b"\n")
-                _add_bytes_to_tar(tar, arcname, data, mode=0o644)
+        for target, path in _payload():
+            cur = "."
+            for part in target.split("/")[:-1]:
+                cur = cur + "/" + part
+                if cur not in seen_dirs:
+                    seen_dirs.add(cur)
+                    dinfo = tarfile.TarInfo(name=cur + "/")
+                    dinfo.type = tarfile.DIRTYPE
+                    dinfo.mode = 0o755
+                    dinfo.uid = 0
+                    dinfo.gid = 0
+                    dinfo.uname = "root"
+                    dinfo.gname = "root"
+                    dinfo.mtime = int(time.time())
+                    tar.addfile(dinfo)
+            with open(path, "rb") as handle:
+                data = handle.read()
+            if target.endswith((".py", ".json", ".md")):
+                data = data.replace(b"\r\n", b"\n")
+            _add_bytes_to_tar(tar, "./" + target, data, mode=0o644)
     return buf.getvalue()
 
 

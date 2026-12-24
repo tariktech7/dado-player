@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Main-thread Enigma2 adapter for the drawing API and artwork decoder."""
-from __future__ import unicode_literals
+from __future__ import division, unicode_literals
 
 from collections import OrderedDict
 import math
@@ -194,9 +194,11 @@ class Artwork(object):
             # The picture fills its place. The canvas above hides what sticks out.
             component.instance.setScale(1)
             size = component.instance.getPixmapSize()
-            factor = max(float(width) / max(1, size.width()), float(height) / max(1, size.height()))
+            factor = max(float(width) / max(1, size.width() - 2), float(height) / max(1, size.height() - 2))
             wide, high = int(math.ceil(size.width() * factor)), int(math.ceil(size.height() * factor))
-            left, top = left - (wide - width) // 2, top - int((high - height) * share)
+            # Its last line and column may be unpainted, see _decode.
+            spare = int(math.ceil(factor * 2))
+            left, top = left - max(0, wide - width - spare) // 2, top - int(max(0, high - height - spare) * share)
             width, height = wide, high
         component.instance.move(ePoint(left, top))
         component.instance.resize(eSize(width, height))

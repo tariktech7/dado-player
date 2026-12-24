@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Catalogue, focus and scroll helpers shared by the UI and tests. No Enigma imports."""
-from __future__ import unicode_literals
+from __future__ import division, unicode_literals
 
 import time
 import unicodedata
