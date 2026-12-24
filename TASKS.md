@@ -8,8 +8,9 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 Tariks Auftrag: Store-Version regelmäßig nachziehen, am besten mit einem Skript, das Zeit und Kontingent spart. Stand: Store hat 1.0.70, das Projekt 1.0.74 (1.0.3 Beta 4).
 
-- [ ] `scripts/release_store.py`: Store-Stand vergleichen, testen, bauen, prüfen, für den Upload bereitstellen
-- [ ] Store-Update 1.0.74 einreichen
+- [x] `scripts/release_store.py`: Store-Stand vergleichen, testen, bauen, prüfen, für den Upload bereitstellen. Mit 1.0.74 einmal ganz durchlaufen
+- [x] Store-Update 1.0.74 (1.0.3 Beta 4) am 24.12. eingereicht (Übermittlung 11, „Vorverarbeiten“), 156 Tests grün, Fenster öffnet und schließt, SHA-256 `40b8dc92…17d1e2`
+- [ ] Freigabe abwarten (`python scripts/release_store.py status`)
 
 ### Multiview auf Samsung vor Tizen 7 · 24.12.2026 · Claude · `fix/tizen5-multiview`
 
@@ -62,7 +63,7 @@ Tariks Auftrag: überall nur „Dado IT Solutions“, wo es rechtlich geht.
 - [x] Fundstellen: Google Play (Organisationsname, Adresse, Nummer), Microsoft Store (Copyright-Zeile), Impressum, Datenschutzseiten, Dado Connect, PayPal-Link in der Windows-App
 - [x] Datenschutzseiten, Dado Connect und Dokumente im Repository geändert. Das Impressum behält den Namen (Pflicht bei Einzelunternehmen)
 - [x] Website und Dado Connect mit den neuen Texten veröffentlicht und öffentlich geprüft
-- [ ] Microsoft Store: Copyright-Zeile bei der nächsten Einreichung auf „Dado IT Solutions“ ändern
+- [x] Microsoft Store: Copyright-Zeile in beiden Sprachen auf „© 2026 Dado IT Solutions“ geändert, wird mit Übermittlung 11 sichtbar
 - [ ] Tarik: geschäftliche Nummer und Geschäftsadresse besorgen, danach bei Google, D&B und im Impressum ändern; PayPal-Link auf ein Geschäftskonto umstellen
 - [ ] Amazon, LG und Samsung: öffentliche Anbieterangaben ansehen
 

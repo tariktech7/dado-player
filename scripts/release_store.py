@@ -111,16 +111,20 @@ def start(archive):
     """The unpacked app must open its window and close again."""
     with tempfile.TemporaryDirectory(prefix="dado-store-", ignore_cleanup_errors=True) as folder:
         archive.extractall(folder)
+        # The window belongs to a child process, so look at everything started from this folder.
         script = """
-$app = Start-Process (Join-Path $env:DADO_CHECK 'Dado-Player.exe') -PassThru
-$end = (Get-Date).AddSeconds(45)
-do { Start-Sleep -Milliseconds 300; $app.Refresh() } until ($app.HasExited -or $app.MainWindowTitle -eq 'Dado-Player' -or (Get-Date) -gt $end)
-$ok = -not $app.HasExited -and $app.MainWindowTitle -eq 'Dado-Player'
-if ($ok) { Start-Sleep 3; [void]$app.CloseMainWindow(); $ok = $app.WaitForExit(10000) }
-if (-not $app.HasExited) { $app.Kill(); $app.WaitForExit() }
+function Get-Test { @(Get-Process Dado-Player* | Where-Object { $_.Path -like "$env:DADO_CHECK*" }) }
+[void](Start-Process (Join-Path $env:DADO_CHECK 'Dado-Player.exe') -PassThru)
+$end = (Get-Date).AddSeconds(40)
+do { Start-Sleep -Milliseconds 300; $app = Get-Test | Where-Object MainWindowTitle -eq 'Dado-Player' } until ($app -or (Get-Date) -gt $end)
+$ok = $false
+if ($app) { Start-Sleep 3; $app.Refresh(); $ok = $app.CloseMainWindow() -and $app.WaitForExit(10000) }
+else { 'Kein Fenster: ' + (Get-Test | ForEach-Object { "$($_.Id) $($_.MainWindowHandle) [$($_.MainWindowTitle)]" }) }
+Start-Sleep 1
+Get-Test | Stop-Process -Force
 if (-not $ok) { exit 1 }
 """
-        result = subprocess.run(["powershell", "-NoProfile", "-Command", script], env={**os.environ, "DADO_CHECK": folder})
+        result = subprocess.run(["powershell", "-NoProfile", "-Command", script], env={**os.environ, "DADO_CHECK": str(Path(folder).resolve())})
         if result.returncode:
             sys.exit("Die Store-App öffnet oder schließt ihr Fenster nicht")
         print("ok Fenster öffnet und schließt", flush=True)

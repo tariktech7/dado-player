@@ -38,6 +38,7 @@ Reihenfolge, immer gültig (Tarik, 13.12.2026): Nach Beta 9 folgt die nächste V
 deren Beta 1. Also 1.0.0 Beta 9, 1.0.1, 1.0.1 Beta 1 bis 1.0.1 Beta 9, 1.0.2. Kein Beta 10 mehr.
 python scripts/release_beta.py bump setzt das automatisch um. Version nicht von Hand anders zählen.
 Das iPhone-Paket immer lokal bauen (Tarik, 24.12.2026): python scripts/release_beta.py build-ios. Nie auf einen GitHub-Mac warten.
+Nach jedem Release den Microsoft Store nachziehen (Tarik, 24.12.2026): python scripts/release_store.py.
 Größere Beta-Änderungen erhöhen betaNumber und werden als eigene GitHub-Prereleases veröffentlicht.
 Abgenommene Release-Stände direkt nach origin/main pushen und beide Kanäle mit
 python scripts/publish_release.py <Release-Notizen> veröffentlichen.

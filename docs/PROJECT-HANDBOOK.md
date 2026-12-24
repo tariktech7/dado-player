@@ -86,6 +86,7 @@ Jede Version läuft auf einem sauberen Zweig `release/v…` über [release_beta.
 3. `python scripts/release_beta.py build` für Windows, Samsung, LG und die signierten TV-Updates, dazu `python scripts/release_beta.py build-ios` für das iPhone-Paket (lokal über WSL, [Einrichtung](history/2026-11-14-local-ios-build-setup.md)). Nie auf einen GitHub-Mac warten.
 4. `python scripts/release_beta.py collect` wartet auf die CI, signiert die APKs und schreibt den Downloadindex.
 5. `python scripts/release_beta.py publish <Notizen.md>` pusht nach `main` und veröffentlicht GitHub-Release und TV-Updates.
+6. `python scripts/release_store.py` vergleicht den Microsoft Store mit `release.json`. Ist er veraltet, testet, baut und prüft es das MSIX und stellt es für die Paketseite im Partner Center bereit (JavaScript steht in der Ausgabe). Danach dort speichern und zur Zertifizierung übermitteln. Zuerst sicherstellen, dass keine Übermittlung läuft.
 
 Auf den Haupt-TV kommt das Paket mit `./SmartTV/client/deploy.ps1 -SigningProfile DadoPlayer`. Ein unbekannter Profilname ergibt ein unsigniertes Paket und auf dem TV „Check certificate error“.
 
