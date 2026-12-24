@@ -109,7 +109,8 @@ Tariks Auftrag vom 23.12.: Amazon hat 1.0.1 abgelehnt, weil die Freischaltung ni
 - [ ] Kauf auf dem Fire TV mit dem Amazon App Tester prüfen
 - [ ] Neue Version einreichen und Status prüfen
 - [x] DadoPay in der Amazon-App geprüft (24.12.): bleibt aus. Amazons Vertrag verbietet in der App jeden anderen Zahlungsweg und jeden Hinweis darauf, auch nachträglich per Update. Eine über DadoPay gekaufte Lizenz nimmt die Amazon-Version aber an (7 Fire-TV- und 30 Lizenztests grün)
-- [ ] Vorschlag, wartet auf Tariks Ja: Kauf auf der DadoPay-Website für Geräte aus dem Amazon Appstore erlauben. Heute lehnt die Seite sie mit „Aktualisiere Dado Player“ ab, weil nur Versionen mit DadoPay-Link `checkout_registered_at` setzen. Änderung nur am Server, die App bleibt unverändert
+- [x] Tarik: „Ja, freischalten“ (24.12.). Geräte aus dem Amazon Appstore können auf der DadoPay-Website mit ihrer Geräte-ID kaufen, die App bleibt unverändert. Doppelkauf gesperrt, wenn bei Amazon oder Google schon bezahlt wurde. 31 Tests grün, live mit einem erfundenen Fernseher bis zur Kaufauswahl geprüft (Testgerät danach gelöscht)
+- [ ] Verkäufe in der Amazon-Konsole ansehen: Der Lizenzserver hat am 24.12. zwischen 06:23 und 09:50 Uhr (UTC) fünf Amazon-Käufe von fünf Geräten bestätigt. Ob das Kunden oder Amazons Prüfer sind, zeigt der Server nicht
 
 ### Plugins, Graphify, Motion Design und Opus 5.6 für alle Projekte · Claude (Plan, Einrichtung), Antigravity (Bewertung)
 
