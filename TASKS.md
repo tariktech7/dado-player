@@ -13,7 +13,8 @@ Tariks Meldung vom 24.12.: Der Enigma2-Build lädt nach dem Anmelden sehr lange 
 - [x] Bezeichnungen, Menüs, Abläufe und Aufbau von Modern und Klassisch wie im Original (Tariks Ergänzung: „viele Sachen sind plötzlich umbenannt“), Bild für Bild mit dem TV-Client verglichen; `Enigma2/update_texts.py` meldet abweichende Texte
 - [x] Kino als dritte Oberfläche neben Modern und Klassisch (Tariks Ergänzung)
 - [x] 71 Tests grün, im echten Enigma2 (HD und Full HD) geprüft, Pakete 0.5.0 gebaut und mit opkg installiert
-- [ ] Prüfung auf der Box (Videovorschau, Tempo) und Veröffentlichung nach Tariks Ja. Nächster Schritt: `Enigma2/dist/enigma2-plugin-extensions-dadoplayer_0.5.0-r0_all.ipk` auf der Box testen
+- [x] Mit Tariks Ja vom 24.12. ohne vorherigen Boxtest als [enigma2-v0.5.0](https://github.com/tariktech7/dado-player/releases/tag/enigma2-v0.5.0) veröffentlicht (Beta, 1cb38d6). Geprüft: Der Updater von 0.4.0 findet, lädt und prüft das öffentliche Paket, opkg aktualisiert von 0.4.0 auf 0.5.0
+- [ ] Rückmeldung von der Box: Videobild, Vorschau und Tempo. Nächster Schritt: Vater aktualisiert im Plugin unter Einstellungen → Updates
 
 ### 1.0.3 Beta 2 veröffentlichen · 24.12.2026 · Claude · `release/v1.0.3-beta.2`
 
