@@ -59,7 +59,7 @@ android {
         // treats an APK as an *update* when versionCode grows; with a frozen
         // value the installer keeps reporting the same version and some OEM
         // installers refuse the package outright.
-        versionCode 99
+        versionCode 100
         versionName "1.0.3"
 
         // The direct APK ships only arm64-v8a (matches `cargo ndk -t arm64-v8a` and the

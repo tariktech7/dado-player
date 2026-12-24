@@ -4,13 +4,21 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
+### 1.0.3 Beta 2 veröffentlichen · 24.12.2026 · Claude · `release/v1.0.3-beta.2`
+
+Tariks Auftrag vom 24.12.: die neuen Top-10-Zahlen für alle Plattformen veröffentlichen. Windows Build 72, Android und Google TV Build 100, iOS Build 91, TV Build 72. Stabil bleibt 1.0.3, laufende Store-Prüfungen bleiben unberührt.
+
+- [x] Version gesetzt. Der rote iPhone-Lauf zu 032c9db lag nur an einem fehlenden Mac bei GitHub, der Wiedergabetest im Simulator war grün
+- [ ] Alle sieben Pakete gebaut, Tests und CI grün
+- [ ] GitHub-Release, TV-Updates (beide Samsung-Profile) und AltStore-Quelle veröffentlicht und öffentlich geprüft
+
 ### Kino: Top-10-Zahlen nicht mehr hinter den Postern · Claude
 
 Tariks Rückmeldung vom 24.12.: „Kino“ sieht auf den ersten Blick super aus, aber bei den Top 10 stecken die Zahlen hinter den Postern.
 - [x] TV-Client (Samsung, LG, Google TV, Fire TV): Zahl vollständig neben dem Poster, auch die „10“
 - [x] App (Windows, Android, iPhone, Linux): Zahl vollständig neben dem Poster, auch die „10“
 - [x] Vorher-Nachher-Bilder geprüft; 158 Rust-, 132 TV-Oberflächen- und 70 TV-Tests grün. Neuer Test meldet verdeckte Zahlen
-- [ ] Als 1.0.3 Beta 2 veröffentlichen, wenn Tarik zustimmt
+- [x] Tariks Ja zur Veröffentlichung am 24.12.
 - [x] Tariks Wunsch, DadoPay unten rechts in der Amazon-App zu zeigen (24.12.): nicht umgesetzt. Amazon hat 1.0.1 genau deshalb abgelehnt und verbietet den Hinweis im Vertrag. Weg für Käufer ohne Amazon ist die Website
 
 ### Builds prüfen, Fehler beheben, Last beim Abspielen senken · 23.12.2026 · Claude · `perf/playback-load`
