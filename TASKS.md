@@ -4,6 +4,15 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
+### Enigma2: Multiview und mehr Tempo · 24.12.2026 · Claude · `feature/enigma2-multiview`
+
+Tariks Auftrag vom 24.12.: Der nächste Build bekommt Multiview, hier auf höchstens zwei Bilder begrenzt. Außerdem ist die App etwas langsam und soll schneller werden, wo es noch geht.
+
+- [ ] Multiview mit zwei Fenstern wie im Original, erreichbar aus Modern, Klassisch und Kino
+- [ ] Tempo messen, die größten Bremsen beheben, vorher und nachher vergleichen
+- [ ] Tests, Prüfung im echten Enigma2, Pakete bauen
+- [ ] Test auf der Box (zwei Bilder gleichzeitig, Tempo); Veröffentlichung nach Tariks Ja
+
 ### Enigma2-Plugin an die Original-Builds angleichen · 24.12.2026 · Claude · `fix/enigma2-parity`
 
 Tariks Meldung vom 24.12.: Der Enigma2-Build lädt nach dem Anmelden sehr lange im Profil-Bildschirm, das Scrollen ist falsch (Seitensprung, am letzten Kanal springt der Fokus nach links in die Kategorien) und die App weicht zu stark von den echten Builds ab. Maßstab ist der TV-Client: Der Fokus bleibt bei Zeile 6 bis 7 stehen und die Liste läuft weiter. Prüfung im echten Enigma2 (WSL, gedrosselt auf Box-Tempo).
@@ -15,7 +24,7 @@ Tariks Meldung vom 24.12.: Der Enigma2-Build lädt nach dem Anmelden sehr lange 
 - [x] 71 Tests grün, im echten Enigma2 (HD und Full HD) geprüft, Pakete 0.5.0 gebaut und mit opkg installiert
 - [x] Mit Tariks Ja vom 24.12. ohne vorherigen Boxtest als [enigma2-v0.5.0](https://github.com/tariktech7/dado-player/releases/tag/enigma2-v0.5.0) veröffentlicht (Beta, 1cb38d6). Geprüft: Der Updater von 0.4.0 findet, lädt und prüft das öffentliche Paket, opkg aktualisiert von 0.4.0 auf 0.5.0
 - [x] Tariks Auftrag vom 24.12.: Knopf „Liste aktualisieren“ mit Text wie in 1.0.3 Beta 3, in allen Oberflächen und fünf Sprachen. Bilder mit dem Original verglichen, 72 Tests grün
-- [ ] Stand ohne neues Release nach `main` übernehmen
+- [x] Stand ohne neues Release nach `main` übernommen (b0b590c)
 - [ ] Rückmeldung von der Box: Videobild, Vorschau und Tempo. Nächster Schritt: Vater aktualisiert im Plugin unter Einstellungen → Updates
 
 ### Knopf „Liste aktualisieren“ und mittige Knöpfe · 24.12.2026 · Claude · `feature/refresh-label`
