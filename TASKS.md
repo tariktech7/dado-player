@@ -10,7 +10,7 @@ Tariks Auftrag: Der Aktualisieren-Knopf oben rechts trägt in allen Builds und S
 
 - [x] Text in Klassisch, Modern und Kino, TV-App und native App, fünf Sprachen. In sehr schmalen Fenstern bleibt das Symbol
 - [x] Lupe auf Samsung 2019 bis 2021: Chromium vor 83 ignoriert `grid` auf Knöpfen, jetzt `flex`. Neuer Test prüft alle Knöpfe auf allen Seiten
-- [ ] Mit der nächsten Version veröffentlichen, wenn Tarik zustimmt
+- [ ] Als 1.0.3 Beta 3 veröffentlichen (Tariks Ja vom 24.12.; Windows 73, Android 101, iOS 92, TV 73)
 
 ### Klarname, Privatadresse und Handynummer aus der Öffentlichkeit · 24.12.2026 · Claude
 
@@ -18,7 +18,7 @@ Tariks Auftrag: überall nur „Dado IT Solutions“, wo es rechtlich geht.
 
 - [x] Fundstellen: Google Play (Organisationsname, Adresse, Nummer), Microsoft Store (Copyright-Zeile), Impressum, Datenschutzseiten, Dado Connect, PayPal-Link in der Windows-App
 - [x] Datenschutzseiten, Dado Connect und Dokumente im Repository geändert. Das Impressum behält den Namen (Pflicht bei Einzelunternehmen)
-- [ ] Website und Dado Connect mit den neuen Texten veröffentlichen, wenn Tarik zustimmt
+- [ ] Website und Dado Connect mit den neuen Texten veröffentlichen (Tariks Ja vom 24.12.)
 - [ ] Microsoft Store: Copyright-Zeile bei der nächsten Einreichung auf „Dado IT Solutions“ ändern
 - [ ] Tarik: geschäftliche Nummer und Geschäftsadresse besorgen, danach bei Google, D&B und im Impressum ändern; PayPal-Link auf ein Geschäftskonto umstellen
 - [ ] Amazon, LG und Samsung: öffentliche Anbieterangaben ansehen
