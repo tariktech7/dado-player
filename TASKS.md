@@ -4,6 +4,14 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
+### Stabile Version 1.0.4 · 27.12.2026 · Claude · `release/v1.0.4`
+
+Tariks Auftrag: Beta 5 auch als stabile Version veröffentlichen. Inhalt wie 1.0.3 Beta 5, nach der Zählregel als 1.0.4.
+
+- [ ] Version gesetzt, alle Plattformen gebaut und geprüft
+- [ ] Auf GitHub als stabil veröffentlicht, TV-Updates in beiden Kanälen, AltStore-Quelle geprüft
+- [ ] Microsoft Store und Amazon auf 1.0.4 nachziehen, sobald die laufenden Prüfungen von Beta 5 durch sind
+
 ### Neue Standards und ruhiger Design-Wechsel · 27.12.2026 · Claude · `feature/defaults-dark-ts`
 
 Tariks Auftrag: In jeder Version 24 h, Live-Format TS und Farbschema Dunkel als Standard. Der Wechsel zwischen Modern, Klassisch und Kino ändert nur die Optik. Danach alle Plattformen bauen und auf GitHub, im Microsoft Store und bei Amazon veröffentlichen.
