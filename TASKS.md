@@ -10,9 +10,11 @@ Tariks Auftrag: In jeder Version 24 h, Live-Format TS und Farbschema Dunkel als 
 
 - [x] Standards gesetzt, eigene Auswahl bleibt erhalten. 159 App-, 71 TV-, 86 Enigma2-Tests und die TV-Oberflächentests grün
 - [x] Beim Design-Wechsel wurde nichts überschrieben, aber Kino blendete das Farbschema aus. Es bleibt jetzt sichtbar, mit Hinweis und Test je Plattform
-- [ ] Alle Plattformen gebaut und auf GitHub veröffentlicht
-- [ ] Microsoft Store eingereicht
-- [ ] Amazon Appstore eingereicht
+- [x] [1.0.3 Beta 5](https://github.com/tariktech7/dado-player/releases/tag/v1.0.3-beta.5) (Windows 75, Android/Google TV 103, iOS 94, TV 75) und [Enigma2 0.6.1](https://github.com/tariktech7/dado-player/releases/tag/enigma2-v0.6.1) veröffentlicht. Prüfsummen, TV-Update-Dateien und AltStore-Quelle stimmen
+- [x] Microsoft Store: 1.0.75 am 27.12. eingereicht (Übermittlung 12, „Vorverarbeiten“), 157 Tests grün, Fenster öffnet und schließt. Freigabe prüfen mit `python scripts/release_store.py status`
+- [x] Amazon: Build 103 am 27.12. eingereicht, laut Amazon spätestens am 01.01.2027 live. Startet im Android-Emulator, alle drei Fire-TV-Cube-Generationen sind freigegeben, nur drei Sticks mit Vega OS nicht
+- [ ] Offen: MPEG-TS als Standard auf echten TVs (vor allem LG und HTML-Player) und auf dem iPhone (Bild-in-Bild, AirPlay) prüfen
+- [ ] Offen: Lokales Android-SDK in `%TEMP%/android-build/sdkroot` ist unvollständig (Plattform 34 fehlt). Fire-TV-Pakete so lange über den Workflow `google-tv.yml` bauen und lokal signieren
 
 ### Store-Skripte für Amazon und Google Play · vorgemerkt am 24.12.2026 · noch nicht begonnen
 
@@ -28,7 +30,7 @@ Tariks Auftrag: Store-Version regelmäßig nachziehen, am besten mit einem Skrip
 
 - [x] `scripts/release_store.py`: Store-Stand vergleichen, testen, bauen, prüfen, für den Upload bereitstellen. Mit 1.0.74 einmal ganz durchlaufen
 - [x] Store-Update 1.0.74 (1.0.3 Beta 4) am 24.12. eingereicht (Übermittlung 11, „Vorverarbeiten“), 156 Tests grün, Fenster öffnet und schließt, SHA-256 `40b8dc92…17d1e2`
-- [ ] Freigabe abwarten (`python scripts/release_store.py status`)
+- [x] 1.0.74 freigegeben und am 27.12. öffentlich im Store
 
 ### Multiview auf Samsung vor Tizen 7 · 24.12.2026 · Claude · `fix/tizen5-multiview`
 
