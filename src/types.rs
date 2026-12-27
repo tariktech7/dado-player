@@ -96,8 +96,8 @@ pub enum Theme {
     System,
     /// Normal steel-blue surfaces, independent of the OS appearance.
     /// `Warm` is retained as the serialized key for existing settings.
-    #[default]
     Warm,
+    #[default]
     Dark,
     Light,
 }
@@ -279,12 +279,13 @@ impl PlayerBackend {
 /// single continuous MPEG-TS stream; `.m3u8` is an HLS playlist that has to be
 /// fetched and whose segments are fetched again. Panels differ in which one
 /// they actually enable, and the stripped-down libmpv build used on Android
-/// handles raw TS far more reliably. TS is therefore the default, but HLS
-/// stays one tap away because some providers only publish the playlist.
+/// handles raw TS far more reliably. TS is therefore the default on every
+/// platform, but HLS stays one tap away because some providers only publish
+/// the playlist. `Automatic` lets the platform decide (HLS on iOS).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum LiveFormat {
-    #[default]
     Automatic,
+    #[default]
     Ts,
     Hls,
 }
@@ -292,7 +293,7 @@ pub enum LiveFormat {
 impl LiveFormat {
     pub fn label(self, language: AppLanguage) -> &'static str {
         match self {
-            LiveFormat::Automatic => language.text("Standard", "Default"),
+            LiveFormat::Automatic => language.text("Automatisch", "Automatic"),
             LiveFormat::Ts => "MPEG-TS (.ts)",
             LiveFormat::Hls => "HLS (.m3u8)",
         }
@@ -654,7 +655,7 @@ impl Default for Settings {
             ios_playback_engine: IosPlaybackEngine::Auto,
             cache_secs: default_cache(),
             network_timeout_s: default_timeout(),
-            theme: Theme::Warm,
+            theme: Theme::default(),
             interface_layout: InterfaceLayout::default(),
             settings_mode: SettingsMode::Easy,
             auto_play_last: default_auto_play_last(),
@@ -677,9 +678,9 @@ impl Default for Settings {
             user_agent: String::new(),
             tls_verify: false,
             player_backend: default_player_backend(),
-            live_format: LiveFormat::Automatic,
+            live_format: LiveFormat::default(),
             tv_mode: TvMode::Auto,
-            settings_version: 6,
+            settings_version: 7,
         }
     }
 }
@@ -695,7 +696,7 @@ impl Settings {
         self.user_agent.clear();
         #[cfg(target_os = "ios")]
         {
-            self.live_format = LiveFormat::Automatic;
+            self.live_format = LiveFormat::default();
         }
     }
 

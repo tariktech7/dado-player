@@ -3236,13 +3236,13 @@ test("stream format and page transitions preserve the selected option and skip r
   await page.getByRole("button", {name: "Änderungen speichern"}).click();
   await openSettingsSection(page, "stream");
   await expect(page.getByRole("button", {name: "MPEG-TS (.ts)", exact: true})).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("button", {name: "Standard", exact: true}).click();
+  await page.getByRole("button", {name: "Automatisch", exact: true}).click();
   await page.getByRole("button", {name: "Änderungen speichern"}).click();
   await page.emulateMedia({reducedMotion: "reduce"});
   await page.reload();
   await page.getByRole("button", {name: "⚙ Einstellungen", exact: true}).click();
   await openSettingsSection(page, "stream");
-  await expect(page.getByRole("button", {name: "Standard", exact: true})).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", {name: "Automatisch", exact: true})).toHaveAttribute("aria-pressed", "true");
   expect(await page.evaluate(() => (window as any).__pageMoves)).toEqual([]);
   await page.screenshot({path: test.info().outputPath("beta2-stream-format.png"), animations: "disabled"});
 });
@@ -4391,6 +4391,9 @@ test("Samsung live playback gives an uneven channel more buffer and then the oth
   await fixture(page, true, true);
   await page.addInitScript(() => {
     const host = window as any;
+    const saved = JSON.parse(localStorage.getItem("dado.tv.v1")!);
+    saved.settings = {...saved.settings, liveFormat: "default", liveFormatVersion: 1};
+    localStorage.setItem("dado.tv.v1", JSON.stringify(saved));
     host.__liveListeners = [];
     host.__buffers = [];
     host.webapis.avplay.getCurrentTime = () => Date.now();
@@ -5242,7 +5245,20 @@ test("Kino: live TV, all categories and the settings stay reachable", async ({pa
   await expect(page.locator(".cinema-stage")).toBeVisible();
   await page.locator('.cinema-nav [data-focus-key="settings"]').click();
   await page.getByRole("button", {name: "Allgemein"}).click();
-  await expect(page.getByText("Farbschema")).toHaveCount(0);
+  // Changing the style changes nothing else. The chosen colour scheme stays visible.
+  const settings = () => page.evaluate(() => JSON.parse(localStorage.getItem("dado.tv.v1")!).settings);
+  const before = await settings();
+  await expect(page.getByRole("combobox", {name: "Farbschema"})).toContainText("Hell");
+  await expect(page.getByText("„Kino“ ist immer dunkel.")).toBeVisible();
+  await page.screenshot({path: test.info().outputPath("kino-general.png"), animations: "disabled"});
+  for (const [name, value, theme] of [["Modern", "modern", "light"], ["Klassisch", "classic", "light"], ["Kino", "cinema", "dark"]]) {
+    await page.getByRole("combobox", {name: "Oberfläche"}).click();
+    await page.getByRole("option", {name}).click();
+    await expect(page.locator("html")).toHaveAttribute("data-layout", value);
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    await expect(page.getByRole("combobox", {name: "Farbschema"})).toContainText("Hell");
+    expect(await settings()).toEqual({...before, interfaceLayout: value});
+  }
   await expect(page.locator(".settings, main").getByText("Kino", {exact: true}).first()).toBeVisible();
 });
 

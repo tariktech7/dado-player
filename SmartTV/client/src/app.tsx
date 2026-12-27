@@ -2098,7 +2098,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
           <p>{t("Gilt für Xtream-Live-TV. M3U verwendet das Format der Wiedergabeliste.",
             "Applies to Xtream live TV. M3U uses the playlist's stream format.")}</p>
           {quickChoice(saved.settings.liveFormat, [
-            ["default", t("Standard", "Default")], ["ts", "MPEG-TS (.ts)"], ["m3u8", "HLS (.m3u8)"],
+            ["ts", "MPEG-TS (.ts)"], ["m3u8", "HLS (.m3u8)"], ["default", t("Automatisch", "Automatic")],
           ], value => {
             const format = value as Settings["liveFormat"];
             setting("liveFormat", format);
@@ -2147,7 +2147,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
             <TVInput type="checkbox" checked={saved.settings.watchHistory}
               onChange={(event) => setting("watchHistory", event.currentTarget.checked)} />
           </Field>
-          {!cinema && <Field label={t("Farbschema", "Appearance")}>
+          <Field label={t("Farbschema", "Appearance")}>
             {choose(
               saved.settings.theme,
               (v) => setting("theme", v as Settings["theme"]),
@@ -2158,7 +2158,9 @@ function App({ initialSaved }: { initialSaved: Saved }) {
                 ["system", "System"],
               ],
             )}
-          </Field>}
+          </Field>
+          {cinema && <p class="muted">{t("„Kino“ ist immer dunkel. Das Farbschema gilt für Modern und Klassisch.",
+            "Cinema is always dark. The colour scheme applies to Modern and Classic.")}</p>}
           <Field label={t("Senderdichte", "Channel density")}>
             {choose(
               saved.settings.density,

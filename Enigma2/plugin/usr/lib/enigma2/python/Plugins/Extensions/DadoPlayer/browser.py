@@ -1606,9 +1606,11 @@ class Browser(Stage):
                         [("modern", "Modern"), ("classic", t("Klassisch", "Classic")), ("cinema", t("Kino", "Cinema"))]),
             self._field("language", t("App-Sprache", "App language"), LANGUAGES),
             self._check("watch_history", t("Fortsetzen und Wiedergabeverlauf", "Continue watching and watch history"))]
-        if self.layout != "cinema":
-            rows.append(self._field("theme", t("Farbschema", "Appearance"),
-                                    [("blue", t("Blau", "Blue")), ("dark", t("Dunkel", "Dark")), ("light", t("Hell", "Light"))]))
+        rows.append(self._field("theme", t("Farbschema", "Appearance"),
+                                [("blue", t("Blau", "Blue")), ("dark", t("Dunkel", "Dark")), ("light", t("Hell", "Light"))]))
+        if self.layout == "cinema":
+            rows.append({"type": "text", "muted": True, "text": t(
+                "„Kino“ ist immer dunkel. Das Farbschema gilt für Modern und Klassisch.", "Cinema is always dark. The colour scheme applies to Modern and Classic.")})
         rows.append(self._field("density", t("Senderdichte", "Channel density"), [
             ("compact", t("Kompakt · 10 Sender", "Compact · 10 channels")),
             ("comfortable", t("Komfortabel · 8 Sender", "Comfortable · 8 channels"))]))
@@ -1618,7 +1620,7 @@ class Browser(Stage):
         t = self.t
         return [{"type": "text", "text": t("Gilt für Xtream-Live-TV. M3U verwendet das Format der Wiedergabeliste.",
                                            "Applies to Xtream live TV. M3U uses the playlist's stream format.")}] + self._choices(
-            "live_format", [("default", t("Standard", "Default")), ("ts", "MPEG-TS (.ts)"), ("m3u8", "HLS (.m3u8)")])
+            "live_format", [("ts", "MPEG-TS (.ts)"), ("m3u8", "HLS (.m3u8)")])
 
     def _section_clock(self):
         return self._choices("clock_format", [("H24", "24 h · 18:30"), ("H12", "12 h · 06:30 PM")])

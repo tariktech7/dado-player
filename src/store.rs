@@ -538,6 +538,17 @@ pub fn load_settings() -> Settings {
         }
         s.settings_version = 6;
     }
+    // MPEG-TS became the visible default. "Standard" meant nobody had chosen a
+    // format. Apple's own player cannot open MPEG-TS, so it keeps its playlist.
+    if s.settings_version < 7 {
+        let apple_player = cfg!(target_os = "ios")
+            && (s.ios_native_player
+                || s.ios_playback_engine == crate::types::IosPlaybackEngine::Apple);
+        if s.live_format == crate::types::LiveFormat::Automatic && !apple_player {
+            s.live_format = crate::types::LiveFormat::default();
+        }
+        s.settings_version = 7;
+    }
     s
 }
 
@@ -691,7 +702,10 @@ mod tests {
     #[test]
     fn automatic_stream_format_survives_save_without_changing_the_legacy_extension() {
         use crate::types::LiveFormat;
-        let settings = Settings::default();
+        let mut settings = Settings {
+            live_format: LiveFormat::Automatic,
+            ..Settings::default()
+        };
         save_settings(&settings).unwrap();
         assert_eq!(load_settings().live_format, LiveFormat::Automatic);
         let legacy: Settings = read_json(&app_dir().join("settings.json")).unwrap();
@@ -700,6 +714,16 @@ mod tests {
             legacy.live_format.extension(),
             settings.live_format.extension()
         );
+        // Before version 7 "automatic" was the untouched default.
+        settings.settings_version = 6;
+        settings.theme = crate::types::Theme::Warm;
+        save_settings(&settings).unwrap();
+        let updated = load_settings();
+        assert_eq!(updated.live_format, LiveFormat::Ts);
+        assert_eq!(updated.theme, crate::types::Theme::Warm);
+        settings.live_format = LiveFormat::Hls;
+        save_settings(&settings).unwrap();
+        assert_eq!(load_settings().live_format, LiveFormat::Hls);
     }
 
     #[test]

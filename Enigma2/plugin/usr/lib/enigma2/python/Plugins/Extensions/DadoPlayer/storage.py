@@ -31,11 +31,11 @@ def default_state():
         "settings": {
             "player_type": PLAYER_AUTO,
             "aspect": u"fill",
-            "live_format": u"default",
+            "live_format": u"ts",
             "timeout_seconds": 20,
             "language": u"de",
             "layout": u"modern",
-            "theme": u"blue",
+            "theme": u"dark",
             "density": u"compact",
             "clock_format": u"H24",
             "watch_history": True,
@@ -82,6 +82,8 @@ class Store(object):
             state["signed_out"] = bool(parsed.get("signed_out"))
             if isinstance(parsed.get("settings"), dict):
                 state["settings"].update(parsed["settings"])
+                if state["settings"]["live_format"] == "default":  # Until 0.6.0 another name for TS.
+                    state["settings"]["live_format"] = u"ts"
             state["favorites"] = parsed.get("favorites") if isinstance(parsed.get("favorites"), dict) else {}
             state["history"] = parsed.get("history") if isinstance(parsed.get("history"), dict) else {}
             self.state = state

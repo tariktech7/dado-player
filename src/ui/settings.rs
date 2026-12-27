@@ -1250,9 +1250,9 @@ fn panel(
                 "stream" => {
                     use crate::types::LiveFormat;
                     let options = [
-                        (LiveFormat::Automatic, t("Standard", "Default")),
                         (LiveFormat::Ts, "MPEG-TS (.ts)"),
                         (LiveFormat::Hls, "HLS (.m3u8)"),
+                        (LiveFormat::Automatic, t("Automatisch", "Automatic")),
                     ];
                     ui.label(t(
                         "Gilt für Xtream-Live-TV. M3U verwendet das Format der Wiedergabeliste.",
@@ -1393,13 +1393,20 @@ fn panel(
                         (Theme::Light, t("Hell", "Light")),
                         (Theme::System, language.text("System", "System")),
                     ];
-                    // "Kino" brings its own dark colours.
-                    if !super::kino::enabled(app) {
-                        *changed |= select(
+                    *changed |= select(
+                        ui,
+                        t("Farbschema", "Appearance"),
+                        &mut app.settings.theme,
+                        &themes,
+                    );
+                    // The choice stays visible, but "Kino" brings its own dark colours.
+                    if super::kino::enabled(app) {
+                        expert_hint(
                             ui,
-                            t("Farbschema", "Appearance"),
-                            &mut app.settings.theme,
-                            &themes,
+                            t(
+                                "„Kino“ ist immer dunkel. Das Farbschema gilt für Modern und Klassisch.",
+                                "Cinema is always dark. The colour scheme applies to Modern and Classic.",
+                            ),
                         );
                     }
                     if mobile && !super::desktop::active(ui.ctx()) {

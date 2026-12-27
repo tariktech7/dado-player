@@ -393,12 +393,18 @@ class SettingsTests(PluginCase):
         screen.open_section("general")
         screen.go("settings")
         screen.open_section("general")
+        self.assertEqual([screen.settings[key] for key in ("theme", "live_format", "clock_format")], ["dark", "ts", "H24"])
+        screen._setting("theme", "light")
+        before = dict(screen.settings)
         for name, value in (("Klassisch", "classic"), ("Kino", "cinema"), ("Modern", "modern")):
             self.focus("options", "layout")
             self.press("ok")
             self.click(name)
             self.assertEqual(screen.layout, value)
             self.assertEqual(screen.held, ("options", "layout"))
+            self.assertEqual(dict(screen.settings), dict(before, layout=value))
+            self.shows("Farbschema")
+            self.shows("Hell")
 
     def test_hidden_categories_disappear_everywhere(self):
         screen = self.sign_in()

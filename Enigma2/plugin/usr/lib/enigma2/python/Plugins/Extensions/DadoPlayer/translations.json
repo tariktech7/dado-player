@@ -194,6 +194,11 @@
   "it": "Cinema",
   "tr": "Sinema"
  },
+ "Cinema is always dark. The colour scheme applies to Modern and Classic.": {
+  "fr": "Cinéma est toujours sombre. Le thème de couleurs s'applique à Moderne et Classique.",
+  "it": "Cinema è sempre scuro. La combinazione di colori vale per Moderno e Classico.",
+  "tr": "Sinema her zaman koyudur. Renk şeması Modern ve Klasik için geçerlidir."
+ },
  "Classic": {
   "fr": "Classique",
   "it": "Classico",
@@ -318,11 +323,6 @@
   "fr": "Sombre",
   "it": "Scuro",
   "tr": "Koyu"
- },
- "Default": {
-  "fr": "Par défaut",
-  "it": "Predefinito",
-  "tr": "Varsayılan"
  },
  "Description": {
   "fr": "Description",

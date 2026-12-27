@@ -5,14 +5,15 @@ export const defaults: Settings = {
   language: "de",
   termsAccepted: 0,
   clockFormat: "H24",
-  theme: "warm",
+  theme: "dark",
   interfaceLayout: "classic",
   appearanceVersion: 1,
+  liveFormatVersion: 1,
   autoplayLast: policy.autoplayLast,
   watchHistory: true,
   automaticUpdates: true,
   betaUpdates: true,
-  liveFormat: "default",
+  liveFormat: "ts",
   player: "auto",
   expertMode: false,
   aspect: "fit",
@@ -56,6 +57,10 @@ export function load(storage: Pick<Storage, "getItem"> = localStorage): Saved {
     settings.clockFormat = settings.clockFormat === "H12" ? "H12" : "H24";
     if (settings.liveFormat !== "ts" &&
       (settings.liveFormat !== "m3u8" || s.settings?.liveFormatAutomatic)) settings.liveFormat = "default";
+    // MPEG-TS became the default. "default" meant nobody had chosen a format.
+    // The HTML player was chosen on purpose and may only know the playlist.
+    if (!s.settings?.liveFormatVersion && settings.liveFormat === "default" && settings.player !== "html") settings.liveFormat = "ts";
+    settings.liveFormatVersion = 1;
     return {
       ...fresh(),
       ...s,

@@ -14,7 +14,7 @@ test('saved cloud templates retain identity across sends and update only their o
  assert.equal(result.profiles[0],profile);assert.equal(result.profiles[1].password,'new-secret');
 });
 test('warm default migrates automatic appearance once and preserves explicit dark/white choices',()=>{
-  assert.equal(fresh().settings.theme,'warm');
+  assert.equal(fresh().settings.theme,'dark');
   for(const theme of ['system','dark','light'] as const){
     const s=fresh();s.settings.theme=theme;delete s.settings.appearanceVersion;
     assert.equal(load({getItem:()=>JSON.stringify(s)}).settings.theme,theme==='system'?'warm':theme);
@@ -23,6 +23,19 @@ test('warm default migrates automatic appearance once and preserves explicit dar
   assert.equal(load({getItem:()=>JSON.stringify(s)}).settings.theme,'system');
 });
 import { xmltvTime } from "../src/xmltv";
+test('MPEG-TS and 24 hours are the defaults and explicit choices stay',()=>{
+  assert.equal(fresh().settings.liveFormat,'ts');
+  assert.equal(fresh().settings.clockFormat,'H24');
+  const old=(settings: object)=>load({getItem:()=>JSON.stringify({version:1,profiles:[],settings})}).settings;
+  assert.equal(old({liveFormat:'m3u8',liveFormatAutomatic:true,theme:'warm'}).liveFormat,'ts');
+  assert.equal(old({liveFormat:'m3u8',liveFormatAutomatic:true,theme:'warm'}).theme,'warm');
+  assert.equal(old({liveFormat:'m3u8',liveFormatAutomatic:false}).liveFormat,'m3u8');
+  assert.equal(old({liveFormat:'m3u8',liveFormatAutomatic:true,expertMode:true,player:'html'}).liveFormat,'default');
+  let stored='';
+  const chosen=fresh();chosen.settings.liveFormat='default';
+  save(chosen,{setItem:(_key,value)=>{stored=value;}});
+  assert.equal(load({getItem:()=>stored}).settings.liveFormat,'default');
+});
 test('provider movie and series catalogues reject the opposite identifier and stream type',async()=>{
   const fetcher: typeof fetch = async(input)=>{
     const action=new URL(String(input)).searchParams.get('action');

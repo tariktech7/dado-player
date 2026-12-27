@@ -79,6 +79,7 @@ export interface Settings {
   theme: "warm" | "dark" | "light" | "system";
   interfaceLayout: "modern" | "classic" | "cinema";
   appearanceVersion?: number;
+  liveFormatVersion?: number;
   autoplayLast: boolean;
   watchHistory: boolean;
   automaticUpdates: boolean;

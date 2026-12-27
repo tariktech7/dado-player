@@ -7080,6 +7080,56 @@ mod tests {
     }
 
     #[test]
+    fn switching_the_interface_layout_keeps_every_other_setting() {
+        use crate::types::{InterfaceLayout, LiveFormat, Theme};
+        for layout in [
+            InterfaceLayout::Classic,
+            InterfaceLayout::Modern,
+            InterfaceLayout::Cinema,
+        ] {
+            let mut app = App::test_app();
+            app.active_profile = Some(Profile::new("Layout fixture", ProfileKind::M3u));
+            app.settings.theme = Theme::Light;
+            app.settings.live_format = LiveFormat::Hls;
+            app.settings.clock_format = crate::types::ClockFormat::H12;
+            app.settings.interface_layout = layout;
+            app.view = View::Settings;
+            app.settings_section = crate::ui::settings::section_index("general");
+            let before = serde_json::to_value(&app.settings).unwrap();
+            let ctx = egui::Context::default();
+            crate::fonts::install(&ctx);
+            let mut shown = String::new();
+            for tick in 0..3 {
+                app.apply_appearance(&ctx, f64::from(tick));
+                let output = ctx.run(
+                    egui::RawInput {
+                        screen_rect: Some(egui::Rect::from_min_size(
+                            egui::Pos2::ZERO,
+                            egui::vec2(1280.0, 720.0),
+                        )),
+                        ..Default::default()
+                    },
+                    |ctx| crate::ui::desktop::show(&mut app, ctx),
+                );
+                shown = output
+                    .shapes
+                    .iter()
+                    .filter_map(|clipped| match &clipped.shape {
+                        egui::Shape::Text(text) => Some(text.galley.text()),
+                        _ => None,
+                    })
+                    .collect::<Vec<_>>()
+                    .join("\n");
+            }
+            assert!(
+                shown.contains("Farbschema") && shown.contains("Hell"),
+                "{layout:?}"
+            );
+            assert_eq!(serde_json::to_value(&app.settings).unwrap(), before);
+        }
+    }
+
+    #[test]
     fn interface_layout_defaults_to_classic_and_round_trips_modern() {
         use crate::types::{InterfaceLayout, Settings};
         let mut settings = serde_json::to_value(Settings::default()).unwrap();

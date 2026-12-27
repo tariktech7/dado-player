@@ -4,6 +4,16 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
+### Neue Standards und ruhiger Design-Wechsel · 27.12.2026 · Claude · `feature/defaults-dark-ts`
+
+Tariks Auftrag: In jeder Version 24 h, Live-Format TS und Farbschema Dunkel als Standard. Der Wechsel zwischen Modern, Klassisch und Kino ändert nur die Optik. Danach alle Plattformen bauen und auf GitHub, im Microsoft Store und bei Amazon veröffentlichen.
+
+- [x] Standards gesetzt, eigene Auswahl bleibt erhalten. 159 App-, 71 TV-, 86 Enigma2-Tests und die TV-Oberflächentests grün
+- [x] Beim Design-Wechsel wurde nichts überschrieben, aber Kino blendete das Farbschema aus. Es bleibt jetzt sichtbar, mit Hinweis und Test je Plattform
+- [ ] Alle Plattformen gebaut und auf GitHub veröffentlicht
+- [ ] Microsoft Store eingereicht
+- [ ] Amazon Appstore eingereicht
+
 ### Store-Skripte für Amazon und Google Play · vorgemerkt am 24.12.2026 · noch nicht begonnen
 
 Tariks Auftrag: wie `scripts/release_store.py` für Microsoft auch je ein Skript für Amazon und Google Play. Erst auf die Liste, Tarik bald daran erinnern.
