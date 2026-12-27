@@ -8,8 +8,8 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 Tariks Auftrag: Beta 5 auch als stabile Version veröffentlichen. Inhalt wie 1.0.3 Beta 5, nach der Zählregel als 1.0.4.
 
-- [ ] Version gesetzt, alle Plattformen gebaut und geprüft
-- [ ] Auf GitHub als stabil veröffentlicht, TV-Updates in beiden Kanälen, AltStore-Quelle geprüft
+- [x] Windows 76, Android/Google TV 104, iOS 95, TV 76 gebaut. CI für App, Android, Google TV und TV grün, Windows startet und schließt
+- [x] [1.0.4](https://github.com/tariktech7/dado-player/releases/tag/v1.0.4) ist die aktuelle stabile Version. Prüfsummen, TV-Updates in beiden Kanälen und AltStore-Quelle stimmen
 - [ ] Microsoft Store und Amazon auf 1.0.4 nachziehen, sobald die laufenden Prüfungen von Beta 5 durch sind
 
 ### Neue Standards und ruhiger Design-Wechsel · 27.12.2026 · Claude · `feature/defaults-dark-ts`
