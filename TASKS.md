@@ -24,13 +24,13 @@ Tariks Auftrag: In jeder Version 24 h, Live-Format TS und Farbschema Dunkel als 
 - [ ] Offen: MPEG-TS als Standard auf echten TVs (vor allem LG und HTML-Player) und auf dem iPhone (Bild-in-Bild, AirPlay) prüfen
 - [ ] Offen: Lokales Android-SDK in `%TEMP%/android-build/sdkroot` ist unvollständig (Plattform 34 fehlt). Fire-TV-Pakete so lange über den Workflow `google-tv.yml` bauen und lokal signieren
 
-### Store-Skripte für Amazon und Google Play · vorgemerkt am 24.12.2026 · noch nicht begonnen
+### Store-Skripte für Amazon und Google Play · 28.12.2026 · Claude · `release/v1.0.4`
 
 Tariks Auftrag: wie `scripts/release_store.py` für Microsoft auch je ein Skript für Amazon und Google Play. Erst auf die Liste, Tarik bald daran erinnern.
 
-- [ ] Tarik daran erinnern und Startzeitpunkt klären
-- [ ] Skript für den Amazon Appstore
-- [ ] Skript für Google Play
+- [x] Tarik erinnert (28.12.): Amazon jetzt einrichten, Google Play erst nach der Veröffentlichung dort
+- [ ] `scripts/release_amazon.py`: Fire-TV-APK testen, auf GitHub bauen und starten, lokal signieren, prüfen, Upload vorbereiten. Mit Build 104 einmal ganz durchlaufen
+- [ ] Skript für Google Play (wartet auf die Veröffentlichung bei Google)
 
 ### Microsoft Store aktuell halten · 24.12.2026 · Claude · `feature/store-release-script`
 

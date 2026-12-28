@@ -162,7 +162,7 @@ def build_tv_release():
     build_tv()
     run("pwsh", "-NoProfile", "-File", "android/build-tv.ps1", "-OutputDirectory", stage())
     apk = stage() / "Dado-Player-Google-TV.apk"
-    verify_google_tv(apk, previous, release, android_tools(), android_env())
+    verify_google_tv(apk, previous / apk.name, release, android_tools(), android_env())
     write_index(stage(), previous, release, tv_only=True)
 
 
@@ -232,9 +232,9 @@ def sign_apk(source, target, tools, env):
     target.with_name(target.name + ".idsig").unlink(missing_ok=True)
 
 
-def verify_google_tv(target, previous, release, tools, env):
+def verify_google_tv(target, reference, release, tools, env):
     signer = tools / "apksigner.bat"
-    if certificate(signer, target, env) != certificate(signer, previous / target.name, env):
+    if certificate(signer, target, env) != certificate(signer, reference, env):
         sys.exit(f"{target.name}: anderes Zertifikat als in der Vorversion")
     badging = run(tools / "aapt.exe", "dump", "badging", target, quiet=True)
     package = "com.tarik.dadoplayer.tv"
@@ -256,7 +256,7 @@ def collect_tv():
         fetch(scratch, {name: ARTIFACTS[name]})
         apk = folder / APKS["google-tv.apk"][0]
         sign_apk(scratch / "google-tv.apk", apk, tools, env)
-        verify_google_tv(apk, previous, release, tools, env)
+        verify_google_tv(apk, previous / apk.name, release, tools, env)
     write_index(folder, previous, release, tv_only=True)
     print("TV-Pakete vollständig:", folder)
 
@@ -274,7 +274,7 @@ def collect():
             target = folder / name
             sign_apk(scratch / source, target, tools, env)
             if source == "google-tv.apk":
-                verify_google_tv(target, previous, release, tools, env)
+                verify_google_tv(target, previous / name, release, tools, env)
                 continue
             if certificate(tools / "apksigner.bat", target, env) != certificate(tools / "apksigner.bat", previous / name, env):
                 sys.exit(f"{name}: anderes Zertifikat als in der Vorversion")
