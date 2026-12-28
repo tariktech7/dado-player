@@ -260,7 +260,9 @@ jobs:
           arch: x86_64
           profile: pixel_5
           disable-animations: true
-          script: bash android/tests/android_phone_screens.sh android-phone-qa-apk android-phone-qa-images ${{ matrix.abi }}
+          script: |
+            bash android/tests/android_phone_screens.sh android-phone-qa-apk android-phone-qa-images ${{ matrix.abi }}
+            bash android/tests/android_relaunch.sh android-phone-qa-apk android-phone-qa-images
       - uses: actions/upload-artifact@v4
         if: always()
         with:

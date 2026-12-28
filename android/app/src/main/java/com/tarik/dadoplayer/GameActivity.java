@@ -497,6 +497,9 @@ public class GameActivity extends com.google.androidgamesdk.GameActivity {
         if (sSelf == this) {
             sSelf = null;
         }
+        // winit neither ends its event loop on destroy nor builds a second one, so super
+        // would wait forever and the next start would hang in this process. Start fresh.
+        android.os.Process.killProcess(android.os.Process.myPid());
         super.onDestroy();
     }
 
