@@ -21,7 +21,8 @@ Meldung von Tariks Vater, danach „geht wieder“. Auftrag: Ursache suchen.
 
 - [x] Paket 1.0.5 geprüft: Signatur, Download und Inhalt in Ordnung, zu 1.0.4 nur die Versionsnummer geändert
 - [x] Mit dem veröffentlichten 1.0.5 im Emulator (Android 11) nachgestellt: Beendet Android die `GameActivity` im Hintergrund und der Prozess lebt weiter, wartet `android_app_free` in `onDestroy` endlos, weil winit 0.29 `MainEvent::Destroy` ignoriert. Der nächste Start hängt ohne Fenster, bis der Prozess beendet ist. Wird die Activity im Vordergrund neu angelegt, stürzt die App ab (`ndk-context`). Ob das beim Vater die Ursache war, ist ohne Protokoll seines Geräts nicht belegt
-- [ ] Beheben: Prozess mit der Activity beenden, damit der nächste Start frisch ist, dazu ein Emulator-Test. Wartet auf Tariks Ja
+- [x] Behoben (`feature/tv-multiview-sound`): Der Prozess endet mit der Activity, HDR-, Dock- und SIM-Wechsel legen sie nicht mehr neu an. `android/tests/android_relaunch.sh` hängt mit 1.0.5 und besteht mit dem neuen Paket, 64 und 32 Bit ([Lauf](https://github.com/tariktech7/dado-player/actions/runs/52382703626))
+- [ ] Veröffentlichen, zusammen mit dem Multiview-Ton. Wartet auf Tariks Ja
 
 ### Dolby-Ton in Multiview auf Fire TV und Google TV · 28.12.2026 · Claude · `feature/tv-multiview-sound`
 
