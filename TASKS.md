@@ -15,12 +15,20 @@ Tariks Auftrag (dringend): Manche Sender haben auf dem Fire TV Cube keinen Ton, 
 - [x] Fire-TV-Build 105 am 28.12. mit `scripts/release_amazon.py` eingereicht, laut Amazon spätestens am 02.01.2027 live
 - [ ] Offen: Ton auf einem echten Fire TV Cube bestätigen. Multiview folgt im nächsten Eintrag
 
+### Android-App startet manchmal nicht · 28.12.2026 · Claude
+
+Meldung von Tariks Vater, danach „geht wieder“. Auftrag: Ursache suchen.
+
+- [x] Paket 1.0.5 geprüft: Signatur, Download und Inhalt in Ordnung, zu 1.0.4 nur die Versionsnummer geändert
+- [x] Mit dem veröffentlichten 1.0.5 im Emulator (Android 11) nachgestellt: Beendet Android die `GameActivity` im Hintergrund und der Prozess lebt weiter, wartet `android_app_free` in `onDestroy` endlos, weil winit 0.29 `MainEvent::Destroy` ignoriert. Der nächste Start hängt ohne Fenster, bis der Prozess beendet ist. Wird die Activity im Vordergrund neu angelegt, stürzt die App ab (`ndk-context`). Ob das beim Vater die Ursache war, ist ohne Protokoll seines Geräts nicht belegt
+- [ ] Beheben: Prozess mit der Activity beenden, damit der nächste Start frisch ist, dazu ein Emulator-Test. Wartet auf Tariks Ja
+
 ### Dolby-Ton in Multiview auf Fire TV und Google TV · 28.12.2026 · Claude · `feature/tv-multiview-sound`
 
 Tariks Auftrag: Auch in Multiview sollen Dolby-Sender Ton haben. Bisher spielte es dort über das HTML-Video ohne Dolby-Dekoder.
 
-- [ ] Eigene Media3-Fenster (`TvTiles.java`, `multiview-google.tsx`), ältere APKs behalten nach einem Web-Update das HTML-Video
-- [ ] Oberflächentest und Emulator-Prüfung mit Dolby-Sendern: Raster, Tonwechsel, Vollbild
+- [x] Eigene Media3-Fenster (`TvTiles.java`, `multiview-google.tsx`), ältere APKs behalten nach einem Web-Update das HTML-Video
+- [x] Oberflächentest und Emulator-Prüfung mit Dolby-Sendern: Raster, Tonwechsel, Vollbild
 - [ ] Veröffentlichen (GitHub und Amazon)
 
 ### Stabile Version 1.0.4 · 27.12.2026 · Claude · `release/v1.0.4`
