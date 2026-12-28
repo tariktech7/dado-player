@@ -11,8 +11,9 @@ Tariks Auftrag (dringend): Manche Sender haben auf dem Fire TV Cube keinen Ton, 
 - [x] Ursache: 15 von 22 gemessenen deutschen 24/7-Sendern senden Dolby AC-3. Die Fire-TV-/Google-TV-App hatte dafür keinen eigenen Dekoder und reichte den Ton nur durch
 - [x] Eigener Dekoder für Dolby, DTS und MP2 (LGPL, `.github/workflows/media3-ffmpeg.yml`). Der Tontest im Emulator (`android/tests/tv_audio.sh`) zeigt: ohne ihn bleiben AC-3, E-AC-3, MP2 und DTS stumm, mit ihm haben alle Ton
 - [x] Andere Plattformen: Windows, Android-Handy, Linux und iPhone (VLC) dekodieren selbst. Samsung und LG hängen vom Dekoder des Fernsehers ab, dort ist kein Fall gemeldet
-- [ ] 1.0.5 bauen und auf GitHub veröffentlichen
-- [ ] Fire-TV-Build 105 bei Amazon einreichen
+- [x] [1.0.5](https://github.com/tariktech7/dado-player/releases/tag/v1.0.5) veröffentlicht (Windows 77, Android/Google TV 105, iOS 96, TV 77). Prüfsummen und TV-Update-Dateien stimmen
+- [x] Fire-TV-Build 105 am 28.12. mit `scripts/release_amazon.py` eingereicht, laut Amazon spätestens am 02.01.2027 live
+- [ ] Offen: Ton auf einem echten Fire TV Cube bestätigen. Multiview auf Google TV/Fire TV läuft über das HTML-Video und nutzt den neuen Dekoder nicht
 
 ### Stabile Version 1.0.4 · 27.12.2026 · Claude · `release/v1.0.4`
 
@@ -20,7 +21,7 @@ Tariks Auftrag: Beta 5 auch als stabile Version veröffentlichen. Inhalt wie 1.0
 
 - [x] Windows 76, Android/Google TV 104, iOS 95, TV 76 gebaut. CI für App, Android, Google TV und TV grün, Windows startet und schließt
 - [x] [1.0.4](https://github.com/tariktech7/dado-player/releases/tag/v1.0.4) ist die aktuelle stabile Version. Prüfsummen, TV-Updates in beiden Kanälen und AltStore-Quelle stimmen
-- [ ] Microsoft Store und Amazon auf 1.0.4 nachziehen, sobald die laufenden Prüfungen von Beta 5 durch sind
+- [x] Amazon: durch Build 105 (1.0.5) ersetzt. Microsoft Store: 1.0.75 ist live und inhaltlich gleich, nächster Upload mit der nächsten Windows-Änderung
 
 ### Neue Standards und ruhiger Design-Wechsel · 27.12.2026 · Claude · `feature/defaults-dark-ts`
 
@@ -39,7 +40,7 @@ Tariks Auftrag: In jeder Version 24 h, Live-Format TS und Farbschema Dunkel als 
 Tariks Auftrag: wie `scripts/release_store.py` für Microsoft auch je ein Skript für Amazon und Google Play. Erst auf die Liste, Tarik bald daran erinnern.
 
 - [x] Tarik erinnert (28.12.): Amazon jetzt einrichten, Google Play erst nach der Veröffentlichung dort
-- [x] `scripts/release_amazon.py`: Fire-TV-APK testen, auf GitHub bauen und starten, lokal signieren, prüfen, Upload-Schritte zeigen. Mit Build 104 in fünf Minuten ganz durchlaufen ([Lauf](https://github.com/tariktech7/dado-player/actions/runs/52291275702)), falsche Pakete werden abgelehnt. Nächster Schritt: Build 104 einreichen, sobald Build 103 bei Amazon freigegeben ist
+- [x] `scripts/release_amazon.py`: Fire-TV-APK testen, auf GitHub bauen und starten, lokal signieren, prüfen, Upload-Schritte zeigen. Mit Build 104 in fünf Minuten ganz durchlaufen ([Lauf](https://github.com/tariktech7/dado-player/actions/runs/52291275702)), falsche Pakete werden abgelehnt. Build 105 damit am 28.12. eingereicht
 - [ ] Skript für Google Play (wartet auf die Veröffentlichung bei Google)
 
 ### Microsoft Store aktuell halten · 24.12.2026 · Claude · `feature/store-release-script`
