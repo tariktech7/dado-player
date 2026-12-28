@@ -10,8 +10,8 @@ mkdir -p "$output"
 fail() { echo "$1"; adb logcat -d > "$output/neustart-logcat.txt"; exit 1; }
 pid() { adb shell pidof $package | tr -d '\r' || true; }
 start() {
-  local name=$1; shift
-  timeout 25 adb shell am start -W -n $package/.GameActivity "$@" | grep Status || fail "$name: no answer"
+  local name=$1
+  timeout 25 adb shell am start -W -n $package/.GameActivity | grep Status || fail "$name: no answer"
   sleep 8
   adb exec-out screencap -p > "$output/neustart-$name.png"
   adb shell dumpsys window | grep mCurrentFocus | grep -q $package || fail "$name: no window"
@@ -31,16 +31,25 @@ sys.exit(colours < 20)' || fail "$name: empty screen"
 adb root; sleep 3; adb wait-for-device
 adb install -r "$apk"
 adb shell settings put global always_finish_activities 1
+sleep 5; adb shell sync # Android writes settings with a delay.
 adb shell stop; sleep 3; adb shell setprop sys.boot_completed 0; adb shell start
 until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done
 sleep 15
+[ "$(adb shell settings get global always_finish_activities | tr -d '\r')" = 1 ] || fail "setting was lost"
 adb shell am force-stop $package
 adb logcat -c
 
 start erster-start
 first=$(pid)
 adb shell input keyevent HOME; sleep 6
+adb logcat -d | grep -q "threaded_app: Destroy:\|Process $package (pid $first) has died" || fail "Android kept the activity"
 start nach-dem-wegraeumen
 [ "$(pid)" != "$first" ] || fail "the old process is still running"
-start neu-angelegt --activity-clear-task
+# A new system colour makes Android recreate the visible activity. That closes the app, it must not hang.
+second=$(pid)
+overlay=$(adb shell cmd overlay list | tr -d '\r' | grep -oE 'com\.android\.theme\.color\.[a-z]+' | head -1)
+[ -n "$overlay" ] || fail "no system colour to switch"
+adb shell cmd overlay enable --user 0 "$overlay"; sleep 10
+adb logcat -d | grep -q "Process $package (pid $second) has died" || fail "Android did not recreate the activity"
+start nach-dem-neuanlegen
 ! adb logcat -d | grep -E "Fatal signal|ANR in" | grep $package || fail "crash or hang"

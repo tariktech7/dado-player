@@ -75,7 +75,7 @@
             android:exported="true"
             android:label="@string/app_name"
             android:theme="@style/Theme.DadoPlayer.NoTitleBar.Fullscreen"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection|colorMode|touchscreen|mcc|mnc"
             android:launchMode="singleTask"
             android:supportsPictureInPicture="true"
             android:enableOnBackInvokedCallback="true"
