@@ -29,6 +29,7 @@ import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.DefaultDataSource;
 import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.exoplayer.DefaultLoadControl;
+import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.ui.AspectRatioFrameLayout;
@@ -129,6 +130,15 @@ final class TvPlayback {
         }
     }
 
+    /**
+     * Decodes Dolby, DTS and MP2 in the app. Many TV devices have no decoder for them or pass
+     * the sound to a screen that stays silent, so the bundled decoder comes first.
+     */
+    static DefaultRenderersFactory audible(DefaultRenderersFactory renderers) {
+        return renderers.setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
+                .setEnableDecoderFallback(true);
+    }
+
     private void prepare(JSONObject data) {
         if (player != null) return;
         String address = data.optString("url");
@@ -150,7 +160,7 @@ final class TvPlayback {
                 .setAllowCrossProtocolRedirects(true);
         String agent = data.optString("userAgent").trim();
         if (!agent.isEmpty()) http.setUserAgent(agent);
-        player = new ExoPlayer.Builder(root.getContext())
+        player = new ExoPlayer.Builder(root.getContext(), audible(new DefaultRenderersFactory(root.getContext())))
                 .setMediaSourceFactory(new DefaultMediaSourceFactory(
                         new DefaultDataSource.Factory(root.getContext(), http)))
                 .setLoadControl(buffer.build())

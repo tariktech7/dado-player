@@ -16,6 +16,10 @@ Für Android wurden `libmpv.so`, die ausgelieferten FFmpeg-Bibliotheken und `lib
 
 Nachprüfung mit [1.0.1 Beta 1](https://github.com/tariktech7/dado-player/releases/tag/v1.0.1-beta) am 13. Dezember 2026. Das Android-Mobile-APK enthält weiterhin dieselbe oben genannte `libmpv.so` und die Bibliotheken `libavcodec.so` und `libavformat.so`. Als eigener auffindbarer Lizenzhinweis in den App-Assets ist `VLC-Notices.txt` vorhanden. Die derzeit lokale Windows-`libmpv-2.dll` stimmt weiterhin mit der oben dokumentierten DLL-Prüfsumme überein. Daher bleibt die Herkunfts- und Quellprüfung für Windows und Android Mobile offen.
 
+## Google TV und Fire TV
+
+Ab 1.0.5 enthalten beide APKs die Audiodekoder von FFmpeg n6.0.1 für Dolby, DTS und MP2 über die FFmpeg-Erweiterung von Media3 1.4.1. Der Build läuft ohne GPL- und Nonfree-Teile (LGPL 2.1 oder neuer) in [media3-ffmpeg.yml](../.github/workflows/media3-ffmpeg.yml). Das Ergebnis liegt in `android/google-tv/libs`, Lizenztext und Quellhinweis liegen in den APKs unter `assets/licenses`.
+
 ## Android für Google Play
 
 Der Play-Build (`-PdadoPlayStore=true`) verwendet separate Builds für ARM64 und 32-Bit-ARM (`armeabi-v7a`) von mpv und FFmpeg (LGPL-3.0-or-later) und LibVLC (LGPL). Aus `libvlc-all:3.6.5` übernimmt er Java-Klassen und Ressourcen. Die Herkunft der nativen Dateien steht in Run-IDs und SHA-256-Werten in [play-libs.json](../android/app/play-libs.json). Die Workflows für [mpv und FFmpeg](../.github/workflows/mpv-android-lgpl.yml) und [LibVLC](../.github/workflows/libvlc-android-lgpl.yml) dokumentieren die Quellstände in ihren Artefakten (`SOURCES.txt`).

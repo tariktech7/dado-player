@@ -4,6 +4,16 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
+### Kein Ton bei manchen Sendern auf Fire TV · 28.12.2026 · Claude · `release/v1.0.5`
+
+Tariks Auftrag (dringend): Manche Sender haben auf dem Fire TV Cube keinen Ton, vor allem „24/7 Kino DE“. Ursache finden, für alle Builds prüfen, beheben, sofort bei Amazon und auf GitHub veröffentlichen.
+
+- [x] Ursache: 15 von 22 gemessenen deutschen 24/7-Sendern senden Dolby AC-3. Die Fire-TV-/Google-TV-App hatte dafür keinen eigenen Dekoder und reichte den Ton nur durch
+- [ ] Eigener Dekoder für Dolby, DTS und MP2 (LGPL, `.github/workflows/media3-ffmpeg.yml`) und Tontest im Emulator (`android/tests/tv_audio.sh`)
+- [ ] Andere Plattformen auf denselben Fehler prüfen
+- [ ] 1.0.5 bauen und auf GitHub veröffentlichen
+- [ ] Fire-TV-Build 105 bei Amazon einreichen
+
 ### Stabile Version 1.0.4 · 27.12.2026 · Claude · `release/v1.0.4`
 
 Tariks Auftrag: Beta 5 auch als stabile Version veröffentlichen. Inhalt wie 1.0.3 Beta 5, nach der Zählregel als 1.0.4.

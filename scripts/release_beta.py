@@ -89,20 +89,18 @@ def previous_stage(release):
 def next_release(release, *, stable=False):
     """Tarik's rule: after Beta 9 comes the next patch version, then its Beta 1.
 
-    With stable, the same version jump happens before Beta 9.
+    With stable, the same version jump happens before Beta 9 or straight after a stable version.
     """
     result = {key: value + 1 if key.endswith("Build") else value for key, value in release.items()}
     result.pop("revision", None)
-    if release["channel"] == "stable":
-        if stable:
-            sys.exit("Die aktuelle Version ist schon stabil")
+    if release["channel"] == "stable" and not stable:
         result.update(channel="beta", betaNumber=1)
-    elif release["betaNumber"] < 9 and not stable:
+    elif not stable and release["betaNumber"] < 9:
         result["betaNumber"] += 1
     else:
         major, minor, patch = release["version"].split(".")
         result.update(version=f"{major}.{minor}.{int(patch) + 1}", channel="stable")
-        del result["betaNumber"]
+        result.pop("betaNumber", None)
     return result
 
 

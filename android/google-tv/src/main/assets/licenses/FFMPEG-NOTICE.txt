@@ -1,0 +1,9 @@
+Dado Player TV uses the audio decoders of FFmpeg n6.0.1 (https://ffmpeg.org), licensed under
+the GNU Lesser General Public License version 2.1 or later, see FFMPEG-COPYING.LGPLv2.1.txt.
+FFmpeg is built without GPL or nonfree parts and is called through the Media3 1.4.1 FFmpeg
+extension (https://github.com/androidx/media, Apache License 2.0).
+
+Sources: https://github.com/FFmpeg/FFmpeg/tree/n6.0.1
+         https://github.com/androidx/media/tree/1.4.1
+Build recipe: https://github.com/tariktech7/dado-player/blob/main/.github/workflows/media3-ffmpeg.yml
+Questions: dado7player@gmail.com
