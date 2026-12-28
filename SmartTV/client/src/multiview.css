@@ -186,6 +186,12 @@
 .tile-video-host[hidden] { display: none; }
 .multiview-tile .tile-video-host object, .multiview-tile .tile-video-host video { position: static; display: block; }
 
+/* The app draws the fullscreen window behind the page. */
+.google-tv-full-tile, .google-tv-full-tile body, .google-tv-full-tile #app,
+.google-tv-full-tile .multiview-screen[data-fullscreen="true"],
+.google-tv-full-tile .multiview-grid-full, .google-tv-full-tile .multiview-picture { background: transparent; }
+.google-tv-full-tile .shell { visibility: hidden; }
+
 .multiview-add, .multiview-video-status {
   position: absolute;
   top: 50%;

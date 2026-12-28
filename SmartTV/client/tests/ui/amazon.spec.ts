@@ -170,3 +170,88 @@ test("Fire TV retries a received purchase, keeps it offline, restores after rein
   expect(await page.evaluate(() => localStorage.getItem("dado.license.amazon.v1"))).toBeNull();
   await assertNoExternalCheckout(page);
 });
+
+for (const native of [true, false]) {
+  test(`Fire TV multiview ${native ? "plays its windows in the app" : "keeps HTML video on an older app"}`, async ({page}) => {
+    await fixture(page, "de", "purchase");
+    await page.route("https://provider.dado.invalid/**", route => {
+      const target = new URL(new URL(route.request().url()).searchParams.get("url") || "https://provider.invalid");
+      const action = target.searchParams.get("action");
+      const json = !action ? {user_info:{auth:1}}
+        : action === "get_live_categories" ? [{category_id:"1", category_name:"Test"}]
+        : action === "get_live_streams" ? [1, 2].map(id => ({stream_id:id, num:id, name:`Kanal ${id}`, category_id:"1"})) : [];
+      return route.fulfill({headers:{"Access-Control-Allow-Origin":"*"}, json});
+    });
+    await page.addInitScript(native => {
+      localStorage.setItem("dado.tv.multiview-notice", "1");
+      const sent = (window as any).tileCommands = [] as any[];
+      window.DadoGoogleTv = {
+        onmessage:null,
+        postMessage(raw) {
+          const message = JSON.parse(raw);
+          if (!native || !message.command.startsWith("tile")) return;
+          sent.push(message);
+          const answer = (data: object) => setTimeout(() =>
+            window.DadoGoogleTv!.onmessage?.({data:JSON.stringify(data)} as MessageEvent<string>));
+          if (message.command === "tiles") answer({event:"tiles"});
+          if (message.command === "tile-open") answer({tile:message.tile, event:"playing"});
+        },
+      };
+      (window as any).tileEvent = (tile: number, event: string) =>
+        window.DadoGoogleTv!.onmessage?.({data:JSON.stringify({tile, event})} as MessageEvent<string>);
+    }, native);
+    const sent = (command: string) => page.evaluate(name =>
+      (window as any).tileCommands.filter((entry: any) => entry.command === name), command);
+    await page.goto("/");
+    await page.getByRole("button", {name:"Multiview"}).click();
+    await page.getByRole("button", {name:"2 Fenster"}).click();
+    const tiles = page.locator("[data-mv-tile]");
+    for (const index of [0, 1]) {
+      await tiles.nth(index).click();
+      await page.getByRole("button", {name:"Alle Sender"}).click();
+      await page.locator("[data-mv-channel]").nth(index).click();
+      await expect(tiles.nth(index).locator(native ? "[data-mv-native]" : "video")).toHaveCount(1);
+    }
+    if (!native) {
+      expect(await sent("tile-open")).toEqual([]);
+      return;
+    }
+    await expect(tiles.locator("video")).toHaveCount(0);
+    await expect(tiles.locator(".multiview-video-status")).toHaveCount(0);
+    const opened = await sent("tile-open");
+    expect(opened.map((entry: any) => entry.url)).toEqual([1, 2].map(id => `https://provider.invalid/live/demo/demo/${id}.ts`));
+    const [first, second] = opened.map((entry: any) => entry.tile);
+    const last = async (command: string, tile: number) => (await sent(command)).filter((entry: any) => entry.tile === tile).pop();
+    await expect.poll(async () => (await last("tile-audio", first))?.audible).toBe(false);
+    await expect.poll(async () => (await last("tile-rect", first))?.obscured).toBe(false);
+    const box = (await tiles.first().locator(".multiview-picture").boundingBox())!;
+    const rect = await last("tile-rect", first);
+    expect(Math.abs(rect.x - box.x) + Math.abs(rect.y - box.y) + Math.abs(rect.width - box.width)).toBeLessThan(6);
+
+    await tiles.first().click();
+    await expect.poll(async () => (await last("tile-audio", first)).audible).toBe(true);
+    await expect.poll(async () => (await last("tile-audio", second)).audible).toBe(false);
+    await tiles.first().click();
+    await expect.poll(async () => await last("tile-rect", first)).toMatchObject({x:0, y:0, width:1920, height:1080, fullscreen:true});
+    await expect.poll(async () => (await last("tile-close", second))?.tile).toBe(second);
+    expect(await page.locator(".multiview-screen").evaluate(node => getComputedStyle(node).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
+    await page.keyboard.press("Escape");
+    await expect.poll(async () => (await last("tile-rect", first)).fullscreen).toBe(false);
+    await expect.poll(async () => (await sent("tile-open")).length).toBe(3);
+    expect(await page.evaluate(() => document.documentElement.className)).not.toContain("google-tv-full-tile");
+
+    // The channel list has to stay visible above the native videos.
+    await page.getByRole("button", {name:"Sender ändern"}).click();
+    await expect.poll(async () => (await last("tile-rect", first)).obscured).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect.poll(async () => (await last("tile-rect", first)).obscured).toBe(false);
+
+    await page.evaluate(tile => (window as any).tileEvent(tile, "error"), first);
+    await expect.poll(async () => (await sent("tile-open")).length).toBe(4);
+    await expect(tiles.locator(".multiview-video-status")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".multiview")).toHaveCount(0);
+    const closed = (await sent("tile-close")).map((entry: any) => entry.tile);
+    expect((await sent("tile-open")).every((entry: any) => closed.includes(entry.tile))).toBe(true);
+  });
+}

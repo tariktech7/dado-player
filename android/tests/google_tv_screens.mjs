@@ -55,6 +55,9 @@ async function resolveSerial() {
 }
 
 const clip = await readFile('ios/Resources/Playback.mp4');
+// One plain colour per channel, all with Dolby sound the WebView cannot decode.
+const dolby = process.env.DADO_DOLBY_CLIPS
+  && await Promise.all(['red', 'blue'].map(color => readFile(join(process.env.DADO_DOLBY_CLIPS, color + '.ts'))));
 const category = [{category_id: '1', category_name: 'Testbibliothek'}];
 const artwork = kind => origin + '/artwork/' + kind;
 const library = {
@@ -85,6 +88,10 @@ const server = createServer((request, response) => {
     response.writeHead(200, {'Content-Type': 'image/svg+xml'});
     response.end('<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height
       + '"><rect width="100%" height="100%" fill="#315c78"/><circle cx="50%" cy="50%" r="32" fill="#9adadc"/></svg>');
+  } else if (dolby && /^\/live\/.*\/[12]\.ts$/.test(url.pathname)) {
+    const video = dolby[Number(url.pathname.at(-4)) - 1];
+    response.writeHead(200, {'Content-Type': 'video/mp2t', 'Content-Length': video.length});
+    response.end(video);
   } else {
     response.writeHead(200, {'Content-Type': 'video/mp4', 'Content-Length': clip.length});
     response.end(clip);
@@ -244,6 +251,67 @@ try {
 
   const profile = {id: 'audit', name: 'TV Demo', kind: 'Xtream', host: origin,
     username: 'demo', password: 'demo', m3uUrl: '', epgUrl: ''};
+  async function multiview() {
+    const color = async picture => {
+      const box = await page.evaluate(`(() => {
+        const box = document.querySelectorAll('.multiview-picture')[${picture}].getBoundingClientRect();
+        return [(box.left + box.width / 2) / innerWidth, (box.top + box.height / 2) / innerHeight];
+      })()`);
+      const {width, height, data} = PNG.sync.read(await adb('exec-out', 'screencap', '-p'));
+      const index = (Math.floor(box[1] * height) * width + Math.floor(box[0] * width)) * 4;
+      const [red, , blue] = data.subarray(index, index + 3);
+      return red > blue + 100 ? 'red' : blue > red + 100 ? 'blue' : 'none';
+    };
+    const shows = (picture, expected) => waitFor(async () => await color(picture) === expected,
+      'window ' + (picture + 1) + ' showing ' + expected, 40_000);
+    const log = async () => (await adb('logcat', '-d', '-s', 'DadoTile:I')).toString();
+    await page.evaluate('localStorage.setItem("dado.tv.multiview-notice", "1")');
+    await adb('logcat', '-c');
+    await click('button[data-focus-key="multiview"]');
+    await click('[data-mv-layout]');
+    for (const index of [0, 1]) {
+      await click('[data-mv-tile="' + index + '"]');
+      await click('[data-mv-category=""]');
+      await visible('[data-mv-channel]');
+      await page.evaluate('document.querySelectorAll("[data-mv-channel]")[' + index + '].click()');
+      await visible('[data-mv-tile="' + index + '"] .multiview-picture');
+    }
+    await shows(0, 'red');
+    await shows(1, 'blue');
+    await capture('multiview-raster');
+    const tile = async line => [...(await log()).matchAll(line)].map(match => Number(match[1]));
+    const [first, second] = await waitFor(async () => {
+      const found = [...new Set(await tile(/tile=(\d+) decoder=ffmpeg\S*ac3/gi))].sort((a, b) => a - b);
+      return found.length === 2 && found;
+    }, 'Dolby decoder in both windows');
+    const audible = async id => (await log()).match(new RegExp('tile=' + id + ' audible=\\w+', 'g')).at(-1).endsWith('true');
+    assert.deepEqual([await audible(first), await audible(second)], [false, true]);
+    await click('[data-mv-tile="0"]');
+    await waitFor(async () => await audible(first) && !await audible(second), 'sound moved to the first window');
+    await click('[data-mv-tile="0"]');
+    await visible('.multiview-grid-full');
+    await waitFor(async () => {
+      const {width, height, data} = PNG.sync.read(await adb('exec-out', 'screencap', '-p'));
+      return [[.1, .5], [.9, .9]].every(([x, y]) => {
+        const index = (Math.floor(y * height) * width + Math.floor(x * width)) * 4;
+        return data[index] > data[index + 2] + 100;
+      });
+    }, 'first window in fullscreen', 40_000);
+    await capture('multiview-vollbild');
+    await back();
+    await shows(0, 'red');
+    await shows(1, 'blue');
+    await click('.multiview-header .multiview-control:last-child');
+    await visible('.multiview-picker');
+    await capture('multiview-senderliste');
+    assert.equal(await color(0) === 'red' || await color(1) === 'blue', false, 'videos must not cover the channel list');
+    await back();
+    await waitFor(() => page.evaluate('!document.querySelector(".multiview-picker")'), 'closed channel list');
+    await back();
+    await waitFor(() => page.evaluate('!document.querySelector(".multiview")'), 'closed Multiview');
+    console.log(await log());
+  }
+
   for (const layout of ['classic', 'modern']) {
     console.log('Opening ' + layout + ' layout');
     const home = layout === 'classic' ? '.classic-dashboard' : '.home-hero';
@@ -271,6 +339,7 @@ try {
       layout + ' start menu action focus');
     if (layout === 'classic') await captureClassicHomeFrame(layout + '-start');
     else await capture(layout + '-start');
+    if (dolby && layout === 'classic') await multiview();
     for (const [view, content] of [
       ['live', '.channel-list .channel'], ['vod', '.catalog-poster'],
       ['series', '.catalog-poster'], ['favorites', '.personal-main'], ['history', '.personal-main'],

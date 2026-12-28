@@ -65,6 +65,59 @@ export function tvFrameUrl(url: string, seconds: readonly number[]): string {
   return `https://provider.dado.invalid/frame?times=${seconds.join(",")}&url=${encodeURIComponent(url)}`;
 }
 
+interface TileMessage { tile?: number; event: string }
+
+let lastTile = 0;
+const openTiles = new Map<number, (event: string) => void>();
+
+/**
+ * Reports whether the installed app plays Multiview windows itself. Web updates
+ * also reach older APKs, which ignore the question and keep using HTML video.
+ */
+export function watchGoogleTiles(supported: () => void): () => void {
+  const transport = bridge();
+  if (!transport) return () => {};
+  const receive = ({ data }: MessageEvent<string>) => {
+    const message: TileMessage = JSON.parse(data);
+    if (message.event === "tiles") supported();
+    else if (message.tile) openTiles.get(message.tile)?.(message.event);
+  };
+  transport.onmessage = receive;
+  tvCommand("tiles");
+  return () => { if (transport.onmessage === receive) transport.onmessage = null; };
+}
+
+export class GoogleTile {
+  private readonly tile = ++lastTile;
+  private bounds = "";
+
+  constructor(url: string, userAgent: string, audible: boolean, listener: (event: string) => void) {
+    openTiles.set(this.tile, listener);
+    tvCommand("tile-open", { tile: this.tile, url, userAgent, audible });
+  }
+  audio(audible: boolean): void { tvCommand("tile-audio", { tile: this.tile, audible }); }
+  place(element: Element, fullscreen: boolean, obscured: boolean): void {
+    const rect = element.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const units = 1920 / document.documentElement.clientWidth;
+    const x = Math.round(rect.left * units);
+    const y = Math.round(rect.top * units);
+    const bounds = {
+      x, y, width: Math.round(rect.right * units) - x, height: Math.round(rect.bottom * units) - y,
+      radius: fullscreen ? 0 : parseFloat(getComputedStyle(element).borderTopLeftRadius) || 0,
+      fullscreen, obscured,
+    };
+    const key = JSON.stringify(bounds);
+    if (key === this.bounds) return;
+    this.bounds = key;
+    tvCommand("tile-rect", { tile: this.tile, ...bounds });
+  }
+  close(): void {
+    openTiles.delete(this.tile);
+    tvCommand("tile-close", { tile: this.tile });
+  }
+}
+
 interface PlaybackListener {
   onbufferingstart?(): void;
   onbufferingprogress?(percent: number): void;

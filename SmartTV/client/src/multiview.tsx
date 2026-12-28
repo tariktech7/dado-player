@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { flushSync } from "preact/compat";
-import { tvMediaUrl } from "./google-tv";
+import { tvMediaUrl, watchGoogleTiles } from "./google-tv";
+import { GoogleTvTile } from "./multiview-google";
 import { canUseSamsungTiles, samsungMultiview, samsungSingleStream, SamsungTile, SinglePlayerTile, type TileState } from "./multiview-samsung";
 import { focusables, isBackKey, keepScreenAwake, moveFocus, refreshScreenAwake, webosTv } from "./platform";
 import type { Category, Item, Settings } from "./types";
@@ -135,12 +136,15 @@ function TileVideo({ item, audible, timeout, t, onState }: {
   </>;
 }
 
-function StreamTile({ item, index, audible, visible, expanded, fullscreen, nativeSamsung, singleSamsung, settings, timeout, t, onState }: {
+function StreamTile({ item, index, audible, visible, expanded, fullscreen, nativeSamsung, singleSamsung, nativeGoogle, settings, timeout, t, onState }: {
   item: Item; index: number; audible: boolean; visible: boolean; expanded: boolean;
-  fullscreen: boolean; nativeSamsung: boolean; singleSamsung: boolean; settings: Settings; timeout: number; t: Translate; onState: ReportState;
+  fullscreen: boolean; nativeSamsung: boolean; singleSamsung: boolean; nativeGoogle: boolean; settings: Settings; timeout: number; t: Translate; onState: ReportState;
 }) {
   if (singleSamsung) return <SinglePlayerTile item={item} settings={settings} visible={visible} expanded={expanded}
     loading={t("Lädt …", "Loading…")} unavailable={t("Stream nicht verfügbar", "Stream unavailable")} onState={onState} />;
+  if (nativeGoogle) return <GoogleTvTile item={item} audible={audible} visible={visible} expanded={expanded}
+    timeout={timeout} userAgent={settings.userAgent} loading={t("Lädt …", "Loading…")}
+    unavailable={t("Stream nicht verfügbar", "Stream unavailable")} onState={onState} />;
   return nativeSamsung
     ? <SamsungTile item={item} index={index} audible={audible} visible={visible} expanded={expanded} fullscreen={fullscreen}
         timeout={timeout} loading={t("Lädt …", "Loading…")} unavailable={t("Stream nicht verfügbar", "Stream unavailable")}
@@ -198,6 +202,9 @@ export function Multiview({ channels, categories, settings, authorize, streamUrl
   // Decide the engine once. A flipping capability check during a rerender
   // (e.g. an audio switch) would swap the tile component and reopen it.
   const [nativeSamsung] = useState(canUseSamsungTiles);
+  // The app answers at once, long before a channel can be chosen.
+  const [nativeGoogle, setNativeGoogle] = useState(false);
+  useEffect(() => watchGoogleTiles(() => setNativeGoogle(true)), []);
   // Keep the display awake only while a tile actually plays (or recovers after
   // playing). An assigned but failed or never started tile releases the hold.
   const playback = useRef(new Map<number, { state: TileState; played: boolean }>());
@@ -331,8 +338,8 @@ export function Multiview({ channels, categories, settings, authorize, streamUrl
     selecting.current = true;
     try {
       if (!await authorize(item) || !mounted.current) return;
-      // The single window plays the channel exactly as Live TV does.
-      const stream = singleSamsung ? item : { ...item, url: streamUrl(item) };
+      // These windows play the channel exactly as Live TV does.
+      const stream = singleSamsung || nativeGoogle ? item : { ...item, url: streamUrl(item) };
       setTiles(previous => previous.map((entry, slot) =>
         slot === index ? { ...stream, revision: (entry?.revision ?? 0) + 1 } : entry));
       setAudible(index);
@@ -398,7 +405,7 @@ export function Multiview({ channels, categories, settings, authorize, streamUrl
               {item ? (!parked || visible) && (!singleStream || audible === index)
                 ? <StreamTile key={item.revision} item={item} index={index} audible={audible === index}
                     visible={visible && picker === null} expanded={full === index} fullscreen={full !== null}
-                    nativeSamsung={nativeSamsung} singleSamsung={singleSamsung} settings={settings} timeout={timeout} t={t}
+                    nativeSamsung={nativeSamsung} singleSamsung={singleSamsung} nativeGoogle={nativeGoogle} settings={settings} timeout={timeout} t={t}
                     onState={state => tileState(index, state)} />
                 : <span class="multiview-video-status">{t("Zum Abspielen auswählen", "Select to play")}</span>
                 : <span class="multiview-add" aria-hidden="true">+</span>}

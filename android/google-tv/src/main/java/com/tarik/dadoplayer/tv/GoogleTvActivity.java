@@ -32,6 +32,7 @@ public final class GoogleTvActivity extends Activity {
     private static final String AMAZON_IAP = ASSETS + "amazon-iap.json";
     private WebView web;
     private TvPlayback playback;
+    private TvTiles tiles;
     private TvStore store;
     private boolean clientReady;
 
@@ -57,6 +58,7 @@ public final class GoogleTvActivity extends Activity {
         if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0)
             WebView.setWebContentsDebuggingEnabled(true);
         playback = new TvPlayback(root, web, ASSETS + "test-video.mp4");
+        tiles = new TvTiles(root, web, ASSETS + "test-video.mp4");
         store = new TvStore(getApplicationContext(), () -> {
             if (web != null && INDEX.equals(web.getUrl())) {
                 web.evaluateJavascript("window.dispatchEvent(new Event('dado-amazon-purchases'))", null);
@@ -100,6 +102,7 @@ public final class GoogleTvActivity extends Activity {
             }
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
                 clientReady = false;
+                tiles.closeAll();
                 playback.close();
             }
             @Override public void onPageFinished(WebView view, String url) {
@@ -143,7 +146,10 @@ public final class GoogleTvActivity extends Activity {
                 }
                 case "exit" -> finish();
                 case "amazon-buy", "amazon-restore", "amazon-fulfilled" -> store.command(command, data);
-                default -> playback.command(command, data, reply);
+                default -> {
+                    if (command.startsWith("tile")) tiles.command(command, data, reply);
+                    else playback.command(command, data, reply);
+                }
             }
         } catch (JSONException ignored) {
             // Accept only structured commands from the packaged interface.
@@ -212,6 +218,7 @@ public final class GoogleTvActivity extends Activity {
         super.onResume();
         if (web != null) {
             playback.foreground(true);
+            tiles.foreground(true);
             web.onResume();
             store.resume();
         }
@@ -221,6 +228,7 @@ public final class GoogleTvActivity extends Activity {
         if (web != null) {
             store.pause();
             playback.foreground(false);
+            tiles.foreground(false);
             web.onPause();
         }
         super.onPause();
@@ -229,6 +237,7 @@ public final class GoogleTvActivity extends Activity {
     @Override protected void onDestroy() {
         if (web != null) {
             store.close();
+            tiles.closeAll();
             playback.close();
             ((FrameLayout) web.getParent()).removeView(web);
             web.destroy();

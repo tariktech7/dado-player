@@ -13,7 +13,15 @@ Tariks Auftrag (dringend): Manche Sender haben auf dem Fire TV Cube keinen Ton, 
 - [x] Andere Plattformen: Windows, Android-Handy, Linux und iPhone (VLC) dekodieren selbst. Samsung und LG hängen vom Dekoder des Fernsehers ab, dort ist kein Fall gemeldet
 - [x] [1.0.5](https://github.com/tariktech7/dado-player/releases/tag/v1.0.5) veröffentlicht (Windows 77, Android/Google TV 105, iOS 96, TV 77). Prüfsummen und TV-Update-Dateien stimmen
 - [x] Fire-TV-Build 105 am 28.12. mit `scripts/release_amazon.py` eingereicht, laut Amazon spätestens am 02.01.2027 live
-- [ ] Offen: Ton auf einem echten Fire TV Cube bestätigen. Multiview auf Google TV/Fire TV läuft über das HTML-Video und nutzt den neuen Dekoder nicht
+- [ ] Offen: Ton auf einem echten Fire TV Cube bestätigen. Multiview folgt im nächsten Eintrag
+
+### Dolby-Ton in Multiview auf Fire TV und Google TV · 28.12.2026 · Claude · `feature/tv-multiview-sound`
+
+Tariks Auftrag: Auch in Multiview sollen Dolby-Sender Ton haben. Bisher spielte es dort über das HTML-Video ohne Dolby-Dekoder.
+
+- [ ] Eigene Media3-Fenster (`TvTiles.java`, `multiview-google.tsx`), ältere APKs behalten nach einem Web-Update das HTML-Video
+- [ ] Oberflächentest und Emulator-Prüfung mit Dolby-Sendern: Raster, Tonwechsel, Vollbild
+- [ ] Veröffentlichen (GitHub und Amazon)
 
 ### Stabile Version 1.0.4 · 27.12.2026 · Claude · `release/v1.0.4`
 

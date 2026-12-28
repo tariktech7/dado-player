@@ -1,5 +1,6 @@
 package com.tarik.dadoplayer.tv;
 
+import android.content.Context;
 import android.graphics.Color;
 import android.graphics.Outline;
 import android.net.Uri;
@@ -139,13 +140,27 @@ final class TvPlayback {
                 .setEnableDecoderFallback(true);
     }
 
+    static ExoPlayer player(Context context, String userAgent, DefaultLoadControl buffer) {
+        DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
+                .setAllowCrossProtocolRedirects(true);
+        String agent = userAgent.trim();
+        if (!agent.isEmpty()) http.setUserAgent(agent);
+        return new ExoPlayer.Builder(context, audible(new DefaultRenderersFactory(context)))
+                .setMediaSourceFactory(new DefaultMediaSourceFactory(new DefaultDataSource.Factory(context, http)))
+                .setLoadControl(buffer)
+                .build();
+    }
+
+    static Uri source(String address, String testVideo) throws IOException {
+        return testVideo.equals(address) ? Uri.parse("asset:///tv/test-video.mp4")
+                : Uri.parse(ProviderRequests.parseHttpUrl(address).toExternalForm());
+    }
+
     private void prepare(JSONObject data) {
         if (player != null) return;
-        String address = data.optString("url");
         Uri uri;
         try {
-            uri = testVideo.equals(address) ? Uri.parse("asset:///tv/test-video.mp4")
-                    : Uri.parse(ProviderRequests.parseHttpUrl(address).toExternalForm());
+            uri = source(data.optString("url"), testVideo);
         } catch (IOException ignored) {
             send("error", "code", "ERROR_CODE_INVALID_URL");
             return;
@@ -156,15 +171,7 @@ final class TvPlayback {
         DefaultLoadControl.Builder buffer = new DefaultLoadControl.Builder()
                 .setBufferDurationsMs(seconds * 1000, maximumBuffer, 750, 1500);
         if (live) buffer.setTargetBufferBytes(24 * 1024 * 1024);
-        DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
-                .setAllowCrossProtocolRedirects(true);
-        String agent = data.optString("userAgent").trim();
-        if (!agent.isEmpty()) http.setUserAgent(agent);
-        player = new ExoPlayer.Builder(root.getContext(), audible(new DefaultRenderersFactory(root.getContext())))
-                .setMediaSourceFactory(new DefaultMediaSourceFactory(
-                        new DefaultDataSource.Factory(root.getContext(), http)))
-                .setLoadControl(buffer.build())
-                .build();
+        player = player(root.getContext(), data.optString("userAgent"), buffer.build());
         player.setAudioAttributes(AudioAttributes.DEFAULT, true);
         player.setHandleAudioBecomingNoisy(true);
         player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
@@ -252,8 +259,8 @@ final class TvPlayback {
         if (player != null) player.setPlayWhenReady(foreground && wantsPlay);
     }
 
-    private void position() {
-        if (bounds == null || root.getWidth() <= 0) return;
+    /** Moves a video to its place on the 1920 units wide page and returns the corner radius in pixels. */
+    static float place(FrameLayout root, View video, JSONObject bounds) {
         float scale = root.getWidth() / 1920f;
         FrameLayout.LayoutParams layout = (FrameLayout.LayoutParams) video.getLayoutParams();
         int left = Math.round(bounds.optInt("x") * scale);
@@ -267,7 +274,12 @@ final class TvPlayback {
             layout.topMargin = top;
             video.setLayoutParams(layout);
         }
-        cornerRadius = Math.max(0, (float) bounds.optDouble("radius", 0)) * scale;
+        return Math.max(0, (float) bounds.optDouble("radius", 0)) * scale;
+    }
+
+    private void position() {
+        if (bounds == null || root.getWidth() <= 0) return;
+        cornerRadius = place(root, video, bounds);
         video.invalidateOutline();
         View front = fullscreen ? web : video;
         if (root.getChildAt(root.getChildCount() - 1) != front) front.bringToFront();
