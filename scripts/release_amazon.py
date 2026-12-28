@@ -43,6 +43,8 @@ def reference():
 
 def public_key(apk):
     with zipfile.ZipFile(apk) as archive:
+        if KEY not in archive.namelist():
+            sys.exit(f"{apk.name} ist keine Amazon-Ausgabe, der App-Schlüssel fehlt")
         lines = archive.read(KEY).decode("ascii").split("\n")
     return "".join(line.strip() for line in lines if "-----" not in line)
 

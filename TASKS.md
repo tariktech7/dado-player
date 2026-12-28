@@ -29,7 +29,7 @@ Tariks Auftrag: In jeder Version 24 h, Live-Format TS und Farbschema Dunkel als 
 Tariks Auftrag: wie `scripts/release_store.py` für Microsoft auch je ein Skript für Amazon und Google Play. Erst auf die Liste, Tarik bald daran erinnern.
 
 - [x] Tarik erinnert (28.12.): Amazon jetzt einrichten, Google Play erst nach der Veröffentlichung dort
-- [ ] `scripts/release_amazon.py`: Fire-TV-APK testen, auf GitHub bauen und starten, lokal signieren, prüfen, Upload vorbereiten. Mit Build 104 einmal ganz durchlaufen
+- [x] `scripts/release_amazon.py`: Fire-TV-APK testen, auf GitHub bauen und starten, lokal signieren, prüfen, Upload-Schritte zeigen. Mit Build 104 in fünf Minuten ganz durchlaufen ([Lauf](https://github.com/tariktech7/dado-player/actions/runs/52291275702)), falsche Pakete werden abgelehnt. Nächster Schritt: Build 104 einreichen, sobald Build 103 bei Amazon freigegeben ist
 - [ ] Skript für Google Play (wartet auf die Veröffentlichung bei Google)
 
 ### Microsoft Store aktuell halten · 24.12.2026 · Claude · `feature/store-release-script`
