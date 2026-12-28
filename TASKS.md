@@ -9,8 +9,8 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 Tariks Auftrag (dringend): Manche Sender haben auf dem Fire TV Cube keinen Ton, vor allem „24/7 Kino DE“. Ursache finden, für alle Builds prüfen, beheben, sofort bei Amazon und auf GitHub veröffentlichen.
 
 - [x] Ursache: 15 von 22 gemessenen deutschen 24/7-Sendern senden Dolby AC-3. Die Fire-TV-/Google-TV-App hatte dafür keinen eigenen Dekoder und reichte den Ton nur durch
-- [ ] Eigener Dekoder für Dolby, DTS und MP2 (LGPL, `.github/workflows/media3-ffmpeg.yml`) und Tontest im Emulator (`android/tests/tv_audio.sh`)
-- [ ] Andere Plattformen auf denselben Fehler prüfen
+- [x] Eigener Dekoder für Dolby, DTS und MP2 (LGPL, `.github/workflows/media3-ffmpeg.yml`). Der Tontest im Emulator (`android/tests/tv_audio.sh`) zeigt: ohne ihn bleiben AC-3, E-AC-3, MP2 und DTS stumm, mit ihm haben alle Ton
+- [x] Andere Plattformen: Windows, Android-Handy, Linux und iPhone (VLC) dekodieren selbst. Samsung und LG hängen vom Dekoder des Fernsehers ab, dort ist kein Fall gemeldet
 - [ ] 1.0.5 bauen und auf GitHub veröffentlichen
 - [ ] Fire-TV-Build 105 bei Amazon einreichen
 
