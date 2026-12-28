@@ -1,0 +1,56 @@
+name: Media3 audio decoder (LGPL)
+
+# Builds android/google-tv/libs/media3-decoder-ffmpeg-*.aar from public sources.
+# Runs only for its own branches and on request, the app uses the checked-in result.
+on:
+  push:
+    branches: ['build/media3-ffmpeg*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  MEDIA3: 1.4.1
+  FFMPEG: n6.0.1
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platforms;android-34 build-tools;34.0.0 ndk;27.0.12077973 cmake;3.22.1
+      - name: Fetch the sources
+        run: |
+          git clone -q --depth 1 -b "$MEDIA3" https://github.com/androidx/media media
+          git clone -q --depth 1 -b "$FFMPEG" https://github.com/FFmpeg/FFmpeg.git media/libraries/decoder_ffmpeg/src/main/jni/ffmpeg
+      - name: Build FFmpeg without GPL parts
+        run: |
+          module="$PWD/media/libraries/decoder_ffmpeg/src/main"
+          cd "$module/jni"
+          cat build_ffmpeg.sh
+          ! grep -q -- '--enable-gpl\|--enable-nonfree' build_ffmpeg.sh
+          ./build_ffmpeg.sh "$module" "$ANDROID_HOME/ndk/27.0.12077973" linux-x86_64 21 ac3 eac3 truehd dca mp3 > ffmpeg.log 2>&1 || { tail -60 ffmpeg.log; exit 1; }
+          grep -m1 'License:' ffmpeg.log
+          grep -h '#define FFMPEG_LICENSE' ffmpeg/config.h | grep 'LGPL version 2.1'
+          printf '\ntarget_link_options(ffmpegJNI PRIVATE "-Wl,-z,max-page-size=16384")\n' >> CMakeLists.txt
+      - name: Build the library
+        run: |
+          cd media
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          sed -i "0,/defaultConfig *{/s//ndkVersion '27.0.12077973'\n    defaultConfig {/" common_library_config.gradle
+          ./gradlew --no-daemon -q :lib-decoder-ffmpeg:assembleRelease
+          mkdir -p ../out
+          cp libraries/decoder_ffmpeg/build*/outputs/aar/*release.aar "../out/media3-decoder-ffmpeg-$MEDIA3.aar" || cp $(find . -name '*decoder-ffmpeg-release.aar' | head -1) "../out/media3-decoder-ffmpeg-$MEDIA3.aar"
+          unzip -l ../out/*.aar
+          sha256sum ../out/*.aar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: media3-decoder-ffmpeg
+          path: out
+          if-no-files-found: error
