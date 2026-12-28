@@ -43,6 +43,8 @@ jobs:
         run: |
           cd media
           echo "sdk.dir=$ANDROID_HOME" > local.properties
+          sed -i 's/minSdkVersion = 19$/minSdkVersion = 21/' constants.gradle
+          grep 'minSdkVersion = 21' constants.gradle
           sed -i "0,/defaultConfig *{/s//ndkVersion '27.0.12077973'\n    defaultConfig {/" common_library_config.gradle
           ./gradlew --no-daemon -q :lib-decoder-ffmpeg:assembleRelease
           mkdir -p ../out
