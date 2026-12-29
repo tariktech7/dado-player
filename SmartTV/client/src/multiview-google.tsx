@@ -53,6 +53,7 @@ export function GoogleTvTile({ item, audible, visible, expanded, timeout, userAg
       if (!document.hidden) timer = setTimeout(failed, playedAt ? policy.tvLiveBufferingMs : timeout * 1000);
     };
     const open = () => {
+      clearTimeout(retry);
       if (!active) return;
       pendingOpen = document.hidden;
       if (pendingOpen) return;

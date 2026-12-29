@@ -78,3 +78,4 @@ Kein echter Fernseher, kein Android-Build oder Hardwaredecoder, kein physischer 
 - Diff gelesen, keine Korrektur nötig.
 - Eigene Messung mit Chromium, fünf Läufe je Stand nacheinander: Start 5.032 → 3.544 ms, JS-Heap 22,2 → 13,1 MiB. Bereichswechsel streuen von 8,1 bis 14,9 s, daraus folgt weder Vorteil noch Nachteil.
 - TypeScript, 77 Tests und 9 Fire-TV-Tests grün. UI-Suite 138 bestanden, 11 übersprungen, ein Ausfall: `Kino: search types with the key grid`, Fokus auf `BODY` statt in den Treffern. Je 20 Wiederholungen unter Last ergaben im alten und im neuen Stand je einen Ausfall, die Änderungen sind also nicht die Ursache. Der Aussetzer ist noch nicht behoben.
+- Zweitprüfung durch Antigravity: keine Regression. Sein Hinweis auf einen möglichen doppelten Verbindungs-Timer im Fire-TV-Multiview ist abgesichert, `open()` löscht den alten Timer jetzt selbst.
