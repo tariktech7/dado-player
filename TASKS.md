@@ -4,6 +4,15 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
+### Qualitätsrunde mit GPT auf Ultra · 29.12.2026 · GPT (Umsetzung), Claude (Auswahl, Prüfung) · `feature/gpt-qualitaet`, Worktree `../dado-qualitaet`
+
+Tariks Auftrag: Restkontingent von GPT sinnvoll für Verbesserungen am Projekt nutzen. Nur belegte Fehler und messbare Gewinne, keine Umbauten um des Umbaus willen. Stopp bei rund 20 % Wochenkontingent. Nichts veröffentlichen oder ausrollen.
+
+- [ ] 1. Native App (`src/`, `android/`): Abstürze, Hänger, Datenverlust. Bekannt: Die Filmposition geht verloren, wenn Android die App während der Wiedergabe beendet
+- [ ] 2. Kauf, Lizenz und Gerätesync (`licensing/`, `connect/`, Client-Teile): Sicherheit und verlorene Käufe
+- [ ] 3. TV-Client (`SmartTV/client`): Hänger, Speicher und Tempo mit großen Listen, vorher und nachher gemessen
+- [ ] Claude prüft jeden Diff, lässt alle Tests laufen und führt Gutes zusammen
+
 ### Kein Ton bei manchen Sendern auf Fire TV · 28.12.2026 · Claude · `release/v1.0.5`
 
 Tariks Auftrag (dringend): Manche Sender haben auf dem Fire TV Cube keinen Ton, vor allem „24/7 Kino DE“. Ursache finden, für alle Builds prüfen, beheben, sofort bei Amazon und auf GitHub veröffentlichen.
