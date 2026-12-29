@@ -17,7 +17,7 @@ Tariks Auftrag: Restkontingent von GPT sinnvoll für Verbesserungen am Projekt n
 
 - [x] Skill `ios-builder` für alle drei KIs angelegt (`~/.ki/skills`): Vorschau in Codex Cloud, Simulator auf GitHub, Paket fürs Gerät
 - [x] Vorschau in Tariks Konto gestartet: SwiftUI läuft als WebAssembly im Browser, kein echter Simulator
-- [ ] Test beenden (Bedienung durch Codex, UIKit, Metal, Video, Rust), abgebrochen am GPT-Limit. Nächster Schritt: nach Auftrag 2 im Chat „Kurzer Machbarkeitstest der neuen iOS-Vorschau“ fortsetzen und den Skill ergänzen
+- [x] Test beendet: Codex bedient die Vorschau selbst. Metal, Video, Netzwerk, Swift-Pakete und C gehen nicht, Dado Player läuft dort also nicht. Skill ergänzt. Nächster Schritt: bei der nächsten SwiftUI-App nutzen
 
 ### Kein Ton bei manchen Sendern auf Fire TV · 28.12.2026 · Claude · `release/v1.0.5`
 
