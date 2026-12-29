@@ -61,6 +61,17 @@ Für technische Nutzung: `node admin-cli.mjs lookup <Geräte-ID>`; zum Genehmige
 - Free-Kontingente sind begrenzt. Kein kostenpflichtiger Tarif wird durch die Deploy-Skripte ausgewählt. Nutzung im Cloudflare-Dashboard überwachen.
 - Web-Verwaltung bietet derzeit Suche und Einzelgenehmigung mit Audit-Protokoll; CSV-Import, Exportoberfläche und vollständige Protokollansicht sind noch offen.
 
+## Bestehende Nutzer beim Update schützen
+
+Pflicht bei jeder Änderung am Lizenzserver (Tariks Vorgabe vom 29.12.2026). Alle Befehle in `licensing/`:
+
+1. `node scripts/check-users.mjs backup` speichert die Live-Datenbank in `licensing/.local/backups/` des Haupt-Checkouts und liest sie zur Probe zurück. Die Dateien enthalten Kundendaten und gehören nicht in Git.
+2. `node scripts/check-users.mjs replay BACKUP ALTER_COMMIT` fragt lokal jedes Gerät mit dem laufenden und dem neuen Code ab. Jede Abweichung muss gewollt sein, sonst nicht ausrollen.
+3. Direkt vor dem Ausrollen erneut sichern, dann bereitstellen.
+4. Noch einmal sichern und `node scripts/check-users.mjs compare BACKUP NEUES_BACKUP` ausführen. Das meldet fehlende oder geänderte Zeilen und jedes Gerät mit anderer Lizenz. Echte Käufe in der Zwischenzeit erscheinen dort ebenfalls.
+
+Zurück zum alten Code: `npx wrangler rollback VERSION --config wrangler.jsonc`, für `dadopay` den alten Commit neu bereitstellen. Datenbank: Backup oder `npx wrangler d1 time-travel`, nur nach Tariks Ja, weil neuere Käufe sonst verloren gehen. Der Probelauf deckt Stripe-Webhooks und die Kaufprüfung bei Amazon nicht ab, dafür gelten die Tests.
+
 ## Prüfen und bereitstellen
 
 `npm test` prüft mit SQLite und separaten Testschlüsseln Trial, Gerätebindung, manuelle Genehmigung, Rollen, Zeitgrenzen, Origin-Prüfung und Limits. Vor dem Deployment beide Dienste auf dasselbe Schema bringen: `npx wrangler d1 migrations apply dado-licenses --remote --config wrangler.jsonc`. Danach beide Dienste mit `npx wrangler deploy --config wrangler.jsonc` und `npx wrangler deploy --config wrangler.admin.jsonc` bereitstellen. Vor einer Neuinstallation Datenbank und bestehende Schlüssel erhalten; keine neue Signieridentität über eine vorhandene schreiben.

@@ -17,10 +17,10 @@ Tariks Auftrag: Restkontingent von GPT sinnvoll für Verbesserungen am Projekt n
 
 Tariks Ja vom 29.12.2026, solange bei vorhandenen Nutzern nichts kaputt geht: vorher Backup, danach vergleichen. Künftig bei jeder größeren Änderung am Lizenzserver genauso.
 
-- [ ] Backup, dann alter und neuer Code mit allen Geräten im Probelauf
-- [ ] `dado-license` und `dadopay` aktualisieren
-- [ ] Alle Nutzer mit dem Backup vergleichen
-- [ ] Ablauf in AGENTS.md und `licensing/README.md` festhalten
+- [x] Backup, dann alter und neuer Code mit allen 90 Geräten im Probelauf: 362 Anfragen, keine Abweichung
+- [x] `dado-license` (Version `f3468035`, davor `21cafb2e`) und `dadopay` (`fb4fe7fc`, davor `8d0b89b3`) aktualisiert
+- [x] Alle Nutzer mit dem Backup verglichen: nichts fehlt, nichts geändert. 24 Geräte zusätzlich am echten Server geprüft. Offen: echte Zahlung nach dem Update
+- [x] Ablauf in AGENTS.md und `licensing/README.md` festgehalten. Nächster Schritt: Beta nach Tariks Ja
 
 ### iOS-Skill mit Codex-Cloud-Vorschau · 29.12.2026 · Claude
 

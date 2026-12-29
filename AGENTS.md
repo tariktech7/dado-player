@@ -63,6 +63,7 @@ Den Bytevergleich des LG-Pakets mit dem modernen WGT und den Hardware-Prüfstand
 - Gemeinsame Rust-Änderungen mit cargo fmt --all -- --check und cargo test --locked --all-targets auf Windows prüfen. Für Android den Gradle-/NDK-Build, für iOS den Geräte-Build mit Apple-SDK prüfen. cargo check --features ios-check --lib deckt nur einen Teil des iOS-Codes ab.
 - Bei iOS-ABI-Änderungen Header, Rust-Bridge und Swift-Host zusammen ändern. Einen erfolgreichen Paketbuild, eine gültige Gerätesignatur und einen Wiedergabetest auf Hardware getrennt protokollieren.
 - Vor Umstrukturierungen den Git-Stand prüfen. Bestehende APKs, portable Pakete, lokale Signierschlüssel und Referenzdaten erhalten. Zugangsdaten, Schlüssel und generierte Pakete nicht committen. Historische Prüfberichte mit ihrem ursprünglichen Stand aufbewahren.
+- Lizenzserver (`licensing/`) nur mit Backup vorher und Nutzervergleich nachher ändern: [Ablauf](licensing/README.md#bestehende-nutzer-beim-update-schützen).
 - Die aktuelle Windows-Portable im Release-Ordner heißt immer Releases/Dado-Player.exe, ohne Versionsnummer im Dateinamen. Vor Ersetzen alte Pakete unter Releases/Archiv erhalten. windows/package.ps1 und packaging/organize_releases.py müssen diese Regel gemeinsam einhalten; bei gesperrter EXE klar abbrechen, keine zusätzliche versionierte aktuelle EXE anlegen.
 
 - Scroll-Änderungen mit großem Katalog und wiederholten Richtungstasten prüfen, nicht
