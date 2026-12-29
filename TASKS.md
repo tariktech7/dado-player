@@ -13,6 +13,15 @@ Tariks Auftrag: Restkontingent von GPT sinnvoll für Verbesserungen am Projekt n
 - [x] 3. TV-Client (`SmartTV/client`): Hänger, Speicher und Tempo mit großen Listen. Sechs Fehler behoben, Start mit 58.000 Einträgen 5,0 → 3,5 s und Speicher 22 → 13 MB von Claude nachgemessen, Tests grün ([Bericht](docs/history/2026-12-29-qualitaet-tv.md)). Offen: Kino-Suche verliert unter hoher Last selten den Fokus, 1 von 20 Testläufen, auch im alten Stand. Nächster Schritt: vier Multiview-Fenster und Standby auf echtem Fire TV prüfen
 - [x] Claude prüft jeden Diff, lässt alle Tests laufen und führt Gutes zusammen: alles auf `feature/gpt-qualitaet`, Builds für [Android](https://github.com/tariktech7/dado-player/actions/runs/52618158169), [Google TV](https://github.com/tariktech7/dado-player/actions/runs/52618164219), [Samsung/LG](https://github.com/tariktech7/dado-player/actions/runs/52619919414) und [iPhone](https://github.com/tariktech7/dado-player/actions/runs/52618128989) grün, iPhone-Simulator beim [selben nativen Stand](https://github.com/tariktech7/dado-player/actions/runs/52561688708) grün. Nächster Schritt: Tarik entscheidet über Lizenzserver und neue Version
 
+### Lizenzserver aktualisieren, mit Backup und Nutzervergleich · 29.12.2026 · Claude
+
+Tariks Ja vom 29.12.2026, solange bei vorhandenen Nutzern nichts kaputt geht: vorher Backup, danach vergleichen. Künftig bei jeder größeren Änderung am Lizenzserver genauso.
+
+- [ ] Backup, dann alter und neuer Code mit allen Geräten im Probelauf
+- [ ] `dado-license` und `dadopay` aktualisieren
+- [ ] Alle Nutzer mit dem Backup vergleichen
+- [ ] Ablauf in AGENTS.md und `licensing/README.md` festhalten
+
 ### iOS-Skill mit Codex-Cloud-Vorschau · 29.12.2026 · Claude
 
 - [x] Skill `ios-builder` für alle drei KIs angelegt (`~/.ki/skills`): Vorschau in Codex Cloud, Simulator auf GitHub, Paket fürs Gerät
