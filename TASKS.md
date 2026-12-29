@@ -13,6 +13,12 @@ Tariks Auftrag: Restkontingent von GPT sinnvoll für Verbesserungen am Projekt n
 - [ ] 3. TV-Client (`SmartTV/client`): Hänger, Speicher und Tempo mit großen Listen, vorher und nachher gemessen
 - [ ] Claude prüft jeden Diff, lässt alle Tests laufen und führt Gutes zusammen
 
+### iOS-Skill mit Codex-Cloud-Vorschau · 29.12.2026 · Claude
+
+- [x] Skill `ios-builder` für alle drei KIs angelegt (`~/.ki/skills`): Vorschau in Codex Cloud, Simulator auf GitHub, Paket fürs Gerät
+- [x] Vorschau in Tariks Konto gestartet: SwiftUI läuft als WebAssembly im Browser, kein echter Simulator
+- [ ] Test beenden (Bedienung durch Codex, UIKit, Metal, Video, Rust), abgebrochen am GPT-Limit. Nächster Schritt: nach Auftrag 2 im Chat „Kurzer Machbarkeitstest der neuen iOS-Vorschau“ fortsetzen und den Skill ergänzen
+
 ### Kein Ton bei manchen Sendern auf Fire TV · 28.12.2026 · Claude · `release/v1.0.5`
 
 Tariks Auftrag (dringend): Manche Sender haben auf dem Fire TV Cube keinen Ton, vor allem „24/7 Kino DE“. Ursache finden, für alle Builds prüfen, beheben, sofort bei Amazon und auf GitHub veröffentlichen.
