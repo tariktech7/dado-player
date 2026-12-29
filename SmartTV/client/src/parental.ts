@@ -28,15 +28,15 @@ export class ParentalControls {
   private resolve:((allowed:boolean)=>void)|null=null;
   private attempts=0;private cooldown=0;
   revision=0;
-  constructor(private storage:Pick<Storage,'getItem'|'setItem'>=localStorage) {
+  constructor(private storage?:Pick<Storage,'getItem'|'setItem'>) {
     try {
-      const raw=storage.getItem('dado.parental.v1');this.policy=raw?JSON.parse(raw):emptyPolicy();
+      const raw=(storage ?? localStorage).getItem('dado.parental.v1');this.policy=raw?JSON.parse(raw):emptyPolicy();
       if(!Array.isArray(this.policy.hash)||!Array.isArray(this.policy.blocked)||!Array.isArray(this.policy.salt))throw Error('Invalid protection');
     } catch { this.policy={salt:[],hash:Array(32).fill(0),blocked:['*']}; }
   }
   get enabled(){return this.policy.hash.length>0;}
   locked(profile:string,item:Item){return this.enabled&&(this.policy.blocked.includes('*')||this.policy.blocked.includes(lockKey(profile,item)));}
-  persist(next:ParentalPolicy){this.storage.setItem('dado.parental.v1',JSON.stringify(next));this.policy=next;this.changed();}
+  persist(next:ParentalPolicy){(this.storage ?? localStorage).setItem('dado.parental.v1',JSON.stringify(next));this.policy=next;this.changed();}
   /** Locks of a profile that point at playlist entries instead of provider ids. */
   playlistLocks(profile:string):string[]{
     return this.policy.blocked.filter(key=>{

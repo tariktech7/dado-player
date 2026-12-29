@@ -9,13 +9,15 @@ import { makePosters, measureScrollView } from "./measure-scroll.mjs";
 
 // From SmartTV/client: node scripts/measure-remote.mjs --fixture
 // Add --scroll for the full home fixture and repeat/settling metrics at 6x and 12x.
+// Add --quality for five runs with 20k channels, 30k films and 8k series.
 // Set DADO_MEASURE_TRACE_DIR to capture Chrome traces for scroll runs.
 // Or pass prebuilt dist directories with licensing disabled via the test config.
 // Use DADO_MEASURE_BROWSER for a local Chromium executable.
 const args = process.argv.slice(2);
 const fixture = args.includes("--fixture");
 const scroll = args.includes("--scroll");
-const paths = args.filter(arg => arg !== "--fixture" && arg !== "--scroll");
+const quality = args.includes("--quality");
+const paths = args.filter(arg => !["--fixture","--scroll","--quality"].includes(arg));
 const samples = Number(process.env.DADO_MEASURE_SAMPLES || 24);
 const rates = (process.env.DADO_MEASURE_THROTTLE || (scroll ? "6,12" : "6")).split(",").map(Number);
 const views = new Set((process.env.DADO_MEASURE_VIEWS || (scroll ? "home,live,vod" : "home,live,vod,settings")).split(","));
@@ -25,9 +27,9 @@ const profile = {
   id: "benchmark", name: "TV Demo", kind: "Xtream", host: "https://provider.invalid",
   username: "demo", password: "demo", m3uUrl: "", epgUrl: "",
 };
-const rows = Array.from({ length: 4800 }, (_, i) => ({
+const rows = Array.from({ length: quality ? 30000 : 4800 }, (_, i) => ({
   stream_id: i + 1, num: i + 1, name: `Demo ${String(i + 1).padStart(4, "0")}`,
-  category_id: String(1 + Math.floor(i / 400)),
+  category_id: String(1 + (quality ? i % 12 : Math.floor(i / 400))),
   stream_icon: `https://art.invalid/${i % 12}.${scroll ? "jpg" : "svg"}`, container_extension: "mp4",
 }));
 const categories = Array.from({ length: 12 }, (_, i) => ({
@@ -68,6 +70,70 @@ const build = (config) => {
   if (result.status !== 0) throw new Error("TV benchmark build failed");
 };
 
+const large = quality && {
+  get_live_streams: JSON.stringify(rows.slice(0,20000)),
+  get_vod_streams: JSON.stringify(rows),
+  get_series: JSON.stringify(rows.slice(0,8000).map(row => ({series_id:row.stream_id,
+    category_id:row.category_id, name:"Serie "+row.stream_id, cover:row.stream_icon}))),
+};
+
+async function benchmark(page, cdp, origin) {
+  const live = ".channel-list button.channel", vod = ".catalog-title-list button.catalog-poster";
+  const frames = () => page.evaluate(() => new Promise(resolve =>
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve(performance.now())))));
+  const heap = async () => {
+    await cdp.send("HeapProfiler.collectGarbage");
+    return (await cdp.send("Runtime.getHeapUsage")).usedSize / 1048576;
+  };
+  await page.goto(origin);
+  await page.locator(".home-primary .card-rail button").first().waitFor({timeout:15000});
+  const start = await frames();
+  const nav = async (id, selector) => {
+    await page.evaluate(id => document.querySelector('.navigation [data-focus-key="'+id+'"]').click(), id);
+    // waitForSelector returns a handle that retains the old list across heap samples.
+    await page.locator(selector).first().waitFor({timeout:5000});
+    return frames();
+  };
+  const held = async selector => {
+    await page.locator(selector).first().focus();
+    const before = await frames();
+    for (let i=0;i<12;i++) await page.keyboard.down("ArrowDown");
+    await page.keyboard.up("ArrowDown");
+    const elapsed = await frames() - before;
+    if (!await page.evaluate(selector => document.activeElement.matches(selector) &&
+      document.activeElement !== document.querySelector(selector),selector)) throw Error("No focus change: "+selector);
+    return elapsed;
+  };
+  await nav("live",live);
+  const change = await page.evaluate(() => {
+    const t = performance.now();
+    document.querySelectorAll(".category-list button")[2].click();
+    return t;
+  });
+  const category = await frames()-change;
+  const channels = await held(live);
+  await nav("vod",vod);
+  const movies = await held(vod);
+  await nav("search",".header-search-field");
+  const searchStart = await page.evaluate(() => {
+    const t = performance.now(), field = document.querySelector(".header-search-field");
+    field.value = "Serie 7999";
+    field.dispatchEvent(new Event("input",{bubbles:true}));
+    return t;
+  });
+  await page.waitForFunction(() => document.querySelector("main")?.textContent.includes("Serie 7999"),null,{timeout:4000});
+  const search = await frames()-searchStart;
+  await nav("live",live);
+  await page.waitForTimeout(1400);
+  const initial = await heap();
+  const begin = await frames();
+  for(let i=0;i<5;i++){await nav("vod",vod);await nav("live",live);}
+  const switches = await frames()-begin;
+  await page.waitForTimeout(1400);
+  const growth = (await heap())-initial;
+  return {start,category,channels,movies,search,switches,initial,growth};
+}
+
 async function measure(browser, layout, origin, throttle, posters) {
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
   const errors = [];
@@ -85,6 +151,7 @@ async function measure(browser, layout, origin, throttle, posters) {
       }
       if (url.hostname === "provider.invalid" && url.pathname === "/player_api.php") {
         const action = url.searchParams.get("action");
+        if (large && large[action]) return route.fulfill({headers,contentType:"application/json",body:large[action]});
         const json = !action ? { user_info: { auth: 1 } } :
           action.endsWith("_categories") ? categories :
           action === "get_live_streams" || action === "get_vod_streams" ? rows :
@@ -134,6 +201,16 @@ async function measure(browser, layout, origin, throttle, posters) {
     const enter = (key) => page.locator(
       `:is(.navigation, .classic-dashboard) [data-focus-key="${key}"]`).first().click();
     const results = {};
+    if (quality) {
+      try {
+        const run = await benchmark(page,cdp,origin);
+        if (errors.length) throw Error(errors.join(", "));
+        return run;
+      } catch (error) {
+        console.error(errors,await page.evaluate(()=>document.body.innerText.slice(0,200)));
+        throw error;
+      }
+    }
     for (const [view, selector, horizontal] of [
       ["home", layout === "classic" ? ".classic-primary button" : ".home-primary .card-rail button", true],
       ["live", ".channel-list button.channel", false],
@@ -211,12 +288,23 @@ try {
   }
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
   const origin = `http://127.0.0.1:${server.address().port}`;
-  const browser = await chromium.launch({ executablePath: process.env.DADO_MEASURE_BROWSER });
+  const browser = await chromium.launch({ executablePath: process.env.DADO_MEASURE_BROWSER, channel:process.env.DADO_BROWSER_CHANNEL });
   try {
     const posters = scroll ? await makePosters(browser) : null;
     for (const path of paths.length ? paths : ["dist"]) {
       directory = resolve(path);
       for (const throttle of rates) {
+        if (quality) {
+          const runs = [];
+          for(let n=0;n<5;n++){
+            const result = await measure(browser,"modern",origin,throttle,null);
+            runs.push(result);
+            console.log("run",n+1,JSON.stringify(result));
+          }
+          console.log("median",JSON.stringify(Object.fromEntries(Object.keys(runs[0]).map(k =>
+            [k,percentile(runs.map(r=>r[k]),.5)]))));
+          continue;
+        }
         console.log(JSON.stringify({ path, throttle, classic: await measure(browser, "classic", origin, throttle, posters),
           modern: await measure(browser, "modern", origin, throttle, posters) }));
       }

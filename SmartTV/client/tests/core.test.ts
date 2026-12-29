@@ -2,8 +2,24 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Provider, parseM3u, hostUrl, decode, streamExtension } from "../src/api";
 import { fresh, load, save, favorite, remember } from "../src/store";
+import { ParentalControls } from "../src/parental";
 import { Profile, Item } from "../src/types";
 import {cloudProfile,mergeCloudProfiles} from '../src/connect';
+
+test("denied localStorage getter keeps startup and parental protection safe", () => {
+  const old = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true, get() { throw new Error("denied"); },
+  });
+  try {
+    assert.deepEqual(load(), fresh());
+    assert.equal(new ParentalControls().enabled, true);
+    assert.throws(() => save(fresh()), /Speicher|Storage/);
+  } finally {
+    if (old) Object.defineProperty(globalThis, "localStorage", old);
+    else Reflect.deleteProperty(globalThis, "localStorage");
+  }
+});
 test('saved cloud templates retain identity across sends and update only their own imported profile',()=>{
  const sourceId='11111111-1111-4111-8111-111111111111';
  const first=cloudProfile({...profile,sourceId},'22222222-2222-4222-8222-222222222222');
@@ -90,6 +106,18 @@ test("Xtream credentials are encoded in API and stream URLs", () => {
   assert.match(p.stream("live", 1, "m3u8"), /a%2Bb\/p%2Fa%3F\/1.m3u8$/);
   assert.equal(hostUrl("provider.invalid/"), "http://provider.invalid");
   assert.throws(() => hostUrl("file:///etc/passwd"));
+});
+test("broken provider rows leave the other episodes and programme entries usable", async () => {
+  const provider = new Provider(profile, fresh().settings, async () => Response.json({
+    episodes: { "1": [null, {}, {id:"ok", season:1, episode_num:2}] },
+    epg_listings: [null, {title:"News", start_timestamp:100, stop_timestamp:200}],
+  }));
+  const series = {id:"4", kind:"series" as const, category:"1", name:"TV", logo:"", url:""};
+  const episodes = await provider.episodes(series);
+  assert.deepEqual(episodes.map(e => e.id), ["ok"]);
+  assert.equal(episodes[0].url, provider.stream("series", "ok", "mp4"));
+  const guide = await provider.epg({...series, kind:"live"});
+  assert.deepEqual(guide.map(e => e.start), [100]);
 });
 test("partial provider failures retain other libraries and report the missing area", async () => {
   const p = new Provider(profile, fresh().settings, (async (input) => {

@@ -40,9 +40,9 @@ export const fresh = (): Saved => ({
   removedProviders: {},
 });
 const KEY = "dado.tv.v1";
-export function load(storage: Pick<Storage, "getItem"> = localStorage): Saved {
+export function load(storage?: Pick<Storage, "getItem">): Saved {
   try {
-    const s = JSON.parse(storage.getItem(KEY) || "null");
+    const s = JSON.parse((storage ?? localStorage).getItem(KEY) || "null");
     if (s?.version !== 1 || !Array.isArray(s.profiles)) return fresh();
     const settings = { ...defaults, ...s.settings };
     if (!s.settings?.appearanceVersion && settings.theme === "system") settings.theme = "warm";
@@ -75,11 +75,11 @@ export function load(storage: Pick<Storage, "getItem"> = localStorage): Saved {
 }
 export function save(
   state: Saved,
-  storage: Pick<Storage, "setItem"> = localStorage,
+  storage?: Pick<Storage, "setItem">,
 ): void {
   try {
     const liveFormatAutomatic = state.settings.liveFormat === "default";
-    storage.setItem(KEY, JSON.stringify({
+    (storage ?? localStorage).setItem(KEY, JSON.stringify({
       ...state,
       settings: {
         ...state.settings,

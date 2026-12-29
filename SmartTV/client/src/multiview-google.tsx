@@ -34,6 +34,7 @@ export function GoogleTvTile({ item, audible, visible, expanded, timeout, userAg
     let attempts = 0;
     let playedAt = 0;
     let playing = false;
+    let pendingOpen = false;
     const failed = () => {
       clearTimeout(timer);
       if (!active || !tile.current) return;
@@ -42,7 +43,9 @@ export function GoogleTvTile({ item, audible, visible, expanded, timeout, userAg
       if (playedAt && Date.now() - playedAt >= 30_000) attempts = 0;
       if (attempts >= 2) { setState("failed"); return; }
       setState("loading");
-      retry = setTimeout(open, 400 * attempts++);
+      pendingOpen = true;
+      const delay = 400 * attempts++;
+      if (!document.hidden) retry = setTimeout(open, delay);
     };
     const waiting = () => {
       playing = false;
@@ -50,6 +53,9 @@ export function GoogleTvTile({ item, audible, visible, expanded, timeout, userAg
       if (!document.hidden) timer = setTimeout(failed, playedAt ? policy.tvLiveBufferingMs : timeout * 1000);
     };
     const open = () => {
+      if (!active) return;
+      pendingOpen = document.hidden;
+      if (pendingOpen) return;
       playedAt = 0;
       tile.current = new GoogleTile(item.url, userAgent, options.current.audible, event => {
         if (event === "buffer") waiting();
@@ -65,11 +71,14 @@ export function GoogleTvTile({ item, audible, visible, expanded, timeout, userAg
     };
     // The app pauses the windows in the background, nothing can time out there.
     const visibility = () => {
-      if (document.hidden) clearTimeout(timer);
+      if (document.hidden) {
+        clearTimeout(timer);
+        clearTimeout(retry);
+      } else if (pendingOpen) open();
       else if (tile.current && !playing) waiting();
     };
     document.addEventListener("visibilitychange", visibility);
-    const geometry = setInterval(place, 200);
+    const geometry = setInterval(() => { if (!document.hidden) place(); }, 200);
     open();
     return () => {
       active = false;

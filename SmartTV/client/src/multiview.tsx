@@ -60,6 +60,7 @@ function TileVideo({ item, audible, timeout, t, onState }: {
       video.removeAttribute("src");
       video.load();
       if (playedAt && Date.now() - playedAt >= 30_000) attempts = 0;
+      playedAt = 0;
       if (attempts >= 2) {
         setStatus("failed");
         return;
@@ -170,7 +171,10 @@ export function Multiview({ channels, categories, settings, authorize, streamUrl
   const [audible, setAudible] = useState<number | null>(null);
   // Shown once per device. LG explains its single stream in the layout choice.
   const noticeKey = singleSamsung ? singleNoticeStorage : noticeStorage;
-  const [notice, setNotice] = useState(() => !webosTv() && !localStorage.getItem(noticeKey));
+  const [notice, setNotice] = useState(() => {
+    if (webosTv()) return false;
+    try { return !localStorage.getItem(noticeKey); } catch { return true; }
+  });
   const closeNotice = () => {
     try { localStorage.setItem(noticeKey, "1"); } catch { /* It only appears again next time. */ }
     setNotice(false);

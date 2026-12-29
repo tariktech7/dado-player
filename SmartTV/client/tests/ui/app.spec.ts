@@ -3861,6 +3861,14 @@ test("multiview opens channel selection from an unavailable tile and can retry t
   await channel.click();
   await expect(tile.locator(".multiview-video-status")).toHaveCount(0);
   await expect(tile).toBeVisible();
+  // A long healthy session earns two retries, not a fresh allowance on every failure.
+  await tile.locator("video").evaluate(video => {
+    const now = Date.now.bind(Date);
+    Date.now = () => now() + 31000;
+    (window as any).__acceptStream = false;
+    video.dispatchEvent(new Event("error"));
+  });
+  await expect(tile.getByText("Stream nicht verfügbar")).toBeVisible();
 });
 
 test("Samsung multiview returns to its position when AVPlay restarts a live playlist on an audio switch", async ({ page }) => {
@@ -4034,6 +4042,24 @@ test("Samsung multiview arms the watchdog for a reconnect started in the backgro
   // Retry limit: the first error and two reconnects, no further players.
   expect(await page.evaluate(() => (window as any).__players.length)).toBe(3);
   await expect.poll(lastScreensaver).toBe(1);
+});
+
+test("multiview can open and close if storage access is revoked after sign-in", async ({page}) => {
+  await fixture(page);
+  await page.goto("/");
+  const open = page.getByRole("button", {name:"Multiview"});
+  await expect(open).toBeVisible();
+  await page.evaluate(() => {
+    Object.defineProperty(window, "localStorage", {
+      configurable:true, get() { throw new DOMException("denied", "SecurityError"); },
+    });
+  });
+  await open.click();
+  await expect(page.getByRole("button", {name:"Verstanden"})).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("[data-mv-layout]").first()).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".multiview")).toHaveCount(0);
 });
 
 test("the first multiview start warns once about a single provider connection", async ({ page }, info) => {
@@ -5160,6 +5186,26 @@ test("Kino: a title opens, related titles stack up and Back returns to the same 
   await expect.poll(() => kinoFocus(page)).toEqual(opened);
   await page.locator('.cinema-nav [data-focus-key="favorites"]').click();
   await expect(page.locator('.cinema-row[data-row="vod"] .cinema-card')).toHaveCount(1);
+});
+
+test("Kino: a late series error cannot open the abandoned title over movies", async ({page}) => {
+  await kino(page);
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  const info = (url: URL) => url.searchParams.get("action") === "get_series_info";
+  await page.route(info, async route => {
+    await pending;
+    await route.fulfill({status:503, headers:{"Access-Control-Allow-Origin":"*"}, body:""});
+  });
+  const response = page.waitForResponse(r => info(new URL(r.url())));
+  await page.locator('.cinema-nav [data-focus-key="series"]').click();
+  await page.locator('.cinema-stage button[data-focus-key^="feature:series"]').click();
+  await page.locator('.cinema-nav [data-focus-key="vod"]').click();
+  release();
+  await response;
+  await page.waitForTimeout(300);
+  await expect(page.locator(".cinema-title")).toHaveCount(0);
+  await expect(page.locator('.cinema-stage button[data-focus-key^="feature:vod"]')).toBeVisible();
 });
 
 test("Kino: a series opens at the due episode, plays it and comes back", async ({page}) => {

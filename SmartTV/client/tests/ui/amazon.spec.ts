@@ -179,7 +179,7 @@ for (const native of [true, false]) {
       const action = target.searchParams.get("action");
       const json = !action ? {user_info:{auth:1}}
         : action === "get_live_categories" ? [{category_id:"1", category_name:"Test"}]
-        : action === "get_live_streams" ? [1, 2].map(id => ({stream_id:id, num:id, name:`Kanal ${id}`, category_id:"1"})) : [];
+        : action === "get_live_streams" ? [1, 2, 3, 4].map(id => ({stream_id:id, num:id, name:`Kanal ${id}`, category_id:"1"})) : [];
       return route.fulfill({headers:{"Access-Control-Allow-Origin":"*"}, json});
     });
     await page.addInitScript(native => {
@@ -249,9 +249,40 @@ for (const native of [true, false]) {
     await page.evaluate(tile => (window as any).tileEvent(tile, "error"), first);
     await expect.poll(async () => (await sent("tile-open")).length).toBe(4);
     await expect(tiles.locator(".multiview-video-status")).toHaveCount(0);
+    const restarted = (await sent("tile-open"))[3].tile;
+    await page.evaluate(tile => {
+      Object.defineProperty(document, "hidden", {configurable:true, value:true});
+      document.dispatchEvent(new Event("visibilitychange"));
+      (window as any).tileEvent(tile, "error");
+    }, restarted);
+    await page.waitForTimeout(500);
+    expect(await sent("tile-open")).toHaveLength(4);
+    await page.evaluate(() => {
+      Reflect.deleteProperty(document, "hidden");
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await expect.poll(async () => (await sent("tile-open")).length).toBe(5);
+    await expect(tiles.locator(".multiview-video-status")).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(page.locator(".multiview")).toHaveCount(0);
     const closed = (await sent("tile-close")).map((entry: any) => entry.tile);
     expect((await sent("tile-open")).every((entry: any) => closed.includes(entry.tile))).toBe(true);
+
+    await page.getByRole("button", {name:"Multiview"}).click();
+    await page.getByRole("button", {name:"4 Fenster"}).click();
+    for (let index = 0; index < 4; index++) {
+      await tiles.nth(index).click();
+      await page.getByRole("button", {name:"Alle Sender"}).click();
+      await page.locator("[data-mv-channel]").nth(index).click();
+    }
+    await expect(tiles.locator("[data-mv-native]")).toHaveCount(4);
+    await tiles.nth(1).click();
+    const active = (await sent("tile-open")).slice(-4);
+    await expect.poll(async () => {
+      const audio = await sent("tile-audio");
+      return active.map((tile: any) => [...audio].reverse().find(a => a.tile === tile.tile)?.audible ?? tile.audible);
+    }).toEqual([false, true, false, false]);
+    await page.keyboard.press("Escape");
+    await expect.poll(async () => (await sent("tile-close")).length).toBe(9);
   });
 }

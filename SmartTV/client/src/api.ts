@@ -271,11 +271,16 @@ export class Provider {
     if (categoryId) u.searchParams.set("category_id", categoryId);
     return u.href;
   }
-  stream(kind: string, id: unknown, extension: string): string {
+  private streamPrefix(kind: string): string {
     const p = this.profile;
-    return `${hostUrl(p.host)}/${kind}/${encodeURIComponent(p.username)}/${encodeURIComponent(p.password)}/${encodeURIComponent(String(id))}.${streamExtension(extension)}`;
+    return `${hostUrl(p.host)}/${kind}/${encodeURIComponent(p.username)}/${encodeURIComponent(p.password)}/`;
+  }
+  stream(kind: string, id: unknown, extension: string, prefix = this.streamPrefix(kind)): string {
+    return `${prefix}${encodeURIComponent(String(id))}.${streamExtension(extension)}`;
   }
   private mapXtreamRows(kind: "live" | "vod" | "series", rows: any[]): Item[] {
+    const streamKind = kind === "live" ? "live" : "movie";
+    const prefix = kind === "series" ? "" : this.streamPrefix(streamKind);
     return rows.filter((row) => {
       if (!row || typeof row !== "object") return false;
       const id = kind === "series" ? row.series_id : row.stream_id;
@@ -296,11 +301,12 @@ export class Provider {
         kind === "series"
           ? ""
           : this.stream(
-              kind === "live" ? "live" : "movie",
+              streamKind,
               row.stream_id,
               kind === "live"
                 ? liveExtension(this.settings.liveFormat)
                 : row.container_extension || "mp4",
+              prefix,
             ),
       epgId: String(row.epg_channel_id || ""),
       description: String(row.plot || ""),
@@ -459,7 +465,8 @@ export class Provider {
     u.searchParams.set("stream_id", item.id);
     u.searchParams.set("limit", "8");
     const data = await this.request(u.href);
-    return (data.epg_listings || [])
+    return (Array.isArray(data?.epg_listings) ? data.epg_listings : [])
+      .filter((e: any) => e && typeof e === "object")
       .map((e: any) => ({
         title: decode(e.title),
         description: decode(e.description),
@@ -476,6 +483,7 @@ export class Provider {
     const data = await this.titleData(item);
     return Object.values(data.episodes || {})
       .flatMap((rows: any) => (Array.isArray(rows) ? rows : []))
+      .filter((e: any) => typeof e?.id === "number" || (typeof e?.id === "string" && e.id.trim()))
       .map((e: any) => ({
         id: String(e.id),
         kind: "episode" as const,

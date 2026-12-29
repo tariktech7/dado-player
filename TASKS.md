@@ -10,7 +10,7 @@ Tariks Auftrag: Restkontingent von GPT sinnvoll für Verbesserungen am Projekt n
 
 - [x] 1. Native App (`src/`, `android/`): Abstürze, Hänger, Datenverlust. Bekannt: Die Filmposition geht verloren, wenn Android die App während der Wiedergabe beendet. 13 Fehlergruppen behoben, dazu eine Korrektur von Claude, Tests grün ([Bericht](docs/history/2026-12-29-qualitaet-nativ.md)). [Android mit Emulator-Tests](https://github.com/tariktech7/dado-player/actions/runs/52508881723) und [iPhone](https://github.com/tariktech7/dado-player/actions/runs/52508882155) grün. Nächster Schritt: Filmposition auf einem echten Handy prüfen
 - [x] 2. Kauf, Lizenz und Gerätesync (`licensing/`, `connect/`, Client-Teile): Sicherheit und verlorene Käufe. Sechs Fehler behoben, einen Umbau zurückgenommen, Tests grün ([Bericht](docs/history/2026-12-29-qualitaet-kauf.md)). Nächster Schritt: Lizenzserver erst nach Tariks Ja aktualisieren, vor den Apps
-- [ ] 3. TV-Client (`SmartTV/client`): Hänger, Speicher und Tempo mit großen Listen, vorher und nachher gemessen
+- [x] 3. TV-Client (`SmartTV/client`): Hänger, Speicher und Tempo mit großen Listen. Sechs Fehler behoben, Start mit 58.000 Einträgen 5,0 → 3,5 s und Speicher 22 → 13 MB von Claude nachgemessen, Tests grün ([Bericht](docs/history/2026-12-29-qualitaet-tv.md)). Offen: Kino-Suche verliert unter hoher Last selten den Fokus, 1 von 20 Testläufen, auch im alten Stand. Nächster Schritt: vier Multiview-Fenster und Standby auf echtem Fire TV prüfen
 - [ ] Claude prüft jeden Diff, lässt alle Tests laufen und führt Gutes zusammen
 
 ### iOS-Skill mit Codex-Cloud-Vorschau · 29.12.2026 · Claude

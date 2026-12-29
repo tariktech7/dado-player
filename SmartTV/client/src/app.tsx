@@ -1109,13 +1109,16 @@ function App({ initialSaved }: { initialSaved: Saved }) {
   /** Plays a series from the episode that is due. */
   const playSeries = async (item: Item) => {
     const request = ++continueRequest.current, playing = loadToken.current;
+    const detailAtStart = detailRequest.current;
+    const current = () => request === continueRequest.current && playing === loadToken.current &&
+      detailAtStart === detailRequest.current;
     try {
       const rows = await providerRef.current?.episodes(item) || [];
-      if (request !== continueRequest.current || playing !== loadToken.current) return;
+      if (!current()) return;
       const target = resumeEpisode(rows, history);
       if (target) await start(target.item, true, target.position);
       else openCinema(item);
-    } catch { if (request === continueRequest.current) openCinema(item); }
+    } catch { if (current()) openCinema(item); }
   };
   useLayoutEffect(() => {
     const panel = externalTitlePanel.current;
