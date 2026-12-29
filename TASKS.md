@@ -19,7 +19,8 @@ Tariks Ja vom 29.12.2026: Verbesserungen der Qualitätsrunde als Beta auf GitHub
 
 - [x] Alle Pakete gebaut (Windows 79, Android/Google TV 107, iOS 98, TV 79). CI für Rust, Android, Google TV und TV grün, 139 Oberflächentests grün, Windows startet und schließt mit Code 0. iPhone lokal gebaut, der zusätzliche GitHub-Lauf wartete noch auf einen Mac
 - [x] [1.0.6 Beta 1](https://github.com/tariktech7/dado-player/releases/tag/v1.0.6-beta) veröffentlicht. Prüfsummen, TV-Beta-Kanal und AltStore-Quelle stimmen, stabiler Kanal unverändert
-- [ ] Tarik testet: Filmposition auf dem Handy, vier Multiview-Fenster und Standby auf dem Fire TV
+- [x] Tarik bestätigt am 29.12.: Auf dem iPhone bleibt die Filmposition nach dem Schließen der App erhalten
+- [ ] Offen: dasselbe auf einem Android-Handy, dazu vier Multiview-Fenster und Standby auf dem Fire TV
 
 ### Lizenzserver aktualisieren, mit Backup und Nutzervergleich · 29.12.2026 · Claude
 
