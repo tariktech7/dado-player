@@ -17,8 +17,8 @@ Tariks Auftrag: Restkontingent von GPT sinnvoll für Verbesserungen am Projekt n
 
 Tariks Ja vom 29.12.2026: Verbesserungen der Qualitätsrunde als Beta auf GitHub.
 
-- [ ] Alle Pakete bauen, Tests und CI grün (Windows 79, Android/Google TV 107, iOS 98, TV 79)
-- [ ] Beta auf GitHub und TV-Kanal veröffentlichen, öffentliche Dateien prüfen
+- [x] Alle Pakete gebaut (Windows 79, Android/Google TV 107, iOS 98, TV 79). CI für Rust, Android, Google TV und TV grün, 139 Oberflächentests grün, Windows startet und schließt mit Code 0. iPhone lokal gebaut, der zusätzliche GitHub-Lauf wartete noch auf einen Mac
+- [x] [1.0.6 Beta 1](https://github.com/tariktech7/dado-player/releases/tag/v1.0.6-beta) veröffentlicht. Prüfsummen, TV-Beta-Kanal und AltStore-Quelle stimmen, stabiler Kanal unverändert
 - [ ] Tarik testet: Filmposition auf dem Handy, vier Multiview-Fenster und Standby auf dem Fire TV
 
 ### Lizenzserver aktualisieren, mit Backup und Nutzervergleich · 29.12.2026 · Claude
@@ -28,7 +28,7 @@ Tariks Ja vom 29.12.2026, solange bei vorhandenen Nutzern nichts kaputt geht: vo
 - [x] Backup, dann alter und neuer Code mit allen 90 Geräten im Probelauf: 362 Anfragen, keine Abweichung
 - [x] `dado-license` (Version `f3468035`, davor `21cafb2e`) und `dadopay` (`fb4fe7fc`, davor `8d0b89b3`) aktualisiert
 - [x] Alle Nutzer mit dem Backup verglichen: nichts fehlt, nichts geändert. 24 Geräte zusätzlich am echten Server geprüft. Offen: echte Zahlung nach dem Update
-- [x] Ablauf in AGENTS.md und `licensing/README.md` festgehalten. Nächster Schritt: Beta nach Tariks Ja
+- [x] Ablauf in AGENTS.md und `licensing/README.md` festgehalten. Beta veröffentlicht
 
 ### iOS-Skill mit Codex-Cloud-Vorschau · 29.12.2026 · Claude
 
