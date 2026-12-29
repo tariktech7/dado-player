@@ -162,10 +162,47 @@ fn verify_with_keys(
     check().ok_or_else(|| "Lizenz ungültig oder für ein anderes Gerät ausgestellt.".into())
 }
 impl State {
+    fn check_trial_expiry(&mut self) -> bool {
+        let expired = self
+            .claims
+            .as_ref()
+            .is_some_and(|c| c.kind == "trial" && c.expires_at.is_some_and(|t| self.now() >= t));
+        let expiry = expired && !self.expiry_checked;
+        if expiry {
+            self.expiry_checked = true;
+            // Record an observed expiry even if the status request goes offline.
+            if let Err(e) = self.save() {
+                self.error = e;
+            }
+        }
+        expiry
+    }
+
+    fn apply_verified(&mut self, token: String, c: Claims) {
+        if c.kind == "trial"
+            && self.claims.as_ref().is_some_and(|old| {
+                old.kind == "purchase" && claims_allow_access(Some(old), self.now())
+            })
+        {
+            return;
+        }
+        self.saved.high = self.now().max(c.issued_at);
+        self.origin = self.saved.high;
+        self.tick = Instant::now();
+        self.saved.last_check = self.saved.high;
+        self.saved.token = token;
+        // A storage error must neither block a paid user nor defer a revocation.
+        self.claims = Some(c);
+        if let Err(e) = self.save() {
+            self.error = e;
+        }
+    }
+
     fn now(&self) -> i64 {
-        utc()
-            .max(self.saved.high)
-            .max(self.origin + self.tick.elapsed().as_secs() as i64)
+        utc().max(self.saved.high).max(
+            self.origin
+                .saturating_add(self.tick.elapsed().as_secs() as i64),
+        )
     }
     fn allowed(&self) -> bool {
         !enabled() || claims_allow_access(self.claims.as_ref(), self.now())
@@ -202,7 +239,13 @@ impl State {
         }
     }
     fn save(&mut self) -> Result<(), String> {
-        self.saved.high = self.now();
+        let now = self.now();
+        self.saved.high = self
+            .claims
+            .as_ref()
+            .filter(|c| c.kind == "trial")
+            .and_then(|c| c.expires_at)
+            .map_or(now, |end| now.min(end));
         let path = crate::store::license_path();
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent).map_err(|_| "Lizenzspeicher nicht verfügbar")?;
@@ -320,14 +363,7 @@ pub fn tick(ctx: &Context) {
         }
         let first = !s.auto_started;
         s.auto_started = true;
-        let expired = s
-            .claims
-            .as_ref()
-            .is_some_and(|c| c.kind == "trial" && c.expires_at.is_some_and(|t| s.now() >= t));
-        let expiry = expired && !s.expiry_checked;
-        if expiry {
-            s.expiry_checked = true;
-        }
+        let expiry = s.check_trial_expiry();
         if let Some(c) = &s.claims {
             if c.kind == "trial" && c.expires_at.is_some_and(|t| t > s.now()) {
                 ctx.request_repaint_after(Duration::from_secs(
@@ -431,17 +467,7 @@ fn request(ctx: &Context, mode: RequestMode) {
         let mut s = state().lock().unwrap();
         s.busy = false;
         match result {
-            Ok((token, c)) => {
-                s.saved.high = s.now().max(c.issued_at);
-                s.origin = s.saved.high;
-                s.tick = Instant::now();
-                s.saved.last_check = s.saved.high;
-                s.saved.token = token;
-                match s.save() {
-                    Ok(()) => s.claims = Some(c),
-                    Err(e) => s.error = e,
-                }
-            }
+            Ok((token, c)) => s.apply_verified(token, c),
             Err(e) => s.error = e,
         }
         ctx.request_repaint();
@@ -988,6 +1014,54 @@ mod tests {
         );
         assert_ne!(RequestMode::Trial.path(), RequestMode::Activation.path());
         assert_ne!(RequestMode::Trial.path(), RequestMode::Status.path());
+    }
+
+    fn test_state(subject: &str) -> State {
+        State {
+            subject: subject.into(),
+            code: String::new(),
+            macs: vec![],
+            claims: None,
+            saved: Saved::default(),
+            error: String::new(),
+            busy: false,
+            auto_started: true,
+            expiry_checked: false,
+            checkout_ready: false,
+            checkout_checked: None,
+            origin: 0,
+            tick: Instant::now(),
+        }
+    }
+
+    #[test]
+    fn offline_trial_expiry_persists_without_a_successful_refresh() {
+        let subject = "a".repeat(64);
+        let (token, keys) = certificate(&subject, "trial", Some(605800));
+        let mut s = test_state(&subject);
+        s.claims = Some(verify_with_keys(&token, &subject, &keys).unwrap());
+        s.saved.token = token;
+        assert!(s.check_trial_expiry());
+        assert!(!s.check_trial_expiry());
+        let saved: Saved =
+            serde_json::from_slice(&std::fs::read(crate::store::license_path()).unwrap()).unwrap();
+        assert!(saved.high >= 605800);
+    }
+
+    #[test]
+    fn verified_purchase_and_revocation_survive_a_local_write_error_in_session() {
+        let subject = "a".repeat(64);
+        let mut s = test_state(&subject);
+        std::fs::create_dir_all(crate::store::license_path()).unwrap();
+        let (token, keys) = certificate(&subject, "purchase", Some(605800));
+        let paid = verify_with_keys(&token, &subject, &keys).unwrap();
+        s.apply_verified(token, paid);
+        assert!(!s.error.is_empty());
+        assert!(claims_allow_access(s.claims.as_ref(), 1001));
+        let (token, keys) = certificate(&subject, "revoked", Some(1000));
+        let blocked = verify_with_keys(&token, &subject, &keys).unwrap();
+        s.apply_verified(token, blocked);
+        assert!(!claims_allow_access(s.claims.as_ref(), 1001));
     }
 
     #[test]

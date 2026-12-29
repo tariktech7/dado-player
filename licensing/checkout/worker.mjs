@@ -187,6 +187,12 @@ async function handleWebhook(request, db, env, stripe, now, live, sendConfirmati
     }
     const payment = session.payment_intent;
     const charge = payment?.latest_charge;
+    // Adaptive pricing keeps the payment in the order currency; the buyer's own
+    // currency only appears in presentment_details.
+    if (session.payment_status === "paid" && payment?.status === "succeeded" &&
+        (payment.amount_received !== order.amount || payment.currency !== order.currency)) {
+      return fail(400, "Bestellung und Zahlung stimmen nicht überein.");
+    }
     const disputes = charge?.disputed || event.type.startsWith("charge.dispute.")
       ? await call(`/disputes?payment_intent=${encodeURIComponent(payment.id)}&limit=1`)
       : null;

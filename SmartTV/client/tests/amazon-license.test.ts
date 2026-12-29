@@ -49,6 +49,21 @@ async function fixture(t: TestContext) {
   return {subject, native, replies, cache, create, signed, reply, online:() => transport.dispatchEvent(new Event("online"))};
 }
 
+test("Fire TV applies a verified purchase in memory when the cache is full and defers fulfillment", async t => {
+  const f = await fixture(t);
+  f.reply(await f.signed());
+  const write = localStorage.setItem;
+  localStorage.setItem = () => { throw Error("quota"); };
+  const client = f.create();
+  await client.start([f.subject]);
+  await t.waitFor(() => assert.equal(client.status, "unavailable"));
+  assert.equal(client.claims?.subject, f.subject);
+  assert.equal(f.replies.length, 0);
+  localStorage.setItem = write;
+  f.online();
+  await t.waitFor(() => assert.deepEqual(f.replies, ["amazon-fulfilled"]));
+});
+
 test("Fire TV only fulfills a receipt after storing its matching, signed entitlement", async t => {
   const f = await fixture(t);
   f.reply(await f.signed({license_id:"other-receipt"}));

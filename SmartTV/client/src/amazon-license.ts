@@ -162,8 +162,9 @@ export class AmazonLicense {
           const proof = await this.verify(token, subject).catch(() => null);
           if (generation !== this.generation) break;
           if (proof?.license_id === id && proof.store_account === account) {
-            localStorage.setItem(storage, token);
             this.claims = proof;
+            // A full cache must not lock this session. Only fulfill after persistence.
+            localStorage.setItem(storage, token);
             this.failures.delete(id);
             this.nextAttempt.set(attemptKey, Date.now() + refreshInterval);
             this.changed();

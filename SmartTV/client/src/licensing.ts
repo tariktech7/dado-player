@@ -182,6 +182,15 @@ export class LicenseClient {
   }
   private update() {
     const now = this.now(), c = this.normalClaims;
+    if (c?.kind === "trial" && c.expires_at != null && now >= c.expires_at && this.high < c.expires_at) {
+      // Remember the observed expiry even when the status service is offline.
+      this.high = c.expires_at;
+      try {
+        this.persist();
+      } catch {
+        this.state.error = t("Lizenzspeicher nicht verfügbar", "License storage unavailable");
+      }
+    }
     // Both prior device purchases and Amazon purchases remain usable while offline.
     // A confirmed refund from the original checkout has a zero-length lease.
     const cachedPurchase = c?.kind === "purchase" && this.amazon && c.expires_at > c.issued_at ? c : null;
@@ -222,9 +231,12 @@ export class LicenseClient {
       (kind === "permanent" && this.settings.checkManualRevocations);
   }
   private persist() {
+    const c = this.normalClaims;
+    const high = c?.kind === "trial" && c.expires_at != null
+      ? Math.min(this.now(), c.expires_at) : this.now();
     localStorage.setItem(
       STORAGE,
-      JSON.stringify({ token: this.token, high: this.now() }),
+      JSON.stringify({ token: this.token, high }),
     );
   }
   init() {
@@ -627,11 +639,13 @@ export class LicenseClient {
           throw Error(t("Noch keine Freischaltung vorhanden.", "No activation available yet."));
         },
       );
+      // A trial is not a refund. Keep a verified purchase for its signed term.
+      if (result.claims.kind === "trial" && this.normalClaims?.kind === "purchase" &&
+          this.now() < this.normalClaims.expires_at) return;
       this.high = Math.max(this.now(), result.claims.issued_at);
       this.originTime = this.high;
       this.originTick = performance.now();
       this.token = result.token;
-      this.persist();
       this.previousLicense = undefined;
       this.selectIdentity(result.candidate);
       this.normalClaims = result.claims;
@@ -642,6 +656,11 @@ export class LicenseClient {
         this.state.temporaryAccess = false;
       }
       this.state.error = "";
+      try {
+        this.persist();
+      } catch {
+        this.state.error = t("Lizenzspeicher nicht verfügbar", "License storage unavailable");
+      }
       this.update();
     } catch (e) {
       if (!startup) this.state.error = (e as Error).message;

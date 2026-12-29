@@ -99,12 +99,12 @@ async function setup(handlerOptions = {}) {
     const { credential } = await response.json();
     return { subject, code: deviceCode(subject), auth: { Authorization: "Bearer " + credential } };
   }
-  function pay({ currency = "usd", paid = 1174, refunded = false, partial = false, disputeStatus } = {}) {
+  function pay({ currency = "usd", paid = 1174, refunded = false, partial = false, disputeStatus, settled = {} } = {}) {
     session.status = "complete";
     session.payment_status = "paid";
     session.customer_details = { email: "purchase@example.invalid" };
     dispute = disputeStatus ? { status: disputeStatus } : null;
-    payment.status = "succeeded";
+    Object.assign(payment, { status: "succeeded", amount_received: 1000, currency: "eur" }, settled);
     payment.latest_charge = { amount: 1000, currency: "eur", refunded, amount_refunded: refunded ? 1000 : partial ? 100 : 0,
       disputed: Boolean(dispute), presentment_details: { presentment_amount: paid, presentment_currency: currency },
       balance_transaction: { fee: 40, net: 960, currency: "eur" } };
@@ -148,6 +148,44 @@ test("the verified buyer can restore to a replacement device once and a refund f
   f.pay({refunded:true});
   assert.equal((await f.webhook("charge.refunded","recoveryRefund")).status,200);
   assert.equal((await f.post("/api/license",{subject:replacement.subject},replacement.auth)).status,403);
+});
+
+test("parallel payment notifications deliver one confirmation per order", async () => {
+  let sends = 0;
+  const started = Promise.withResolvers(), release = Promise.withResolvers();
+  const f = await setup({sendConfirmation: async () => {
+    if (++sends === 1) { started.resolve(); await release.promise; }
+    return "sent";
+  }});
+  Object.assign(f.env,{RESEND_API_KEY:"fixture",PURCHASE_FROM:"test@example.invalid",
+    PURCHASE_CONTRACT_TEXT:"Fixture",PURCHASE_TEST_EMAIL:"purchase@example.invalid"});
+  const device = await f.enroll("parallel");
+  const {selection} = await (await f.post("/api/device",{identifier:device.code})).json();
+  await f.post("/api/checkout",{selection,confirmed:true});
+  f.pay();
+  const first = f.webhook("checkout.session.completed","first");
+  await started.promise;
+  const concurrent = await f.webhook("checkout.session.completed","second");
+  release.resolve();
+  assert.equal((await first).status,200);
+  assert.equal(sends,1);
+  assert.equal(concurrent.status,503);
+  assert.equal((await f.webhook("checkout.session.completed","second")).status,200);
+  assert.equal(sends,1);
+});
+
+test("the settled payment must match the order before granting access", async () => {
+  const f = await setup();
+  const device = await f.enroll("amount");
+  const {selection} = await (await f.post("/api/device",{identifier:device.code})).json();
+  await f.post("/api/checkout",{selection,confirmed:true});
+  for (const settled of [{amount_received:500}, {currency:"gbp"}]) {
+    f.pay({settled});
+    assert.equal((await f.webhook("checkout.session.completed","amount")).status,400);
+    assert.equal((await f.post("/api/license",{subject:device.subject},device.auth)).status,403);
+  }
+  f.pay();
+  assert.equal((await f.webhook("checkout.session.completed","amount")).status,200);
 });
 
 test("the verified Stripe event queues one purchase confirmation and retries after a sender outage", async () => {

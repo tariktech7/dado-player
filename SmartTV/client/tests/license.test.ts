@@ -79,6 +79,34 @@ test('a checkout license survives an offline restart and a signed refund removes
  assert.equal(restarted.state.text,'Kauflizenz derzeit inaktiv');
  assert.equal(restarted.state.allowed,false);
 });
+test('verified checkout and refund take effect even if local storage is full',async t=>{
+ const f=await fixture(t,'trial',false);
+ await f.client.init();
+ const paid=await f.purchase(f.now+604800), refunded=await f.purchase(f.now);
+ globalThis.localStorage.setItem=()=>{throw Error('quota');};
+ globalThis.fetch=async()=>Response.json({license:paid});
+ await f.client.refresh();
+ assert.equal(f.client.state.allowed,true);
+ assert.match(f.client.state.error,/Lizenzspeicher/);
+ globalThis.fetch=async()=>Response.json({license:refunded});
+ await f.client.refresh();
+ assert.equal(f.client.state.allowed,false);
+});
+test('a signed purchase remains active during a 500 and ignores a trial fallback',async t=>{
+ const f=await fixture(t,'trial',false);
+ const paid=await f.purchase(f.now+604800);
+ globalThis.fetch=async()=>Response.json({license:paid});
+ await f.client.init();
+ assert.equal(f.client.state.allowed,true);
+ globalThis.fetch=async()=>Response.json({},{status:500});
+ await f.client.refresh();
+ assert.equal(f.client.state.allowed,true);
+ assert.equal(f.client.state.claims?.kind,'purchase');
+ f.client.dispose();
+ globalThis.fetch=async()=>Response.json({license:f.token});
+ const reopened=f.create();await reopened.init();
+ assert.equal(reopened.state.claims?.kind,'purchase');
+});
 test('saved permanent license starts Unlimited with zero network requests',async t=>{
  const f=await fixture(t,'permanent');await f.client.init();
  assert.equal(f.calls(),0);assert.equal(f.client.state.text,'Unlimited');assert.equal(f.client.state.allowed,true);
@@ -91,6 +119,18 @@ test('trial registers once, persists signed token and reuses fresh cache without
  assert.ok(JSON.parse(f.values.get('dado.license.v1')!).token);
  assert.deepEqual(f.paths,['/v1/license/activation','/v1/trial/start']);
  f.win.dispatchEvent(new Event('focus'));assert.equal(f.calls(),2);
+});
+test('a trial already expired at offline startup stays expired after clock correction',async t=>{
+ const f=await fixture(t,'trial');
+ const original=Date.now;t.after(()=>{Date.now=original;});
+ globalThis.fetch=async()=>{throw Error('offline');};
+ Date.now=()=> (f.now+TRIAL_SECONDS)*1000;
+ await f.client.init();
+ assert.equal(f.client.state.allowed,false);
+ f.client.dispose();
+ Date.now=()=>f.now*1000;
+ const reopened=f.create();await reopened.init();
+ assert.equal(reopened.state.allowed,false);
 });
 test('expiry after resume blocks playback locally without a heartbeat',async t=>{
  const f=await fixture(t,'trial');await f.client.init();

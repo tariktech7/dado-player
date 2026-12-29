@@ -61,8 +61,8 @@ export async function playStoreLease(input, env, now, verify = googlePurchase) {
   // Bound Google API traffic per network before verifying untrusted tokens.
   const ip = input.ip;
   const bucket = await fingerprint("play-store-limit", `${Math.floor(now / 60)}:${ip}`);
-  await env.DB.prepare("DELETE FROM checkout_limits WHERE expires_at<=?").bind(now).run();
-  const limit = await env.DB.prepare(`INSERT INTO checkout_limits VALUES(?,1,?) ON CONFLICT(bucket)
+  await env.DB.prepare("DELETE FROM rate_limits WHERE expires_at<=?").bind(now).run();
+  const limit = await env.DB.prepare(`INSERT INTO rate_limits VALUES(?,1,?) ON CONFLICT(bucket)
     DO UPDATE SET count=count+1 RETURNING count`).bind(bucket, now + 120).first();
   if (Number(limit.count) > 20) return { status: 429 };
 
@@ -72,7 +72,8 @@ export async function playStoreLease(input, env, now, verify = googlePurchase) {
     await env.DB.prepare("DELETE FROM google_device_purchases WHERE token_id=?").bind(tokenId).run();
     return { status: 403 };
   }
-  const revoked = await env.DB.prepare("SELECT 1 FROM device_revocations WHERE subject=?").bind(subject).first();
+  const revoked = await env.DB.prepare(`SELECT 1 FROM device_revocations WHERE subject=?
+    OR subject=(SELECT primary_subject FROM device_links WHERE subject=?)`).bind(subject,subject).first();
   if (revoked) return { status: 403 };
   const id = await fingerprint("google-play-order", purchase.orderId || token);
   const lease = await signLicense({

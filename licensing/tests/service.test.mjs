@@ -5,11 +5,11 @@ import {readFileSync,readdirSync} from 'node:fs';
 import {createHandler} from '../worker.mjs';
 import {fingerprint,macAlias,verifyLicense,TRIAL_SECONDS,statusText,deviceCode} from '../shared/protocol.mjs';
 
-function database() {
+function database(checkout = true) {
  const db=new DatabaseSync(':memory:');
  const migrations=new URL('../migrations/',import.meta.url);
  for(const name of readdirSync(migrations).sort()) db.exec(readFileSync(new URL(name,migrations),'utf8'));
- db.exec(readFileSync(new URL('../checkout/schema.sql',import.meta.url),'utf8'));
+ if(checkout) db.exec(readFileSync(new URL('../checkout/schema.sql',import.meta.url),'utf8'));
  const prepare=(sql,values=[])=>({bind:(...v)=>prepare(sql,v),first:async()=>db.prepare(sql).get(...values)||null,all:async()=>({results:db.prepare(sql).all(...values)}),run:async()=>db.prepare(sql).run(...values),sql,values});
  return {prepare, batch:async statements=>{db.exec('BEGIN');try{const r=statements.map(s=>({meta:db.prepare(s.sql).run(...s.values)}));db.exec('COMMIT');return r;}catch(e){db.exec('ROLLBACK');throw e;}}};
 }
@@ -358,6 +358,23 @@ test('checkout registration preserves the explicit start of a seven-day trial', 
  s.setTime(s.getTime()+600);
  const same=await verifyLicense((await (await s.post('/v1/trial/start',input)).json()).license,s.keys,subject,'windows',s.getTime());
  assert.equal(same.started_at,trial.started_at);
+});
+
+test('Google Play restores with only licensing migrations and respects linked revocation', async () => {
+ const {playStoreLease}=await import('../google-play.mjs');
+ const s=await setup();
+ Object.assign(s.env,{PLAY_STORE_PURCHASES:'enabled',GOOGLE_PLAY_SERVICE_ACCOUNT_EMAIL:'fixture@example.invalid',GOOGLE_PLAY_SERVICE_ACCOUNT_KEY:'fixture'});
+ const owner=await fingerprint('android','primary'), subject=await fingerprint('android','replacement');
+ const verify=async()=>({orderId:'TEST-ORDER'});
+ const restore=()=>playStoreLease({subject,token:'google-fixture-purchase',ip:'local'},s.env,s.getTime(),verify);
+ for(const device of [owner,subject]) await s.post('/v1/trial/start',{subject:device,platform:'android'});
+ await s.env.DB.prepare('INSERT INTO device_links(subject,primary_subject) VALUES(?,?)').bind(subject,owner).run();
+ await s.env.DB.prepare('INSERT INTO device_revocations(subject,revoked_at,reason) VALUES(?,?,?)').bind(owner,s.getTime(),'fixture').run();
+ const revoked=await restore();
+ s.env.DB=database(false);
+ const restored=await restore();
+ assert.equal(revoked.status,403);
+ assert.equal(restored.status,200);
 });
 
 test('Google Play issues device-scoped leases only for verified purchases', async () => {
