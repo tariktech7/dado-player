@@ -6,7 +6,7 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ### Qualitätsrunde mit GPT auf Ultra · 29.12.2026 · GPT (Umsetzung), Claude (Auswahl, Prüfung) · `feature/gpt-qualitaet`, Worktree `../dado-qualitaet`
 
-Tariks Auftrag: Restkontingent von GPT sinnvoll für Verbesserungen am Projekt nutzen. Nur belegte Fehler und messbare Gewinne, keine Umbauten um des Umbaus willen. Stopp bei rund 20 % Wochenkontingent. Nichts veröffentlichen oder ausrollen.
+Tariks Auftrag: Restkontingent von GPT sinnvoll für Verbesserungen am Projekt nutzen. Nur belegte Fehler und messbare Gewinne, keine Umbauten um des Umbaus willen. OpenAI setzt das Kontingent in der Nacht zum 30.12. zurück, bis dahin darf alles verbraucht werden. Nichts veröffentlichen oder ausrollen.
 
 - [ ] 1. Native App (`src/`, `android/`): Abstürze, Hänger, Datenverlust. Bekannt: Die Filmposition geht verloren, wenn Android die App während der Wiedergabe beendet
 - [ ] 2. Kauf, Lizenz und Gerätesync (`licensing/`, `connect/`, Client-Teile): Sicherheit und verlorene Käufe
