@@ -22,7 +22,8 @@ Meldung von Tariks Vater, danach „geht wieder“. Auftrag: Ursache suchen.
 - [x] Paket 1.0.5 geprüft: Signatur, Download und Inhalt in Ordnung, zu 1.0.4 nur die Versionsnummer geändert
 - [x] Mit dem veröffentlichten 1.0.5 im Emulator (Android 11) nachgestellt: Beendet Android die `GameActivity` im Hintergrund und der Prozess lebt weiter, wartet `android_app_free` in `onDestroy` endlos, weil winit 0.29 `MainEvent::Destroy` ignoriert. Der nächste Start hängt ohne Fenster, bis der Prozess beendet ist. Wird die Activity im Vordergrund neu angelegt, stürzt die App ab (`ndk-context`). Ob das beim Vater die Ursache war, ist ohne Protokoll seines Geräts nicht belegt
 - [x] Behoben (`feature/tv-multiview-sound`): Der Prozess endet mit der Activity, HDR-, Dock- und SIM-Wechsel legen sie nicht mehr neu an. `android/tests/android_relaunch.sh` hängt mit 1.0.5 und besteht mit dem neuen Paket, 64 und 32 Bit ([Lauf](https://github.com/tariktech7/dado-player/actions/runs/52382703626))
-- [ ] Veröffentlichen, zusammen mit dem Multiview-Ton. Wartet auf Tariks Ja
+- [x] [1.0.6](https://github.com/tariktech7/dado-player/releases/tag/v1.0.6) am 29.12. auf GitHub veröffentlicht (Windows 78, Android/Google TV 106, iOS 97, TV 78)
+- [ ] Rückmeldung vom Vater mit 1.0.6
 
 ### Dolby-Ton in Multiview auf Fire TV und Google TV · 28.12.2026 · Claude · `feature/tv-multiview-sound`
 
@@ -30,7 +31,9 @@ Tariks Auftrag: Auch in Multiview sollen Dolby-Sender Ton haben. Bisher spielte 
 
 - [x] Eigene Media3-Fenster (`TvTiles.java`, `multiview-google.tsx`), ältere APKs behalten nach einem Web-Update das HTML-Video
 - [x] Oberflächentest und Emulator-Prüfung mit Dolby-Sendern: Raster, Tonwechsel, Vollbild
-- [ ] Veröffentlichen (GitHub und Amazon)
+- [x] [1.0.6](https://github.com/tariktech7/dado-player/releases/tag/v1.0.6) auf GitHub veröffentlicht
+- [ ] 1.0.6 bei Amazon einreichen (`python scripts/release_amazon.py`), sobald 1.0.5 dort live ist (laut Amazon spätestens 02.01.2027)
+- [ ] Auf einem echten Fire TV testen, auch mit vier Fenstern
 
 ### Stabile Version 1.0.4 · 27.12.2026 · Claude · `release/v1.0.4`
 
