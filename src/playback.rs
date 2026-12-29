@@ -6,9 +6,38 @@ use std::time::{Duration, Instant};
 pub(crate) struct LiveStall {
     last: Option<(f64, Instant)>,
     observed_at: Option<Instant>,
+    pub(crate) failed: bool,
 }
 
 impl LiveStall {
+    pub(crate) fn should_retry(
+        &mut self,
+        position: f64,
+        now: Instant,
+        retries: &mut u8,
+        last_retry: &mut Option<Instant>,
+    ) -> bool {
+        if position.is_finite() && self.last.is_some_and(|(previous, _)| position > previous) {
+            self.failed = false;
+            if last_retry.is_some_and(|last| now.duration_since(last) >= Duration::from_secs(30)) {
+                *retries = 0;
+                *last_retry = None;
+            }
+        }
+        if !self.stalled(position, now) {
+            return false;
+        }
+        // A frozen clock must never replenish its own retry budget.
+        *last_retry = Some(now);
+        if *retries >= 2 {
+            self.failed = true;
+            return false;
+        }
+        self.reset();
+        *retries += 1;
+        true
+    }
+
     pub(crate) fn stalled(&mut self, position: f64, now: Instant) -> bool {
         let resumed = self
             .observed_at
@@ -175,5 +204,36 @@ mod embedded {
             set_sub_track(id: i64);
             disable_sub();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_frozen_live_clock_gets_two_retries_until_playback_recovers() {
+        let start = Instant::now();
+        let mut clock = LiveStall::default();
+        let (mut retries, mut last) = (0, None);
+        let mut step = |tick, pos| {
+            clock.should_retry(
+                pos,
+                start + Duration::from_millis(tick * 250u64),
+                &mut retries,
+                &mut last,
+            )
+        };
+        assert_eq!((0u64..380).filter(|&t| step(t, 10.0)).count(), 2);
+        assert!(!(380..520).any(|t| step(t, t as f64 / 4.0)));
+        assert_eq!((520..600).filter(|&t| step(t, 130.0)).count(), 2);
+        assert!(clock.failed);
+        assert!(!clock.should_retry(
+            131.0,
+            start + Duration::from_secs(150),
+            &mut retries,
+            &mut last
+        ));
+        assert!(!clock.failed);
     }
 }

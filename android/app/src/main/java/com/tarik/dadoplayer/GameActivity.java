@@ -236,6 +236,7 @@ public class GameActivity extends com.google.androidgamesdk.GameActivity {
     private static native void nativeOnPipChanged(boolean active);
     private static native void nativeOnPipTransport(boolean paused);
     private static native void nativeOnPlayerBackground(boolean stopped);
+    private static native void nativeFlushProgress();
 
     private volatile boolean pipSupported;
     private boolean pipPlaying;
@@ -499,7 +500,17 @@ public class GameActivity extends com.google.androidgamesdk.GameActivity {
         }
         // winit neither ends its event loop on destroy nor builds a second one, so super
         // would wait forever and the next start would hang in this process. Start fresh.
-        android.os.Process.killProcess(android.os.Process.myPid());
+        // onPause/onStop already requested an asynchronous save. Give the
+        // last in-flight write a bounded grace period before killing Rust.
+        Thread flush = new Thread(GameActivity::nativeFlushProgress, "dado-progress");
+        try {
+            flush.start();
+            flush.join(300);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        } finally {
+            android.os.Process.killProcess(android.os.Process.myPid());
+        }
         super.onDestroy();
     }
 

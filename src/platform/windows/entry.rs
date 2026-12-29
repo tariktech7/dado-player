@@ -398,6 +398,12 @@ struct StartupApp {
     ready: Option<std::path::PathBuf>,
 }
 
+impl Drop for StartupApp {
+    fn drop(&mut self) {
+        crate::store::flush_progress();
+    }
+}
+
 impl eframe::App for StartupApp {
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
         eframe::App::raw_input_hook(&mut self.inner, ctx, raw);

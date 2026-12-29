@@ -339,6 +339,9 @@ pub struct App {
     /// Timestamp of the last mouse/key activity (player controls auto-hide).
     pub ui_activity: f64,
     last_progress_save: f64,
+    progress_path: Option<std::path::PathBuf>,
+    progress_dirty: bool,
+    saved_data_stamp: u64,
     /// True while the player chrome was visible on the previous frame. Used to
     /// tell "this input reveals the controls" apart from "this input presses a
     /// control" — otherwise the first OK after the menu faded out would land on
@@ -506,7 +509,7 @@ impl App {
     }
 
     fn tick_device_sync(&mut self, ctx: &Context) {
-        if !self.device_sync.enabled() {
+        if !self.device_sync.enabled() || self.progress_path.is_none() {
             self.device_sync.poll("");
             return;
         }
@@ -622,6 +625,9 @@ impl App {
                 )
                 .is_ok()
             {
+                if changed {
+                    self.saved_data_stamp = self.user_data_stamp();
+                }
                 self.device_sync
                     .accept_received(&scope, cursor, self.device_sync_snapshot(m3u));
             }
@@ -774,6 +780,9 @@ impl App {
             last_video_cutouts: None,
             ui_activity: 0.0,
             last_progress_save: 0.0,
+            progress_path: None,
+            progress_dirty: false,
+            saved_data_stamp: 0,
             player_chrome: true,
             player_menu_navigation: false,
             catalog_focus_play: false,
@@ -1319,6 +1328,7 @@ impl App {
                 player.mpv.set_pause(paused);
             }
         }
+        let mut position_changed = false;
         if let Some(pl) = &mut self.player {
             #[cfg(any(target_os = "android", target_os = "windows"))]
             if (self.current_play.is_some() || self.preview.is_some()) && pl.mpv.error() {
@@ -1345,17 +1355,13 @@ impl App {
                 .map(|item| item.url.clone());
             if let Some(url) = is_live_playing {
                 let now = Instant::now();
-                if pl
-                    .live_last_retry
-                    .is_some_and(|last| now.duration_since(last) >= Duration::from_secs(30))
-                {
-                    pl.live_retries = 0;
-                    pl.live_last_retry = None;
-                }
-                if pl.live_stall.stalled(pos, now) && pl.live_retries < 2 {
-                    pl.live_stall.reset();
-                    pl.live_last_retry = Some(now);
-                    pl.live_retries += 1;
+                let was_frozen = pl.live_stall.failed;
+                if pl.live_stall.should_retry(
+                    pos,
+                    now,
+                    &mut pl.live_retries,
+                    &mut pl.live_last_retry,
+                ) {
                     #[cfg(target_os = "ios")]
                     pl.mpv.load_live(&url, self.current_play.is_none());
                     #[cfg(target_os = "android")]
@@ -1363,9 +1369,24 @@ impl App {
                     #[cfg(windows)]
                     pl.mpv.load_at(&url, 0.0);
                     self.player_error = None;
+                } else if pl.live_stall.failed && self.player_error.is_none() {
+                    self.player_error = Some(
+                        self.settings
+                            .language
+                            .text(
+                                "Wiedergabe fehlgeschlagen. Streamformat und Verbindung prüfen.",
+                                "Playback failed. Check the stream format and connection.",
+                            )
+                            .into(),
+                    );
+                } else if was_frozen && !pl.live_stall.failed {
+                    self.player_error = None;
                 }
                 ctx.request_repaint_after(Duration::from_millis(250));
             } else {
+                if pl.live_stall.failed {
+                    self.player_error = None;
+                }
                 pl.live_stall.reset();
             }
             pl.position = pos;
@@ -1373,6 +1394,7 @@ impl App {
             if self.settings.watch_history
                 && !self.untracked_playback
                 && !pl.current_key.is_empty()
+                && dur.is_finite()
                 && dur > 0.0
                 && self.durations.get(&pl.current_key).copied() != Some(dur as u64)
             {
@@ -1383,10 +1405,15 @@ impl App {
                 && self.settings.watch_history
                 && !self.untracked_playback
                 && !pl.current_key.is_empty()
+                && pos.is_finite()
                 && pos > 1.0
                 && self.progress.get(&pl.current_key).copied() != Some(pos as u64)
             {
                 self.progress.insert(pl.current_key.clone(), pos as u64);
+                position_changed = self
+                    .current_play
+                    .as_ref()
+                    .is_some_and(|item| item.progress_key == pl.current_key);
             }
 
             // Stream info: dimensions/fps are cheap numeric reads; throttle
@@ -1454,9 +1481,8 @@ impl App {
 
         // Keyboard shortcuts (list, preview and full player).
         let now = ctx.input(|i| i.time);
-        if self.player.is_some() && now - self.last_progress_save > 15.0 {
-            self.save_user_data();
-            self.last_progress_save = now;
+        if position_changed || self.progress_dirty {
+            self.save_progress_if_due(now, position_changed);
         }
         self.handle_keys(ctx);
 
@@ -2011,6 +2037,14 @@ impl App {
                             }
                             let _ = store::save_profiles(&self.profiles);
                         }
+                        // The previous catalog can still issue requests while signing in.
+                        // Retire that generation and stop its player before changing data.
+                        self.invalidate_login();
+                        self.multiview = None;
+                        if self.current_play.is_some() {
+                            self.stop_play();
+                        }
+                        self.close_preview();
                         self.switch_user_profile(profile.data_id().as_ref());
                         if profile.kind == ProfileKind::M3u {
                             self.reclassify_playlist_data(&lib);
@@ -2235,7 +2269,7 @@ impl App {
             self.f_m3u_url = profile.m3u_url.clone();
             self.f_m3u_file = profile.m3u_file.clone();
         }
-        self.login_generation = self.login_generation.wrapping_add(1);
+        self.invalidate_detail_requests();
         let generation = self.login_generation;
         self.busy = true;
         self.error = None;
@@ -2288,9 +2322,19 @@ impl App {
         self.catalog_refreshing = false;
         self.catalog_refresh_notice = None;
         self.catalog_refresh_result = None;
-        self.login_generation = self.login_generation.wrapping_add(1);
+        self.invalidate_detail_requests();
         self.busy = false;
         self.startup_login = false;
+    }
+
+    fn invalidate_detail_requests(&mut self) {
+        self.login_generation = self.login_generation.wrapping_add(1);
+        // A discarded response cannot release its slot if the login fails.
+        self.epg_requested.clear();
+        self.series_requested.clear();
+        self.title_requested.clear();
+        self.images.requested.clear();
+        self.pending_history_key = None;
     }
 
     #[cfg(test)]
@@ -2781,8 +2825,10 @@ impl App {
         self.reset_profile_catalog_state();
         self.active_profile = None;
         if self.data_profile.is_some() {
-            self.save_user_data();
+            self.save_changed_user_data();
             self.data_profile = None;
+            self.progress_path = None;
+            self.progress_dirty = false;
             self.favorites.clear();
             self.favorites_version = self.favorites_version.wrapping_add(1);
             self.history.clear();
@@ -3221,7 +3267,13 @@ impl App {
     }
 
     pub(crate) fn preview_can_retry(&self) -> bool {
-        cfg!(target_os = "ios") && self.preview_error().is_some()
+        // Without a host window ensure_player cannot start a Windows preview.
+        // Keep normal channel selection until the surface can be created.
+        #[cfg(windows)]
+        if self.main_hwnd == 0 {
+            return false;
+        }
+        self.preview_error().is_some()
     }
 
     pub(crate) fn activate_live_preview(&mut self) {
@@ -4154,6 +4206,35 @@ impl App {
         }
     }
 
+    fn save_progress_if_due(&mut self, now: f64, changed: bool) {
+        if changed {
+            let (Some(path), Some(item)) = (&self.progress_path, &self.current_play) else {
+                return;
+            };
+            if !self.settings.watch_history
+                || self.untracked_playback
+                || item.kind == PlayKind::Live
+            {
+                return;
+            }
+            let key = &item.progress_key;
+            if let Some(&seconds) = self.progress.get(key) {
+                store::queue_progress(path, key, seconds, self.durations.get(key).copied());
+                self.progress_dirty = true;
+            }
+        }
+        if self.progress_dirty && now - self.last_progress_save >= 3.0 {
+            self.rt.spawn_blocking(store::flush_progress);
+            self.progress_dirty = false;
+            self.last_progress_save = now;
+        }
+    }
+
+    fn stopped_position(key: &str, position: f64, confirmed: bool) -> Option<(String, u64)> {
+        (confirmed && !key.is_empty() && position.is_finite() && position >= 1.0)
+            .then(|| (key.to_owned(), position as u64))
+    }
+
     pub fn stop_play(&mut self) {
         self.cancel_player_gesture();
         #[cfg(target_os = "windows")]
@@ -4162,8 +4243,7 @@ impl App {
         #[cfg(target_os = "android")]
         crate::platform::android::render::cancel_load();
         let progress = self.player.as_ref().and_then(|pl| {
-            (pl.can_save_progress() && !pl.current_key.is_empty())
-                .then(|| (pl.current_key.clone(), pl.position as u64))
+            Self::stopped_position(&pl.current_key, pl.position, pl.can_save_progress())
         });
         if let Some(pl) = &mut self.player {
             pl.mpv.stop();
@@ -4185,6 +4265,7 @@ impl App {
             self.queue_desktop_player_return();
         }
         self.untracked_playback = false;
+        self.progress_dirty = false;
         self.reset_track_state();
         self.current_play = None;
         self.view = self.previous_view;
@@ -4684,15 +4765,49 @@ impl App {
         let _ = store::save_settings(&self.settings);
     }
 
-    fn save_user_data(&self) {
+    // Compare the same in-memory collections only on load, full save and exit.
+    // An idle second window must not write an old snapshot over newer data.
+    fn user_data_stamp(&self) -> u64 {
+        use std::hash::{DefaultHasher, Hash, Hasher};
+        let mut stamp = DefaultHasher::new();
+        for key in &self.favorites {
+            key.hash(&mut stamp);
+        }
+        for times in [&self.progress, &self.durations] {
+            times.len().hash(&mut stamp);
+            for entry in times {
+                entry.hash(&mut stamp);
+            }
+        }
+        for row in &self.history {
+            (&row.key, row.ts, &row.title, &row.sub).hash(&mut stamp);
+        }
+        stamp.finish()
+    }
+
+    fn save_changed_user_data(&mut self) {
+        if self.progress_path.is_some() && self.user_data_stamp() != self.saved_data_stamp {
+            self.save_user_data();
+        }
+    }
+
+    fn save_user_data(&mut self) {
         if let Some(id) = &self.data_profile {
-            let _ = store::save_profile_data(
+            if self.progress_path.is_none() {
+                return;
+            }
+            if store::save_profile_data(
                 id,
                 &self.favorites,
                 &self.progress,
                 &self.durations,
                 &self.history,
-            );
+            )
+            .is_ok()
+            {
+                self.saved_data_stamp = self.user_data_stamp();
+                self.progress_dirty = false;
+            }
         } else {
             let _ = store::save_favorites(&self.favorites);
             let _ = store::save_progress(&self.progress);
@@ -4722,7 +4837,9 @@ impl App {
             let old_id = original.data_id();
             let mut profile = profile;
             let new_id = profile.data_id().into_owned();
-            let old = if self.data_profile.as_deref() == Some(old_id.as_ref()) {
+            let old = if self.data_profile.as_deref() == Some(old_id.as_ref())
+                && self.progress_path.is_some()
+            {
                 let old = store::ProfileData {
                     favorites: self.favorites.clone(),
                     progress: self.progress.clone(),
@@ -4829,18 +4946,26 @@ impl App {
     }
 
     fn switch_user_profile(&mut self, id: &str) {
-        if self.data_profile.as_deref() == Some(id) {
+        if self.data_profile.as_deref() == Some(id) && self.progress_path.is_some() {
             return;
         }
         if self.data_profile.is_some() {
-            self.save_user_data();
+            self.save_changed_user_data();
         }
+        // A failed load creates a session-only view. Never save its empty
+        // defaults, migrate them to a new profile, or send them to sync.
         let data = match store::load_profile_data(id, self.settings.default_profile.as_deref()) {
-            Ok(data) => data,
+            Ok(data) => {
+                self.progress_path = Some(store::profile_data_path(id));
+                data
+            }
             Err(_) => {
+                self.progress_path = None;
                 self.info = Some(
-                    "Profildaten konnten nicht geladen werden. Eine Sicherung wurde erhalten."
-                        .into(),
+                    self.settings.language.text(
+                        "Profildaten konnten nicht geladen werden. Änderungen gelten nur für diese Sitzung.",
+                        "Could not load profile data. Changes apply only to this session.",
+                    ).into(),
                 );
                 store::ProfileData::default()
             }
@@ -4855,6 +4980,8 @@ impl App {
         self.durations = data.durations;
         self.history = data.history;
         self.data_profile = Some(id.to_string());
+        self.progress_dirty = false;
+        self.saved_data_stamp = self.user_data_stamp();
     }
 
     /// A continue action survives asynchronous episode loading.
@@ -6128,6 +6255,50 @@ mod tests {
     use crate::{store, ui};
 
     #[test]
+    fn switching_an_idle_second_window_does_not_remove_new_favorites() {
+        let mut first = App::test_app();
+        let mut second = App::test_app();
+        first.switch_user_profile("shared");
+        second.switch_user_profile("shared");
+        first.toggle_favorite("live:25");
+        assert!(store::load_profile_data("shared", None)
+            .unwrap()
+            .favorites
+            .contains("live:25"));
+        second.switch_user_profile("other");
+        assert!(store::load_profile_data("shared", None)
+            .unwrap()
+            .favorites
+            .contains("live:25"));
+        second.switch_user_profile("shared");
+        first.toggle_favorite("live:26");
+        second.logout();
+        let data = store::load_profile_data("shared", None).unwrap();
+        assert!(data.favorites.contains("live:25") && data.favorites.contains("live:26"));
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn temporary_read_lock_does_not_destroy_favorites_on_profile_switch() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let mut app = App::test_app();
+        app.switch_user_profile("first");
+        app.toggle_favorite("live:27");
+        app.switch_user_profile("second");
+        let lock = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(store::profile_data_path("first"))
+            .unwrap();
+        app.switch_user_profile("first");
+        assert!(app.info.is_some());
+        drop(lock);
+        app.switch_user_profile("second");
+        app.switch_user_profile("first");
+        assert!(app.is_favorite("live:27"));
+    }
+
+    #[test]
     fn added_profile_remains_selectable_when_storage_fails() {
         let mut app = App::test_app();
         let blocked = store::license_path().with_file_name("profiles.json");
@@ -6247,6 +6418,70 @@ mod tests {
         state.insert_texture("oversized".to_string(), oversized, 9, budget);
         assert_eq!(state.total_texture_bytes, 8);
         assert!(!state.textures.contains_key("oversized"));
+    }
+
+    #[test]
+    fn failed_preview_can_be_retried_without_promoting_it_to_fullscreen() {
+        let mut app = App::test_app();
+        app.preview = Some(PlayItem {
+            title: "Test".into(),
+            kind: PlayKind::Live,
+            url: String::new(),
+            progress_key: "live:3".into(),
+        });
+        assert!(!app.preview_can_retry());
+        app.player_error = Some("offline".into());
+        #[cfg(windows)]
+        {
+            assert!(!app.preview_can_retry());
+            app.main_hwnd = 1; // Presence check only, no window API invoked.
+        }
+        assert!(app.preview_can_retry());
+    }
+
+    #[test]
+    fn profile_change_invalidates_requests_started_while_signing_in() {
+        let mut app = App::test_app();
+        let first = Profile::new("first", ProfileKind::Xtream);
+        app.switch_user_profile(&first.id);
+        app.active_profile = Some(first);
+        let next = Profile::new("second", ProfileKind::Xtream);
+        // Empty fixture host fails locally. Inject completion to control event order.
+        app.start_login(next.clone());
+        let during_login = app.catalog_generation();
+        app.current_play = Some(PlayItem {
+            title: "Previous".into(),
+            kind: PlayKind::Vod,
+            url: String::new(),
+            progress_key: "vod:1".into(),
+        });
+        app.handle_event(AppEvent::LoginDone(
+            during_login,
+            Box::new(Ok((next, Library::default()))),
+        ));
+        app.handle_event(AppEvent::SeriesInfo(during_login, 9, Ok(Vec::new())));
+        app.handle_event(AppEvent::Epg(during_login, 1, Ok(Vec::new())));
+        assert!(app.series_episodes.is_empty() && app.epg.is_empty());
+        assert!(app.current_play.is_none());
+    }
+
+    #[test]
+    fn failed_profile_change_allows_retrying_previous_detail_requests() {
+        let mut app = App::test_app();
+        app.active_profile = Some(Profile::new("first", ProfileKind::Xtream));
+        app.epg_requested.insert(1);
+        app.series_requested.insert(2);
+        app.images.requested.insert("poster:3".into());
+        app.title_requested.insert((false, 4));
+        let before = app.catalog_generation();
+        app.start_login(Profile::new("next", ProfileKind::Xtream));
+        app.handle_event(AppEvent::LoginDone(
+            app.catalog_generation(),
+            Box::new(Err("offline".into())),
+        ));
+        app.handle_event(AppEvent::SeriesInfo(before, 2, Ok(Vec::new())));
+        assert!(app.series_requested.is_empty() && app.epg_requested.is_empty());
+        assert!(app.images.requested.is_empty() && app.title_requested.is_empty());
     }
 
     #[test]
@@ -6557,13 +6792,16 @@ mod tests {
         let path = store::license_path().with_file_name("profiles.json");
         let backup = path.with_extension("json.bak");
         let tmp = path.with_extension("json.tmp");
+        let unique_tmp = path.with_extension("json.123.7.tmp");
         std::fs::copy(&path, &backup).unwrap();
         std::fs::copy(&path, &tmp).unwrap();
+        std::fs::copy(&path, &unique_tmp).unwrap();
 
         app.delete_profile(&other.id);
         assert!(app.view == View::Settings);
         assert_eq!(store::load_profiles()[0].id, first.id);
         assert!(!tmp.exists());
+        assert!(!unique_tmp.exists());
         let remaining_in_backup: Vec<Profile> =
             serde_json::from_slice(&std::fs::read(&backup).unwrap()).unwrap();
         assert_eq!(remaining_in_backup.len(), 1);
@@ -6707,6 +6945,49 @@ mod tests {
                     if rect.rect == screen && rect.fill == egui::Color32::from_black_alpha(138))
             }));
         }
+    }
+
+    #[test]
+    fn movie_position_survives_without_stop_within_three_seconds() {
+        use std::time::{Duration, Instant};
+        let mut app = App::test_app();
+        app.switch_user_profile("checkpoint");
+        app.library = crate::demo::library();
+        let key = format!("vod:{}", app.library.movies[0].id);
+        let movie = app.resolve_play(&key).unwrap();
+        app.record_history(&movie);
+        app.current_play = Some(movie);
+        app.last_progress_save = 1.0;
+        app.durations.insert(key.clone(), 4200);
+        app.set_progress(&key, 123);
+        app.save_progress_if_due(4.0, true);
+        let deadline = Instant::now() + Duration::from_secs(2);
+        loop {
+            let saved = store::load_profile_data("checkpoint", None).unwrap();
+            if saved.progress.get(&key) == Some(&123) {
+                assert_eq!(saved.durations.get(&key), Some(&4200));
+                assert_eq!(saved.history[0].key, key);
+                break;
+            }
+            assert!(
+                Instant::now() < deadline,
+                "last on-disk position: {:?}",
+                saved.progress.get(&key)
+            );
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+
+    #[test]
+    fn stop_during_loading_preserves_the_previous_resume_position() {
+        for unavailable in [0.0, 0.5, -1.0, f64::NAN, f64::INFINITY] {
+            assert_eq!(App::stopped_position("vod:9", unavailable, true), None);
+        }
+        assert_eq!(App::stopped_position("vod:9", 100.0, false), None);
+        assert_eq!(
+            App::stopped_position("vod:9", 101.5, true),
+            Some(("vod:9".into(), 101))
+        );
     }
 
     #[test]

@@ -180,6 +180,7 @@ pub extern "system" fn Java_com_tarik_dadoplayer_GameActivity_nativeOnPlayerBack
     _class: JClass,
     stopped: jboolean,
 ) {
+    crate::store::flush_progress_async();
     if let Some(control) = CONTROL.lock().unwrap().as_mut() {
         control.set_rate(1.0);
         if stopped != 0 {
@@ -187,4 +188,12 @@ pub extern "system" fn Java_com_tarik_dadoplayer_GameActivity_nativeOnPlayerBack
             PAUSE.store(1, Ordering::Release);
         }
     }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_tarik_dadoplayer_GameActivity_nativeFlushProgress(
+    _env: JNIEnv,
+    _class: JClass,
+) {
+    crate::store::flush_progress();
 }

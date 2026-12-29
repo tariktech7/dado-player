@@ -606,6 +606,8 @@ pub fn take_player_closed() -> bool {
 
 #[no_mangle]
 pub extern "C" fn dado_app_cancel_player_gesture() {
+    // VideoView.lostForeground is called even if egui gets no further frame.
+    crate::store::flush_progress_async();
     PLAYER_GESTURE_CANCELLED.store(true, Ordering::Relaxed);
 }
 

@@ -1,4 +1,9 @@
 {
+  "Could not load profile data. Changes apply only to this session.": {
+    "fr": "Impossible de charger les données du profil. Les modifications s’appliquent uniquement à cette session.",
+    "it": "Impossibile caricare i dati del profilo. Le modifiche valgono solo per questa sessione.",
+    "tr": "Profil verileri yüklenemedi. Değişiklikler yalnızca bu oturum için geçerli."
+  },
   "Google Play includes mpv and FFmpeg under LGPL-3.0-or-later and LibVLC under LGPL.": {
     "fr": "La version Google Play inclut mpv et FFmpeg sous LGPL-3.0-or-later ainsi que LibVLC sous LGPL.",
     "it": "La versione Google Play include mpv e FFmpeg con licenza LGPL-3.0-or-later e LibVLC con licenza LGPL.",

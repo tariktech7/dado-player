@@ -209,25 +209,68 @@ fn migrate_legacy(new_dir: &PathBuf) {
     }
 }
 
-fn read_json<T: serde::de::DeserializeOwned>(path: &PathBuf) -> Option<T> {
-    // A missing file is the normal first-start case. A *corrupt* file is not:
-    // silently falling back to defaults used to look like "all my profiles are
-    // gone" with no clue in the log. Say so once, without echoing file contents
-    // (profiles.json contains plaintext credentials).
-    let bytes = std::fs::read(path).ok()?;
-    match serde_json::from_slice(&bytes) {
-        Ok(value) => Some(value),
-        Err(_) => {
-            eprintln!(
-                "dado: {} contains invalid JSON; starting with defaults for this file",
-                path.file_name().unwrap_or_default().to_string_lossy()
+fn read_checked<T: serde::de::DeserializeOwned>(path: &Path) -> io::Result<Option<T>> {
+    let bytes = match std::fs::read(path) {
+        Ok(bytes) => bytes,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => {
+            log::warn!(
+                "Cannot read {:?} (OS error {:?})",
+                path.file_name(),
+                error.raw_os_error()
             );
-            None
+            return Err(error);
         }
+    };
+    serde_json::from_slice(&bytes).map(Some).map_err(|_| {
+        // Never log provider credentials or the invalid input itself.
+        log::warn!("Invalid JSON in {:?}", path.file_name());
+        io::Error::from(io::ErrorKind::InvalidData)
+    })
+}
+
+fn read_json<T: serde::de::DeserializeOwned>(path: &Path) -> Option<T> {
+    read_checked(path).ok().flatten()
+}
+
+/// Damaged content never heals by itself, so it must not block saving forever.
+/// Keep the bytes beside the document and continue as if it did not exist.
+/// Any other failure, such as a lock, stays an error: the file may be intact.
+fn read_or_set_aside<T: serde::de::DeserializeOwned>(path: &Path) -> io::Result<Option<T>> {
+    match read_checked(path) {
+        Err(error) if error.kind() == io::ErrorKind::InvalidData => {
+            std::fs::rename(path, path.with_extension("json.unreadable"))?;
+            Ok(None)
+        }
+        result => result,
     }
 }
 
+// Startup may proceed with defaults, but those defaults must never replace a
+// document we could not read. A successful reload releases only that file.
+static UNREADABLE: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
+
+fn load_document<T: serde::de::DeserializeOwned + Default>(path: &Path) -> T {
+    let result = read_or_set_aside(path);
+    let mut unreadable = UNREADABLE.lock().unwrap_or_else(|e| e.into_inner());
+    unreadable.retain(|file| file != path);
+    if result.is_err() {
+        unreadable.push(path.to_owned());
+        STORAGE_FAILED.store(true, Ordering::Relaxed);
+    }
+    result.ok().flatten().unwrap_or_default()
+}
+
 fn write_json<T: serde::Serialize + ?Sized>(path: &Path, value: &T) -> Result<()> {
+    if UNREADABLE
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .any(|file| file == path)
+    {
+        STORAGE_FAILED.store(true, Ordering::Relaxed);
+        anyhow::bail!("Cannot overwrite an unreadable document");
+    }
     let r = write_json_inner(path, value);
     if let Err(error) = &r {
         if let Some(error) = error.downcast_ref::<io::Error>() {
@@ -291,33 +334,23 @@ fn write_json_inner<T: serde::Serialize + ?Sized>(path: &Path, value: &T) -> Res
     let data = serde_json::to_vec_pretty(value)?;
     #[cfg(windows)]
     let deadline = Instant::now() + Duration::from_millis(175);
-    let temp = path.with_extension("json.tmp");
-    // A crash can leave this file behind, and it may hold credentials.
-    let _ = std::fs::remove_file(&temp);
-    let staged = match StagedWrite::new(temp, &data) {
-        Ok(staged) => staged,
-        Err(error)
-            if error.kind() == io::ErrorKind::AlreadyExists || is_write_access_error(&error) =>
-        {
-            static NEXT_TEMP: AtomicU32 = AtomicU32::new(0);
-            let stage_unique = || {
-                for _ in 0..8 {
-                    let id = NEXT_TEMP.fetch_add(1, Ordering::Relaxed);
-                    let candidate =
-                        path.with_extension(format!("json.{}.{id}.tmp", std::process::id()));
-                    match StagedWrite::new(candidate, &data) {
-                        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
-                        result => return result,
-                    }
-                }
-                Err(io::Error::from(io::ErrorKind::AlreadyExists))
-            };
-            #[cfg(windows)]
-            let stage_unique = || retry_write_access(deadline, stage_unique);
-            stage_unique()?
+    // Older versions used the same temporary name for every caller.
+    let _ = std::fs::remove_file(path.with_extension("json.tmp"));
+    static NEXT_TEMP: AtomicU32 = AtomicU32::new(0);
+    let stage = || {
+        for _ in 0..8 {
+            let id = NEXT_TEMP.fetch_add(1, Ordering::Relaxed);
+            let candidate = path.with_extension(format!("json.{}.{id}.tmp", std::process::id()));
+            match StagedWrite::new(candidate, &data) {
+                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
+                result => return result,
+            }
         }
-        Err(error) => return Err(error.into()),
+        Err(io::Error::from(io::ErrorKind::AlreadyExists))
     };
+    #[cfg(windows)]
+    let stage = || retry_write_access(deadline, stage);
+    let staged = stage()?;
     match std::fs::rename(&staged.0, path) {
         Ok(()) => {
             staged.renamed();
@@ -353,12 +386,10 @@ fn write_json_inner<T: serde::Serialize + ?Sized>(path: &Path, value: &T) -> Res
     }
 }
 
+#[cfg(windows)]
 fn is_write_access_error(error: &io::Error) -> bool {
-    #[cfg(windows)]
     // 17 (not same device): packaged apps see AppData through a redirected layer.
-    return matches!(error.raw_os_error(), Some(5 | 17 | 32 | 33));
-    #[cfg(not(windows))]
-    return error.kind() == io::ErrorKind::PermissionDenied;
+    matches!(error.raw_os_error(), Some(5 | 17 | 32 | 33))
 }
 
 #[cfg(windows)]
@@ -431,7 +462,7 @@ fn replace_in_place(
 pub fn load_profiles() -> Vec<Profile> {
     let mut dir = app_dir();
     dir.push("profiles.json");
-    read_json(&dir).unwrap_or_default()
+    load_document(&dir)
 }
 
 pub fn save_profiles(profiles: &[Profile]) -> Result<()> {
@@ -455,11 +486,31 @@ pub(crate) fn remove_profile(id: &str, remaining: &[Profile]) -> Result<()> {
 }
 
 fn scrub_profile_files(dir: &std::path::Path, id: &str, legacy: bool) -> Result<()> {
-    let tmp = dir.join("profiles.json.tmp");
-    match std::fs::remove_file(tmp) {
-        Ok(()) => {}
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+    let entries = match std::fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
         Err(error) => return Err(error.into()),
+    };
+    for entry in entries {
+        let entry = entry?;
+        let name = entry.file_name();
+        let Some(suffix) = name
+            .to_str()
+            .and_then(|name| name.strip_prefix("profiles.json."))
+        else {
+            continue;
+        };
+        // A crash may leave staged credentials from the primary file or a backup.
+        let suffix = suffix.strip_prefix("json.").unwrap_or(suffix);
+        let unique = suffix
+            .strip_suffix(".tmp")
+            .and_then(|s| s.split_once('.'))
+            .is_some_and(|(pid, counter)| {
+                pid.parse::<u32>().is_ok() && counter.parse::<u32>().is_ok()
+            });
+        if suffix == "tmp" || suffix == "unreadable" || unique {
+            std::fs::remove_file(entry.path())?;
+        }
     }
     for name in ["profiles.json", "profiles.json.bak", "profiles.bak"] {
         if name == "profiles.json" && !legacy {
@@ -492,8 +543,10 @@ struct StoredSettings {
 pub fn load_settings() -> Settings {
     let mut dir = app_dir();
     dir.push("settings.json");
-    let stored: StoredSettings = read_json(&dir).unwrap_or_default();
+    let stored: StoredSettings = load_document(&dir);
     let mut s = stored.settings;
+    // Same range as the players. Catalog requests multiply this value by ten.
+    s.network_timeout_s = s.network_timeout_s.clamp(5, 120);
     if stored.live_format_automatic {
         s.live_format = crate::types::LiveFormat::Automatic;
     }
@@ -617,7 +670,7 @@ pub fn save_history(h: &[crate::types::HistEntry]) -> Result<()> {
     write_json(&dir, h)
 }
 
-#[derive(Default, serde::Deserialize)]
+#[derive(Default, serde::Deserialize, serde::Serialize)]
 #[serde(default)]
 pub struct ProfileData {
     pub favorites: HashSet<String>,
@@ -625,37 +678,104 @@ pub struct ProfileData {
     pub durations: HashMap<String, u64>,
     pub history: Vec<crate::types::HistEntry>,
 }
-fn profile_data_path(id: &str) -> PathBuf {
+pub(crate) fn profile_data_path(id: &str) -> PathBuf {
     let digest = ring::digest::digest(&ring::digest::SHA256, id.as_bytes());
     let name: String = digest.as_ref().iter().map(|b| format!("{b:02x}")).collect();
     app_dir().join("profile-data").join(format!("{name}.json"))
 }
+
+// Keep only the latest sampled second. The UI never waits for a checkpoint's
+// file I/O and a lifecycle callback needs neither App nor a decoder handle.
+struct ProgressUpdate {
+    path: PathBuf,
+    key: String,
+    position: u64,
+    duration: Option<u64>,
+}
+
+static PENDING_PROGRESS: std::sync::Mutex<Vec<ProgressUpdate>> = std::sync::Mutex::new(Vec::new());
+static PROFILE_WRITES: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+pub(crate) fn queue_progress(path: &Path, key: &str, position: u64, duration: Option<u64>) {
+    let mut pending = PENDING_PROGRESS.lock().unwrap_or_else(|e| e.into_inner());
+    pending.retain(|update| update.path != path);
+    pending.push(ProgressUpdate {
+        path: path.to_owned(),
+        key: key.to_owned(),
+        position,
+        duration,
+    });
+}
+
+pub(crate) fn flush_progress() {
+    // Take the sample *after* serializing with full saves. Otherwise a delayed
+    // worker could undo "play from beginning", a sync or a profile switch.
+    let _writer = PROFILE_WRITES.lock().unwrap_or_else(|e| e.into_inner());
+    let updates = std::mem::take(&mut *PENDING_PROGRESS.lock().unwrap_or_else(|e| e.into_inner()));
+    for update in updates {
+        if let Some(mut data) = read_json::<ProfileData>(&update.path) {
+            data.progress.insert(update.key.clone(), update.position);
+            if let Some(duration) = update.duration {
+                data.durations.insert(update.key.clone(), duration);
+            }
+            if write_json(&update.path, &data).is_ok() {
+                continue;
+            }
+        } else {
+            STORAGE_FAILED.store(true, Ordering::Relaxed);
+        }
+        // A later lifecycle callback can retry even if playback is paused.
+        // Never put an older second back in front of a new sample.
+        let mut pending = PENDING_PROGRESS.lock().unwrap_or_else(|e| e.into_inner());
+        if !pending.iter().any(|newer| newer.path == update.path) {
+            pending.push(update);
+        }
+    }
+}
+
+#[cfg(any(target_os = "android", target_os = "ios", feature = "ios-check"))]
+pub(crate) fn flush_progress_async() {
+    if !PENDING_PROGRESS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .is_empty()
+    {
+        let _ = std::thread::Builder::new().spawn(flush_progress);
+    }
+}
+
 pub fn load_profile_data(id: &str, legacy_owner_hint: Option<&str>) -> Result<ProfileData> {
     let path = profile_data_path(id);
-    if path.exists() {
-        if let Some(data) = read_json(&path) {
-            return Ok(data);
+    match read_checked(&path) {
+        Ok(Some(data)) => return Ok(data),
+        Ok(None) => {}
+        Err(error) => {
+            // Damaged data is set aside, so only this session stays unsaved.
+            let _ = read_or_set_aside::<ProfileData>(&path);
+            return Err(error.into());
         }
-        // Preserve unreadable bytes before any later user action can save again.
-        let backup = path.with_extension(format!(
-            "unreadable-{}",
-            chrono::Utc::now().timestamp_millis()
-        ));
-        let _ = std::fs::copy(&path, backup);
-        anyhow::bail!("Profildaten konnten nicht gelesen werden");
     }
-    let owner_path = app_dir().join("legacy-profile-owner.json");
-    let owner: String =
-        read_json(&owner_path).unwrap_or_else(|| legacy_owner_hint.unwrap_or(id).to_string());
-    if !owner_path.exists() {
-        write_json(&owner_path, &owner)?;
-    }
+    let dir = app_dir();
+    let owner_path = dir.join("legacy-profile-owner.json");
+    let owner = match read_checked::<String>(&owner_path) {
+        Ok(Some(owner)) => owner,
+        // Without a readable owner nobody but the default profile may inherit.
+        Err(error) if error.kind() == io::ErrorKind::InvalidData => {
+            legacy_owner_hint.unwrap_or_default().to_owned()
+        }
+        Err(error) => return Err(error.into()),
+        Ok(None) => {
+            let owner = legacy_owner_hint.unwrap_or(id).to_owned();
+            write_json(&owner_path, &owner)?;
+            owner
+        }
+    };
     let data = if owner == id {
         ProfileData {
-            favorites: load_favorites(),
-            progress: load_progress(),
-            durations: load_durations(),
-            history: load_history(),
+            favorites: read_or_set_aside(&dir.join("favorites.json"))?.unwrap_or_default(),
+            progress: read_or_set_aside(&dir.join("progress.json"))?.unwrap_or_default(),
+            durations: read_or_set_aside(&dir.join("durations.json"))?.unwrap_or_default(),
+            history: read_or_set_aside(&dir.join("history.json"))?.unwrap_or_default(),
         }
     } else {
         ProfileData::default()
@@ -683,8 +803,14 @@ pub fn save_profile_data(
         durations: &'a HashMap<String, u64>,
         history: &'a [crate::types::HistEntry],
     }
+    let path = profile_data_path(id);
+    let _writer = PROFILE_WRITES.lock().unwrap_or_else(|e| e.into_inner());
+    PENDING_PROGRESS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .retain(|update| update.path != path);
     write_json(
-        &profile_data_path(id),
+        &path,
         &Snapshot {
             favorites,
             progress,
@@ -863,6 +989,154 @@ mod tests {
         assert_eq!(result.unwrap_err().raw_os_error(), Some(112));
         assert_eq!(std::fs::read(&path).unwrap(), previous);
         std::fs::remove_file(&path).unwrap();
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn locked_profiles_and_settings_are_never_replaced_with_defaults() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let dir = app_dir();
+        std::fs::create_dir_all(&dir).unwrap();
+        for name in ["profiles.json", "settings.json"] {
+            let content = if name == "profiles.json" { "[]" } else { "{}" };
+            std::fs::write(dir.join(name), content).unwrap();
+            let lock = std::fs::OpenOptions::new()
+                .read(true)
+                .share_mode(0)
+                .open(dir.join(name))
+                .unwrap();
+            let profiles = load_profiles();
+            let settings = load_settings();
+            drop(lock);
+            let saved = match name {
+                "profiles.json" => save_profiles(&profiles),
+                _ => save_settings(&settings),
+            };
+            assert!(saved.is_err());
+            assert_eq!(std::fs::read_to_string(dir.join(name)).unwrap(), content);
+            load_profiles();
+            load_settings();
+            save_profiles(&[]).unwrap();
+            save_settings(&settings).unwrap();
+        }
+    }
+
+    #[test]
+    fn damaged_documents_are_kept_aside_and_do_not_block_saving() {
+        let dir = app_dir();
+        std::fs::create_dir_all(&dir).unwrap();
+        for bad in [b"".as_slice(), br#"[{"id":"incomplete"#] {
+            std::fs::write(dir.join("profiles.json"), bad).unwrap();
+            assert!(load_profiles().is_empty());
+            let aside = dir.join("profiles.json.unreadable");
+            assert_eq!(std::fs::read(&aside).unwrap(), bad);
+            save_profiles(&[]).unwrap();
+            // It may hold credentials: removing a profile removes it as well.
+            scrub_profile_files(&dir, "incomplete", true).unwrap();
+            assert!(!aside.exists());
+        }
+        std::fs::write(dir.join("settings.json"), b"{").unwrap();
+        save_settings(&load_settings()).unwrap();
+
+        load_profile_data("damaged", None).unwrap();
+        std::fs::write(profile_data_path("damaged"), b"{").unwrap();
+        assert!(load_profile_data("damaged", None).is_err());
+        assert!(load_profile_data("damaged", None).is_ok());
+    }
+
+    #[test]
+    fn broken_legacy_owner_never_gives_a_new_profile_another_profiles_history() {
+        save_progress(&HashMap::from([("vod:5".into(), 300)])).unwrap();
+        let owner = app_dir().join("legacy-profile-owner.json");
+        std::fs::write(&owner, b"\"original").unwrap();
+        let progress = |id| {
+            load_profile_data(id, Some("original"))
+                .unwrap()
+                .progress
+                .len()
+        };
+        assert_eq!(progress("other"), 0);
+        assert_eq!(progress("original"), 1);
+    }
+
+    #[test]
+    fn corrupt_legacy_history_keeps_the_other_data_and_a_copy() {
+        let dir = app_dir();
+        std::fs::create_dir_all(&dir).unwrap();
+        save_progress(&HashMap::from([("vod:8".into(), 90)])).unwrap();
+        std::fs::write(dir.join("history.json"), b"[").unwrap();
+        let data = load_profile_data("owner", None).unwrap();
+        assert_eq!(data.progress["vod:8"], 90);
+        assert!(data.history.is_empty());
+        assert_eq!(
+            std::fs::read(dir.join("history.json.unreadable")).unwrap(),
+            b"["
+        );
+    }
+
+    #[test]
+    fn concurrent_json_writes_do_not_steal_another_writers_temporary_file() {
+        let path = temp_file("competing");
+        let start = std::sync::Barrier::new(4);
+        std::thread::scope(|scope| {
+            for n in 0..4 {
+                let path = &path;
+                let start = &start;
+                scope.spawn(move || {
+                    let value = vec![n; 1024];
+                    start.wait();
+                    for _ in 0..16 {
+                        write_json_inner(path, &value).unwrap();
+                    }
+                });
+            }
+        });
+        let end: Vec<u8> = read_json(&path).unwrap();
+        assert_eq!(end.len(), 1024);
+        assert!(end.iter().all(|n| *n == end[0]));
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn background_save_retries_the_last_sample_after_a_temporary_lock() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let id = "paused";
+        load_profile_data(id, None).unwrap();
+        let path = profile_data_path(id);
+        let lock = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(&path)
+            .unwrap();
+        queue_progress(&path, "ep:1:3", 75, None);
+        queue_progress(&path, "ep:1:3", 76, Some(3600));
+        flush_progress();
+        drop(lock);
+        // No subsequent frame before the lifecycle callback.
+        flush_progress();
+        let data = load_profile_data(id, None).unwrap();
+        assert_eq!(data.progress.get("ep:1:3"), Some(&76));
+        assert_eq!(data.durations.get("ep:1:3"), Some(&3600));
+    }
+
+    #[test]
+    fn explicit_save_supersedes_a_pending_episode_checkpoint() {
+        let id = "restart";
+        load_profile_data(id, None).unwrap();
+        queue_progress(&profile_data_path(id), "ep:1:2", 350, Some(4200));
+        save_profile_data(
+            id,
+            &HashSet::from(["vod:4".into()]),
+            &HashMap::new(),
+            &HashMap::new(),
+            &[],
+        )
+        .unwrap();
+        flush_progress();
+        let data = load_profile_data(id, None).unwrap();
+        assert!(data.progress.is_empty());
+        assert!(data.favorites.contains("vod:4"));
     }
 
     #[test]

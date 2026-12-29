@@ -77,7 +77,7 @@ where
 {
     let v = serde_json::Value::deserialize(d)?;
     Ok(match v {
-        serde_json::Value::Number(n) => n.as_u64().unwrap_or(0) as u32,
+        serde_json::Value::Number(n) => n.as_u64().and_then(|v| u32::try_from(v).ok()).unwrap_or(0),
         serde_json::Value::String(s) => s.parse().unwrap_or(0),
         _ => 0,
     })
@@ -290,6 +290,12 @@ async fn api_json<T: for<'de> Deserialize<'de>>(
             stage
         )
     })
+}
+
+// Accept the UTF-8 marker without accepting arbitrary prefixes at login.
+async fn panel_json<T: for<'de> Deserialize<'de>>(response: reqwest::Response) -> Option<T> {
+    let bytes = response.bytes().await.ok()?;
+    serde_json::from_slice(bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&bytes)).ok()
 }
 
 /// Parse a panel reply leniently: some panels prefix a UTF-8 BOM or a PHP
@@ -555,10 +561,9 @@ pub async fn xtream_login(host: &str, user: &str, pass: &str, timeout_s: u64) ->
                 e.status().map(|s| s.as_u16()).unwrap_or(0)
             )
         })?;
-    let v: AuthResp = resp
-        .json()
+    let v: AuthResp = panel_json(resp)
         .await
-        .map_err(|_| anyhow!("Anbieter antwortet nicht im erwarteten Xtream-Format."))?;
+        .ok_or_else(|| anyhow!("Anbieter antwortet nicht im erwarteten Xtream-Format."))?;
     let auth = v.user_info.map(|u| u.auth).unwrap_or(0);
     if auth != 1 {
         return Err(anyhow!("Anmeldung fehlgeschlagen (auth={})", auth));
@@ -1126,6 +1131,9 @@ fn episodes_from_info(
     for (season_key, eps) in &info.episodes {
         let key_season = season_key.trim().parse::<u32>().ok();
         for e in eps {
+            if e.id == 0 {
+                continue;
+            }
             let season = key_season
                 .or_else(|| e.season.trim().parse::<u32>().ok())
                 .unwrap_or(0);
@@ -1217,10 +1225,9 @@ async fn xtream_epg_action(
                 e.status().map(|s| s.as_u16()).unwrap_or(0)
             )
         })?;
-    let resp: EpgResp = response
-        .json()
+    let resp: EpgResp = panel_json(response)
         .await
-        .map_err(|_| anyhow!("EPG: Antwort des Anbieters hat ein unerwartetes Format."))?;
+        .ok_or_else(|| anyhow!("EPG: Antwort des Anbieters hat ein unerwartetes Format."))?;
     Ok(resp
         .epg_listings
         .into_iter()
@@ -1316,7 +1323,7 @@ pub fn parse_m3u(content: &str) -> Library {
     let mut id = 0u32;
     let mut shows = std::collections::HashMap::new();
 
-    for raw in content.lines() {
+    for raw in content.strip_prefix('\u{feff}').unwrap_or(content).lines() {
         let line = raw.trim();
         if line.starts_with("#EXTINF") {
             let (n, l, g, r) = parse_extinf(line);
@@ -1510,7 +1517,14 @@ fn episode_label(label: &str) -> Option<(&str, u32, u32)> {
 /// A line without `#EXTINF` is only a channel if it actually names a source.
 /// Covers http(s), rtmp, udp, mms, file and the like.
 fn looks_like_stream_url(s: &str) -> bool {
-    s.contains("://")
+    let Some((scheme, rest)) = s.split_once("://") else {
+        return false;
+    };
+    !rest.is_empty()
+        && scheme.starts_with(|c: char| c.is_ascii_alphabetic())
+        && scheme
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'-' | b'.'))
 }
 
 /// Fallback label for a bare URL: the last path segment, without its query.
@@ -1684,7 +1698,9 @@ pub(crate) fn migrated_stream_id(profile: &Profile, address: &str, movie: bool) 
         [user, password, file] if !movie => (user, password, file),
         _ => return None,
     };
-    if *user != urlencode(&profile.username) || *password != urlencode(&profile.password) {
+    if !path_segment_matches(user, &profile.username)
+        || !path_segment_matches(password, &profile.password)
+    {
         return None;
     }
     filename
@@ -1693,6 +1709,28 @@ pub(crate) fn migrated_stream_id(profile: &Profile, address: &str, movie: bool) 
         .parse()
         .ok()
         .filter(|id| *id != 0)
+}
+
+// Decode exactly once. In a path, unlike in a form query, '+' is a literal plus.
+fn path_segment_matches(segment: &str, expected: &str) -> bool {
+    let mut bytes = segment.bytes();
+    for byte in expected.bytes() {
+        let value = match bytes.next() {
+            Some(b'%') => {
+                let mut digit = || char::from(bytes.next()?).to_digit(16);
+                let (Some(high), Some(low)) = (digit(), digit()) else {
+                    return false;
+                };
+                (high * 16 + low) as u8
+            }
+            Some(value) => value,
+            None => return false,
+        };
+        if value != byte {
+            return false;
+        }
+    }
+    bytes.next().is_none()
 }
 
 pub(crate) fn urlencode(s: &str) -> String {
@@ -1814,6 +1852,75 @@ mod tests {
             VOD_STREAMS,
             SER_STREAMS,
         ]
+    }
+
+    #[tokio::test]
+    async fn redirected_truncated_login_fails_without_exposing_the_request() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = thread::spawn(move || {
+            for response in [
+                "HTTP/1.1 302 Found\r\nLocation: /panel\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                "HTTP/1.1 200 OK\r\nContent-Length: 200\r\nConnection: close\r\n\r\n{\"user_info\":{\"auth\":1}}",
+            ] {
+                let (mut socket, _) = listener.accept().unwrap();
+                let mut buf = [0; 4096];
+                assert!(socket.read(&mut buf).unwrap() > 0);
+                socket.write_all(response.as_bytes()).unwrap();
+            }
+        });
+        let error = super::xtream_login(&format!("http://{address}"), "synthetic", "", 5)
+            .await
+            .unwrap_err()
+            .to_string();
+        server.join().unwrap();
+        assert!(!error.contains("synthetic") && !error.contains("127.0.0.1"));
+    }
+
+    #[test]
+    fn damaged_stored_timeout_cannot_overflow_the_login_deadline() {
+        let settings = crate::types::Settings {
+            network_timeout_s: u64::MAX,
+            ..Default::default()
+        };
+        crate::store::save_settings(&settings).unwrap();
+        let restored = crate::store::load_settings();
+        let _client = super::http_client(restored.network_timeout_s);
+        assert_eq!(restored.network_timeout_s, 120);
+    }
+
+    #[test]
+    fn large_catalog_keeps_the_last_movie() {
+        let entries = (1..=20_000)
+            .map(|id| format!(r#"{{"stream_id":{id},"name":"Ö"}} "#))
+            .collect::<Vec<_>>();
+        let list: Lenient<MovieX> =
+            parse_api_json(format!("[{}]", entries.join(",")).as_bytes()).unwrap();
+        assert_eq!(list.0.len(), 20_000);
+        assert_eq!(list.0.last().unwrap().stream_id, 20_000);
+    }
+
+    #[tokio::test]
+    async fn xtream_login_and_epg_accept_utf8_bom_like_the_catalog() {
+        let (host, server) = mock_xtream_server(
+            vec![
+                ("", 200, "\u{feff}{\"user_info\":{\"auth\":1}}"),
+                (
+                    "get_short_epg",
+                    200,
+                    "\u{feff}{\"epg_listings\":[{\"start_timestamp\":10,\"stop_timestamp\":12}]}",
+                ),
+            ],
+            2,
+        );
+        let login = super::xtream_login(&host, "ü+", "a&b", 5).await;
+        let guide = super::xtream_short_epg(&host, "ü+", "a&b", 5, 5).await;
+        let requests = server.join().unwrap();
+        assert!(requests
+            .iter()
+            .all(|line| line.contains("username=%C3%BC%2B&password=a%26b")));
+        assert_eq!((login.is_ok(), guide.is_ok()), (true, true));
+        assert_eq!(guide.unwrap().len(), 1);
     }
 
     #[tokio::test]
@@ -2053,6 +2160,48 @@ mod tests {
             super::title_info(&serde_json::Value::Null),
             crate::types::TitleInfo::default()
         );
+    }
+
+    #[test]
+    fn migration_matches_equivalent_escaped_path_segments_without_mixing_accounts() {
+        let mut fixture = Profile::new("fixture", ProfileKind::Xtream);
+        fixture.host = "https://localhost/panel".into();
+        fixture.username = "ü@example.invalid".into();
+        fixture.password = "a+b%".into();
+        let id = |tail: &str| {
+            migrated_stream_id(
+                &fixture,
+                &format!("https://localhost/panel/live/{tail}/77.ts"),
+                false,
+            )
+        };
+        assert_eq!(id("ü@example.invalid/a+b%25"), Some(77));
+        assert_eq!(id("%c3%bc%40example.invalid/a%2bb%25"), Some(77));
+        assert_eq!(id("ü@example.invalid/a%20b%25"), None);
+        assert_eq!(id("ü@example.invalid/a%252Bb%25"), None);
+        assert_eq!(id("ü@example.invalid/a+b%2"), None);
+    }
+
+    #[test]
+    fn out_of_range_provider_ids_never_alias_an_existing_movie_or_episode() {
+        let movies: Lenient<MovieX> =
+            parse_api_json(br#"[{"name":"A","stream_id":1},{"name":"B","stream_id":4294967297}]"#)
+                .unwrap();
+        assert_eq!(movies.0.iter().filter(|m| m.stream_id == 1).count(), 1);
+        let info: SeriesInfo =
+            parse_api_json(br#"{"episodes":{"1":[{"id":1},{"id":4294967297},{"id":"bad"},{}]}}"#)
+                .unwrap();
+        let episodes = episodes_from_info(&info, 8, "https://localhost", "", "");
+        assert_eq!(episodes.len(), 1);
+        assert_eq!(episodes[0].id, 1);
+    }
+
+    #[test]
+    fn html_links_are_not_streams_and_playlist_bom_does_not_hide_the_first_title() {
+        let errors = parse_m3u("<html><a href=\"https://localhost/login\">Sign in</a></html>\n<img src='https://localhost/poster.png'>");
+        assert!(errors.channels.is_empty() && errors.movies.is_empty());
+        let list = parse_m3u("\u{feff}#EXTINF:-1,Überblick\nhttps://localhost/5.ts\n");
+        assert_eq!(list.channels[0].name, "Überblick");
     }
 
     #[test]

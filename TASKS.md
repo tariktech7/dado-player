@@ -8,7 +8,7 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 Tariks Auftrag: Restkontingent von GPT sinnvoll für Verbesserungen am Projekt nutzen. Nur belegte Fehler und messbare Gewinne, keine Umbauten um des Umbaus willen. OpenAI setzt das Kontingent in der Nacht zum 30.12. zurück, bis dahin darf alles verbraucht werden. Nichts veröffentlichen oder ausrollen.
 
-- [ ] 1. Native App (`src/`, `android/`): Abstürze, Hänger, Datenverlust. Bekannt: Die Filmposition geht verloren, wenn Android die App während der Wiedergabe beendet
+- [x] 1. Native App (`src/`, `android/`): Abstürze, Hänger, Datenverlust. Bekannt: Die Filmposition geht verloren, wenn Android die App während der Wiedergabe beendet. 13 Fehlergruppen behoben, dazu eine Korrektur von Claude, Tests grün ([Bericht](docs/history/2026-12-29-qualitaet-nativ.md)). Nächster Schritt: Android- und iPhone-Lauf auf GitHub
 - [ ] 2. Kauf, Lizenz und Gerätesync (`licensing/`, `connect/`, Client-Teile): Sicherheit und verlorene Käufe
 - [ ] 3. TV-Client (`SmartTV/client`): Hänger, Speicher und Tempo mit großen Listen, vorher und nachher gemessen
 - [ ] Claude prüft jeden Diff, lässt alle Tests laufen und führt Gutes zusammen
