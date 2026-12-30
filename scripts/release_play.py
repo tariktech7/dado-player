@@ -173,7 +173,14 @@ def serve(ref):
     path = package(ref)
     if not path.exists():
         sys.exit("Paket fehlt: zuerst python scripts/release_play.py build")
-    print(f"Play Console: {CONSOLE}\n„Neuen Release erstellen“, danach:")
+    release = at(ref, "release.json")
+    print(f"""Play Console: {CONSOLE}
+1. „Neuen Release erstellen“ und einige Sekunden warten, vorher gibt es kein Dateifeld. Dann das JavaScript unten ausführen.
+2. Nach gut einer Minute erscheint der Name „{release['androidBuild']} ({release['version']})“ von selbst, erst dann geht „Weiter“.
+3. Versionshinweise in ein Feld, je Sprache ein Block <en-US>…</en-US> und <de-DE>…</de-DE>. Die Warnung zu Debug-Symbolen blockiert nicht.
+4. „Speichern“, dann unter „Veröffentlichungen – Übersicht“ die Änderung zur Überprüfung einreichen.
+5. Nach Googles Freigabe dort noch einmal auf „veröffentlichen“ klicken, die verwaltete Veröffentlichung ist an.
+""")
     offer(path, "https://play.google.com", 'input[type=file][accept=".aab"]')
 
 
