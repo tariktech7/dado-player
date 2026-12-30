@@ -1295,6 +1295,10 @@ fn number_jump(app: &mut App, ui: &mut Ui) {
         return;
     }
 
+    commit_number(app);
+}
+
+pub(crate) fn commit_number(app: &mut App) {
     let n: Option<u32> = app.chan_jump.parse().ok();
     let target = n.and_then(|n| {
         app.library

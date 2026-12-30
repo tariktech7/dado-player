@@ -279,11 +279,11 @@ pub fn catalog_banner(app: &mut App, ui: &mut Ui) {
             ui.horizontal_wrapped(|ui| {
                 ui.label(RichText::new("!").size(13.0).strong().color(theme::RATING));
                 ui.add(egui::Label::new(RichText::new(&summary).size(11.5)).wrap(true));
-                if !app.catalog_refreshing
-                    && !app.library.catalog_issues.is_empty()
-                    && ui.button(language.text("Erneut laden", "Reload")).clicked()
-                {
-                    app.refresh_catalog();
+                if !app.catalog_refreshing && !app.library.catalog_issues.is_empty() {
+                    let reload = ui.button(language.text("Erneut laden", "Reload"));
+                    if mobile::focus::clicked(ui, &reload) {
+                        app.refresh_catalog();
+                    }
                     ui.ctx().request_repaint();
                 }
             });

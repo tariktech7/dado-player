@@ -169,6 +169,42 @@ static INPUT_TYPE: AtomicI32 = AtomicI32::new(-1);
 /// once per frame on the `android_main` thread. Bounded at 32 entries so a
 /// held key cannot grow it without bound.
 static KEY_QUEUE: Mutex<VecDeque<RemoteKey>> = Mutex::new(VecDeque::new());
+pub(crate) static CHANNEL_DIGITS: AtomicBool = AtomicBool::new(false);
+
+#[no_mangle]
+pub extern "system" fn Java_com_tarik_dadoplayer_GameActivity_nativeWantsDigits(
+    _env: JNIEnv,
+    _class: JClass,
+) -> jni::sys::jboolean {
+    CHANNEL_DIGITS.load(Ordering::Relaxed) as _
+}
+
+static POINTER: Mutex<crate::platform::android_input::Mouse> =
+    Mutex::new(crate::platform::android_input::Mouse::new());
+
+#[no_mangle]
+pub extern "system" fn Java_com_tarik_dadoplayer_GameActivity_nativePointer(
+    _env: JNIEnv,
+    _class: JClass,
+    x: f32,
+    y: f32,
+    buttons: i32,
+    wheel_x: f32,
+    wheel_y: f32,
+) {
+    POINTER
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .push(x, y, buttons, wheel_x, wheel_y);
+    wake_ui();
+}
+
+pub fn pointer_input(input: &mut egui::RawInput, scale: f32) {
+    POINTER
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .drain(input, scale);
+}
 
 /// The app's private files directory, pushed from `GameActivity.onCreate`.
 static STORAGE_DIR: OnceLock<String> = OnceLock::new();
@@ -682,8 +718,9 @@ pub extern "system" fn Java_com_tarik_dadoplayer_GameActivity_nativeOnKey(
         // every keycode Java consumes must land here, otherwise the key is
         // swallowed and a remote user sees nothing happen.
         23 | 66 | 160 => RemoteKey::Ok, // DPAD_CENTER / ENTER / NUMPAD_ENTER
-        7 | 144 => RemoteKey::Recall,   // KEYCODE_0 / KEYCODE_NUMPAD_0
-        85 | 126 | 127 => RemoteKey::PlayPause, // MEDIA_PLAY_PAUSE / PLAY / PAUSE
+        7..=16 | 144..=153 => RemoteKey::Device(keycode),
+        85 => RemoteKey::PlayPause,
+        82 | 86..=90 | 126 | 127 | 166 | 167 => RemoteKey::Device(keycode),
         183 => RemoteKey::Red,
         184 => RemoteKey::Green,
         185 => RemoteKey::Yellow,

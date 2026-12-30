@@ -231,7 +231,8 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
                 .show(ui, |ui| {
                     ui.set_width(w);
 
-                    ui.add(super::text_field(
+                    super::mobile::focus::begin_modal(0);
+                    let input = ui.add(super::text_field(
                         &mut app.palette_q,
                         language.text(
                             "Ansicht, Sender, Film oder Serie…",
@@ -239,8 +240,10 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
                         ),
                         None,
                         |edit| edit.desired_width(w),
-                    ))
-                    .request_focus();
+                    ));
+                    if !cfg!(target_os = "android") || super::mobile::focus::clicked(ui, &input) {
+                        input.request_focus();
+                    }
                     ui.add_space(6.0);
 
                     let (down, up, enter, esc) = ui.input(|i| {
@@ -345,7 +348,11 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
                                         app.palette_sel = i;
                                         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
                                     }
-                                    if resp.clicked() {
+                                    if if cfg!(target_os = "android") {
+                                        super::mobile::focus::clicked(ui, &resp)
+                                    } else {
+                                        resp.clicked()
+                                    } {
                                         run = Some(i);
                                     }
                                 }

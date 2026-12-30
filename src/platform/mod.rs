@@ -35,6 +35,8 @@ pub fn copy_device_address(address: &str) -> bool {
 
 #[cfg(target_os = "android")]
 pub mod android;
+#[cfg(any(test, target_os = "android"))]
+pub(crate) mod android_input;
 // `ios-check` compiles the iOS module on a non-iOS host purely for type
 // checking; it is not wired into the platform facade in that case (see the
 // `pub use` block below).
@@ -120,6 +122,8 @@ pub fn insets() -> Insets {
 /// A key from a TV remote / D-pad / hardware navigation cluster.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RemoteKey {
+    #[cfg(target_os = "android")]
+    Device(i32),
     Up,
     Down,
     Left,

@@ -103,6 +103,37 @@ pub fn install(ctx: &Context) {
 #[cfg(test)]
 mod tests {
     #[test]
+    fn projector_font_metrics() {
+        for density in [0.75, 1.0, 1.5] {
+            let ctx = egui::Context::default();
+            super::install(&ctx);
+            let mut input = egui::RawInput::default();
+            input
+                .viewports
+                .get_mut(&egui::ViewportId::ROOT)
+                .unwrap()
+                .native_pixels_per_point = Some(density);
+            input.screen_rect = Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(1920., 1080.) / density,
+            ));
+            let output = ctx.run(input, |ctx| {
+                ctx.fonts(|f| {
+                    for family in ["ui-regular", "ui-medium", "ui-bold"] {
+                        let font = egui::FontId::new(18., egui::FontFamily::Name(family.into()));
+                        let text = "ÄÖÜ ß İğş ı ç é è à ê œ û ì ò ù";
+                        let galley = f.layout_no_wrap(text.into(), font, egui::Color32::WHITE);
+                        let physical = galley.size() * density;
+                        assert!(physical.is_finite() && physical.y > 0.);
+                        println!("density={density} {family} {physical:?}");
+                    }
+                });
+            });
+            assert!((output.pixels_per_point - density).abs() < 0.01);
+        }
+    }
+
+    #[test]
     fn ui_fonts_have_turkish_french_and_italian_glyphs() {
         let ctx = egui::Context::default();
         super::install(&ctx);
