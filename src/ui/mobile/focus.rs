@@ -545,7 +545,14 @@ fn find_next_where(
             continue;
         }
         let beam_penalty = if overlap > 0.0 { 0.0 } else { minor * 2.0 };
-        let score = major + minor * 1.2 + beam_penalty;
+        // The next row wins over a wider control further down, whose centre may
+        // happen to line up better.
+        let offset = if horizontal || overlap <= 0.0 {
+            1.2
+        } else {
+            0.3
+        };
+        let score = major + minor * offset + beam_penalty;
         if best.is_none_or(|(b, _)| score < b - 0.01) {
             best = Some((score, i));
         }

@@ -884,10 +884,8 @@ pub fn show(app: &mut App, ctx: &Context) {
         return;
     }
     if app.active_profile.is_none() {
-        if handheld() {
+        if cfg!(any(target_os = "android", target_os = "ios")) {
             ui::mobile::show_handheld_login(app, ctx);
-        } else if cfg!(any(target_os = "android", target_os = "ios")) {
-            ui::mobile::show_landscape_login(app, ctx);
         } else {
             ui::login::show(app, ctx);
         }

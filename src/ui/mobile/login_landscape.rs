@@ -6,7 +6,12 @@ pub(super) fn show(app: &mut App, ctx: &Context) {
     crate::platform::set_text_focus(false);
     let blocked = app.pending_delete.is_some();
     let safe = crate::ui::desktop::safe_rect(ctx, true);
-    let body = safe.shrink2(vec2(12.0, 6.0));
+    let body = if app.tv {
+        // Televisions and projectors may cut off the outer 5 %.
+        safe.shrink2(safe.size() * 0.05)
+    } else {
+        safe.shrink2(vec2(12.0, 6.0))
+    };
     let width = body.width().min(1100.0);
     let left = body.center().x - width * 0.5;
     let split = left + width * 0.64;
@@ -287,4 +292,40 @@ fn device(app: &mut App, ui: &mut Ui) {
                 }
             });
     });
+}
+
+#[cfg(test)]
+#[test]
+fn every_login_control_is_reachable_with_the_remote_on_a_projector() {
+    use super::focus;
+    use crate::platform::RemoteKey;
+    for (kind, screen) in [(ProfileKind::Xtream, 9301), (ProfileKind::M3u, 9302)] {
+        let mut app = App::test_app();
+        app.tv = true;
+        app.login_kind = kind;
+        let ctx = Context::default();
+        crate::fonts::install(&ctx);
+        let mut draw = |keys: &[RemoteKey]| {
+            focus::begin(keys, screen, false, false, true);
+            let _ = ctx.run(
+                egui::RawInput {
+                    screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, vec2(960.0, 540.0))),
+                    ..Default::default()
+                },
+                |ctx| super::show_handheld_login(&mut app, ctx),
+            );
+            focus::end();
+        };
+        draw(&[]);
+        draw(&[]);
+        draw(&[RemoteKey::Down]);
+        focus::assert_reachable();
+        let first = focus::focused_id();
+        assert!(
+            focus::focus_rect().unwrap().top() < 300.0,
+            "Down skipped the fields"
+        );
+        draw(&[RemoteKey::Down]);
+        assert_ne!(focus::focused_id(), first);
+    }
 }

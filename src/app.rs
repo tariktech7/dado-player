@@ -2358,7 +2358,7 @@ impl App {
 
     #[cfg(test)]
     #[allow(dead_code)]
-    fn test_app() -> Self {
+    pub(crate) fn test_app() -> Self {
         let rt = tokio::runtime::Builder::new_multi_thread()
             .enable_all()
             .build()

@@ -13,13 +13,15 @@ shot() {
   test -s "$out/input-$1.png"
 }
 
+failed=0
 require_changed() {
   local before="$out/input-$1.png"
   local after="$out/input-$2.png"
   local label="$3"
   if cmp -s "$before" "$after"; then
     echo "FAIL: no visible change for $label ($1 -> $2)" >&2
-    exit 1
+    failed=1
+    return 0
   fi
   echo "OK: $label"
 }
@@ -111,3 +113,4 @@ check_back_keeps_alive "720p-login"
 
 adb shell logcat -d | grep -E 'dado: (display_zoom|fonts)=' > "$out/input-display-log.txt" || true
 adb shell ls /system/fonts | grep -Ei 'Roboto|NotoSans' > "$out/input-fonts.txt" || true
+exit "$failed"
