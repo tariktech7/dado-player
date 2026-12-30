@@ -10,7 +10,9 @@ Tariks Auftrag vom 30.12.: Google hat die App genehmigt, Claude soll sie veröff
 
 - [x] 1.0.3 (Build 96) am 30.12. um 14:39 Uhr in 177 Ländern und „Rest der Welt“ veröffentlicht
 - [x] Produktion ist aktiv, der [Store-Eintrag](https://play.google.com/store/apps/details?id=com.tarik.dadoplayer) ist ohne Anmeldung erreichbar; Installation auf einem Gerät noch nicht geprüft
-- [ ] Nächster Schritt: aktuelle Version als Play-Paket (auch 32 Bit, für TVs und Beamer) in die Produktion einreichen, nach Tariks Ja; danach Skript `release_play` bauen
+- [x] Update 1.0.6 (Build 106) am 30.12. in der Produktion eingereicht (Tariks Ja): Paket aus dem [CI-Lauf zum Tag](https://github.com/tariktech7/dado-player/actions/runs/52495688633), Bibliotheken und Signatur geprüft, laut Google 3.531 Telefonmodelle mehr und keines weniger
+- [ ] Nächster Schritt: nach Googles Freigabe unter „Veröffentlichungen – Übersicht“ veröffentlichen (verwaltete Veröffentlichung ist an)
+- [ ] Danach Skript für Google Play bauen. Upload klappt ohne Computer Use: Paket über einen lokalen Server per `fetch` ins Feld `input[type=file][accept=".aab"]` legen
 
 ### Qualitätsrunde mit GPT auf Ultra · 29.12.2026 · GPT (Umsetzung), Claude (Auswahl, Prüfung) · `feature/gpt-qualitaet`, Worktree `../dado-qualitaet`
 
@@ -231,7 +233,7 @@ Ziel (Tarik, 23.12.): Die App lässt sich auf möglichst allen Android-Geräten 
 - [x] 23.12. Gemeinsames App Bundle, Prüfskripte und CI erweitert; [CI-Lauf 51389993572](https://github.com/tariktech7/dado-player/actions/runs/51389993572) grün, Testvideo läuft auch als 32-Bit-App.
 - [x] 23.12. Build 97 (1.0.3) im internen Test veröffentlicht. Unterstützte Modelle laut Google: Telefon 9.183 auf 12.732, Tablet 5.098 auf 6.986, TV 11 auf 3.128, keines entfällt.
 - [ ] Tarik: Build 99 auf dem Beamer installieren und Wiedergabe prüfen.
-- [ ] Danach Build 98 in Produktion einreichen, sobald Google Build 96 freigegeben hat (vorher nicht, sonst beginnt die Prüfung neu).
+- [x] Ersetzt durch 1.0.6 (Build 106, 30.12.): Danach Build 98 in Produktion einreichen, sobald Google Build 96 freigegeben hat (vorher nicht, sonst beginnt die Prüfung neu).
 - [ ] Bedienung per Fernbedienung und TV-Eintrag im Play Store klären.
 - [ ] `feature/play-32bit` später zusammen mit `feature/amazon-iap` zusammenführen; direkte APK ist weiterhin nur 64 Bit.
 
@@ -248,7 +250,7 @@ Ziel: Ein vom Play Store unterbrochener Kauf schaltet von selbst frei, TVs und B
 - [x] Gerät des Vaters (D7-52DA…): Testkauf vom 23.12. einmalig von Hand nachgetragen (`backfill-2026-12-23`, mit Audit-Eintrag). Beim nächsten Öffnen der App ersetzt der echte Google-Nachweis den Eintrag.
 - [x] DadoPay-Käufe in der Verwaltung am 23.12. eingeschaltet (`CHECKOUT_PURCHASES` in `wrangler.admin.jsonc`); bisher keine bezahlte Bestellung, eine offene.
 - [ ] Auf echtem TV oder Beamer prüfen: Google-Kauf statt DadoPay, Bedienung per Fernbedienung.
-- [ ] Build 98 statt 97 für die Produktion einreichen, sobald Build 96 freigegeben ist.
+- [x] Ersetzt durch 1.0.6 (Build 106, 30.12.): Build 98 statt 97 für die Produktion einreichen, sobald Build 96 freigegeben ist.
 
 ### Dringend: Nutzungsbedingungen lassen sich nicht annehmen · GPT (Umsetzung), Antigravity (Recherche), Claude (Ursache, Prüfung, Auslieferung)
 
