@@ -4,6 +4,17 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
+### Android: Fernbedienung, Maus und Touch überall, Schrift auf dem Beamer · 30.12.2026 · GPT (Umsetzung), Claude (Prüfung) · `feature/android-eingabe`, Worktree `../dado-eingabe`
+
+Tariks Auftrag: In der Android-App aus Google Play (`com.tarik.dadoplayer`) muss jedes Menü und jeder Button per Fernbedienung, Maus und Touchscreen erreichbar sein. Die Schrift sah auf seinem Android-Beamer sehr komisch aus; prüfen, ob eine Android-eigene Schrift besser ist.
+
+- [ ] Ursachen und vollständige Liste aller Menüs mit ihrem Stand je Eingabeart
+- [ ] Fernbedienung: Fokus immer sichtbar, alles erreichbar, Zurück und OK überall richtig, auch Dialoge, Textfelder, Player
+- [ ] Maus (Zeiger, Mausrad, Rechtsklick) und Touch (Tippen, Wischen, lange drücken) überall
+- [ ] Schrift: Ursache auf dem Beamer klären, Android-Systemschrift prüfen, Ergebnis mit Bildern belegen
+- [ ] Tests, Prüfung im Emulator nur mit Fernbedienungstasten
+- [ ] Tarik prüft auf dem Beamer; Veröffentlichung nur nach seinem Ja
+
 ### Google Play: Dado Player veröffentlichen · 30.12.2026 · Claude · `release/v1.0.6-beta.1`
 
 Tariks Auftrag vom 30.12.: Google hat die App genehmigt, Claude soll sie veröffentlichen.
