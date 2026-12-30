@@ -94,6 +94,7 @@ public class GameActivity extends com.google.androidgamesdk.GameActivity {
     private StoreBilling storeBilling;
     private static native void nativeStoreState(int state, String price, String token);
     private static native void nativeSyncQr(String result);
+    private static native void nativeOnHasTouchscreen(boolean hasTouch);
     private static final int SYNC_QR_REQUEST = 17488;
 
     public static boolean scanSyncQr() {
@@ -478,10 +479,12 @@ public class GameActivity extends com.google.androidgamesdk.GameActivity {
                         android.provider.Settings.Secure.ANDROID_ID));
         UiModeManager ui = (UiModeManager) getSystemService(Context.UI_MODE_SERVICE);
         boolean isTv = ui != null && ui.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION;
+        boolean hasTouch = getPackageManager().hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN);
         nativeOnTvDevice(isTv, BuildConfig.PLAY_STORE);
+        nativeOnHasTouchscreen(hasTouch);
         // Google Play requires its own billing on televisions and projectors as well.
         storeBilling = new StoreBilling(this);
-        pipSupported = !isTv && Build.VERSION.SDK_INT >= 26
+        pipSupported = !isTv && hasTouch && Build.VERSION.SDK_INT >= 26
                 && getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE);
         installBackCallback();
     }

@@ -151,7 +151,9 @@ pub(crate) fn safe_rect(ctx: &Context, keyboard: bool) -> Rect {
     )
 }
 pub(crate) fn handheld() -> bool {
-    cfg!(any(target_os = "android", target_os = "ios")) && !crate::platform::tv_device()
+    cfg!(any(target_os = "android", target_os = "ios"))
+        && !crate::platform::tv_device()
+        && !crate::platform::tv_scaled()
 }
 
 pub(super) fn handheld_type(size: f32, minimum: f32) -> f32 {

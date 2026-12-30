@@ -206,7 +206,9 @@ pub(super) fn show_header(app: &mut App, ui: &mut Ui, header: Rect, scale: f32, 
             28.0
         },
     );
-    focus::set_header_zone();
+    if classic {
+        focus::set_header_zone();
+    }
     desktop::column(ui, header, "classic-header", 0.0, |ui| {
         let language = app.settings.language;
         ui.horizontal_centered(|ui| {

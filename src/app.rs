@@ -1184,7 +1184,9 @@ impl App {
             ctx.request_repaint_after(std::time::Duration::from_millis(500));
         }
 
-        let tv = crate::platform::tv_device() || std::env::var_os("IPTV_TV").is_some();
+        let tv = crate::platform::tv_device()
+            || crate::platform::tv_scaled()
+            || std::env::var_os("IPTV_TV").is_some();
         if tv && !self.tv {
             let section = if self.view == View::Player {
                 self.previous_view
@@ -5270,6 +5272,68 @@ fn escape_dismisses_player_menu_before_stopping_playback() {
 
 #[cfg(test)]
 #[test]
+fn modern_home_right_enters_content_and_down_moves_in_sidebar() {
+    use crate::platform::RemoteKey;
+    use crate::ui::mobile::focus;
+    let mut app = App::test_app();
+    app.load_demo();
+    app.settings.interface_layout = crate::types::InterfaceLayout::Modern;
+    app.view = View::Home;
+    app.tv = true;
+    let ctx = egui::Context::default();
+    crate::fonts::install(&ctx);
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(960., 540.));
+    let run = |app: &mut App, keys: &[RemoteKey]| {
+        focus::begin(keys, 4201, false, false, true);
+        let _ = ctx.run(
+            egui::RawInput {
+                screen_rect: Some(screen),
+                ..Default::default()
+            },
+            |ctx| ui::desktop::show(app, ctx),
+        );
+        focus::end();
+        (
+            focus::current_zone(),
+            focus::focused_id(),
+            focus::focus_rect(),
+        )
+    };
+    let _ = run(&mut app, &[]);
+    let (z0, id_start, r_start) = run(&mut app, &[RemoteKey::Down]);
+    assert_eq!(z0, Some(0), "first Down should focus the Modern sidebar");
+    assert!(id_start.is_some() && r_start.is_some());
+
+    let (z_down, id_down, r_down) = run(&mut app, &[RemoteKey::Down]);
+    assert_eq!(z_down, Some(0), "second Down should stay in sidebar");
+    assert_ne!(
+        id_down, id_start,
+        "Down should advance to the next nav item"
+    );
+    assert!(r_down.unwrap().center().y > r_start.unwrap().center().y);
+
+    let (z_up, id_up, _) = run(&mut app, &[RemoteKey::Up]);
+    assert_eq!(z_up, Some(0));
+    assert_eq!(id_up, id_start, "Up should return to Startseite");
+
+    let (z_right, id_right, _) = run(&mut app, &[RemoteKey::Right]);
+    assert_eq!(
+        z_right,
+        Some(1),
+        "Right from Startseite must enter Modern Home content instead of stopping at sidebar"
+    );
+    assert_ne!(id_right, id_start);
+
+    let (z_left, _, _) = run(&mut app, &[RemoteKey::Left]);
+    assert_eq!(
+        z_left,
+        Some(0),
+        "Left from content should return to sidebar"
+    );
+}
+
+#[cfg(test)]
+#[test]
 fn android_remote_demo_graphs() {
     use crate::types::InterfaceLayout::*;
     use crate::ui::mobile::focus;
@@ -5321,7 +5385,34 @@ impl eframe::App for App {
     }
     #[cfg(target_os = "android")]
     fn raw_input_hook(&mut self, ctx: &Context, input: &mut egui::RawInput) {
-        crate::platform::android::jni_bridge::pointer_input(input, ctx.pixels_per_point());
+        let native_ppp = input
+            .viewports
+            .get(&egui::ViewportId::ROOT)
+            .and_then(|v| v.native_pixels_per_point)
+            .unwrap_or_else(|| ctx.native_pixels_per_point().unwrap_or(1.0));
+        let current_zoom = ctx.zoom_factor().max(0.1);
+        if let Some(rect) = input.screen_rect {
+            let unzoomed = rect.size() * current_zoom;
+            let has_touch = crate::platform::has_touchscreen();
+            let zoom = crate::platform::android_display_zoom(
+                unzoomed.x, unzoomed.y, native_ppp, has_touch,
+            );
+            crate::platform::set_tv_scaled(zoom > 1.01 || !has_touch);
+            if (zoom - current_zoom).abs() > 0.01 {
+                ctx.set_zoom_factor(zoom);
+                eprintln!(
+                    "dado: display_zoom={zoom:.3} native_ppp={native_ppp:.3} unzoomed_dp={:.0}x{:.0} has_touch={has_touch}",
+                    unzoomed.x, unzoomed.y
+                );
+                ctx.request_repaint();
+            }
+        }
+        // Divide raw Surface mouse coordinates by the exact scale egui_winit
+        // used when scaling this frame's touch/pointer events.
+        crate::platform::android::jni_bridge::pointer_input(
+            input,
+            (native_ppp * current_zoom).max(0.1),
+        );
     }
 
     #[cfg(windows)]

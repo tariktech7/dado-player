@@ -113,3 +113,7 @@ Die gezielten Tests für Maus, Dialog und den Demo-Pfeilgraphen bestanden. Der D
 - Die fest verdrahteten `FontId::proportional(11..16)`-Stellen (`src/ui/palette.rs:328,333,356`, `src/ui/mod.rs:397,432,441,451,714`) wurden bewusst noch nicht pauschal skaliert, um Handheld-Größen ohne Gerätecheck nicht zu schrumpfen; nach Vorliegen von `ppp` vom Beamer gezielt für `!handheld()` bzw. `desktop::scale` nachziehen.
 - `vendor/winit-0.29.15/src/platform_impl/android/mod.rs:252-265` (doppeltes `scale_factor()`-Lesen in `ConfigChanged`) unverändert gelassen, da der Effekt rein redundant ist.
 - Kein Java-/Gradle-Build und kein Emulator-/Beamer-Test in dieser Runde ausgeführt (`GameActivity.openUrl` wurde nur gegen seine JNI-Signatur geprüft).
+
+## Ergebnis zur Schrift und zu Beamern
+
+Im Emulator bei 1920x1080 und 160 dpi ohne TV-Merkmal passten die Größen nicht zusammen: Seitenmenü und Überschriften wurden skaliert, Filmtitel, "Multiview" und die Anmeldung blieben bei 11 bis 13 Pixeln. Die Schriftart war nicht die Ursache. Anzeigen ohne Touchscreen oder mit mehr als 820 dp kurzer Seite arbeiten jetzt mit rund 960x540 logischen Punkten und der TV-Aufteilung. Handys und übliche Tablets bleiben unverändert. Zusätzlich nutzt Android die Systemschrift (Roboto), mit Source Sans 3 als Rückfall. Auf einem echten Beamer ist das noch nicht geprüft.

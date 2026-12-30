@@ -157,9 +157,23 @@ static HIDE_FRAMES: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32:
 /// from `GameActivity.onCreate`. Rust cannot query that service itself: it needs
 /// a Java `Context`, and there is no winit/android-activity wrapper for it.
 static TV_DEVICE: AtomicBool = AtomicBool::new(false);
+static HAS_TOUCHSCREEN: AtomicBool = AtomicBool::new(true);
+static TV_SCALED: AtomicBool = AtomicBool::new(false);
 
 pub fn tv_device() -> bool {
     TV_DEVICE.load(Ordering::Relaxed)
+}
+
+pub fn has_touchscreen() -> bool {
+    HAS_TOUCHSCREEN.load(Ordering::Relaxed)
+}
+
+pub(crate) fn set_tv_scaled(v: bool) {
+    TV_SCALED.store(v, Ordering::Relaxed);
+}
+
+pub fn tv_scaled() -> bool {
+    TV_SCALED.load(Ordering::Relaxed)
 }
 
 /// Last `InputType` we pushed to Java (`-1` = never pushed).
@@ -761,6 +775,15 @@ pub extern "system" fn Java_com_tarik_dadoplayer_GameActivity_nativeOnTvDevice(
 ) {
     PLAY_STORE.store(is_play_store != 0, Ordering::Relaxed);
     TV_DEVICE.store(is_tv != 0, Ordering::Relaxed);
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_tarik_dadoplayer_GameActivity_nativeOnHasTouchscreen(
+    _env: JNIEnv,
+    _class: JClass,
+    has_touch: jni::sys::jboolean,
+) {
+    HAS_TOUCHSCREEN.store(has_touch != 0, Ordering::Relaxed);
 }
 
 pub fn open_url(url: &str) -> bool {
