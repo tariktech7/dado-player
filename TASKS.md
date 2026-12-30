@@ -14,8 +14,9 @@ Tariks Auftrag: In der Android-App aus Google Play (`com.tarik.dadoplayer`) muss
 - [x] Schrift: im Beamer-Bild (1080p, 160 dpi) passten die Größen nicht zusammen; jetzt einheitlich skaliert, dazu Androids Systemschrift. Am echten Beamer noch nicht bestätigt
 - [x] 204 Rust-Tests und [Emulatorlauf](https://github.com/tariktech7/dado-player/actions/runs/52790481379) mit Fernbedienung, Maus und Touch in 1080p und 720p, 64 und 32 Bit, grün
 - [x] [1.0.7](https://github.com/tariktech7/dado-player/releases/tag/v1.0.7) am 30.12. auf GitHub und für beide TV-Profile veröffentlicht, Build 108 mit `release_play.py` bei Google Play zur Überprüfung eingereicht
-- [ ] iPhone-Simulatortest „HLS“ ist rot („did not report advancing video“), Ursache offen; Wiederholung im [Lauf](https://github.com/tariktech7/dado-player/actions/runs/52790460982) steht noch in der Warteschlange. Seit dem letzten grünen Lauf keine Änderung unter `ios/` außer der Versionsnummer
-- [ ] Microsoft Store: Paket 1.0.80 einreichen
+- [x] iPhone-Simulatortest war einmal rot („did not report advancing video“), für den [veröffentlichten Stand](https://github.com/tariktech7/dado-player/actions/runs/52795638124) grün
+- [ ] TV-Test „Kino: a late series error…“ (`SmartTV/client/tests/ui/app.spec.ts:7981`) scheitert oft: Er klickt nach dem Öffnen der Serie ins Menü, das dann schon ausgeblendet ist (lokal 2 von 4, CI 2 von 2). Der TV-Code ist seit dem letzten grünen Lauf unverändert. Nächster Schritt: Test ohne diesen Wettlauf schreiben
+- [x] Microsoft Store: 1.0.80 am 30.12. eingereicht (Übermittlung 13, „Vorverarbeiten“), 202 Tests grün, Fenster öffnet und schließt
 - [ ] Tarik prüft auf dem Beamer
 
 ### Google Play: Dado Player veröffentlichen · 30.12.2026 · Claude · `release/v1.0.6-beta.1`
