@@ -8,11 +8,11 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 Tariks Auftrag: In der Android-App aus Google Play (`com.tarik.dadoplayer`) muss jedes Menü und jeder Button per Fernbedienung, Maus und Touchscreen erreichbar sein. Die Schrift sah auf seinem Android-Beamer sehr komisch aus; prüfen, ob eine Android-eigene Schrift besser ist.
 
-- [ ] Ursachen und vollständige Liste aller Menüs mit ihrem Stand je Eingabeart
-- [ ] Fernbedienung: Fokus immer sichtbar, alles erreichbar, Zurück und OK überall richtig, auch Dialoge, Textfelder, Player
-- [ ] Maus (Zeiger, Mausrad, Rechtsklick) und Touch (Tippen, Wischen, lange drücken) überall
-- [ ] Schrift: Ursache auf dem Beamer klären, Android-Systemschrift prüfen, Ergebnis mit Bildern belegen
-- [ ] Tests, Prüfung im Emulator nur mit Fernbedienungstasten
+- [x] Ursachen und Liste aller Menüs: [Bericht](docs/history/2026-12-30-android-eingabe.md). Beamer ohne TV-Merkmal galten als Handy, Mausrad und Zeiger kamen nicht an
+- [x] Fernbedienung: Fokus immer sichtbar, alles erreichbar, Zurück und OK überall richtig, auch Dialoge, Textfelder, Player
+- [x] Maus (Zeiger, Mausrad, Rechtsklick) und Touch (Tippen, Wischen, lange drücken) überall
+- [x] Schrift: im Beamer-Bild (1080p, 160 dpi) passten die Größen nicht zusammen; jetzt einheitlich skaliert, dazu Androids Systemschrift. Am echten Beamer noch nicht bestätigt
+- [x] 204 Rust-Tests und [Emulatorlauf](https://github.com/tariktech7/dado-player/actions/runs/52790481379) mit Fernbedienung, Maus und Touch in 1080p und 720p, 64 und 32 Bit, grün
 - [ ] Danach direkt auf GitHub veröffentlichen und mit `python scripts/release_play.py` bei Google Play einreichen (Tariks Auftrag vom 30.12., erst nach bestandenen Prüfungen)
 - [ ] Tarik prüft auf dem Beamer
 
