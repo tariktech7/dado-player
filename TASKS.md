@@ -4,6 +4,14 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
+### Google Play: Dado Player veröffentlichen · 30.12.2026 · Claude · `release/v1.0.6-beta.1`
+
+Tariks Auftrag vom 30.12.: Google hat die App genehmigt, Claude soll sie veröffentlichen.
+
+- [x] 1.0.3 (Build 96) am 30.12. um 14:39 Uhr in 177 Ländern und „Rest der Welt“ veröffentlicht
+- [x] Produktion ist aktiv, der [Store-Eintrag](https://play.google.com/store/apps/details?id=com.tarik.dadoplayer) ist ohne Anmeldung erreichbar; Installation auf einem Gerät noch nicht geprüft
+- [ ] Nächster Schritt: aktuelle Version als Play-Paket (auch 32 Bit, für TVs und Beamer) in die Produktion einreichen, nach Tariks Ja; danach Skript `release_play` bauen
+
 ### Qualitätsrunde mit GPT auf Ultra · 29.12.2026 · GPT (Umsetzung), Claude (Auswahl, Prüfung) · `feature/gpt-qualitaet`, Worktree `../dado-qualitaet`
 
 Tariks Auftrag: Restkontingent von GPT sinnvoll für Verbesserungen am Projekt nutzen. Nur belegte Fehler und messbare Gewinne, keine Umbauten um des Umbaus willen. OpenAI setzt das Kontingent in der Nacht zum 30.12. zurück, bis dahin darf alles verbraucht werden. Nichts veröffentlichen oder ausrollen.
@@ -262,7 +270,7 @@ Tariks Auftrag vom 23.12.: Das Play-Konto ist jetzt offiziell ein Unternehmensko
 - [x] 23.12.: Tarik hat den Schlüssel in den Worker-Secrets gespeichert; `/v1/store/google/ready` meldet 200, Schlüsseldatei ist gelöscht
 - [x] Virtuelles Android-Handy mit Play Store für den Testkauf läuft (`C:\Users\Tarik\Android-Test`, AVD `playtest`); nach dem Test wieder löschen
 - [x] 23.12. Testkauf mit Googles Testkarte in der Play-Version 1.0.3 (Build 96) bestanden: „In Google Play freigeschaltet“, auch nach Unterbrechung durch einen Play-Store-Neustart und nach App-Neustart; Bestellung in der Play Console „Verarbeitet“.
-- [ ] Nach Googles Freigabe in der Play Console unter „Veröffentlichungen – Übersicht“ veröffentlichen (Stand 23.12., 17:20: wird überprüft).
+- [x] 30.12. erledigt: Nach Googles Freigabe in der Play Console unter „Veröffentlichungen – Übersicht“ veröffentlichen (Stand 23.12., 17:20: wird überprüft).
 - [x] 23.12. Auftrag von Tarik: persönlicher Name aus den Nutzungsbedingungen entfernt (5 Sprachen, `shared/terms.json`). Impressum und Datenschutz behalten ihn. Kommt mit dem nächsten Update in die Apps.
 - [ ] Bankkonto in der Play Console am 23.12. eingetragen (Angabe von Tarik). Nächster Schritt: Tarik bestätigt den Betrag der Testüberweisung im Zahlungsprofil
 - [ ] Kaufprodukt anlegen, Kaufprüfung im Lizenzserver einrichten und einen Testkauf prüfen
