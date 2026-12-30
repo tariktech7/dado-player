@@ -88,6 +88,7 @@ Jede Version läuft auf einem sauberen Zweig `release/v…` über [release_beta.
 5. `python scripts/release_beta.py publish <Notizen.md>` pusht nach `main` und veröffentlicht GitHub-Release und TV-Updates.
 6. `python scripts/release_store.py` vergleicht den Microsoft Store mit `release.json`. Ist er veraltet, testet, baut und prüft es das MSIX und stellt es für die Paketseite im Partner Center bereit (JavaScript steht in der Ausgabe). Danach dort speichern und zur Zertifizierung übermitteln. Zuerst sicherstellen, dass keine Übermittlung läuft.
 7. `python scripts/release_amazon.py` macht dasselbe für den Amazon Appstore: Kauftests lokal, Build und Starttest auf GitHub, Signatur und Prüfung hier, danach zeigt es die Schritte in der Amazon-Konsole. Amazon verrät die öffentliche Buildnummer nur dort. Erst einreichen, wenn keine Version mehr in Prüfung ist.
+8. `python scripts/release_play.py v<Version>` bereitet Google Play vor: Es holt das Paket, das GitHub gebaut und auf zwei Emulatoren gestartet hat, signiert es mit dem Upload-Schlüssel, prüft es und übergibt es an die Play Console (JavaScript steht in der Ausgabe). Ohne Versionsangabe gilt der aktuelle Stand. Buildnummer und Prüfstatus stehen nur in der Play Console.
 
 Auf den Haupt-TV kommt das Paket mit `./SmartTV/client/deploy.ps1 -SigningProfile DadoPlayer`. Ein unbekannter Profilname ergibt ein unsigniertes Paket und auf dem TV „Check certificate error“.
 

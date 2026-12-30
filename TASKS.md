@@ -104,7 +104,8 @@ Tariks Auftrag: wie `scripts/release_store.py` für Microsoft auch je ein Skript
 
 - [x] Tarik erinnert (28.12.): Amazon jetzt einrichten, Google Play erst nach der Veröffentlichung dort
 - [x] `scripts/release_amazon.py`: Fire-TV-APK testen, auf GitHub bauen und starten, lokal signieren, prüfen, Upload-Schritte zeigen. Mit Build 104 in fünf Minuten ganz durchlaufen ([Lauf](https://github.com/tariktech7/dado-player/actions/runs/52291275702)), falsche Pakete werden abgelehnt. Build 105 damit am 28.12. eingereicht
-- [ ] Skript für Google Play (wartet auf die Veröffentlichung bei Google)
+- [x] `scripts/release_play.py` (Tarik, 30.12.; Zweig `feature/release-play`): Play-Paket von GitHub holen, signieren, prüfen, an die Play Console übergeben. Mit 1.0.6 (Build 106) in 45 Sekunden durchlaufen ([Lauf](https://github.com/tariktech7/dado-player/actions/runs/52495776451)), falsche und unsignierte Pakete werden abgelehnt, Übergabe lokal geprüft
+- [ ] Chat „Generell“ beim Upload von Build 106 unterstützen. Nächster Schritt: Build 106 mit dem Skript in die Play Console laden, danach Erfahrungen ins Skript übernehmen
 
 ### Microsoft Store aktuell halten · 24.12.2026 · Claude · `feature/store-release-script`
 
