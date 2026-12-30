@@ -27,7 +27,7 @@ Tariks Auftrag vom 30.12.: Google hat die App genehmigt, Claude soll sie veröff
 - [x] Produktion ist aktiv, der [Store-Eintrag](https://play.google.com/store/apps/details?id=com.tarik.dadoplayer) ist ohne Anmeldung erreichbar; Installation auf einem Gerät noch nicht geprüft
 - [x] Update 1.0.6 (Build 106) am 30.12. in der Produktion eingereicht (Tariks Ja): Paket aus dem [CI-Lauf zum Tag](https://github.com/tariktech7/dado-player/actions/runs/52495688633), Bibliotheken und Signatur geprüft, laut Google 3.531 Telefonmodelle mehr und keines weniger
 - [x] 1.0.6 am 30.12. freigegeben und veröffentlicht
-- [ ] Nächster Schritt: 1.0.7 nach Googles Freigabe unter „Veröffentlichungen – Übersicht“ veröffentlichen (verwaltete Veröffentlichung ist an)
+- [x] 1.0.7 am 30.12. freigegeben und veröffentlicht, der öffentliche Store-Eintrag zeigt 1.0.7. Die verwaltete Veröffentlichung bleibt an
 - Skript `release_play.py` baut der Chat „Skripte für Amazon und Google Play“ (30.12.), siehe „Store-Skripte“. Upload klappt ohne Computer Use: Paket über einen lokalen Server per `fetch` ins Feld `input[type=file][accept=".aab"]` legen
 
 ### Qualitätsrunde mit GPT auf Ultra · 29.12.2026 · GPT (Umsetzung), Claude (Auswahl, Prüfung) · `feature/gpt-qualitaet`, Worktree `../dado-qualitaet`
