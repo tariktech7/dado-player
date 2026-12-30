@@ -72,7 +72,7 @@ Die gezielten Tests für Maus, Dialog und den Demo-Pfeilgraphen bestanden. Der D
 
 ### Teil B: Schriftmessung und Android-Systemschrift
 
-**Prüfung ohne Raten:** Alle 14 Vergleichsbilder (echte `epaint 0.27.2`/`ab_glyph`-Rasterung und bilineares Hochskalieren) liegen unter [`docs/history/bilder-schrift/`](bilder-schrift/). Auf diesem Windows-Build-Host liegt keine vollständige `Roboto*.ttf` (kein Netzzugriff in der Sandbox); als statische Vergleichsreferenz ähnlicher Humanist-Sans-Klasse ist `Segoe UI` (`segoeui.ttf`, `seguisb.ttf`, `segoeuib.ttf`) ausdrücklich als Windows-Ersatz gerendert.
+**Prüfung ohne Raten:** 14 Vergleichsbilder (echte `epaint 0.27.2`/`ab_glyph`-Rasterung und bilineares Hochskalieren) wurden erzeugt, behalten wurde das wichtigste unter [`docs/history/bilder-schrift/`](bilder-schrift/). Auf diesem Windows-Build-Host liegt keine vollständige `Roboto*.ttf` (kein Netzzugriff in der Sandbox); als statische Vergleichsreferenz ähnlicher Humanist-Sans-Klasse ist `Segoe UI` (`segoeui.ttf`, `seguisb.ttf`, `segoeuib.ttf`) ausdrücklich als Windows-Ersatz gerendert.
 
 | Schrift | Rendergröße | ppp | `desktop::scale` | Atlas | `22*s` (px) | `14 pt` fest (px) | `mean_cov` | `mid_gray_ratio` |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -105,7 +105,7 @@ Die gezielten Tests für Maus, Dialog und den Demo-Pfeilgraphen bestanden. Der D
 - `cargo clippy --locked --all-targets -- -D warnings`: sauber (0 Fehler, 0 Warnungen).
 - `cargo test --locked --all-targets`: **201 bestanden, 0 fehlgeschlagen, 7 ignoriert** (davon `fonts::tests::` nach finaler `as_chunks`-Anpassung erneut grün: 4 bestanden, 0 fehlgeschlagen).
 - `cargo ndk -t arm64-v8a -t armeabi-v7a check --locked --lib`: **beide Ziele erfolgreich** (nur 10 vorbestehende Android-Warnungen außerhalb der geänderten Dateien).
-- Vergleichsbilder: 14 PNGs unter `docs/history/bilder-schrift/`.
+- Vergleichsbild: `docs/history/bilder-schrift/vergleich-2x-lupe.png`.
 
 ### Offen / Hinweise an GPT
 

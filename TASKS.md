@@ -13,7 +13,9 @@ Tariks Auftrag: In der Android-App aus Google Play (`com.tarik.dadoplayer`) muss
 - [x] Maus (Zeiger, Mausrad, Rechtsklick) und Touch (Tippen, Wischen, lange drücken) überall
 - [x] Schrift: im Beamer-Bild (1080p, 160 dpi) passten die Größen nicht zusammen; jetzt einheitlich skaliert, dazu Androids Systemschrift. Am echten Beamer noch nicht bestätigt
 - [x] 204 Rust-Tests und [Emulatorlauf](https://github.com/tariktech7/dado-player/actions/runs/52790481379) mit Fernbedienung, Maus und Touch in 1080p und 720p, 64 und 32 Bit, grün
-- [ ] Danach direkt auf GitHub veröffentlichen und mit `python scripts/release_play.py` bei Google Play einreichen (Tariks Auftrag vom 30.12., erst nach bestandenen Prüfungen)
+- [x] [1.0.7](https://github.com/tariktech7/dado-player/releases/tag/v1.0.7) am 30.12. auf GitHub und für beide TV-Profile veröffentlicht, Build 108 mit `release_play.py` bei Google Play zur Überprüfung eingereicht
+- [ ] iPhone-Simulatortest „HLS“ ist rot („did not report advancing video“), Ursache offen; Wiederholung im [Lauf](https://github.com/tariktech7/dado-player/actions/runs/52790460982) steht noch in der Warteschlange. Seit dem letzten grünen Lauf keine Änderung unter `ios/` außer der Versionsnummer
+- [ ] Microsoft Store: Paket 1.0.80 einreichen
 - [ ] Tarik prüft auf dem Beamer
 
 ### Google Play: Dado Player veröffentlichen · 30.12.2026 · Claude · `release/v1.0.6-beta.1`
@@ -23,7 +25,8 @@ Tariks Auftrag vom 30.12.: Google hat die App genehmigt, Claude soll sie veröff
 - [x] 1.0.3 (Build 96) am 30.12. um 14:39 Uhr in 177 Ländern und „Rest der Welt“ veröffentlicht
 - [x] Produktion ist aktiv, der [Store-Eintrag](https://play.google.com/store/apps/details?id=com.tarik.dadoplayer) ist ohne Anmeldung erreichbar; Installation auf einem Gerät noch nicht geprüft
 - [x] Update 1.0.6 (Build 106) am 30.12. in der Produktion eingereicht (Tariks Ja): Paket aus dem [CI-Lauf zum Tag](https://github.com/tariktech7/dado-player/actions/runs/52495688633), Bibliotheken und Signatur geprüft, laut Google 3.531 Telefonmodelle mehr und keines weniger
-- [ ] Nächster Schritt: nach Googles Freigabe unter „Veröffentlichungen – Übersicht“ veröffentlichen (verwaltete Veröffentlichung ist an)
+- [x] 1.0.6 am 30.12. freigegeben und veröffentlicht
+- [ ] Nächster Schritt: 1.0.7 nach Googles Freigabe unter „Veröffentlichungen – Übersicht“ veröffentlichen (verwaltete Veröffentlichung ist an)
 - Skript `release_play.py` baut der Chat „Skripte für Amazon und Google Play“ (30.12.), siehe „Store-Skripte“. Upload klappt ohne Computer Use: Paket über einen lokalen Server per `fetch` ins Feld `input[type=file][accept=".aab"]` legen
 
 ### Qualitätsrunde mit GPT auf Ultra · 29.12.2026 · GPT (Umsetzung), Claude (Auswahl, Prüfung) · `feature/gpt-qualitaet`, Worktree `../dado-qualitaet`
