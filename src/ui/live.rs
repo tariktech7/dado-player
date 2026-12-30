@@ -294,7 +294,17 @@ fn preview_desktop(app: &mut App, ui: &mut Ui, s: f32) -> Option<Rect> {
                             "No current programme data.",
                         )
                     });
-                    let retry = ui.button(localized("EPG erneut laden", "Reload TV guide"));
+                    let retry = ui.add(
+                        egui::Button::new(localized("EPG erneut laden", "Reload TV guide"))
+                            .min_size(vec2(
+                                0.0,
+                                if cfg!(target_os = "android") {
+                                    44.0
+                                } else {
+                                    0.0
+                                },
+                            )),
+                    );
                     if activated(ui, &retry, app.shared_remote_navigation()) {
                         app.retry_epg(id);
                     }
@@ -721,8 +731,8 @@ fn channels(app: &mut App, ui: &mut Ui, controls: bool) {
             let query = ui.add_sized(
                 [
                     ui.available_width(),
-                    if desktop {
-                        56.0 * scale
+                    if cfg!(target_os = "android") {
+                        44.0
                     } else if tv {
                         42.0
                     } else {
@@ -731,8 +741,8 @@ fn channels(app: &mut App, ui: &mut Ui, controls: bool) {
                 ],
                 super::text_field(&mut app.live_q, "Sender suchen", None, |edit| edit),
             );
-            if app.shared_remote_navigation() && focus::clicked(ui, &query) {
-                query.request_focus();
+            if app.shared_remote_navigation() {
+                super::settings::edit_option(ui, &query);
             }
         }
     }
@@ -744,7 +754,11 @@ fn channels(app: &mut App, ui: &mut Ui, controls: bool) {
                 .color(theme::muted(ui)),
         );
     }
-    let tv_row_h = ((ui.available_height() - 9.0 * 3.0) / 10.0).clamp(34.0, 40.0);
+    let tv_row_h = if cfg!(target_os = "android") {
+        ((ui.available_height() - 9.0 * 3.0) / 10.0).max(44.0)
+    } else {
+        ((ui.available_height() - 9.0 * 3.0) / 10.0).clamp(34.0, 40.0)
+    };
     let classic = super::classic::enabled(app);
     let appearance = super::desktop::appearance();
     let (name_size, epg_size) = if desktop {
@@ -1118,13 +1132,21 @@ pub fn preview_panel(app: &mut App, ui: &mut Ui) {
         );
     } else {
         ui.horizontal_wrapped(|ui| {
-            let r = ui.button(if app.preview_can_retry() {
-                app.settings.language.text("Erneut versuchen", "Retry")
+            let min_h = if cfg!(target_os = "android") {
+                44.0
             } else {
-                app.settings
-                    .language
-                    .text("Im Player öffnen", "Open in player")
-            });
+                0.0
+            };
+            let r = ui.add(
+                egui::Button::new(if app.preview_can_retry() {
+                    app.settings.language.text("Erneut versuchen", "Retry")
+                } else {
+                    app.settings
+                        .language
+                        .text("Im Player öffnen", "Open in player")
+                })
+                .min_size(vec2(0.0, min_h)),
+            );
             if activated(ui, &r, app.shared_remote_navigation()) {
                 if active {
                     app.activate_live_preview();
@@ -1132,7 +1154,10 @@ pub fn preview_panel(app: &mut App, ui: &mut Ui) {
                     app.start_preview(item.clone());
                 }
             }
-            let r = ui.button(localized("Vorschau schließen", "Close preview"));
+            let r = ui.add(
+                egui::Button::new(localized("Vorschau schließen", "Close preview"))
+                    .min_size(vec2(0.0, min_h)),
+            );
             if activated(ui, &r, app.shared_remote_navigation()) {
                 app.close_preview();
             }
@@ -1180,11 +1205,21 @@ pub fn preview_panel(app: &mut App, ui: &mut Ui) {
                     .unwrap_or("");
                 if !tv {
                     ui.label(format!("Kanal {} · {}", channel.num, category));
-                    let r = ui.button(if app.is_favorite(&item.progress_key) {
-                        "Aus Favoriten entfernen"
-                    } else {
-                        "Zu Favoriten"
-                    });
+                    let r = ui.add(
+                        egui::Button::new(if app.is_favorite(&item.progress_key) {
+                            "Aus Favoriten entfernen"
+                        } else {
+                            "Zu Favoriten"
+                        })
+                        .min_size(vec2(
+                            0.0,
+                            if cfg!(target_os = "android") {
+                                44.0
+                            } else {
+                                0.0
+                            },
+                        )),
+                    );
                     if activated(ui, &r, app.shared_remote_navigation()) {
                         app.toggle_favorite(&item.progress_key);
                     }
@@ -1233,7 +1268,17 @@ pub fn preview_panel(app: &mut App, ui: &mut Ui) {
                         localized("Keine EPG-Daten verfügbar", "No guide data available")
                     });
                     if app.epg_failed(channel.id) {
-                        let r = ui.button(localized("EPG erneut laden", "Reload TV guide"));
+                        let r = ui.add(
+                            egui::Button::new(localized("EPG erneut laden", "Reload TV guide"))
+                                .min_size(vec2(
+                                    0.0,
+                                    if cfg!(target_os = "android") {
+                                        44.0
+                                    } else {
+                                        0.0
+                                    },
+                                )),
+                        );
                         if activated(ui, &r, app.shared_remote_navigation()) {
                             app.retry_epg(channel.id);
                         }
@@ -1295,6 +1340,10 @@ fn number_jump(app: &mut App, ui: &mut Ui) {
         return;
     }
 
+    commit_number(app);
+}
+
+pub(crate) fn commit_number(app: &mut App) {
     let n: Option<u32> = app.chan_jump.parse().ok();
     let target = n.and_then(|n| {
         app.library

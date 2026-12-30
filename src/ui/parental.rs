@@ -2,8 +2,13 @@ use crate::{app::App, parental::scoped_key, types::PlayItem};
 use egui::{Context, Ui};
 
 fn button(ui: &mut Ui, label: &str) -> bool {
+    let height = if cfg!(target_os = "android") {
+        44.0
+    } else {
+        38.0
+    };
     let r = ui.add_sized(
-        [ui.available_width().min(360.0), 38.0],
+        [ui.available_width().min(360.0), height],
         egui::Button::new(label),
     );
     super::settings::focus_option(ui, &r);
@@ -198,7 +203,17 @@ fn pin_panel(app: &mut App, ui: &mut Ui, compact: bool) {
     let spacing = if compact { 4.0 } else { 8.0 };
     let key_size = [
         (keypad_width - 2.0 * spacing) / 3.0,
-        if compact { 38.0 } else { 46.0 },
+        if cfg!(target_os = "android") {
+            if compact {
+                44.0
+            } else {
+                46.0
+            }
+        } else if compact {
+            38.0
+        } else {
+            46.0
+        },
     ];
     ui.allocate_ui_with_layout(
         egui::vec2(keypad_width, 0.0),
@@ -356,6 +371,7 @@ fn management_panel(app: &mut App, ui: &mut Ui) {
     let language = app.settings.language;
     let localized = |de, en| language.text(de, en);
     ui.heading(localized("Elternsperre", "Parental controls"));
+    crate::ui::mobile::focus::set_row(0);
     if button(ui, localized("Schließen", "Close")) {
         app.parental.close();
         return;
@@ -374,10 +390,12 @@ fn management_panel(app: &mut App, ui: &mut Ui) {
         );
     }
     ui.label(localized("Gesperrte Serien schützen alle Staffeln und Folgen. Auswahl gilt für das jeweilige Anbieterprofil auf diesem Gerät.", "Locking a series protects all its seasons and episodes. The selection applies to this provider profile on this device."));
+    crate::ui::mobile::focus::set_row(1);
     if button(ui, localized("PIN ändern", "Change PIN")) {
         app.parental.changing = true;
         return;
     }
+    crate::ui::mobile::focus::set_row(2);
     if button(
         ui,
         localized("Elternsperre ausschalten", "Turn off parental controls"),
@@ -395,6 +413,7 @@ fn management_panel(app: &mut App, ui: &mut Ui) {
         }
         return;
     }
+    crate::ui::mobile::focus::set_row(3);
     ui.horizontal_wrapped(|ui| {
         for (i, label) in [
             localized("Sender", "Channels"),
@@ -404,18 +423,31 @@ fn management_panel(app: &mut App, ui: &mut Ui) {
         .iter()
         .enumerate()
         {
-            let r = ui.selectable_label(app.parental.kind == i, *label);
+            let tab = egui::SelectableLabel::new(app.parental.kind == i, *label);
+            let r = if cfg!(target_os = "android") {
+                ui.add_sized([0.0, 44.0], tab)
+            } else {
+                ui.add(tab)
+            };
             if clicked(ui, &r) {
                 app.parental.kind = i;
             }
         }
     });
-    ui.add(super::text_field(
+    crate::ui::mobile::focus::set_row(4);
+    let search = ui.add(super::text_field(
         &mut app.parental.query,
         localized("Inhalte suchen …", "Search content …"),
         None,
-        |edit| edit,
+        |edit| {
+            if cfg!(target_os = "android") {
+                edit.min_size(egui::vec2(0.0, 44.0))
+            } else {
+                edit
+            }
+        },
     ));
+    super::settings::edit_option(ui, &search);
     let q = app.parental.query.to_lowercase();
     let signature = format!(
         "{}:{}:{}:{}:{}:{:p}",
@@ -473,7 +505,8 @@ fn management_panel(app: &mut App, ui: &mut Ui) {
         .id_source(("parental-list", app.parental.page, app.parental.kind))
         .max_height(420.0)
         .show(ui, |ui| {
-            for (key, name) in &rows {
+            for (row_index, (key, name)) in rows.iter().enumerate() {
+                crate::ui::mobile::focus::set_row(5 + row_index);
                 let scoped = scoped_key(&profile, key);
                 let aliases = app.legacy_playlist_locks(key);
                 let locked = app.parental.policy.blocked.contains(&scoped)
@@ -516,10 +549,95 @@ fn management_panel(app: &mut App, ui: &mut Ui) {
                 }
             }
         });
+    let pager_row = 5 + rows.len();
+    crate::ui::mobile::focus::set_row(pager_row);
     if app.parental.page > 0 && button(ui, localized("Vorherige Inhalte", "Previous items")) {
         app.parental.page -= 1;
     }
+    crate::ui::mobile::focus::set_row(pager_row + 1);
     if start + rows.len() < count && button(ui, localized("Weitere Inhalte", "More items")) {
         app.parental.page += 1;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::platform::RemoteKey;
+    use crate::ui::mobile::focus;
+
+    #[test]
+    fn management_tabs_and_search_register_with_remote_focus() {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let mut app = App::new(runtime);
+        app.parental.policy.set_pin("1234").unwrap();
+        app.parental.authenticated = true;
+        app.parental.open = true;
+        let ctx = Context::default();
+        crate::fonts::install(&ctx);
+        let input = || egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(1280.0, 720.0),
+            )),
+            ..Default::default()
+        };
+        let _ = ctx.run(input(), |_| {});
+        let mut run = |keys: &[RemoteKey]| {
+            focus::begin(keys, 42, false, true, true);
+            let _ = ctx.run(input(), |ctx| show(&mut app, ctx));
+            focus::end();
+        };
+        // Settle initial Area + ScrollArea + custom font layout before asserting focus graph.
+        run(&[]);
+        run(&[]);
+        focus::assert_reachable();
+        // Activate on Close (0), then walk Down to reach the horizontal tabs row
+        // (Sender, Filme, Serien) and the search TextEdit right below it.
+        // Because the buttons above are wider than the tabs, Down may land on
+        // the rightmost tab (Serien), so probe both Left and Right.
+        run(&[RemoteKey::Down]);
+        focus::assert_reachable();
+        let mut saw_tabs = false;
+        let mut saw_editing = false;
+        for _ in 0..6 {
+            let start = focus::focused_id();
+            let mut tab_ids = std::collections::HashSet::new();
+            tab_ids.extend(start);
+            for _ in 0..2 {
+                run(&[RemoteKey::Left]);
+                if let Some(id) = focus::focused_id() {
+                    tab_ids.insert(id);
+                }
+            }
+            for _ in 0..2 {
+                run(&[RemoteKey::Right]);
+                if let Some(id) = focus::focused_id() {
+                    tab_ids.insert(id);
+                }
+            }
+            if tab_ids.len() >= 2 {
+                assert_eq!(tab_ids.len(), 3, "expected Sender, Filme, Serien tabs");
+                saw_tabs = true;
+                // Move down onto the search TextEdit and press OK to focus it.
+                run(&[RemoteKey::Down]);
+                run(&[RemoteKey::Ok]);
+                run(&[]);
+                saw_editing = crate::ui::settings::editing(&ctx);
+                break;
+            }
+            run(&[RemoteKey::Down]);
+        }
+        assert!(
+            saw_tabs,
+            "tabs row in parental management was not reachable by remote"
+        );
+        assert!(
+            saw_editing,
+            "search TextEdit in parental management did not gain focus on remote OK"
+        );
     }
 }

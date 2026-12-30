@@ -16,8 +16,22 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                 None,
                 |edit| edit.desired_width(380.0),
             ));
-            if !app.search_q.is_empty() && ui.button("×").clicked() {
-                app.search_q.clear();
+            if !app.search_q.is_empty() {
+                let clear = ui.add(egui::Button::new("×").min_size(Vec2::splat(
+                    if cfg!(target_os = "android") {
+                        44.0
+                    } else {
+                        0.0
+                    },
+                )));
+                let hit = if app.shared_remote_navigation() {
+                    super::mobile::focus::clicked(ui, &clear)
+                } else {
+                    clear.clicked()
+                };
+                if hit {
+                    app.search_q.clear();
+                }
             }
         });
     }
@@ -135,6 +149,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                         if result_row(
                             app,
                             ui,
+                            &key,
                             &channel.name,
                             (&format!("logo:{}", channel.id), &channel.logo),
                             "▶",
@@ -156,6 +171,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                         if result_row(
                             app,
                             ui,
+                            &key,
                             &movie.name,
                             (&format!("cover:{}", movie.id), &movie.cover),
                             "▶",
@@ -173,9 +189,11 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                 if !series.is_empty() {
                     section(ui, t("Serien", "Series"), series.len(), scale);
                     for show in series {
+                        let key = format!("series:{}", show.id);
                         if result_row(
                             app,
                             ui,
+                            &key,
                             &show.name,
                             (&format!("cover:{}", show.id), &show.cover),
                             "›",
@@ -206,16 +224,24 @@ fn section(ui: &mut Ui, title: &str, count: usize, scale: f32) {
     );
 }
 
+#[allow(clippy::too_many_arguments)]
 fn result_row(
     app: &mut App,
     ui: &mut Ui,
+    key: &str,
     title: &str,
     artwork: (&str, &str),
     action: &str,
     scale: f32,
 ) -> bool {
+    let row_h = (60.0 * scale).max(if cfg!(target_os = "android") {
+        44.0
+    } else {
+        0.0
+    });
     let (rect, response) =
-        ui.allocate_exact_size(vec2(ui.available_width(), 60.0 * scale), Sense::click());
+        ui.allocate_exact_size(vec2(ui.available_width(), row_h), Sense::click());
+    super::desktop::remember_favorite_target(&response, key);
     response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, title));
     let rounding = ui.visuals().widgets.inactive.rounding;
     let visuals = ui.style().interact(&response);
@@ -264,5 +290,44 @@ fn result_row(
         super::mobile::focus::clicked_with_rounding(ui, &response, rounding)
     } else {
         response.clicked()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::platform::RemoteKey;
+
+    #[test]
+    fn result_row_remembers_favorite_target_when_focused() {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let mut app = App::new(runtime);
+        app.tv = true;
+        let ctx = egui::Context::default();
+        crate::fonts::install(&ctx);
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 200.0));
+        let mut run = |keys: &[RemoteKey]| {
+            super::super::mobile::focus::begin(keys, 6001, false, false, true);
+            let _ = ctx.run(
+                egui::RawInput {
+                    screen_rect: Some(screen),
+                    ..Default::default()
+                },
+                |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        let _ = result_row(&mut app, ui, "vod:42", "Film", ("k", ""), "▶", 1.0);
+                    });
+                },
+            );
+            super::super::mobile::focus::end();
+        };
+        run(&[]);
+        run(&[RemoteKey::Down]);
+        let target = ctx
+            .data(|d| d.get_temp::<(egui::Id, String)>(egui::Id::new("desktop-favorite-target")));
+        assert_eq!(target.map(|(_, k)| k), Some("vod:42".to_owned()));
     }
 }

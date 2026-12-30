@@ -157,9 +157,23 @@ static HIDE_FRAMES: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32:
 /// from `GameActivity.onCreate`. Rust cannot query that service itself: it needs
 /// a Java `Context`, and there is no winit/android-activity wrapper for it.
 static TV_DEVICE: AtomicBool = AtomicBool::new(false);
+static HAS_TOUCHSCREEN: AtomicBool = AtomicBool::new(true);
+static TV_SCALED: AtomicBool = AtomicBool::new(false);
 
 pub fn tv_device() -> bool {
     TV_DEVICE.load(Ordering::Relaxed)
+}
+
+pub fn has_touchscreen() -> bool {
+    HAS_TOUCHSCREEN.load(Ordering::Relaxed)
+}
+
+pub(crate) fn set_tv_scaled(v: bool) {
+    TV_SCALED.store(v, Ordering::Relaxed);
+}
+
+pub fn tv_scaled() -> bool {
+    TV_SCALED.load(Ordering::Relaxed)
 }
 
 /// Last `InputType` we pushed to Java (`-1` = never pushed).
@@ -169,6 +183,42 @@ static INPUT_TYPE: AtomicI32 = AtomicI32::new(-1);
 /// once per frame on the `android_main` thread. Bounded at 32 entries so a
 /// held key cannot grow it without bound.
 static KEY_QUEUE: Mutex<VecDeque<RemoteKey>> = Mutex::new(VecDeque::new());
+pub(crate) static CHANNEL_DIGITS: AtomicBool = AtomicBool::new(false);
+
+#[no_mangle]
+pub extern "system" fn Java_com_tarik_dadoplayer_GameActivity_nativeWantsDigits(
+    _env: JNIEnv,
+    _class: JClass,
+) -> jni::sys::jboolean {
+    CHANNEL_DIGITS.load(Ordering::Relaxed) as _
+}
+
+static POINTER: Mutex<crate::platform::android_input::Mouse> =
+    Mutex::new(crate::platform::android_input::Mouse::new());
+
+#[no_mangle]
+pub extern "system" fn Java_com_tarik_dadoplayer_GameActivity_nativePointer(
+    _env: JNIEnv,
+    _class: JClass,
+    x: f32,
+    y: f32,
+    buttons: i32,
+    wheel_x: f32,
+    wheel_y: f32,
+) {
+    POINTER
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .push(x, y, buttons, wheel_x, wheel_y);
+    wake_ui();
+}
+
+pub fn pointer_input(input: &mut egui::RawInput, scale: f32) {
+    POINTER
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .drain(input, scale);
+}
 
 /// The app's private files directory, pushed from `GameActivity.onCreate`.
 static STORAGE_DIR: OnceLock<String> = OnceLock::new();
@@ -682,8 +732,9 @@ pub extern "system" fn Java_com_tarik_dadoplayer_GameActivity_nativeOnKey(
         // every keycode Java consumes must land here, otherwise the key is
         // swallowed and a remote user sees nothing happen.
         23 | 66 | 160 => RemoteKey::Ok, // DPAD_CENTER / ENTER / NUMPAD_ENTER
-        7 | 144 => RemoteKey::Recall,   // KEYCODE_0 / KEYCODE_NUMPAD_0
-        85 | 126 | 127 => RemoteKey::PlayPause, // MEDIA_PLAY_PAUSE / PLAY / PAUSE
+        7..=16 | 144..=153 => RemoteKey::Device(keycode),
+        85 => RemoteKey::PlayPause,
+        82 | 86..=90 | 126 | 127 | 166 | 167 => RemoteKey::Device(keycode),
         183 => RemoteKey::Red,
         184 => RemoteKey::Green,
         185 => RemoteKey::Yellow,
@@ -724,6 +775,45 @@ pub extern "system" fn Java_com_tarik_dadoplayer_GameActivity_nativeOnTvDevice(
 ) {
     PLAY_STORE.store(is_play_store != 0, Ordering::Relaxed);
     TV_DEVICE.store(is_tv != 0, Ordering::Relaxed);
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_tarik_dadoplayer_GameActivity_nativeOnHasTouchscreen(
+    _env: JNIEnv,
+    _class: JClass,
+    has_touch: jni::sys::jboolean,
+) {
+    HAS_TOUCHSCREEN.store(has_touch != 0, Ordering::Relaxed);
+}
+
+pub fn open_url(url: &str) -> bool {
+    let Some(app) = super::entry::app_handle() else {
+        return false;
+    };
+    let Ok(vm) = (unsafe { jni::JavaVM::from_raw(app.vm_as_ptr() as *mut jni::sys::JavaVM) })
+    else {
+        return false;
+    };
+    let Ok(mut env) = vm.attach_current_thread() else {
+        return false;
+    };
+    let Some(class) = activity_class() else {
+        return false;
+    };
+    let result = env.with_local_frame(2, |env| -> jni::errors::Result<bool> {
+        let value = jni::objects::JObject::from(env.new_string(url)?);
+        env.call_static_method(
+            class,
+            "openUrl",
+            "(Ljava/lang/String;)Z",
+            &[jni::objects::JValue::Object(&value)],
+        )?
+        .z()
+    });
+    if result.is_err() {
+        let _ = env.exception_clear();
+    }
+    result.unwrap_or(false)
 }
 
 pub fn copy_device_address(address: &str) -> anyhow::Result<()> {

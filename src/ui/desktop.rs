@@ -151,7 +151,9 @@ pub(crate) fn safe_rect(ctx: &Context, keyboard: bool) -> Rect {
     )
 }
 pub(crate) fn handheld() -> bool {
-    cfg!(any(target_os = "android", target_os = "ios")) && !crate::platform::tv_device()
+    cfg!(any(target_os = "android", target_os = "ios"))
+        && !crate::platform::tv_device()
+        && !crate::platform::tv_scaled()
 }
 
 pub(super) fn handheld_type(size: f32, minimum: f32) -> f32 {
@@ -639,6 +641,12 @@ fn handheld_content_scroll(ctx: &Context, body: Rect) -> bool {
 }
 
 pub(crate) fn remember_favorite_target(response: &egui::Response, key: &str) {
+    #[cfg(target_os = "android")]
+    if response.secondary_clicked() {
+        response
+            .ctx
+            .data_mut(|d| d.insert_temp(Id::new("context-favorite"), key.to_owned()));
+    }
     if response.has_focus() || ui::mobile::focus::focused_id() == Some(response.id) {
         response.ctx.data_mut(|data| {
             data.insert_temp(
@@ -1204,14 +1212,12 @@ fn navigation(app: &mut App, ui: &mut Ui, rect: Rect, s: f32, visibility: f32, i
     ui::brand_mark(&mut mark_ui, mark_size);
     if handheld() {
         let row = Rect::from_min_max(rect.min, pos2(rect.right(), brand_y + 23.0));
-        if nav
-            .interact(
-                row,
-                nav.id().with("toggle-handheld-navigation"),
-                Sense::click(),
-            )
-            .clicked()
-        {
+        let toggle = nav.interact(
+            row,
+            nav.id().with("toggle-handheld-navigation"),
+            Sense::click(),
+        );
+        if ui::mobile::focus::clicked(&nav, &toggle) {
             app.nav_collapsed = !app.nav_collapsed;
             nav.ctx().request_repaint();
         }
@@ -1433,13 +1439,11 @@ fn navigation(app: &mut App, ui: &mut Ui, rect: Rect, s: f32, visibility: f32, i
             );
             let mut controls = nav.child_ui(footer, Layout::top_down(Align::Min));
             controls.set_clip_rect(footer);
-            if controls
-                .add_sized(
-                    footer.size(),
-                    egui::Button::new(language.text("Abmelden", "Log out")),
-                )
-                .clicked()
-            {
+            let logout = controls.add_sized(
+                footer.size(),
+                egui::Button::new(language.text("Abmelden", "Log out")),
+            );
+            if ui::mobile::focus::clicked(&controls, &logout) {
                 app.logout();
             }
             return;
@@ -1465,17 +1469,24 @@ fn navigation(app: &mut App, ui: &mut Ui, rect: Rect, s: f32, visibility: f32, i
                 .size(16.0 * s),
         );
         footer_ui.horizontal(|ui| {
-            if ui
-                .small_button(language.text("Abmelden", "Log out"))
-                .clicked()
-            {
+            let logout = if cfg!(target_os = "android") {
+                ui.add(
+                    egui::Button::new(language.text("Abmelden", "Log out"))
+                        .min_size(vec2(0.0, 44.0)),
+                )
+            } else {
+                ui.small_button(language.text("Abmelden", "Log out"))
+            };
+            if ui::mobile::focus::clicked(ui, &logout) {
                 app.logout();
             }
-            if ui
-                .small_button("⌕")
-                .on_hover_text(language.text("Schnellsuche · Strg+K", "Quick search · Ctrl+K"))
-                .clicked()
-            {
+            let search = if cfg!(target_os = "android") {
+                ui.add(egui::Button::new("⌕").min_size(egui::Vec2::splat(44.0)))
+            } else {
+                ui.small_button("⌕")
+            }
+            .on_hover_text(language.text("Schnellsuche · Strg+K", "Quick search · Ctrl+K"));
+            if ui::mobile::focus::clicked(ui, &search) {
                 app.nav_collapsed = false;
                 app.palette_open = true;
             }

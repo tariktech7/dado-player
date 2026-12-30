@@ -747,7 +747,11 @@ fn stage(
     let visible = rect.intersects(ui.clip_rect());
     let info = app.title_info(feature.series, feature.id);
     let title_size = m.text(66.0, 27.0);
-    let button_height = desktop::handheld_size(64.0 * m.scale, 42.0);
+    let button_height = if cfg!(target_os = "android") {
+        desktop::handheld_size(64.0 * m.scale, 44.0).max(44.0)
+    } else {
+        desktop::handheld_size(64.0 * m.scale, 42.0)
+    };
     let button_top = rect.bottom() - button_height - desktop::handheld_size(48.0 * m.scale, 16.0);
     if visible {
         let art = info.as_ref().map(backdrop).unwrap_or_default();
@@ -956,8 +960,13 @@ fn draw_row(
             galley.size(),
         );
         if bright || m.touch {
+            let expand_y = if cfg!(target_os = "android") {
+                ((44.0 - link.height()) * 0.5).max(8.0)
+            } else {
+                8.0
+            };
             let response = ui.interact(
-                link.expand2(vec2(10.0, 8.0)),
+                link.expand2(vec2(10.0, expand_y)),
                 ui.id().with(("kino-all", &row.id)),
                 Sense::click(),
             );
@@ -1425,7 +1434,11 @@ fn navigation(app: &mut App, ui: &mut Ui, m: &Metrics, solid: f32) {
     focus::set_header_zone();
     let row = m.nav;
     let middle = row.center().y;
-    let height = desktop::handheld_size(50.0 * m.scale, 38.0).min(row.height());
+    let height = if cfg!(target_os = "android") {
+        (50.0 * m.scale).max(44.0).min(row.height())
+    } else {
+        desktop::handheld_size(50.0 * m.scale, 38.0).min(row.height())
+    };
     let gap = 4.0 * m.scale.max(0.6);
     let font = tokens::medium(m.text(23.0, 15.0));
     let mut pad = if m.touch { 11.0 } else { 20.0 * m.scale };

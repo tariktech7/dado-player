@@ -192,7 +192,11 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
     }
 
     let w = 560.0_f32.min((screen.width() - 48.0).max(280.0));
-    let row_h = 34.0;
+    let row_h = if cfg!(target_os = "android") {
+        46.0
+    } else {
+        34.0
+    };
     let list_h = (items.len().max(1) as f32 * row_h).min(screen.height() * 0.5);
 
     // 1) Dimmed backdrop. Created before the card so it paints underneath it.
@@ -231,16 +235,28 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
                 .show(ui, |ui| {
                     ui.set_width(w);
 
-                    ui.add(super::text_field(
+                    super::mobile::focus::begin_modal(0);
+                    let input = ui.add(super::text_field(
                         &mut app.palette_q,
                         language.text(
                             "Ansicht, Sender, Film oder Serie…",
                             "View, channel, movie or series…",
                         ),
                         None,
-                        |edit| edit.desired_width(w),
-                    ))
-                    .request_focus();
+                        |edit| {
+                            let edit = edit.desired_width(w);
+                            if cfg!(target_os = "android") {
+                                edit.min_size(Vec2::new(w, 44.0))
+                            } else {
+                                edit
+                            }
+                        },
+                    ));
+                    if cfg!(target_os = "android") {
+                        super::settings::edit_option(ui, &input);
+                    } else {
+                        input.request_focus();
+                    }
                     ui.add_space(6.0);
 
                     let (down, up, enter, esc) = ui.input(|i| {
@@ -345,7 +361,11 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
                                         app.palette_sel = i;
                                         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
                                     }
-                                    if resp.clicked() {
+                                    if if cfg!(target_os = "android") {
+                                        super::mobile::focus::clicked(ui, &resp)
+                                    } else {
+                                        resp.clicked()
+                                    } {
                                         run = Some(i);
                                     }
                                 }

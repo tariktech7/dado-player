@@ -15,6 +15,9 @@ import android.text.InputType;
 import android.util.Log;
 import android.util.Rational;
 import android.view.KeyEvent;
+import android.view.InputDevice;
+import android.view.MotionEvent;
+import android.view.ViewConfiguration;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.inputmethod.EditorInfo;
@@ -91,6 +94,7 @@ public class GameActivity extends com.google.androidgamesdk.GameActivity {
     private StoreBilling storeBilling;
     private static native void nativeStoreState(int state, String price, String token);
     private static native void nativeSyncQr(String result);
+    private static native void nativeOnHasTouchscreen(boolean hasTouch);
     private static final int SYNC_QR_REQUEST = 17488;
 
     public static boolean scanSyncQr() {
@@ -145,6 +149,22 @@ public class GameActivity extends com.google.androidgamesdk.GameActivity {
             window.setAttributes(attributes);
         });
         return level;
+    }
+
+    public static boolean openUrl(String url) {
+        GameActivity activity = sSelf;
+        if (activity == null || url == null) return false;
+        if (!(url.startsWith("https://") || url.startsWith("http://"))) return false;
+        Intent intent = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url));
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        activity.runOnUiThread(() -> {
+            try {
+                activity.startActivity(intent);
+            } catch (RuntimeException error) {
+                Log.w(TAG, "openUrl failed", error);
+            }
+        });
+        return true;
     }
 
     public static boolean copyDeviceAddress(String address) {
@@ -214,6 +234,34 @@ public class GameActivity extends com.google.androidgamesdk.GameActivity {
 
     /** Forward a TV remote / D-pad key (and its action) to the Rust key queue. */
     private static native void nativeOnKey(int keyCode, int action);
+    private static native boolean nativeWantsDigits();
+    private static native void nativePointer(float x, float y, int buttons, float wheelX, float wheelY);
+    private boolean heldOk;
+
+    // GameActivity/winit converts mouse presses to touches and drops hover and scroll.
+    // Intercept only mouse sources, once, before the SurfaceView does that conversion.
+    private boolean mouse(MotionEvent e) {
+        if (!e.isFromSource(InputDevice.SOURCE_MOUSE)) return false;
+        int action = e.getActionMasked();
+        int buttons = e.getButtonState();
+        if (action == MotionEvent.ACTION_DOWN && buttons == 0) buttons = MotionEvent.BUTTON_PRIMARY;
+        if (action == MotionEvent.ACTION_UP) buttons = 0;
+        if (action == MotionEvent.ACTION_CANCEL || action == MotionEvent.ACTION_HOVER_EXIT) buttons = -1;
+        boolean wheel = action == MotionEvent.ACTION_SCROLL;
+        float y = wheel ? e.getAxisValue(MotionEvent.AXIS_VSCROLL) : 0;
+        float x = wheel ? e.getAxisValue(MotionEvent.AXIS_HSCROLL) : 0;
+        boolean shift = (e.getMetaState() & KeyEvent.META_SHIFT_ON) != 0;
+        nativePointer(e.getX(), e.getY(), buttons, shift ? x + y : x, shift ? 0 : y);
+        return true;
+    }
+
+    @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        return mouse(event) || super.dispatchTouchEvent(event);
+    }
+
+    @Override public boolean dispatchGenericMotionEvent(MotionEvent event) {
+        return mouse(event) || super.dispatchGenericMotionEvent(event);
+    }
 
     /**
      * The one thing Rust cannot discover for itself: where it is allowed to
@@ -431,10 +479,12 @@ public class GameActivity extends com.google.androidgamesdk.GameActivity {
                         android.provider.Settings.Secure.ANDROID_ID));
         UiModeManager ui = (UiModeManager) getSystemService(Context.UI_MODE_SERVICE);
         boolean isTv = ui != null && ui.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION;
+        boolean hasTouch = getPackageManager().hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN);
         nativeOnTvDevice(isTv, BuildConfig.PLAY_STORE);
+        nativeOnHasTouchscreen(hasTouch);
         // Google Play requires its own billing on televisions and projectors as well.
         storeBilling = new StoreBilling(this);
-        pipSupported = !isTv && Build.VERSION.SDK_INT >= 26
+        pipSupported = !isTv && hasTouch && Build.VERSION.SDK_INT >= 26
                 && getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE);
         installBackCallback();
     }
@@ -632,6 +682,8 @@ public class GameActivity extends com.google.androidgamesdk.GameActivity {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        if (event.getKeyCode() == KeyEvent.KEYCODE_BACK && event.isFromSource(InputDevice.SOURCE_MOUSE))
+            return true;
         /**
          * While the IME is up, EVERY key belongs to the keyboard: D-pad moves
          * between its keys, ENTER/DPAD_CENTER commits or fires IME_ACTION_DONE,
@@ -649,6 +701,13 @@ public class GameActivity extends com.google.androidgamesdk.GameActivity {
         if (imeVisible()) {
             return super.dispatchKeyEvent(event);
         }
+        int code = event.getKeyCode();
+        if (((code >= KeyEvent.KEYCODE_0 && code <= KeyEvent.KEYCODE_9) ||
+             (code >= KeyEvent.KEYCODE_NUMPAD_0 && code <= KeyEvent.KEYCODE_NUMPAD_9))
+                && nativeWantsDigits()) {
+            if (event.getRepeatCount() == 0) nativeOnKey(code, event.getAction());
+            return true;
+        }
         /**
          * TV remote / D-pad / media keys are consumed here and forwarded to the
          * Rust focus engine through JNI. BOTH ACTION_DOWN and ACTION_UP are
@@ -660,39 +719,45 @@ public class GameActivity extends com.google.androidgamesdk.GameActivity {
          *
          * Every keycode listed here MUST have a matching arm in
          * Java_com_tarik_dadoplayer_GameActivity_nativeOnKey in jni_bridge.rs.
-         * KEYCODE_MENU is therefore NOT consumed: this app has no options menu,
-         * so swallowing it would leave a dead button on a TV remote. Let it
-         * fall through to the framework instead.
          */
         switch (event.getKeyCode()) {
             case KeyEvent.KEYCODE_PROG_RED:
             case KeyEvent.KEYCODE_PROG_GREEN:
             case KeyEvent.KEYCODE_PROG_YELLOW:
             case KeyEvent.KEYCODE_PROG_BLUE:
+            case KeyEvent.KEYCODE_MENU:
+            case KeyEvent.KEYCODE_MEDIA_STOP:
+            case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
+            case KeyEvent.KEYCODE_MEDIA_PLAY:
+            case KeyEvent.KEYCODE_MEDIA_PAUSE:
                 if (event.getRepeatCount() == 0) {
                     nativeOnKey(event.getKeyCode(), event.getAction());
                 }
                 return true;
-            case KeyEvent.KEYCODE_0:
-            case KeyEvent.KEYCODE_NUMPAD_0:
-                if (event.getRepeatCount() == 0) {
-                    nativeOnKey(event.getKeyCode(), event.getAction());
-                }
-                break; // Keep the printable key available to text fields.
             case KeyEvent.KEYCODE_DPAD_CENTER:
             case KeyEvent.KEYCODE_ENTER:
             case KeyEvent.KEYCODE_NUMPAD_ENTER:
-                if (event.getRepeatCount() == 0) {
-                    nativeOnKey(event.getKeyCode(), event.getAction());
+                if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0)
+                    heldOk = false;
+                if (!event.isCanceled() && !heldOk) {
+                    if (event.getEventTime() - event.getDownTime() >= ViewConfiguration.getLongPressTimeout()) {
+                        heldOk = true;
+                        nativeOnKey(KeyEvent.KEYCODE_MENU, KeyEvent.ACTION_DOWN);
+                    } else if (event.getAction() == KeyEvent.ACTION_UP) {
+                        nativeOnKey(event.getKeyCode(), KeyEvent.ACTION_DOWN);
+                    }
                 }
                 return true;
             case KeyEvent.KEYCODE_DPAD_UP:
             case KeyEvent.KEYCODE_DPAD_DOWN:
             case KeyEvent.KEYCODE_DPAD_LEFT:
             case KeyEvent.KEYCODE_DPAD_RIGHT:
-            case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
-            case KeyEvent.KEYCODE_MEDIA_PLAY:
-            case KeyEvent.KEYCODE_MEDIA_PAUSE:
+            case KeyEvent.KEYCODE_CHANNEL_UP:
+            case KeyEvent.KEYCODE_CHANNEL_DOWN:
+            case KeyEvent.KEYCODE_MEDIA_NEXT:
+            case KeyEvent.KEYCODE_MEDIA_PREVIOUS:
+            case KeyEvent.KEYCODE_MEDIA_REWIND:
+            case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD:
                 nativeOnKey(event.getKeyCode(), event.getAction());
                 return true;
             default:

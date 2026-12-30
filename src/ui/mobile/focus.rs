@@ -35,7 +35,11 @@ thread_local! {
 
 #[derive(Default)]
 struct State {
+    before_dialog: Option<(usize, egui::Id)>,
+    slider: Option<egui::Id>,
+    adjust: i32,
     desired_id: Option<egui::Id>,
+    queued_id: Option<egui::Id>,
     entry_pending: bool,
     current_zone: Option<u16>,
     zones: Vec<Option<u16>>,
@@ -103,10 +107,19 @@ enum Dir {
 pub fn begin(keys: &[RemoteKey], screen: u64, pointer_used: bool, modal: bool, spatial: bool) {
     STATE.with(|cell| {
         let mut s = cell.borrow_mut();
+        if modal && !s.modal_last {
+            s.before_dialog = s.ids.get(s.idx).copied().map(|id| (s.idx, id));
+        }
+        let restore = if !modal && s.modal_last {
+            s.before_dialog.take()
+        } else {
+            None
+        };
+        s.adjust = 0;
         let identity_changed =
             screen != s.screen || modal != s.modal_last || s.queued_idx.is_some();
         s.spatial = spatial;
-        s.entry_pending = screen != s.screen && !modal;
+        s.entry_pending = screen != s.screen && !modal && restore.is_none();
         s.frame_rects.clear();
         s.frame_ids.clear();
         s.frame_zones.clear();
@@ -116,10 +129,12 @@ pub fn begin(keys: &[RemoteKey], screen: u64, pointer_used: bool, modal: bool, s
         if pointer_used {
             s.active = false;
             s.pending_ok = false;
+            s.queued_id = None;
         }
         if screen != s.screen {
             s.screen = screen;
-            s.idx = 0;
+            s.idx = restore.map_or(0, |(idx, _)| idx);
+            s.moved = true;
             // Do NOT zero `count`. It is the only upper bound available before
             // this frame's controls register; zeroing it used to clamp idx back
             // to 0 and swallow the FIRST direction key after every transition.
@@ -134,7 +149,8 @@ pub fn begin(keys: &[RemoteKey], screen: u64, pointer_used: bool, modal: bool, s
         // direction keys keep working while the dialog stays open.
         s.reset_modal_focus = modal && !s.modal_last;
         if !modal && s.modal_last {
-            s.idx = 0;
+            s.idx = restore.map_or(0, |(idx, _)| idx);
+            s.moved = true;
         }
         s.modal_last = modal;
         s.modal = modal;
@@ -145,15 +161,26 @@ pub fn begin(keys: &[RemoteKey], screen: u64, pointer_used: bool, modal: bool, s
         // the screen-change reset, so BACK lands on the header it came from.
         if let Some(i) = s.queued_idx.take() {
             s.idx = i;
-            s.active = true;
+            if !pointer_used {
+                s.active = true;
+            }
             s.moved = true;
         }
 
         // Snapshot: `find_next` needs an immutable slice while `s` is borrowed
         // mutably. At most a few dozen rects, so a clone per frame is cheap.
-        let rects = if spatial { s.rects.clone() } else { Vec::new() };
         for k in keys {
             match k {
+                #[cfg(target_os = "android")]
+                RemoteKey::Device(_) => {}
+                RemoteKey::Left | RemoteKey::Right
+                    if !identity_changed
+                        && s.slider.is_some()
+                        && s.slider == s.ids.get(s.idx).copied() =>
+                {
+                    s.active = true;
+                    s.adjust += if *k == RemoteKey::Left { -1 } else { 1 };
+                }
                 RemoteKey::Up | RemoteKey::Down | RemoteKey::Left | RemoteKey::Right => {
                     let dir = match k {
                         RemoteKey::Up => Dir::Up,
@@ -163,7 +190,7 @@ pub fn begin(keys: &[RemoteKey], screen: u64, pointer_used: bool, modal: bool, s
                     };
                     if spatial {
                         if let Some(next) = (!identity_changed)
-                            .then(|| zoned_next(&s, &rects, s.idx, dir))
+                            .then(|| navigate(&s, s.idx, dir))
                             .flatten()
                         {
                             s.idx = next;
@@ -201,7 +228,17 @@ pub fn begin(keys: &[RemoteKey], screen: u64, pointer_used: bool, modal: bool, s
             }
         }
         s.idx = s.idx.min(s.count.saturating_sub(1));
-        s.desired_id = if spatial && !identity_changed {
+        s.slider = None;
+        s.desired_id = if let Some((_, id)) = restore {
+            s.queued_id = None;
+            Some(id)
+        } else if s.reset_modal_focus {
+            s.queued_id = None;
+            None
+        } else if let Some(id) = s.queued_id.take() {
+            s.active = !pointer_used;
+            Some(id)
+        } else if spatial && !identity_changed {
             s.ids.get(s.idx).copied()
         } else {
             None
@@ -369,6 +406,80 @@ fn zoned_next(s: &State, rects: &[Rect], from: usize, dir: Dir) -> Option<usize>
         .map(|(i, _)| i)
 }
 
+fn navigate(s: &State, from: usize, dir: Dir) -> Option<usize> {
+    let target = zoned_next(s, &s.rects, from, dir);
+    #[cfg(any(test, target_os = "android"))]
+    if matches!(dir, Dir::Up | Dir::Down) && !connected(s) {
+        // A clipped or irregular column can have a one-way edge. In that case
+        // keep left/right geometric and give every row a way in and out.
+        return match dir {
+            Dir::Up => from.checked_sub(1),
+            _ => (from + 1 < s.rects.len()).then_some(from + 1),
+        };
+    }
+    target
+}
+
+#[cfg(any(test, target_os = "android"))]
+fn connected(s: &State) -> bool {
+    let n = s.rects.len();
+    if n < 2 {
+        return true;
+    }
+    // Bound the geometric check on very large virtual lists.
+    if n > 96 {
+        return false;
+    }
+    let mut reverse = vec![Vec::new(); n];
+    let mut visited = vec![false; n];
+    let mut stack = vec![0];
+    while let Some(i) = stack.pop() {
+        if std::mem::replace(&mut visited[i], true) {
+            continue;
+        }
+        for dir in [Dir::Up, Dir::Down, Dir::Left, Dir::Right] {
+            if let Some(j) = zoned_next(s, &s.rects, i, dir) {
+                reverse[j].push(i);
+                if !visited[j] {
+                    stack.push(j);
+                }
+            }
+        }
+    }
+    if visited.contains(&false) {
+        return false;
+    }
+    stack.push(0);
+    while let Some(i) = stack.pop() {
+        if std::mem::replace(&mut visited[i], false) {
+            stack.extend(reverse[i].iter().copied());
+        }
+    }
+    !visited.contains(&true)
+}
+
+#[cfg(test)]
+pub(crate) fn assert_reachable() {
+    STATE.with(|cell| {
+        let s = cell.borrow();
+        assert!(s.count > 0);
+        assert_eq!(s.ids.len(), s.count);
+        let mut seen = vec![false; s.count];
+        let mut stack = vec![s.idx];
+        while let Some(i) = stack.pop() {
+            if std::mem::replace(&mut seen[i], true) {
+                continue;
+            }
+            for d in [Dir::Up, Dir::Down, Dir::Left, Dir::Right] {
+                if let Some(j) = navigate(&s, i, d) {
+                    stack.push(j);
+                }
+            }
+        }
+        assert!(!seen.contains(&false), "unreachable control");
+    });
+}
+
 /// The row above or below, at the place it was left or else straight ahead.
 fn row_next(s: &State, rects: &[Rect], zone: u16, cur: Rect, dir: Dir) -> Option<usize> {
     let rows = || s.zones.iter().flatten().copied().filter(|z| *z >= ROW_ZONE);
@@ -482,6 +593,36 @@ pub fn clicked(ui: &Ui, resp: &Response) -> bool {
     register_click(ui, resp, Some(ui.style().interact(resp).rounding), false)
 }
 
+/// A horizontal adjustment must not move focus into the next control.
+pub(crate) fn slider(ui: &Ui, response: &Response) -> i32 {
+    clicked(ui, response);
+    STATE.with(|cell| {
+        let mut state = cell.borrow_mut();
+        if state.frame_ids.get(state.idx) == Some(&response.id) {
+            state.slider = Some(response.id);
+            state.adjust
+        } else {
+            0
+        }
+    })
+}
+
+pub(crate) fn pointer_used(ctx: &egui::Context) -> bool {
+    ctx.input(|i| {
+        i.pointer.any_pressed()
+            || i.pointer.any_down()
+            || (cfg!(target_os = "android")
+                && i.events.iter().any(|e| {
+                    matches!(
+                        e,
+                        egui::Event::PointerMoved(_)
+                            | egui::Event::Scroll(_)
+                            | egui::Event::Touch { .. }
+                    )
+                }))
+    })
+}
+
 pub(crate) fn clicked_in_list(ui: &Ui, resp: &Response, remote: bool) -> bool {
     if !remote {
         return resp.clicked();
@@ -535,6 +676,9 @@ fn register_click(ui: &Ui, resp: &Response, rounding: Option<Rounding>, list: bo
         let focused = s.active && s.desired_id.map(|id| id == resp.id).unwrap_or(i == s.idx);
         if focused {
             s.idx = i;
+            if s.queued_id == Some(resp.id) {
+                s.queued_id = None;
+            }
         }
 
         let raw = resp.clicked();
@@ -547,8 +691,10 @@ fn register_click(ui: &Ui, resp: &Response, rounding: Option<Rounding>, list: bo
                 s.idx = i;
             }
         }
-        if let Some(rounding) = rounding.filter(|_| focused) {
-            paint_ring(ui, resp.rect, rounding, tokens::SEL_RING);
+        if focused {
+            if let Some(rounding) = rounding {
+                paint_ring(ui, resp.rect, rounding, tokens::SEL_RING);
+            }
             s.focus_rect = Some(resp.rect);
             if s.moved {
                 let clip = ui.clip_rect();
@@ -605,7 +751,7 @@ pub fn end() {
         // been clamped to a real control, so the press activates something next
         // frame instead of silently dying. If a focused control did register,
         // it already consumed `pending_ok` inside `clicked()`.
-        if s.focus_rect.is_some() || s.count == 0 {
+        if s.focus_rect.is_some() || s.count == 0 || s.desired_id.is_some() {
             s.pending_ok = false;
         }
     });
@@ -668,6 +814,7 @@ pub fn request_id(id: egui::Id) {
         let mut s = cell.borrow_mut();
         s.active = true;
         s.desired_id = Some(id);
+        s.queued_id = Some(id);
         s.pending_ok = false;
         s.moved = true;
     });
@@ -692,6 +839,36 @@ pub fn focus_rect() -> Option<Rect> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn modal_returns_to_opener_and_pointer_hides_ring() {
+        let ctx = egui::Context::default();
+        let frame = |keys: &[RemoteKey], modal, pointer| {
+            begin(keys, if modal { 2 } else { 1 }, pointer, modal, true);
+            let _ = ctx.run(Default::default(), |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    for n in 0..3 {
+                        let r = ui.button(n.to_string());
+                        assert!(!clicked(ui, &r));
+                    }
+                    if modal {
+                        begin_modal(1);
+                        for label in ["Remove", "Cancel"] {
+                            let r = ui.button(label);
+                            clicked(ui, &r);
+                        }
+                    }
+                });
+            });
+            end();
+            index()
+        };
+        frame(&[], false, true);
+        frame(&[RemoteKey::Down], false, false);
+        assert_eq!(frame(&[RemoteKey::Down], false, false), Some(2));
+        assert_eq!(frame(&[], true, false), Some(1));
+        assert_eq!(frame(&[], false, false), Some(2));
+        assert_eq!(frame(&[], false, true), None);
+    }
     fn rect(x: f32, y: f32) -> Rect {
         Rect::from_min_size(egui::pos2(x, y), egui::vec2(80.0, 30.0))
     }
@@ -840,5 +1017,36 @@ mod tests {
         assert_eq!(activated, Some(wanted));
         assert_eq!(index(), Some(0));
         end();
+    }
+
+    #[test]
+    fn request_id_survives_next_begin_even_before_control_existed() {
+        let other = egui::Id::new("first-control");
+        let target = egui::Id::new("late-control");
+        let ctx = egui::Context::default();
+        // Frame 1 registers only `other`; caller requests `target` before frame 2.
+        begin(&[], 77, false, false, true);
+        let _ = ctx.run(Default::default(), |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                let r = ui.interact(rect(0.0, 0.0), other, egui::Sense::click());
+                let _ = clicked(ui, &r);
+            });
+        });
+        end();
+        request_id(target);
+        begin(&[RemoteKey::Ok], 77, false, false, true);
+        let mut hit = None;
+        let _ = ctx.run(Default::default(), |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                for (x, id) in [(0.0, other), (120.0, target)] {
+                    let r = ui.interact(rect(x, 0.0), id, egui::Sense::click());
+                    if clicked(ui, &r) {
+                        hit = Some(id);
+                    }
+                }
+            });
+        });
+        end();
+        assert_eq!(hit, Some(target));
     }
 }

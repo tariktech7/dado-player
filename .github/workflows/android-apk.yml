@@ -262,6 +262,7 @@ jobs:
           disable-animations: true
           script: |
             bash android/tests/android_phone_screens.sh android-phone-qa-apk android-phone-qa-images ${{ matrix.abi }}
+            bash android/tests/android_input.sh android-phone-qa-images
             bash android/tests/android_relaunch.sh android-phone-qa-apk android-phone-qa-images
       - uses: actions/upload-artifact@v4
         if: always()

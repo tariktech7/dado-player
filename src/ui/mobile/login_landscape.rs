@@ -191,10 +191,8 @@ fn provider(app: &mut App, ui: &mut Ui, viewport: Rect) {
     };
     let (button, _) =
         ui.allocate_exact_size(vec2(ui.available_width(), 46.0), egui::Sense::hover());
-    if components::button_at(ui, button, label, true, !app.busy).clicked()
-        && ui.is_enabled()
-        && !app.busy
-    {
+    let submit = components::button_at(ui, button, label, true, !app.busy);
+    if super::focus::clicked(ui, &submit) && ui.is_enabled() && !app.busy {
         if let Some(id) = ui.memory(|memory| memory.focused()) {
             ui.memory_mut(|memory| memory.surrender_focus(id));
         }
@@ -251,7 +249,7 @@ fn device(app: &mut App, ui: &mut Ui) {
     let popup_width = ui.available_width().min(224.0);
     let try_button = ui.add_enabled(!app.busy, Button::new(t("Ausprobieren", "Try the app")));
     let popup = ui.make_persistent_id("try-player-options");
-    if try_button.clicked() {
+    if super::focus::clicked(ui, &try_button) {
         ui.memory_mut(|memory| memory.toggle_popup(popup));
     }
     if !ui.is_enabled() || app.busy {
@@ -268,25 +266,22 @@ fn device(app: &mut App, ui: &mut Ui) {
         (egui::AboveOrBelow::Below, below)
     };
     egui::popup::popup_above_or_below_widget(ui, popup, &try_button, placement, |ui| {
+        super::focus::begin_modal(0);
         ui.set_width(popup_width);
         let button_size = [popup_width, ui.spacing().interact_size.y];
         egui::ScrollArea::vertical()
             .max_height((room - 16.0).max(1.0))
             .show(ui, |ui| {
-                if ui
-                    .add_sized(
-                        button_size,
-                        Button::new(t("Testvideo abspielen", "Play test video")),
-                    )
-                    .clicked()
-                {
+                let play = ui.add_sized(
+                    button_size,
+                    Button::new(t("Testvideo abspielen", "Play test video")),
+                );
+                if super::focus::clicked(ui, &play) {
                     app.play_test_stream();
                     ui.memory_mut(|memory| memory.close_popup());
                 }
-                if ui
-                    .add_sized(button_size, Button::new(t("Demo ansehen", "Browse demo")))
-                    .clicked()
-                {
+                let demo = ui.add_sized(button_size, Button::new(t("Demo ansehen", "Browse demo")));
+                if super::focus::clicked(ui, &demo) {
                     app.load_demo();
                     ui.memory_mut(|memory| memory.close_popup());
                 }

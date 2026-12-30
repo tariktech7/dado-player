@@ -665,12 +665,14 @@ impl App {
         );
     }
     pub fn cloud_profiles_entry(&mut self, ui: &mut egui::Ui) -> bool {
+        let remote = self.shared_remote_navigation()
+            || (self.active_profile.is_none() && !self.palette_open && ui::mobile::focus::active());
         crate::connect::show(
             ui,
             &mut self.connect,
             self.rt.handle(),
             &mut self.profiles,
-            self.tv,
+            remote,
             None,
             self.settings.language,
         );
@@ -1182,7 +1184,9 @@ impl App {
             ctx.request_repaint_after(std::time::Duration::from_millis(500));
         }
 
-        let tv = crate::platform::tv_device() || std::env::var_os("IPTV_TV").is_some();
+        let tv = crate::platform::tv_device()
+            || crate::platform::tv_scaled()
+            || std::env::var_os("IPTV_TV").is_some();
         if tv && !self.tv {
             let section = if self.view == View::Player {
                 self.previous_view
@@ -1284,16 +1288,17 @@ impl App {
             }
 
             if jni_bridge::take_back() {
-                if self.pending_delete.is_some() {
+                if self.parental.open || self.pending_delete.is_some() || self.multiview.is_some() {
                     self.mobile_back();
                 } else if self.view == View::Settings && ui::settings::close_dropdown(ctx) {
                     ctx.request_repaint();
+                } else if ctx.memory(|m| m.any_popup_open()) {
+                    ctx.memory_mut(|m| m.close_popup());
+                } else if self.palette_open && !ctx.wants_keyboard_input() {
+                    self.palette_open = false;
                 } else if crate::platform::text_focus()
-                    || if self.view == View::Settings {
-                        ui::settings::editing(ctx)
-                    } else {
-                        ctx.wants_keyboard_input()
-                    }
+                    || ui::settings::editing(ctx)
+                    || (self.view != View::Settings && ctx.wants_keyboard_input())
                 {
                     // BACK while editing ends text entry; it must not fall
                     // through to mobile_back() -> "leave the app". On a TV
@@ -1495,6 +1500,8 @@ impl App {
 
         // Hardware and platform remote keys share the same menu navigation.
         let mut keys = crate::platform::drain_remote_keys();
+        #[cfg(target_os = "android")]
+        self.android_controls(ctx, &mut keys);
         #[cfg(windows)]
         keys.extend(ctx.data_mut(|data| {
             let id = egui::Id::new("desktop-remote-keys");
@@ -1601,6 +1608,7 @@ impl App {
             && !ctx.wants_keyboard_input()
             && !self.parental.open
             && !player_options_open
+            && !self.player_menu_navigation
         {
             use crate::platform::RemoteKey;
             if keys.contains(&RemoteKey::Ok) {
@@ -1641,7 +1649,7 @@ impl App {
                 (egui::Key::ArrowRight, RemoteKey::Right),
                 (egui::Key::Enter, RemoteKey::Ok),
             ] {
-                let is_editing = self.view == View::Settings && ui::settings::editing(ctx);
+                let is_editing = ui::settings::editing(ctx) || crate::platform::text_focus();
                 if (!is_editing || matches!(remote, RemoteKey::Up | RemoteKey::Down))
                     && ctx.input_mut(|input| input.consume_key(egui::Modifiers::NONE, key))
                 {
@@ -1742,8 +1750,11 @@ impl App {
                 | (self.pending_delete.is_some() as u64) << 2
                 | (self.parental.open as u64) << 1
                 | self.catalog_detail().is_some() as u64;
-            let pointer_used = ctx.input(|i| i.pointer.any_pressed() || i.pointer.any_down());
+            let pointer_used = ui::mobile::focus::pointer_used(ctx);
             let modal = self.pending_delete.is_some()
+                || self.palette_open
+                || (self.active_profile.is_none() && ctx.memory(|m| m.any_popup_open()))
+                || (self.view == View::Player && player_options_open)
                 || self.parental.open
                 || self.pending_resume.is_some()
                 || self.description_open.is_some()
@@ -1790,6 +1801,14 @@ impl App {
 
             self.draw(ctx);
             crate::ui::mobile::focus::end();
+            #[cfg(target_os = "android")]
+            if let Some(key) =
+                ctx.data_mut(|d| d.remove_temp::<String>(egui::Id::new("context-favorite")))
+            {
+                if !modal && !self.palette_open && self.active_profile.is_some() {
+                    self.toggle_favorite(&key);
+                }
+            }
         } else {
             self.draw(ctx);
         }
@@ -3593,6 +3612,97 @@ impl App {
         uploaded
     }
 
+    #[cfg(target_os = "android")]
+    fn android_controls(&mut self, ctx: &Context, keys: &mut Vec<crate::platform::RemoteKey>) {
+        use crate::platform::android::jni_bridge::CHANNEL_DIGITS;
+        use crate::platform::RemoteKey;
+        let player = self.view == View::Player;
+        let live = player
+            && self
+                .current_play
+                .as_ref()
+                .is_some_and(|p| p.kind == PlayKind::Live);
+        let overlay = self.parental.open
+            || self.pending_delete.is_some()
+            || self.pending_resume.is_some()
+            || self.description_open.is_some()
+            || self.multiview.is_some()
+            || self.palette_open
+            || ui::desktop::exit_prompt(ctx)
+            || ctx.memory(|m| m.any_popup_open())
+            || self.audio_menu_open
+            || self.sub_menu_open
+            || ui::player_desktop::menus_open(ctx)
+            || (crate::licensing::enabled() && !crate::licensing::allowed());
+        let editing = ctx.wants_keyboard_input() || crate::platform::text_focus();
+        let digits = (live || self.view == View::Live) && !overlay && !editing;
+        CHANNEL_DIGITS.store(digits, std::sync::atomic::Ordering::Relaxed);
+        let now = ctx.input(|i| i.time);
+        if !digits {
+            self.chan_jump.clear();
+        }
+        keys.retain_mut(|key| {
+            let RemoteKey::Device(code) = *key else {
+                return true;
+            };
+            if overlay || editing {
+                return false;
+            }
+            match code {
+                7..=16 | 144..=153 if digits => {
+                    let digit = if code < 17 { code - 7 } else { code - 144 };
+                    if digit == 0 && self.chan_jump.is_empty() {
+                        *key = RemoteKey::Recall;
+                        return true;
+                    }
+                    if self.chan_jump.len() < 5 {
+                        self.chan_jump.push((b'0' + digit as u8) as char);
+                    }
+                    self.chan_jump_at = now;
+                    ctx.request_repaint_after(std::time::Duration::from_millis(1110));
+                }
+                82 if player => self.enter_player_navigation(ctx),
+                82 => {
+                    if let Some((id, target)) = ctx.data(|d| {
+                        d.get_temp::<(egui::Id, String)>(egui::Id::new("desktop-favorite-target"))
+                    }) {
+                        if ui::mobile::focus::focused_id() == Some(id) {
+                            self.toggle_favorite(&target);
+                        }
+                    }
+                }
+                86 if player => self.back_from_player(),
+                166 | 167 | 87 | 88 if live => {
+                    self.step_channel(if matches!(code, 166 | 87) { 1 } else { -1 })
+                }
+                126 | 127 if player => {
+                    if let Some(p) = &self.player {
+                        p.mpv.set_pause(code == 127);
+                    }
+                }
+                89 | 90 | 87 | 88 if player && !live => {
+                    if let Some(p) = &self.player {
+                        let step = crate::release_info::SEEK_STEP_SECONDS;
+                        p.mpv
+                            .seek_relative(if matches!(code, 90 | 87) { step } else { -step });
+                    }
+                }
+                _ => {}
+            }
+            if player {
+                self.ui_activity = now;
+            }
+            false
+        });
+        if digits
+            && !self.chan_jump.is_empty()
+            && (now - self.chan_jump_at >= 1.1 || keys.contains(&RemoteKey::Ok))
+        {
+            keys.retain(|k| *k != RemoteKey::Ok);
+            ui::live::commit_number(self);
+        }
+    }
+
     fn enter_player_navigation(&mut self, ctx: &Context) {
         self.player_menu_navigation = true;
         self.player_reveal = false;
@@ -3735,7 +3845,6 @@ impl App {
             ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(self.fullscreen));
         }
         if esc {
-            #[cfg(target_os = "windows")]
             if in_player && crate::ui::player_desktop::dismiss_menus(self, ctx) {
                 return;
             }
@@ -5092,6 +5201,180 @@ fn qa_state_snapshot(app: &App) -> String {
     )
 }
 
+#[cfg(test)]
+#[test]
+fn cloud_profiles_entry_uses_shared_remote_navigation() {
+    use crate::ui::mobile::focus;
+    let mut app = App::test_app();
+    app.tv = false;
+    app.settings.tv_mode = crate::types::TvMode::Always;
+    let ctx = egui::Context::default();
+    crate::fonts::install(&ctx);
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800., 400.));
+    let run = |app: &mut App, keys: &[crate::platform::RemoteKey]| {
+        focus::begin(keys, 7701, false, false, true);
+        let _ = ctx.run(
+            egui::RawInput {
+                screen_rect: Some(screen),
+                ..Default::default()
+            },
+            |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    let _ = app.cloud_profiles_entry(ui);
+                });
+            },
+        );
+        focus::end();
+    };
+    run(&mut app, &[]);
+    run(&mut app, &[crate::platform::RemoteKey::Down]);
+    assert!(
+        focus::focused_id().is_some(),
+        "cloud_profiles_entry should register a focusable entry even with app.tv == false"
+    );
+    run(&mut app, &[crate::platform::RemoteKey::Ok]);
+    assert!(
+        app.connect.sync_registration_pending(),
+        "OK should trigger cloud_profiles_entry refresh when focused"
+    );
+}
+
+#[cfg(test)]
+#[test]
+fn escape_dismisses_player_menu_before_stopping_playback() {
+    let mut app = App::test_app();
+    app.view = View::Player;
+    app.current_play = Some(PlayItem {
+        title: "Test".into(),
+        url: "http://example.invalid/video.mp4".into(),
+        kind: PlayKind::Vod,
+        progress_key: "vod:1".into(),
+    });
+    app.audio_menu_open = true;
+    let ctx = egui::Context::default();
+    let _ = ctx.run(
+        egui::RawInput {
+            events: vec![egui::Event::Key {
+                key: egui::Key::Escape,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            }],
+            ..Default::default()
+        },
+        |ctx| app.handle_keys(ctx),
+    );
+    assert!(!app.audio_menu_open);
+    assert!(app.view == View::Player);
+    assert!(app.current_play.is_some());
+}
+
+#[cfg(test)]
+#[test]
+fn modern_home_right_enters_content_and_down_moves_in_sidebar() {
+    use crate::platform::RemoteKey;
+    use crate::ui::mobile::focus;
+    let mut app = App::test_app();
+    app.load_demo();
+    app.settings.interface_layout = crate::types::InterfaceLayout::Modern;
+    app.view = View::Home;
+    app.tv = true;
+    let ctx = egui::Context::default();
+    crate::fonts::install(&ctx);
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(960., 540.));
+    let run = |app: &mut App, keys: &[RemoteKey]| {
+        focus::begin(keys, 4201, false, false, true);
+        let _ = ctx.run(
+            egui::RawInput {
+                screen_rect: Some(screen),
+                ..Default::default()
+            },
+            |ctx| ui::desktop::show(app, ctx),
+        );
+        focus::end();
+        (
+            focus::current_zone(),
+            focus::focused_id(),
+            focus::focus_rect(),
+        )
+    };
+    let _ = run(&mut app, &[]);
+    let (z0, id_start, r_start) = run(&mut app, &[RemoteKey::Down]);
+    assert_eq!(z0, Some(0), "first Down should focus the Modern sidebar");
+    assert!(id_start.is_some() && r_start.is_some());
+
+    let (z_down, id_down, r_down) = run(&mut app, &[RemoteKey::Down]);
+    assert_eq!(z_down, Some(0), "second Down should stay in sidebar");
+    assert_ne!(
+        id_down, id_start,
+        "Down should advance to the next nav item"
+    );
+    assert!(r_down.unwrap().center().y > r_start.unwrap().center().y);
+
+    let (z_up, id_up, _) = run(&mut app, &[RemoteKey::Up]);
+    assert_eq!(z_up, Some(0));
+    assert_eq!(id_up, id_start, "Up should return to Startseite");
+
+    let (z_right, id_right, _) = run(&mut app, &[RemoteKey::Right]);
+    assert_eq!(
+        z_right,
+        Some(1),
+        "Right from Startseite must enter Modern Home content instead of stopping at sidebar"
+    );
+    assert_ne!(id_right, id_start);
+
+    let (z_left, _, _) = run(&mut app, &[RemoteKey::Left]);
+    assert_eq!(
+        z_left,
+        Some(0),
+        "Left from content should return to sidebar"
+    );
+}
+
+#[cfg(test)]
+#[test]
+fn android_remote_demo_graphs() {
+    use crate::types::InterfaceLayout::*;
+    use crate::ui::mobile::focus;
+    let mut app = App::test_app();
+    app.load_demo();
+    let ctx = egui::Context::default();
+    crate::fonts::install(&ctx);
+    let input = || egui::RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(
+            egui::Pos2::ZERO,
+            egui::vec2(1920., 1080.),
+        )),
+        ..Default::default()
+    };
+    let _ = ctx.run(input(), |_| {});
+    for layout in [Modern, Classic, Cinema] {
+        app.settings.interface_layout = layout;
+        for view in [
+            View::Home,
+            View::Live,
+            View::Movies,
+            View::Series,
+            View::Favorites,
+            View::Continue,
+            View::Search,
+            View::Settings,
+        ] {
+            app.view = view;
+            let count = if view == View::Settings { 14 } else { 1 };
+            for part in 0..count {
+                app.settings_section = (part as usize).checked_sub(1);
+                focus::begin(&[], view as u64 * 100 + part, false, false, true);
+                let _ = ctx.run(input(), |ctx| ui::desktop::show(&mut app, ctx));
+                focus::end();
+                focus::assert_reachable();
+            }
+            app.settings_section = None;
+        }
+    }
+}
+
 impl eframe::App for App {
     fn clear_color(&self, visuals: &egui::Visuals) -> [f32; 4] {
         if cfg!(target_os = "ios") {
@@ -5100,6 +5383,38 @@ impl eframe::App for App {
             visuals.window_fill().to_normalized_gamma_f32()
         }
     }
+    #[cfg(target_os = "android")]
+    fn raw_input_hook(&mut self, ctx: &Context, input: &mut egui::RawInput) {
+        let native_ppp = input
+            .viewports
+            .get(&egui::ViewportId::ROOT)
+            .and_then(|v| v.native_pixels_per_point)
+            .unwrap_or_else(|| ctx.native_pixels_per_point().unwrap_or(1.0));
+        let current_zoom = ctx.zoom_factor().max(0.1);
+        if let Some(rect) = input.screen_rect {
+            let unzoomed = rect.size() * current_zoom;
+            let has_touch = crate::platform::has_touchscreen();
+            let zoom = crate::platform::android_display_zoom(
+                unzoomed.x, unzoomed.y, native_ppp, has_touch,
+            );
+            crate::platform::set_tv_scaled(zoom > 1.01 || !has_touch);
+            if (zoom - current_zoom).abs() > 0.01 {
+                ctx.set_zoom_factor(zoom);
+                eprintln!(
+                    "dado: display_zoom={zoom:.3} native_ppp={native_ppp:.3} unzoomed_dp={:.0}x{:.0} has_touch={has_touch}",
+                    unzoomed.x, unzoomed.y
+                );
+                ctx.request_repaint();
+            }
+        }
+        // Divide raw Surface mouse coordinates by the exact scale egui_winit
+        // used when scaling this frame's touch/pointer events.
+        crate::platform::android::jni_bridge::pointer_input(
+            input,
+            (native_ppp * current_zoom).max(0.1),
+        );
+    }
+
     #[cfg(windows)]
     fn raw_input_hook(&mut self, ctx: &Context, input: &mut egui::RawInput) {
         use crate::platform::RemoteKey;

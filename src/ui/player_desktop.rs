@@ -300,7 +300,7 @@ fn live_hints(
             galley.clone(),
             ink,
         );
-        if response.clicked() {
+        if crate::ui::mobile::focus::clicked(ui, &response) {
             action = Some(key);
         }
     }
@@ -336,6 +336,7 @@ fn popup_row(
         vec2(width, height + 2.0 * pad),
     );
     pane(ctx, name, rect, scale, |ui| {
+        crate::ui::mobile::focus::begin_modal(0);
         let mut x = rect.left() + pad;
         let mut selection = None;
         if name == "aspect"
@@ -768,7 +769,11 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             data.remove::<bool>(id);
             focus
         }) {
-            crate::ui::mobile::focus::request_id(ui.id().with(1_usize));
+            crate::ui::mobile::focus::request_id(ui.id().with(if live {
+                4_usize
+            } else {
+                1_usize
+            }));
         }
         let mut action = None;
         if !live {
@@ -930,11 +935,17 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         );
         let mut scrub = None;
         if duration.is_finite() && duration > 0.0 && track.is_positive() {
-            let hit_height = if handheld { 40.0 } else { 28.0 * s };
+            let hit_height = if cfg!(target_os = "android") {
+                44.0
+            } else if handheld {
+                40.0
+            } else {
+                28.0 * s
+            };
             let hit = ui.interact(
                 Rect::from_center_size(track.center(), vec2(track.width(), hit_height)),
                 seek_id,
-                if handheld {
+                if handheld && !cfg!(target_os = "android") {
                     Sense::drag()
                 } else {
                     Sense::click_and_drag()
@@ -1227,6 +1238,7 @@ fn track_menu(
         vec2(660.0 * s, h),
     );
     let (_, layer) = pane(ctx, "tracks", rect, s, |ui| {
+        crate::ui::mobile::focus::begin_modal(0);
         let button_width = (rect.width() - 2.0 * padding - 2.0 * gap) / 3.0;
         let tab = |index: f32| {
             Rect::from_min_size(
@@ -1306,9 +1318,12 @@ fn track_menu(
                             );
                             ui.spacing_mut().slider_width =
                                 (ui.available_width() - 72.0 * s).max(1.0);
-                            ui.add(egui::Slider::new(&mut app.volume, 0..=100))
-                                .labelled_by(label.id)
-                                .changed()
+                            let slider = ui
+                                .add(egui::Slider::new(&mut app.volume, 0..=100))
+                                .labelled_by(label.id);
+                            let delta = crate::ui::mobile::focus::slider(ui, &slider);
+                            app.volume = (app.volume + i64::from(delta)).clamp(0, 100);
+                            slider.changed() || delta != 0
                         })
                         .inner;
                     if changed {
@@ -1319,18 +1334,14 @@ fn track_menu(
                 }
                 if let Some(player) = &app.player {
                     let subtitles = app.sub_menu_open;
-                    if subtitles
-                        && ui
-                            .add_sized(
-                                [ui.available_width(), row_height],
-                                egui::SelectableLabel::new(
-                                    player.current_sub == 0,
-                                    t("Aus", "Off"),
-                                ),
-                            )
-                            .clicked()
-                    {
-                        player.mpv.disable_sub();
+                    if subtitles {
+                        let off = ui.add_sized(
+                            [ui.available_width(), row_height],
+                            egui::SelectableLabel::new(player.current_sub == 0, t("Aus", "Off")),
+                        );
+                        if crate::ui::mobile::focus::clicked(ui, &off) {
+                            player.mpv.disable_sub();
+                        }
                     }
                     let (tracks, selected) = if subtitles {
                         (&player.sub_tracks, player.current_sub)
@@ -1338,13 +1349,11 @@ fn track_menu(
                         (&player.audio_tracks, player.current_audio)
                     };
                     for track in tracks {
-                        if ui
-                            .add_sized(
-                                [ui.available_width(), row_height],
-                                egui::SelectableLabel::new(track.id == selected, track.label()),
-                            )
-                            .clicked()
-                        {
+                        let row = ui.add_sized(
+                            [ui.available_width(), row_height],
+                            egui::SelectableLabel::new(track.id == selected, track.label()),
+                        );
+                        if crate::ui::mobile::focus::clicked(ui, &row) {
                             if subtitles {
                                 player.mpv.set_sub_track(track.id);
                             } else {

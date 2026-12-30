@@ -279,11 +279,11 @@ pub fn catalog_banner(app: &mut App, ui: &mut Ui) {
             ui.horizontal_wrapped(|ui| {
                 ui.label(RichText::new("!").size(13.0).strong().color(theme::RATING));
                 ui.add(egui::Label::new(RichText::new(&summary).size(11.5)).wrap(true));
-                if !app.catalog_refreshing
-                    && !app.library.catalog_issues.is_empty()
-                    && ui.button(language.text("Erneut laden", "Reload")).clicked()
-                {
-                    app.refresh_catalog();
+                if !app.catalog_refreshing && !app.library.catalog_issues.is_empty() {
+                    let reload = ui.button(language.text("Erneut laden", "Reload"));
+                    if mobile::focus::clicked(ui, &reload) {
+                        app.refresh_catalog();
+                    }
                     ui.ctx().request_repaint();
                 }
             });
@@ -294,7 +294,18 @@ pub fn catalog_banner(app: &mut App, ui: &mut Ui) {
 /// A small star toggle bound to a favorite key.
 pub fn fav_button(app: &mut App, ui: &mut Ui, key: &str) -> Response {
     let marked = app.is_favorite(key);
-    let size = desktop::handheld_size((42.0 * desktop::scale(ui.ctx())).max(20.0), 40.0);
+    let min_size = if cfg!(target_os = "android") {
+        44.0
+    } else {
+        40.0
+    };
+    let size = desktop::handheld_size((42.0 * desktop::scale(ui.ctx())).max(20.0), min_size).max(
+        if cfg!(target_os = "android") {
+            44.0
+        } else {
+            0.0
+        },
+    );
     let (rect, response) = ui.allocate_exact_size(Vec2::splat(size), Sense::click());
     let response = response.on_hover_text(if marked {
         "Favorit entfernen"
@@ -302,7 +313,7 @@ pub fn fav_button(app: &mut App, ui: &mut Ui, key: &str) -> Response {
         "Als Favorit markieren"
     });
     desktop::remember_favorite_target(&response, key);
-    let clicked = if app.tv {
+    let clicked = if app.shared_remote_navigation() {
         mobile::focus::clicked(ui, &response)
     } else {
         response.clicked()
@@ -480,8 +491,13 @@ fn browse_poster_size(ui: &Ui) -> (f32, Vec2) {
 
 fn browse_tab(ui: &mut Ui, selected: bool, label: &str) -> Response {
     let scale = desktop::browse_scale(ui);
+    let height = (38.0 * scale).max(if cfg!(target_os = "android") {
+        44.0
+    } else {
+        0.0
+    });
     ui.add_sized(
-        [92.0 * scale, 38.0 * scale],
+        [92.0 * scale, height],
         egui::SelectableLabel::new(selected, RichText::new(label).size(15.0 * scale)),
     )
 }
@@ -499,6 +515,9 @@ fn browse_channel_row(
         Sense::click(),
     );
     response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, title));
+    if let Some(key) = favorite {
+        desktop::remember_favorite_target(&response, key);
+    }
     let visuals = ui.style().interact(&response);
     let rounding = ui.visuals().widgets.inactive.rounding;
     let painter = ui.painter_at(rect);
@@ -595,20 +614,27 @@ fn browse_channel_row(
 
 /// Prev/next pager used by every list view.
 pub fn pager(ui: &mut Ui, page: &mut usize, pages: usize, count: usize, noun: &str) {
+    let min_h = if cfg!(target_os = "android") {
+        44.0
+    } else {
+        0.0
+    };
     ui.horizontal(|ui| {
-        if ui
-            .add_enabled(*page > 0, egui::Button::new("◀ Zurück"))
-            .clicked()
-        {
+        let prev = ui.add_enabled(
+            *page > 0,
+            egui::Button::new("◀ Zurück").min_size(Vec2::new(0.0, min_h)),
+        );
+        if mobile::focus::clicked(ui, &prev) {
             *page = page.saturating_sub(1);
         }
         ui.add(egui::Label::new(
             RichText::new(format!("Seite {} / {}", *page + 1, pages.max(1))).size(13.0),
         ));
-        if ui
-            .add_enabled(*page + 1 < pages, egui::Button::new("Weiter ▶"))
-            .clicked()
-        {
+        let next = ui.add_enabled(
+            *page + 1 < pages,
+            egui::Button::new("Weiter ▶").min_size(Vec2::new(0.0, min_h)),
+        );
+        if mobile::focus::clicked(ui, &next) {
             *page += 1;
         }
         ui.add_space(10.0);
@@ -651,7 +677,11 @@ pub fn brand_mark(ui: &mut Ui, size: f32) {
 
 /// Segmented switch (tabs drawn as pills). Returns the newly picked index.
 pub fn segmented(ui: &mut Ui, id: &str, labels: &[&str], current: usize) -> Option<usize> {
-    let h = 30.0;
+    let h = if cfg!(target_os = "android") {
+        44.0
+    } else {
+        30.0
+    };
     let pad = 3.0;
     let cell_w = 104.0;
     let total = cell_w * labels.len() as f32 + pad * 2.0;
@@ -688,7 +718,7 @@ pub fn segmented(ui: &mut Ui, id: &str, labels: &[&str], current: usize) -> Opti
         if resp.hovered() {
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
         }
-        if resp.clicked() {
+        if mobile::focus::clicked_with_rounding(ui, &resp, Rounding::same(cell.height() * 0.5)) {
             picked = Some(i);
         }
         x += cell_w;
@@ -736,6 +766,89 @@ mod image_tests {
         assert_eq!(
             super::contain_rect(slot, egui::Vec2::ZERO).size(),
             egui::Vec2::ZERO
+        );
+    }
+
+    #[test]
+    fn shared_controls_register_with_remote_focus_and_favorite_targets() {
+        use crate::platform::RemoteKey;
+        use crate::ui::mobile::focus;
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let mut app = crate::app::App::new(runtime);
+        app.tv = false;
+        app.active_profile = Some(crate::types::Profile::new(
+            "Test",
+            crate::types::ProfileKind::M3u,
+        ));
+        let ctx = egui::Context::default();
+        crate::fonts::install(&ctx);
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 400.0));
+        let mut page = 1usize;
+        let mut seg = 0usize;
+        let run =
+            |app: &mut crate::app::App, page: &mut usize, seg: &mut usize, keys: &[RemoteKey]| {
+                let mut picked = None;
+                focus::begin(keys, 9901, false, false, true);
+                let _ = ctx.run(
+                    egui::RawInput {
+                        screen_rect: Some(screen),
+                        ..Default::default()
+                    },
+                    |ctx| {
+                        egui::CentralPanel::default().show(ctx, |ui| {
+                            super::pager(ui, page, 3, 100, "Einträge");
+                            if let Some(next) = super::segmented(ui, "test-seg", &["A", "B"], *seg)
+                            {
+                                *seg = next;
+                                picked = Some(next);
+                            }
+                            let _ = super::browse_channel_row(
+                                app,
+                                ui,
+                                ("Sender 1", "News"),
+                                ("logo:1", ""),
+                                Some("live:1"),
+                            );
+                            super::fav_button(app, ui, "vod:7");
+                        });
+                    },
+                );
+                focus::end();
+                picked
+            };
+        run(&mut app, &mut page, &mut seg, &[]);
+        // Activate focus on pager "◀ Zurück" (Left has no neighbour from index 0, so focus stays on it).
+        run(&mut app, &mut page, &mut seg, &[RemoteKey::Left]);
+        // Press OK -> page 0.
+        run(&mut app, &mut page, &mut seg, &[RemoteKey::Ok]);
+        assert_eq!(page, 0);
+        // Move down to segmented control B and press OK -> seg 1.
+        // Page is now 0, so "◀ Zurück" is disabled and "Weiter ▶" is focused first.
+        run(&mut app, &mut page, &mut seg, &[RemoteKey::Down]);
+        run(&mut app, &mut page, &mut seg, &[RemoteKey::Right]);
+        run(&mut app, &mut page, &mut seg, &[RemoteKey::Ok]);
+        assert_eq!(seg, 1);
+        // Move down onto the channel row and confirm desktop-favorite-target is stored.
+        run(&mut app, &mut page, &mut seg, &[RemoteKey::Down]);
+        let fav = ctx
+            .data(|d| d.get_temp::<(egui::Id, String)>(egui::Id::new("desktop-favorite-target")));
+        assert_eq!(fav.map(|(_, k)| k), Some("live:1".to_owned()));
+        // Move down onto standalone fav_button and toggle favorite via OK even with app.tv == false.
+        let mut toggled = false;
+        for _ in 0..4 {
+            run(&mut app, &mut page, &mut seg, &[RemoteKey::Down]);
+            run(&mut app, &mut page, &mut seg, &[RemoteKey::Ok]);
+            if app.is_favorite("vod:7") {
+                toggled = true;
+                break;
+            }
+        }
+        assert!(
+            toggled,
+            "fav_button did not toggle with shared_remote_navigation"
         );
     }
 }
