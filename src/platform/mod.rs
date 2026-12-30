@@ -25,6 +25,16 @@ pub fn text_focus() -> bool {
     TEXT_FOCUS.load(Ordering::Relaxed)
 }
 
+pub fn open_url(ctx: &egui::Context, url: &str) {
+    #[cfg(target_os = "android")]
+    {
+        if android::jni_bridge::open_url(url) {
+            return;
+        }
+    }
+    ctx.open_url(egui::OpenUrl::new_tab(url));
+}
+
 #[cfg(any(target_os = "android", target_os = "ios"))]
 pub fn copy_device_address(address: &str) -> bool {
     #[cfg(target_os = "android")]

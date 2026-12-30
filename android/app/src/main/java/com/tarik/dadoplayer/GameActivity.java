@@ -150,6 +150,22 @@ public class GameActivity extends com.google.androidgamesdk.GameActivity {
         return level;
     }
 
+    public static boolean openUrl(String url) {
+        GameActivity activity = sSelf;
+        if (activity == null || url == null) return false;
+        if (!(url.startsWith("https://") || url.startsWith("http://"))) return false;
+        Intent intent = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url));
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        activity.runOnUiThread(() -> {
+            try {
+                activity.startActivity(intent);
+            } catch (RuntimeException error) {
+                Log.w(TAG, "openUrl failed", error);
+            }
+        });
+        return true;
+    }
+
     public static boolean copyDeviceAddress(String address) {
         GameActivity activity = sSelf;
         if (activity == null) return false;

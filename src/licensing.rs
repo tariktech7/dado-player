@@ -589,7 +589,7 @@ fn checkout_footer_for(
         response.clicked()
     };
     if clicked {
-        ui.ctx().open_url(egui::OpenUrl::new_tab(url));
+        crate::platform::open_url(ui.ctx(), url);
     }
 }
 
@@ -645,7 +645,7 @@ fn checkout_qr_for(ui: &mut Ui, url: &str, language: crate::types::AppLanguage) 
             link.clicked()
         };
         if clicked {
-            ui.ctx().open_url(egui::OpenUrl::new_tab(url));
+            crate::platform::open_url(ui.ctx(), url);
         }
     });
 }

@@ -192,7 +192,11 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
     }
 
     let w = 560.0_f32.min((screen.width() - 48.0).max(280.0));
-    let row_h = 34.0;
+    let row_h = if cfg!(target_os = "android") {
+        46.0
+    } else {
+        34.0
+    };
     let list_h = (items.len().max(1) as f32 * row_h).min(screen.height() * 0.5);
 
     // 1) Dimmed backdrop. Created before the card so it paints underneath it.
@@ -239,9 +243,18 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
                             "View, channel, movie or series…",
                         ),
                         None,
-                        |edit| edit.desired_width(w),
+                        |edit| {
+                            let edit = edit.desired_width(w);
+                            if cfg!(target_os = "android") {
+                                edit.min_size(Vec2::new(w, 44.0))
+                            } else {
+                                edit
+                            }
+                        },
                     ));
-                    if !cfg!(target_os = "android") || super::mobile::focus::clicked(ui, &input) {
+                    if cfg!(target_os = "android") {
+                        super::settings::edit_option(ui, &input);
+                    } else {
                         input.request_focus();
                     }
                     ui.add_space(6.0);

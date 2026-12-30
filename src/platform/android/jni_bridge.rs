@@ -763,6 +763,36 @@ pub extern "system" fn Java_com_tarik_dadoplayer_GameActivity_nativeOnTvDevice(
     TV_DEVICE.store(is_tv != 0, Ordering::Relaxed);
 }
 
+pub fn open_url(url: &str) -> bool {
+    let Some(app) = super::entry::app_handle() else {
+        return false;
+    };
+    let Ok(vm) = (unsafe { jni::JavaVM::from_raw(app.vm_as_ptr() as *mut jni::sys::JavaVM) })
+    else {
+        return false;
+    };
+    let Ok(mut env) = vm.attach_current_thread() else {
+        return false;
+    };
+    let Some(class) = activity_class() else {
+        return false;
+    };
+    let result = env.with_local_frame(2, |env| -> jni::errors::Result<bool> {
+        let value = jni::objects::JObject::from(env.new_string(url)?);
+        env.call_static_method(
+            class,
+            "openUrl",
+            "(Ljava/lang/String;)Z",
+            &[jni::objects::JValue::Object(&value)],
+        )?
+        .z()
+    });
+    if result.is_err() {
+        let _ = env.exception_clear();
+    }
+    result.unwrap_or(false)
+}
+
 pub fn copy_device_address(address: &str) -> anyhow::Result<()> {
     use anyhow::{ensure, Context};
     let app = super::entry::app_handle().context("Android-Activity fehlt")?;

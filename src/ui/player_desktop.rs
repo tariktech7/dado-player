@@ -935,11 +935,17 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         );
         let mut scrub = None;
         if duration.is_finite() && duration > 0.0 && track.is_positive() {
-            let hit_height = if handheld { 40.0 } else { 28.0 * s };
+            let hit_height = if cfg!(target_os = "android") {
+                44.0
+            } else if handheld {
+                40.0
+            } else {
+                28.0 * s
+            };
             let hit = ui.interact(
                 Rect::from_center_size(track.center(), vec2(track.width(), hit_height)),
                 seek_id,
-                if handheld {
+                if handheld && !cfg!(target_os = "android") {
                     Sense::drag()
                 } else {
                     Sense::click_and_drag()

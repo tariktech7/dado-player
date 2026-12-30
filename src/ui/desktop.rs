@@ -1467,13 +1467,23 @@ fn navigation(app: &mut App, ui: &mut Ui, rect: Rect, s: f32, visibility: f32, i
                 .size(16.0 * s),
         );
         footer_ui.horizontal(|ui| {
-            let logout = ui.small_button(language.text("Abmelden", "Log out"));
+            let logout = if cfg!(target_os = "android") {
+                ui.add(
+                    egui::Button::new(language.text("Abmelden", "Log out"))
+                        .min_size(vec2(0.0, 44.0)),
+                )
+            } else {
+                ui.small_button(language.text("Abmelden", "Log out"))
+            };
             if ui::mobile::focus::clicked(ui, &logout) {
                 app.logout();
             }
-            let search = ui
-                .small_button("⌕")
-                .on_hover_text(language.text("Schnellsuche · Strg+K", "Quick search · Ctrl+K"));
+            let search = if cfg!(target_os = "android") {
+                ui.add(egui::Button::new("⌕").min_size(egui::Vec2::splat(44.0)))
+            } else {
+                ui.small_button("⌕")
+            }
+            .on_hover_text(language.text("Schnellsuche · Strg+K", "Quick search · Ctrl+K"));
             if ui::mobile::focus::clicked(ui, &search) {
                 app.nav_collapsed = false;
                 app.palette_open = true;

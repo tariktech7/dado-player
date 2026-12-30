@@ -665,12 +665,14 @@ impl App {
         );
     }
     pub fn cloud_profiles_entry(&mut self, ui: &mut egui::Ui) -> bool {
+        let remote = self.shared_remote_navigation()
+            || (self.active_profile.is_none() && !self.palette_open && ui::mobile::focus::active());
         crate::connect::show(
             ui,
             &mut self.connect,
             self.rt.handle(),
             &mut self.profiles,
-            self.tv,
+            remote,
             None,
             self.settings.language,
         );
@@ -1293,11 +1295,8 @@ impl App {
                 } else if self.palette_open && !ctx.wants_keyboard_input() {
                     self.palette_open = false;
                 } else if crate::platform::text_focus()
-                    || if self.view == View::Settings {
-                        ui::settings::editing(ctx)
-                    } else {
-                        ctx.wants_keyboard_input()
-                    }
+                    || ui::settings::editing(ctx)
+                    || (self.view != View::Settings && ctx.wants_keyboard_input())
                 {
                     // BACK while editing ends text entry; it must not fall
                     // through to mobile_back() -> "leave the app". On a TV
@@ -1648,7 +1647,7 @@ impl App {
                 (egui::Key::ArrowRight, RemoteKey::Right),
                 (egui::Key::Enter, RemoteKey::Ok),
             ] {
-                let is_editing = self.view == View::Settings && ui::settings::editing(ctx);
+                let is_editing = ui::settings::editing(ctx) || crate::platform::text_focus();
                 if (!is_editing || matches!(remote, RemoteKey::Up | RemoteKey::Down))
                     && ctx.input_mut(|input| input.consume_key(egui::Modifiers::NONE, key))
                 {
@@ -3844,7 +3843,6 @@ impl App {
             ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(self.fullscreen));
         }
         if esc {
-            #[cfg(target_os = "windows")]
             if in_player && crate::ui::player_desktop::dismiss_menus(self, ctx) {
                 return;
             }
@@ -5199,6 +5197,75 @@ fn qa_state_snapshot(app: &App) -> String {
         app.sub_menu_open,
         app.busy
     )
+}
+
+#[cfg(test)]
+#[test]
+fn cloud_profiles_entry_uses_shared_remote_navigation() {
+    use crate::ui::mobile::focus;
+    let mut app = App::test_app();
+    app.tv = false;
+    app.settings.tv_mode = crate::types::TvMode::Always;
+    let ctx = egui::Context::default();
+    crate::fonts::install(&ctx);
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800., 400.));
+    let run = |app: &mut App, keys: &[crate::platform::RemoteKey]| {
+        focus::begin(keys, 7701, false, false, true);
+        let _ = ctx.run(
+            egui::RawInput {
+                screen_rect: Some(screen),
+                ..Default::default()
+            },
+            |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    let _ = app.cloud_profiles_entry(ui);
+                });
+            },
+        );
+        focus::end();
+    };
+    run(&mut app, &[]);
+    run(&mut app, &[crate::platform::RemoteKey::Down]);
+    assert!(
+        focus::focused_id().is_some(),
+        "cloud_profiles_entry should register a focusable entry even with app.tv == false"
+    );
+    run(&mut app, &[crate::platform::RemoteKey::Ok]);
+    assert!(
+        app.connect.sync_registration_pending(),
+        "OK should trigger cloud_profiles_entry refresh when focused"
+    );
+}
+
+#[cfg(test)]
+#[test]
+fn escape_dismisses_player_menu_before_stopping_playback() {
+    let mut app = App::test_app();
+    app.view = View::Player;
+    app.current_play = Some(PlayItem {
+        title: "Test".into(),
+        url: "http://example.invalid/video.mp4".into(),
+        kind: PlayKind::Vod,
+        progress_key: "vod:1".into(),
+    });
+    app.audio_menu_open = true;
+    let ctx = egui::Context::default();
+    let _ = ctx.run(
+        egui::RawInput {
+            events: vec![egui::Event::Key {
+                key: egui::Key::Escape,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            }],
+            ..Default::default()
+        },
+        |ctx| app.handle_keys(ctx),
+    );
+    assert!(!app.audio_menu_open);
+    assert!(app.view == View::Player);
+    assert!(app.current_play.is_some());
 }
 
 #[cfg(test)]

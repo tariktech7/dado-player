@@ -39,6 +39,7 @@ struct State {
     slider: Option<egui::Id>,
     adjust: i32,
     desired_id: Option<egui::Id>,
+    queued_id: Option<egui::Id>,
     entry_pending: bool,
     current_zone: Option<u16>,
     zones: Vec<Option<u16>>,
@@ -128,6 +129,7 @@ pub fn begin(keys: &[RemoteKey], screen: u64, pointer_used: bool, modal: bool, s
         if pointer_used {
             s.active = false;
             s.pending_ok = false;
+            s.queued_id = None;
         }
         if screen != s.screen {
             s.screen = screen;
@@ -228,6 +230,13 @@ pub fn begin(keys: &[RemoteKey], screen: u64, pointer_used: bool, modal: bool, s
         s.idx = s.idx.min(s.count.saturating_sub(1));
         s.slider = None;
         s.desired_id = if let Some((_, id)) = restore {
+            s.queued_id = None;
+            Some(id)
+        } else if s.reset_modal_focus {
+            s.queued_id = None;
+            None
+        } else if let Some(id) = s.queued_id.take() {
+            s.active = !pointer_used;
             Some(id)
         } else if spatial && !identity_changed {
             s.ids.get(s.idx).copied()
@@ -667,6 +676,9 @@ fn register_click(ui: &Ui, resp: &Response, rounding: Option<Rounding>, list: bo
         let focused = s.active && s.desired_id.map(|id| id == resp.id).unwrap_or(i == s.idx);
         if focused {
             s.idx = i;
+            if s.queued_id == Some(resp.id) {
+                s.queued_id = None;
+            }
         }
 
         let raw = resp.clicked();
@@ -802,6 +814,7 @@ pub fn request_id(id: egui::Id) {
         let mut s = cell.borrow_mut();
         s.active = true;
         s.desired_id = Some(id);
+        s.queued_id = Some(id);
         s.pending_ok = false;
         s.moved = true;
     });
@@ -1004,5 +1017,36 @@ mod tests {
         assert_eq!(activated, Some(wanted));
         assert_eq!(index(), Some(0));
         end();
+    }
+
+    #[test]
+    fn request_id_survives_next_begin_even_before_control_existed() {
+        let other = egui::Id::new("first-control");
+        let target = egui::Id::new("late-control");
+        let ctx = egui::Context::default();
+        // Frame 1 registers only `other`; caller requests `target` before frame 2.
+        begin(&[], 77, false, false, true);
+        let _ = ctx.run(Default::default(), |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                let r = ui.interact(rect(0.0, 0.0), other, egui::Sense::click());
+                let _ = clicked(ui, &r);
+            });
+        });
+        end();
+        request_id(target);
+        begin(&[RemoteKey::Ok], 77, false, false, true);
+        let mut hit = None;
+        let _ = ctx.run(Default::default(), |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                for (x, id) in [(0.0, other), (120.0, target)] {
+                    let r = ui.interact(rect(x, 0.0), id, egui::Sense::click());
+                    if clicked(ui, &r) {
+                        hit = Some(id);
+                    }
+                }
+            });
+        });
+        end();
+        assert_eq!(hit, Some(target));
     }
 }
