@@ -134,11 +134,17 @@ def serve():
     path = package()
     if not path.exists():
         sys.exit("Paket fehlt: zuerst python scripts/release_store.py build")
+    print("Partner Center:", OVERVIEW)
+    offer(path, "https://partner.microsoft.com", "input[type=file]")
+
+
+def offer(path, origin, field):
+    """Hand the file once to the upload field of a page on origin, then stop."""
 
     class Handler(http.server.BaseHTTPRequestHandler):
         def reply(self, code, size=0):
             self.send_response(code)
-            self.send_header("Access-Control-Allow-Origin", "https://partner.microsoft.com")
+            self.send_header("Access-Control-Allow-Origin", origin)
             self.send_header("Access-Control-Allow-Private-Network", "true")
             self.send_header("Content-Length", str(size))
             self.end_headers()
@@ -147,7 +153,7 @@ def serve():
             self.reply(204)
 
         def do_GET(self):
-            if self.path != "/package.msix":
+            if self.path != "/package":
                 return self.reply(404)
             data = path.read_bytes()
             self.reply(200, len(data))
@@ -162,9 +168,8 @@ def serve():
     timer = threading.Timer(30 * 60, server.shutdown)
     timer.daemon = True
     timer.start()
-    print(f"""Partner Center: {OVERVIEW}
-Auf der Paketseite ausführen:
-const blob=await new Promise((ok,no)=>{{const x=new XMLHttpRequest();x.open('GET','http://127.0.0.1:{PORT}/package.msix');x.responseType='blob';x.onload=()=>ok(x.response);x.onerror=()=>no(Error('xhr'));x.send()}}); let input=null; const walk=r=>{{for(const e of r.querySelectorAll('*')){{if(e.shadowRoot)walk(e.shadowRoot);if(!input&&e.matches('input[type=file]'))input=e}}}}; walk(document); if(!input) throw Error('kein Feld'); const dt=new DataTransfer(); dt.items.add(new File([blob],'{path.name}',{{type:'application/octet-stream'}})); input.files=dt.files; input.dispatchEvent(new Event('change',{{bubbles:true}})); blob.size""", flush=True)
+    print(f"""Auf der Paketseite ausführen:
+const blob=await new Promise((ok,no)=>{{const x=new XMLHttpRequest();x.open('GET','http://127.0.0.1:{PORT}/package');x.responseType='blob';x.onload=()=>ok(x.response);x.onerror=()=>no(Error('xhr'));x.send()}}); let input=null; const walk=r=>{{for(const e of r.querySelectorAll('*')){{if(e.shadowRoot)walk(e.shadowRoot);if(!input&&e.matches('{field}'))input=e}}}}; walk(document); if(!input) throw Error('kein Feld'); const dt=new DataTransfer(); dt.items.add(new File([blob],'{path.name}',{{type:'application/octet-stream'}})); input.files=dt.files; input.dispatchEvent(new Event('change',{{bubbles:true}})); blob.size""", flush=True)
     server.serve_forever()
 
 

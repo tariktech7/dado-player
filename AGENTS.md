@@ -40,6 +40,7 @@ python scripts/release_beta.py bump setzt das automatisch um. Version nicht von 
 Das iPhone-Paket immer lokal bauen (Tarik, 24.12.2026): python scripts/release_beta.py build-ios. Nie auf einen GitHub-Mac warten.
 Nach jedem Release den Microsoft Store nachziehen (Tarik, 24.12.2026): python scripts/release_store.py.
 Danach das Paket für den Amazon Appstore mit python scripts/release_amazon.py vorbereiten.
+Das Paket für Google Play mit python scripts/release_play.py v<VERSION> vorbereiten.
 Größere Beta-Änderungen erhöhen betaNumber und werden als eigene GitHub-Prereleases veröffentlicht.
 Abgenommene Release-Stände direkt nach origin/main pushen und beide Kanäle mit
 python scripts/publish_release.py <Release-Notizen> veröffentlichen.
