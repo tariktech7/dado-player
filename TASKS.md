@@ -13,7 +13,8 @@ Tariks Auftrag: In der Android-App aus Google Play (`com.tarik.dadoplayer`) muss
 - [ ] Maus (Zeiger, Mausrad, Rechtsklick) und Touch (Tippen, Wischen, lange drücken) überall
 - [ ] Schrift: Ursache auf dem Beamer klären, Android-Systemschrift prüfen, Ergebnis mit Bildern belegen
 - [ ] Tests, Prüfung im Emulator nur mit Fernbedienungstasten
-- [ ] Tarik prüft auf dem Beamer; Veröffentlichung nur nach seinem Ja
+- [ ] Danach direkt auf GitHub veröffentlichen und mit `python scripts/release_play.py` bei Google Play einreichen (Tariks Auftrag vom 30.12., erst nach bestandenen Prüfungen)
+- [ ] Tarik prüft auf dem Beamer
 
 ### Google Play: Dado Player veröffentlichen · 30.12.2026 · Claude · `release/v1.0.6-beta.1`
 
