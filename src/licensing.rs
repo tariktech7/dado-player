@@ -545,6 +545,15 @@ pub fn checkout_footer(ui: &mut Ui, region: egui::Rect, language: crate::types::
         return;
     }
     let Some(url) = checkout_url() else { return };
+    checkout_footer_for(ui, region, &url, language);
+}
+
+fn checkout_footer_for(
+    ui: &mut Ui,
+    region: egui::Rect,
+    url: &str,
+    language: crate::types::AppLanguage,
+) {
     let text = language.text(
         "Freischalten: dadopay.pages.dev",
         "Unlock at dadopay.pages.dev",
@@ -558,7 +567,15 @@ pub fn checkout_footer(ui: &mut Ui, region: egui::Rect, language: crate::types::
             egui::Color32::WHITE,
         )
         .size();
-    let size = egui::vec2(222.0, 29.0).max(needed + egui::vec2(16.0, 6.0));
+    let size = egui::vec2(
+        222.0,
+        if cfg!(target_os = "android") {
+            44.0
+        } else {
+            29.0
+        },
+    )
+    .max(needed + egui::vec2(16.0, 6.0));
     let rect = egui::Rect::from_min_size(region.right_bottom() - size, size);
     if crate::theme::is_cinema(ui.visuals()) {
         // "Kino" scrolls posters below this link.
@@ -566,16 +583,25 @@ pub fn checkout_footer(ui: &mut Ui, region: egui::Rect, language: crate::types::
             .rect_filled(rect, 6.0, crate::theme::CINEMA_BG.gamma_multiply(0.92));
     }
     let response = ui.put(rect, egui::Link::new(text));
-    if response.clicked() {
+    let clicked = if cfg!(target_os = "android") || crate::ui::mobile::focus::active() {
+        crate::ui::mobile::focus::clicked(ui, &response)
+    } else {
+        response.clicked()
+    };
+    if clicked {
         ui.ctx().open_url(egui::OpenUrl::new_tab(url));
     }
 }
 
 fn checkout_qr(ui: &mut Ui, language: crate::types::AppLanguage) {
-    static QR: OnceLock<Option<qrcodegen::QrCode>> = OnceLock::new();
     let Some(url) = checkout_url() else { return };
+    checkout_qr_for(ui, &url, language);
+}
+
+fn checkout_qr_for(ui: &mut Ui, url: &str, language: crate::types::AppLanguage) {
+    static QR: OnceLock<Option<qrcodegen::QrCode>> = OnceLock::new();
     let Some(qr) =
-        QR.get_or_init(|| qrcodegen::QrCode::encode_text(&url, qrcodegen::QrCodeEcc::Medium).ok())
+        QR.get_or_init(|| qrcodegen::QrCode::encode_text(url, qrcodegen::QrCodeEcc::Medium).ok())
     else {
         return;
     };
@@ -602,7 +628,25 @@ fn checkout_qr(ui: &mut Ui, language: crate::types::AppLanguage) {
                 }
             }
         }
-        ui.hyperlink_to(language.text("Gerät freischalten", "Unlock device"), &url);
+        let link = ui.add_sized(
+            [
+                0.0,
+                if cfg!(target_os = "android") {
+                    44.0
+                } else {
+                    0.0
+                },
+            ],
+            egui::Link::new(language.text("Gerät freischalten", "Unlock device")),
+        );
+        let clicked = if cfg!(target_os = "android") || crate::ui::mobile::focus::active() {
+            crate::ui::mobile::focus::clicked(ui, &link)
+        } else {
+            link.clicked()
+        };
+        if clicked {
+            ui.ctx().open_url(egui::OpenUrl::new_tab(url));
+        }
     });
 }
 
@@ -708,7 +752,13 @@ fn license_controls(
                 value_text = value_text.size(13.0);
             }
             ui.label(value_text);
-            let copy_size = if compact { [84.0, 32.0] } else { [118.0, 34.0] };
+            let copy_size = if cfg!(target_os = "android") {
+                [if compact { 96.0 } else { 124.0 }, 44.0]
+            } else if compact {
+                [84.0, 32.0]
+            } else {
+                [118.0, 34.0]
+            };
             let copy = ui.add_sized(
                 copy_size,
                 egui::Button::new(if compact {
@@ -760,7 +810,16 @@ fn license_controls(
         language.text("7 Tage kostenlos testen", "Start 7-day free trial")
     };
     let actions = |ui: &mut Ui, width: f32| {
-        let control = egui::vec2(width, if compact { 38.0 } else { 42.0 });
+        let control = egui::vec2(
+            width,
+            if cfg!(target_os = "android") {
+                44.0
+            } else if compact {
+                38.0
+            } else {
+                42.0
+            },
+        );
         let (trial, activation) = ui
             .add_enabled_ui(enabled() && !busy, |ui| {
                 let primary = ui.add_sized(
@@ -1087,5 +1146,43 @@ mod tests {
         assert!(RequestMode::Activation.accepts(&claim));
         assert!(!claims_allow_access(Some(&claim), 999));
         assert!(!claims_allow_access(Some(&claim), 1000));
+    }
+
+    #[test]
+    fn checkout_footer_and_qr_link_activate_once_with_remote_ok() {
+        use crate::platform::RemoteKey;
+        use crate::ui::mobile::focus;
+        let ctx = Context::default();
+        let url = "https://dadopay.pages.dev/#device=TEST";
+        let region = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 480.0));
+        // Frame 1 registers both links; Frame 2 presses OK on the first link.
+        let run = |keys: &[RemoteKey]| {
+            focus::begin(keys, 9001, false, false, true);
+            let out = ctx.run(
+                egui::RawInput {
+                    screen_rect: Some(region),
+                    ..Default::default()
+                },
+                |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        checkout_footer_for(ui, region, url, crate::types::AppLanguage::De);
+                        checkout_qr_for(ui, url, crate::types::AppLanguage::De);
+                    });
+                },
+            );
+            focus::end();
+            out
+        };
+        let _ = run(&[]);
+        let _ = run(&[RemoteKey::Down]);
+        let out = run(&[RemoteKey::Ok]);
+        assert_eq!(
+            out.platform_output
+                .open_url
+                .as_ref()
+                .map(|u| u.url.as_str()),
+            Some(url),
+            "checkout link did not open with remote OK"
+        );
     }
 }

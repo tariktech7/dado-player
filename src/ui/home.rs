@@ -214,7 +214,17 @@ fn show_content(app: &mut App, ui: &mut Ui, inline_favorites: bool) {
             if desktop && !super::desktop::handheld() {ui.label(RichText::new(localized("DEIN PROGRAMM", "YOUR PROGRAMME")).size(18.0*scale).color(theme::muted(ui)));}
             ui.label(RichText::new(localized("Guten Tag, {name}.", "Hello, {name}.").replace("{name}", name)).size(if desktop{super::desktop::handheld_type(44.0*scale, 26.0)}else if app.tv{22.0}else{26.0}).strong());
             if !super::desktop::handheld() { ui.label(RichText::new(localized("Dein Programm. Dein Überblick.", "Your programmes at a glance.")).size(13.0 * grow(ui)).color(theme::muted(ui))); }
-            let multiview = ui.button(RichText::new(localized("Multiview", "Multiview")).size(14.0 * grow(ui)));
+            let multiview = ui.add(
+                egui::Button::new(RichText::new(localized("Multiview", "Multiview")).size(14.0 * grow(ui)))
+                    .min_size(Vec2::new(
+                        0.0,
+                        if cfg!(target_os = "android") {
+                            44.0
+                        } else {
+                            0.0
+                        },
+                    )),
+            );
             if crate::ui::mobile::focus::clicked(ui, &multiview) {
                 app.close_preview();
                 app.multiview = Some(super::multiview::Multiview::default());
@@ -399,9 +409,14 @@ fn hero(app: &mut App, ui: &mut Ui, item: &PlayItem) {
     );
     job.wrap.max_rows = 2;
     info.label(job);
+    let play_h = if cfg!(target_os = "android") {
+        44.0
+    } else {
+        40.0
+    };
     let button = egui::Rect::from_min_size(
-        egui::pos2(area.left(), area.bottom() - 40.0),
-        Vec2::new(area.width().min(152.0), 40.0),
+        egui::pos2(area.left(), area.bottom() - play_h),
+        Vec2::new(area.width().min(152.0), play_h),
     );
     let label = if app.get_progress(&item.progress_key) > 1 {
         "Fortsetzen"
@@ -414,7 +429,6 @@ fn hero(app: &mut App, ui: &mut Ui, item: &PlayItem) {
             .fill(theme::accent_fill(&info))
             .rounding(20.0),
     );
-    #[cfg(windows)]
     super::desktop::remember_favorite_target(&play_response, &item.progress_key);
     let play_hit = if app.shared_remote_navigation() {
         crate::ui::mobile::focus::clicked(&info, &play_response)
@@ -735,7 +749,6 @@ fn poster_rail(
 fn home_poster(app: &mut App, ui: &mut Ui, key: &str, url: &str, title: &str) -> egui::Response {
     let size = Vec2::new(POSTER_W, POSTER_H) * grow(ui);
     let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
-    #[cfg(windows)]
     super::desktop::remember_favorite_target(&resp, key);
     if super::desktop::active(ui.ctx()) && resp.gained_focus() {
         resp.scroll_to_me(None);
@@ -907,7 +920,6 @@ fn live_rail(
                                 .color(theme::muted(ui)),
                         );
                     }
-                    #[cfg(windows)]
                     super::desktop::remember_favorite_target(&resp, key);
                     if hit(app, ui, &resp) {
                         play = Some(PlayItem {
@@ -1134,7 +1146,15 @@ fn section_title(app: &mut App, ui: &mut Ui, title: &str, count: usize, target: 
                             .size(text_size(ui, 11.0, 15.0))
                             .color(theme::accent(ui)),
                     )
-                    .frame(false),
+                    .frame(false)
+                    .min_size(Vec2::new(
+                        0.0,
+                        if cfg!(target_os = "android") {
+                            44.0
+                        } else {
+                            0.0
+                        },
+                    )),
                 );
                 if btn.hovered() {
                     ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);

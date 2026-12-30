@@ -42,7 +42,17 @@ pub fn resume_dialog(app: &mut App, ctx: &egui::Context) {
         620.0,
         |ui, width, height| {
             let text_size = (width / 32.0).clamp(14.0, 20.0);
-            let button_height = if height < 300.0 { 38.0 } else { 46.0 };
+            let button_height = if cfg!(target_os = "android") {
+                if height < 300.0 {
+                    44.0
+                } else {
+                    46.0
+                }
+            } else if height < 300.0 {
+                38.0
+            } else {
+                46.0
+            };
             if height < 300.0 {
                 ui.spacing_mut().item_spacing.y = 6.0;
             }
@@ -225,6 +235,7 @@ fn movies_tab(app: &mut App, ui: &mut Ui) {
                                 false,
                                 None,
                             );
+                            super::desktop::remember_favorite_target(&resp, key);
                             if crate::ui::mobile::focus::clicked(ui, &resp) {
                                 if let Some(m) = &movie {
                                     play = Some(PlayItem {
@@ -313,6 +324,12 @@ fn series_tab(app: &mut App, ui: &mut Ui) {
                                 false,
                                 None,
                             );
+                            if let Some(sid) = sid {
+                                super::desktop::remember_favorite_target(
+                                    &resp,
+                                    &format!("series:{sid}"),
+                                );
+                            }
                             if crate::ui::mobile::focus::clicked(ui, &resp) {
                                 match &episode {
                                     Some(e) => {

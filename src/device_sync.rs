@@ -750,8 +750,18 @@ fn sync_field(ui: &mut egui::Ui, label: &str, value: &mut String, hint: &str) {
     } else {
         ui.label(label);
         let width = ui.available_width();
+        let min_h = if cfg!(target_os = "android") {
+            44.0
+        } else {
+            0.0
+        };
         ui.add(crate::ui::text_field(value, hint, None, |edit| {
-            edit.desired_width(width)
+            let edit = edit.desired_width(width);
+            if min_h > 0.0 {
+                edit.min_size(egui::vec2(width, min_h))
+            } else {
+                edit
+            }
         }))
     };
     crate::ui::settings::edit_option(ui, &response);

@@ -164,7 +164,14 @@ fn show_title_page(app: &mut App, ui: &mut Ui, entry: Entry, series: bool) {
         return;
     }
     let gap = (content.height() * 0.025).clamp(9.0, 18.0);
-    let action_height = (content.height() * 0.09).clamp(34.0, 62.0);
+    let action_height = (content.height() * 0.09).clamp(
+        if cfg!(target_os = "android") {
+            44.0
+        } else {
+            34.0
+        },
+        62.0,
+    );
     let season_label_height = if touch { 17.0 } else { 22.0 };
     let rail_padding = 4.0;
     let font_size = (bounds.height() * 0.069).clamp(if touch { 18.0 } else { 24.0 }, 54.0);
@@ -1567,10 +1574,7 @@ fn episode_rows(
                 }
                 app.desktop_return_item = None;
             }
-            #[cfg(windows)]
-            if r.has_focus() {
-                super::desktop::remember_favorite_target(&r, &format!("ep:{sid}:{}", e.id));
-            }
+            super::desktop::remember_favorite_target(&r, &format!("ep:{sid}:{}", e.id));
             if tv {
                 focus::clicked_with_rounding(ui, &r, 8.0)
             } else {
@@ -1713,7 +1717,14 @@ pub fn description_dialog(app: &mut App, ctx: &egui::Context) {
                 });
             ui.separator();
             let close = ui.add_sized(
-                [width, 40.0],
+                [
+                    width,
+                    if cfg!(target_os = "android") {
+                        44.0
+                    } else {
+                        40.0
+                    },
+                ],
                 egui::Button::new(
                     RichText::new(app.settings.language.text("Schließen", "Close")).size(size),
                 ),

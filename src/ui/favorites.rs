@@ -191,6 +191,7 @@ fn render_movies(app: &mut App, ui: &mut Ui, movies: &[VodMovie]) {
                             false,
                             crate::ui::vod::rating_badge_for_home(&m.rating).as_deref(),
                         );
+                        super::desktop::remember_favorite_target(&resp, &format!("vod:{}", m.id));
                         if crate::ui::mobile::focus::clicked(ui, &resp) {
                             play = Some(PlayItem {
                                 title: m.name.clone(),
@@ -235,6 +236,10 @@ fn render_series(app: &mut App, ui: &mut Ui, series: &[Series]) {
                             poster,
                             selected,
                             None,
+                        );
+                        super::desktop::remember_favorite_target(
+                            &resp,
+                            &format!("series:{}", s.id),
                         );
                         if crate::ui::mobile::focus::clicked(ui, &resp) {
                             open = Some(s.id);

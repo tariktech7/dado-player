@@ -199,7 +199,13 @@ fn today(language: crate::types::AppLanguage) -> String {
 pub(super) fn show_header(app: &mut App, ui: &mut Ui, header: Rect, scale: f32, classic: bool) {
     let header_height = header.height();
     // Leave the same air around the controls as the TV header does.
-    let control_height = (header_height * if desktop::handheld() { 0.76 } else { 0.65 }).max(28.0);
+    let control_height = (header_height * if desktop::handheld() { 0.76 } else { 0.65 }).max(
+        if cfg!(target_os = "android") {
+            44.0
+        } else {
+            28.0
+        },
+    );
     focus::set_header_zone();
     desktop::column(ui, header, "classic-header", 0.0, |ui| {
         let language = app.settings.language;
@@ -349,7 +355,7 @@ pub(super) fn show_header(app: &mut App, ui: &mut Ui, header: Rect, scale: f32, 
                             app.refresh_catalog();
                         }
                         response.on_hover_text(label);
-                    } else if response.clicked() {
+                    } else if activate(ui, &response, app.shared_remote_navigation()) {
                         if app.view == View::Home {
                             app.navigate(View::Search);
                             ui.data_mut(|data| {
@@ -370,7 +376,13 @@ pub(super) fn show_header(app: &mut App, ui: &mut Ui, header: Rect, scale: f32, 
 pub(super) fn show(app: &mut App, ui: &mut Ui, canvas: Rect, scale: f32) -> Option<Rect> {
     let a = desktop::appearance();
     let gap = desktop::handheld_size(a.classic_gap * scale, 8.0);
-    let header_height = desktop::handheld_size(a.classic_header_height * scale, 46.0);
+    let header_height = desktop::handheld_size(a.classic_header_height * scale, 46.0).max(
+        if cfg!(target_os = "android") {
+            46.0
+        } else {
+            0.0
+        },
+    );
     let header = Rect::from_min_size(canvas.min, vec2(canvas.width(), header_height));
     show_header(app, ui, header, scale, true);
     ui.ctx()
@@ -647,5 +659,69 @@ fn dashboard(app: &mut App, ui: &mut Ui, gap: f32, scale: f32) {
         }
         focus::request_index(0);
         ui.ctx().request_repaint();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::platform::RemoteKey;
+
+    #[test]
+    fn header_search_icon_registers_and_activates_with_remote_ok() {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let mut app = App::new(runtime);
+        app.tv = true;
+        app.view = View::Movies;
+        let ctx = egui::Context::default();
+        crate::fonts::install(&ctx);
+        let screen = Rect::from_min_size(pos2(0.0, 0.0), vec2(1280.0, 720.0));
+        let header = Rect::from_min_size(pos2(0.0, 0.0), vec2(1280.0, 60.0));
+        let run = |app: &mut App, keys: &[RemoteKey]| {
+            focus::begin(keys, 5001, false, false, true);
+            let _ = ctx.run(
+                egui::RawInput {
+                    screen_rect: Some(screen),
+                    ..Default::default()
+                },
+                |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        show_header(app, ui, header, 0.67, true);
+                    });
+                },
+            );
+            focus::end();
+        };
+        run(&mut app, &[]);
+        focus::assert_reachable();
+        let mut seen = std::collections::HashSet::new();
+        if let Some(id) = focus::focused_id() {
+            seen.insert(id);
+        }
+        // Without registering the search icon button, only Back + Refresh + Search field exist (3 controls).
+        for _ in 0..6 {
+            run(&mut app, &[RemoteKey::Right]);
+            if let Some(id) = focus::focused_id() {
+                seen.insert(id);
+            }
+        }
+        if let Some(id) = focus::focused_id() {
+            seen.insert(id);
+        }
+        // Also walk Left from the far end in case starting focus was in the middle.
+        for _ in 0..6 {
+            run(&mut app, &[RemoteKey::Left]);
+            if let Some(id) = focus::focused_id() {
+                seen.insert(id);
+            }
+        }
+        assert!(
+            seen.len() >= 4,
+            "expected Back, Refresh, Search field and Search icon button to be focusable, got {}",
+            seen.len()
+        );
     }
 }

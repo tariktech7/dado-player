@@ -377,7 +377,13 @@ pub(crate) fn select_with_placeholder<T: Copy + PartialEq>(
     let row_font = ui
         .text_style_height(&egui::TextStyle::Button)
         .clamp(14.0, 24.0);
-    let row_height = (height * 0.8).max(row_font * 1.2 + 8.0);
+    let row_height = (height * 0.8)
+        .max(row_font * 1.2 + 8.0)
+        .max(if cfg!(target_os = "android") {
+            44.0
+        } else {
+            0.0
+        });
     let gap = 4.0;
     let list_height =
         row_height * options.len() as f32 + gap * options.len().saturating_sub(1) as f32;
@@ -486,7 +492,15 @@ fn switch(ui: &mut Ui, label: &str, value: &mut bool) -> bool {
             .widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, *value, label));
         (label_response.clicked(), control)
     } else {
-        (false, ui.checkbox(value, label))
+        if cfg!(target_os = "android") {
+            let prev = ui.spacing().interact_size.y;
+            ui.spacing_mut().interact_size.y = prev.max(44.0);
+            let r = ui.checkbox(value, label);
+            ui.spacing_mut().interact_size.y = prev;
+            (false, r)
+        } else {
+            (false, ui.checkbox(value, label))
+        }
     };
     if (activate(ui, &response) || label_clicked) && *value == before {
         *value = !before;
@@ -886,6 +900,8 @@ fn quick_choice<T: Copy + PartialEq>(
     let save_label = language.text("Änderungen speichern", "Save changes");
     let save = if compact {
         ui.add_sized([width.min(250.0), height], egui::Button::new(save_label))
+    } else if cfg!(target_os = "android") {
+        ui.add(egui::Button::new(save_label).min_size(egui::vec2(0.0, 44.0)))
     } else {
         ui.button(save_label)
     };
@@ -1225,7 +1241,7 @@ fn panel(
                     2.0 * inset + heading.rect.height() + heading_gap + 5.0 * spacing + 18.0;
                 let spacing = ui.spacing_mut();
                 spacing.interact_size.y = ((viewport_height - overhead) / 6.0)
-                    .max(26.0)
+                    .max(if cfg!(target_os = "android") { 44.0 } else { 26.0 })
                     .min(spacing.interact_size.y);
                 spacing.button_padding.y = spacing.button_padding.y.min(4.0);
             }
@@ -1633,7 +1649,13 @@ fn language_field(ui: &mut Ui, label: &str, value: &mut String, language: AppLan
             changed |= response.changed();
         } else {
             ui.label(custom_label);
-            let response = ui.add(super::text_field(value, "ISO 639", None, |edit| edit));
+            let response = ui.add(super::text_field(value, "ISO 639", None, |edit| {
+                if cfg!(target_os = "android") {
+                    edit.min_size(egui::vec2(0.0, 44.0))
+                } else {
+                    edit
+                }
+            }));
             edit_option(ui, &response);
             changed |= response.changed();
         }

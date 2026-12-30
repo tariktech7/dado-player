@@ -43,11 +43,20 @@ struct Tile {
     parked: bool,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum HeaderFocus {
+    #[default]
+    None,
+    Back,
+    Change,
+}
+
 #[derive(Default)]
 pub(crate) struct Multiview {
     tiles: Vec<Option<Tile>>,
     layout_choice: usize,
     focused: usize,
+    header_focus: HeaderFocus,
     columns: usize,
     audible: Option<usize>,
     fullscreen: Option<usize>,
@@ -60,6 +69,7 @@ struct Picker {
     category: Option<usize>,
     channels: Vec<usize>,
     row: usize,
+    on_back: bool,
     scroll_to_row: bool,
     pending: bool,
 }
@@ -76,6 +86,7 @@ impl Multiview {
             }
         } else if let Some(fullscreen) = self.fullscreen.take() {
             self.focused = fullscreen;
+            self.header_focus = HeaderFocus::None;
             self.controls_until = None;
             for tile in self.tiles.iter_mut().flatten().filter(|tile| tile.parked) {
                 tile.parked = false;
@@ -100,14 +111,17 @@ impl Multiview {
     fn select_layout(&mut self, choice: usize) {
         self.tiles.resize_with(2 + choice * 2, || None);
         self.focused = 0;
+        self.header_focus = HeaderFocus::None;
         self.columns = 2;
     }
 
     fn change_channel(&mut self, slot: usize) {
         self.focused = slot;
+        self.header_focus = HeaderFocus::None;
         self.picker = Some(Picker {
             slot,
             row: 0,
+            on_back: false,
             category: None,
             channels: Vec::new(),
             scroll_to_row: true,
@@ -221,6 +235,7 @@ impl Multiview {
                 .collect();
             picker.category = Some(row);
             picker.row = 0;
+            picker.on_back = false;
             picker.scroll_to_row = true;
             return;
         }
@@ -273,9 +288,26 @@ impl Multiview {
             } else {
                 picker.channels.len()
             };
+            if count == 0 {
+                picker.on_back = true;
+            }
             match key {
+                RemoteKey::Up if picker.on_back => return false,
+                RemoteKey::Up if picker.row == 0 => {
+                    picker.on_back = true;
+                    return false;
+                }
                 RemoteKey::Up => picker.row = picker.row.saturating_sub(1),
+                RemoteKey::Down if picker.on_back => {
+                    if count > 0 {
+                        picker.on_back = false;
+                        picker.row = picker.row.min(count - 1);
+                    } else {
+                        return false;
+                    }
+                }
                 RemoteKey::Down => picker.row = (picker.row + 1).min(count.saturating_sub(1)),
+                RemoteKey::Ok if picker.on_back => return self.back(),
                 RemoteKey::Ok if count > 0 => {
                     let row = picker.row;
                     self.select_row(app, row);
@@ -292,19 +324,41 @@ impl Multiview {
                 _ => {}
             }
         } else if self.fullscreen.is_none() {
-            let columns = self.columns;
+            let columns = self.columns.max(1);
             #[cfg(all(windows, feature = "windows-store"))]
             let previous_focus = self.focused;
-            match key {
-                RemoteKey::Left if !self.focused.is_multiple_of(columns) => self.focused -= 1,
-                RemoteKey::Right if self.focused % columns + 1 < columns => self.focused += 1,
-                RemoteKey::Up if self.focused >= columns => self.focused -= columns,
-                RemoteKey::Down if self.focused + columns < self.tiles.len() => {
-                    self.focused += columns
-                }
-                RemoteKey::Blue => self.change_channel(self.focused),
-                RemoteKey::Ok => self.select_tile(self.focused, app),
-                _ => {}
+            let can_change = self.tiles.get(self.focused).is_some_and(Option::is_some);
+            match self.header_focus {
+                HeaderFocus::Back => match key {
+                    RemoteKey::Right if can_change => self.header_focus = HeaderFocus::Change,
+                    RemoteKey::Down => self.header_focus = HeaderFocus::None,
+                    RemoteKey::Ok => return self.back(),
+                    _ => {}
+                },
+                HeaderFocus::Change => match key {
+                    RemoteKey::Left => self.header_focus = HeaderFocus::Back,
+                    RemoteKey::Down => self.header_focus = HeaderFocus::None,
+                    RemoteKey::Ok => self.change_channel(self.focused),
+                    _ => {}
+                },
+                HeaderFocus::None => match key {
+                    RemoteKey::Left if !self.focused.is_multiple_of(columns) => self.focused -= 1,
+                    RemoteKey::Right if self.focused % columns + 1 < columns => self.focused += 1,
+                    RemoteKey::Up if self.focused >= columns => self.focused -= columns,
+                    RemoteKey::Up => {
+                        self.header_focus = if can_change {
+                            HeaderFocus::Change
+                        } else {
+                            HeaderFocus::Back
+                        };
+                    }
+                    RemoteKey::Down if self.focused + columns < self.tiles.len() => {
+                        self.focused += columns
+                    }
+                    RemoteKey::Blue => self.change_channel(self.focused),
+                    RemoteKey::Ok => self.select_tile(self.focused, app),
+                    _ => {}
+                },
             }
             #[cfg(all(windows, feature = "windows-store"))]
             if self.store_vlc_audio(app)
@@ -313,8 +367,32 @@ impl Multiview {
             {
                 self.audio(self.focused, app.volume);
             }
-        } else if key == RemoteKey::Ok {
-            self.show_controls();
+        } else {
+            let visible = self
+                .controls_until
+                .is_some_and(|until| until > Instant::now());
+            match key {
+                RemoteKey::Up | RemoteKey::Left | RemoteKey::Right => {
+                    self.show_controls();
+                    self.header_focus = HeaderFocus::Back;
+                }
+                RemoteKey::Down => {
+                    if self.header_focus == HeaderFocus::Back {
+                        self.header_focus = HeaderFocus::None;
+                        self.controls_until = None;
+                    } else {
+                        self.show_controls();
+                    }
+                }
+                RemoteKey::Ok if visible && self.header_focus == HeaderFocus::Back => {
+                    return self.back();
+                }
+                RemoteKey::Ok => {
+                    self.show_controls();
+                    self.header_focus = HeaderFocus::Back;
+                }
+                _ => {}
+            }
         }
         false
     }
@@ -393,10 +471,14 @@ impl Multiview {
             let screen = super::desktop::safe_rect(ctx, false);
             let scale = super::desktop::scale(ctx);
             let edge = super::desktop::handheld_size(22.0 * scale, 8.0);
-            let controls_height = super::desktop::handheld_size(
-                (super::desktop::appearance().classic_header_height * 0.75 * scale).max(34.0),
-                44.0,
-            );
+            let controls_height = if cfg!(target_os = "android") {
+                (super::desktop::appearance().classic_header_height * 0.75 * scale).max(44.0)
+            } else {
+                super::desktop::handheld_size(
+                    (super::desktop::appearance().classic_header_height * 0.75 * scale).max(34.0),
+                    44.0,
+                )
+            };
             let header = Rect::from_min_size(
                 screen.min + Vec2::splat(edge),
                 vec2((screen.width() - 2.0 * edge).max(1.0), controls_height),
@@ -425,7 +507,18 @@ impl Multiview {
                     pos2(back_rect.right() + bar_gap, header.top()),
                     pos2(action_rect.left() - bar_gap, header.bottom()),
                 );
-                let back = header_button(ui, back_rect, t("‹ Zurück", "‹ Back"), font_size, true);
+                let focused_back = self.picker.is_none()
+                    && !app.parental.open
+                    && self.header_focus == HeaderFocus::Back
+                    && (self.fullscreen.is_some() || !self.tiles.is_empty());
+                let back = header_button(
+                    ui,
+                    back_rect,
+                    t("‹ Zurück", "‹ Back"),
+                    font_size,
+                    true,
+                    focused_back,
+                );
                 let change = if self.fullscreen.is_none() {
                     let title =
                         FontId::proportional((font_size * 1.15).min(title_rect.width() / 4.8));
@@ -445,6 +538,9 @@ impl Multiview {
                             t("Sender ändern", "Change channel"),
                             font_size,
                             self.tiles[self.focused].is_some(),
+                            self.picker.is_none()
+                                && !app.parental.open
+                                && self.header_focus == HeaderFocus::Change,
                         )
                 } else {
                     false
@@ -500,7 +596,13 @@ impl Multiview {
             for &(index, rect) in pictures {
                 let response =
                     ui.interact(rect, ui.id().with(("multiview", index)), Sense::click());
-                if response.clicked()
+                if response.secondary_clicked()
+                    && self.picker.is_none()
+                    && !app.parental.open
+                    && self.fullscreen.is_none()
+                {
+                    self.change_channel(index);
+                } else if response.clicked()
                     && self.picker.is_none()
                     && !app.parental.open
                     && self.fullscreen.is_none()
@@ -512,7 +614,10 @@ impl Multiview {
                     ctx.request_repaint();
                 }
                 let painter = ui.painter();
-                if self.fullscreen.is_none() && index == self.focused {
+                if self.fullscreen.is_none()
+                    && self.header_focus == HeaderFocus::None
+                    && index == self.focused
+                {
                     painter.rect_stroke(
                         rect.expand(3.0),
                         11.0,
@@ -607,8 +712,15 @@ impl Multiview {
                         "Multiview spielt mehrere Sender gleichzeitig. Erlaubt dein Anbieter nur eine Verbindung, kann es immer wieder zu Stopps und Rucklern kommen.",
                         "Multiview plays several channels at once. If your provider allows only one connection, playback can stop and stutter repeatedly.",
                     ));
-                    ui.add_sized([width, 44.0], egui::Button::new(t("Verstanden", "Got it")))
-                        .clicked()
+                    let confirm =
+                        ui.add_sized([width, 44.0], egui::Button::new(t("Verstanden", "Got it")));
+                    super::mobile::focus::paint_ring(
+                        ui,
+                        confirm.rect,
+                        ui.style().interact(&confirm).rounding,
+                        super::mobile::tokens::SEL_RING,
+                    );
+                    confirm.clicked()
                 },
             );
             if confirmed || dismissed {
@@ -673,6 +785,14 @@ impl Multiview {
                                     format!("{count} {}", t("Fenster", "windows")),
                                 )
                             });
+                            if self.layout_choice == choice {
+                                super::mobile::focus::paint_ring(
+                                    ui,
+                                    rect,
+                                    12.0,
+                                    super::mobile::tokens::SEL_RING,
+                                );
+                            }
                             if response.clicked() {
                                 selected = Some(choice);
                             }
@@ -715,7 +835,27 @@ impl Multiview {
             egui::Id::new("multiview-picker"),
             660.0,
             |ui, width, height| {
-                let back = ui.button(t("‹ Zurück", "‹ Back")).clicked();
+                let back_button = ui.add(
+                    egui::Button::new(t("‹ Zurück", "‹ Back"))
+                        .selected(picker.on_back)
+                        .min_size(vec2(
+                            132.0,
+                            if cfg!(target_os = "android") {
+                                44.0
+                            } else {
+                                36.0
+                            },
+                        )),
+                );
+                if picker.on_back {
+                    super::mobile::focus::paint_ring(
+                        ui,
+                        back_button.rect,
+                        ui.style().interact(&back_button).rounding,
+                        super::mobile::tokens::SEL_RING,
+                    );
+                }
+                let back = back_button.clicked();
                 let categories = picker.category.is_none();
                 let title = match picker.category {
                     None => t("Kategorien", "Categories"),
@@ -739,7 +879,11 @@ impl Multiview {
                         "No channels in this category.",
                     ));
                 }
-                let row_height = 42.0;
+                let row_height = if cfg!(target_os = "android") {
+                    44.0
+                } else {
+                    42.0
+                };
                 let max_height = (height * 0.62).max(row_height);
                 let mut scroll = egui::ScrollArea::vertical()
                     .id_source(picker.category)
@@ -768,9 +912,18 @@ impl Multiview {
                                 .and_then(|&index| app.library.channels.get(index))
                                 .map_or("", |channel| channel.name.as_str())
                         };
-                        let button =
-                            egui::Button::new(channel_label(label)).selected(picker.row == row);
-                        if ui.add_sized([width - 10.0, row_height], button).clicked() {
+                        let selected_row = !picker.on_back && picker.row == row;
+                        let button = egui::Button::new(channel_label(label)).selected(selected_row);
+                        let resp = ui.add_sized([width - 10.0, row_height], button);
+                        if selected_row {
+                            super::mobile::focus::paint_ring(
+                                ui,
+                                resp.rect,
+                                ui.style().interact(&resp).rounding,
+                                super::mobile::tokens::SEL_RING,
+                            );
+                        }
+                        if resp.clicked() {
                             selected = Some(row);
                         }
                     }
@@ -792,7 +945,14 @@ fn video_safe_rect(window: Rect, safe: Rect, camera_side: Ordering) -> Rect {
     video
 }
 
-fn header_button(ui: &mut egui::Ui, rect: Rect, text: &str, size: f32, enabled: bool) -> bool {
+fn header_button(
+    ui: &mut egui::Ui,
+    rect: Rect,
+    text: &str,
+    size: f32,
+    enabled: bool,
+    focused: bool,
+) -> bool {
     let fill = crate::theme::accent_fill(ui);
     let response = ui
         .add_enabled_ui(enabled, |ui| {
@@ -809,6 +969,14 @@ fn header_button(ui: &mut egui::Ui, rect: Rect, text: &str, size: f32, enabled: 
             )
         })
         .inner;
+    if focused {
+        super::mobile::focus::paint_ring(
+            ui,
+            response.rect,
+            ui.style().interact(&response).rounding,
+            super::mobile::tokens::SEL_RING,
+        );
+    }
     response.clicked()
 }
 
@@ -859,5 +1027,83 @@ mod tests {
         assert!(after[0].1.width() > before[0].1.width());
         assert!(((after[0].1.width() / after[0].1.height()) - 16.0 / 9.0).abs() < 0.001);
         assert!(after[0].1.left() >= safe.left());
+    }
+
+    fn test_app() -> App {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        App::new(runtime)
+    }
+
+    #[test]
+    fn remote_reaches_header_back_and_change_in_grid_and_fullscreen() {
+        let mut app = test_app();
+        app.settings.multiview_notice_seen = true;
+        let mut view = Multiview::default();
+        view.select_layout(0);
+        // Empty tile 0: Up reaches Back; OK closes Multiview.
+        assert!(!view.key(&mut app, RemoteKey::Up));
+        assert_eq!(view.header_focus, HeaderFocus::Back);
+        assert!(view.key(&mut app, RemoteKey::Ok));
+        // Down returns to tile 0.
+        assert!(!view.key(&mut app, RemoteKey::Down));
+        assert_eq!(view.header_focus, HeaderFocus::None);
+        // With a channel on tile 0, Up reaches Change, Left moves to Back.
+        view.tiles[0] = Some(Tile {
+            item: PlayItem {
+                title: "Test".into(),
+                url: "http://example.invalid/live.ts".into(),
+                kind: PlayKind::Live,
+                progress_key: "live:1".into(),
+            },
+            player: None,
+            startup_deadline: None,
+            playing_since: None,
+            retry_at: None,
+            retries: 0,
+            stall: LiveStall::default(),
+            parked: false,
+        });
+        assert!(!view.key(&mut app, RemoteKey::Up));
+        assert_eq!(view.header_focus, HeaderFocus::Change);
+        assert!(!view.key(&mut app, RemoteKey::Left));
+        assert_eq!(view.header_focus, HeaderFocus::Back);
+        assert!(!view.key(&mut app, RemoteKey::Right));
+        assert_eq!(view.header_focus, HeaderFocus::Change);
+        // OK on Change opens the picker.
+        assert!(!view.key(&mut app, RemoteKey::Ok));
+        assert!(view.picker.is_some());
+        // Fullscreen: Up reveals controls and focuses Back; OK exits fullscreen.
+        view.picker = None;
+        view.fullscreen = Some(0);
+        view.controls_until = None;
+        assert!(!view.key(&mut app, RemoteKey::Up));
+        assert_eq!(view.header_focus, HeaderFocus::Back);
+        assert!(!view.key(&mut app, RemoteKey::Ok));
+        assert!(view.fullscreen.is_none());
+    }
+
+    #[test]
+    fn remote_reaches_picker_back_button_from_top_and_empty_category() {
+        let mut app = test_app();
+        app.settings.multiview_notice_seen = true;
+        let mut view = Multiview::default();
+        view.select_layout(0);
+        view.change_channel(0);
+        // Up from category row 0 focuses the picker Back button; OK closes picker.
+        assert!(!view.key(&mut app, RemoteKey::Up));
+        assert!(view.picker.as_ref().unwrap().on_back);
+        assert!(!view.key(&mut app, RemoteKey::Ok));
+        assert!(view.picker.is_none());
+        // Empty category places focus directly on Back; OK returns to categories.
+        view.change_channel(0);
+        assert!(!view.key(&mut app, RemoteKey::Ok));
+        assert_eq!(view.picker.as_ref().unwrap().category, Some(0));
+        assert!(!view.key(&mut app, RemoteKey::Down));
+        assert!(view.picker.as_ref().unwrap().on_back);
+        assert!(!view.key(&mut app, RemoteKey::Ok));
+        assert!(view.picker.as_ref().unwrap().category.is_none());
     }
 }
