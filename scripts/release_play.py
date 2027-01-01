@@ -35,7 +35,7 @@ ARTIFACT = "dado-player-google-play-aab"
 JOBS = {"Build Debug APK", "Capture the Android phone app (arm64-v8a)", "Capture the Android phone app (armeabi-v7a)"}
 PLAY = ROOT / "Releases/Tests/Play"
 CERTIFICATE = ROOT / "android/app/dadoplayer-release.x509.pem"
-SOURCE = (".", ":!*.md", ":!scripts")
+SOURCE = (".", ":!*.md", ":!scripts", ":!website")
 
 
 def at(ref, path):
