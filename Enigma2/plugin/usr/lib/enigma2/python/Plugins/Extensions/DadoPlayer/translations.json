@@ -1,4 +1,9 @@
 {
+ "+ Follow": {
+  "fr": "+ Suivre",
+  "it": "+ Segui",
+  "tr": "+ Takip et"
+ },
  "1 season": {
   "fr": "1 saison",
   "it": "1 stagione",
@@ -124,6 +129,11 @@
   "it": "Torna ai profili",
   "tr": "Profillere dön"
  },
+ "Basketball": {
+  "fr": "Basket-ball",
+  "it": "Pallacanestro",
+  "tr": "Basketbol"
+ },
  "Blue": {
   "fr": "Bleu",
   "it": "Blu",
@@ -173,6 +183,11 @@
   "fr": "Chaînes",
   "it": "Canali",
   "tr": "Kanallar"
+ },
+ "Channels in your list": {
+  "fr": "Chaînes de votre liste",
+  "it": "Canali nella tua lista",
+  "tr": "Listendeki kanallar"
  },
  "Check for and install app update": {
   "fr": "Vérifier et installer la mise à jour",
@@ -238,6 +253,11 @@
   "fr": "Confortable · 8 chaînes",
   "it": "Comoda · 8 canali",
   "tr": "Rahat · 8 kanal"
+ },
+ "Coming up": {
+  "fr": "À venir",
+  "it": "Prossimamente",
+  "tr": "Sırada"
  },
  "Compact · 10 channels": {
   "fr": "Compacte · 10 chaînes",
@@ -428,6 +448,11 @@
   "fr": "Ajuster",
   "it": "Adatta",
   "tr": "Sığdır"
+ },
+ "Football": {
+  "fr": "Football",
+  "it": "Calcio",
+  "tr": "Futbol"
  },
  "French": {
   "fr": "Français",
@@ -649,6 +674,11 @@
   "it": "Altri titoli simili",
   "tr": "Benzerleri"
  },
+ "More times": {
+  "fr": "Autres diffusions",
+  "it": "Altri orari",
+  "tr": "Diğer yayın saatleri"
+ },
  "Movies": {
   "fr": "Films",
   "it": "Film",
@@ -673,6 +703,11 @@
   "fr": "Mon profil",
   "it": "Il mio profilo",
   "tr": "Profilim"
+ },
+ "My teams": {
+  "fr": "Mes équipes",
+  "it": "Le mie squadre",
+  "tr": "Takımlarım"
  },
  "NEW MOVIE": {
   "fr": "NOUVEAU FILM",
@@ -744,6 +779,11 @@
   "it": "Ancora nessun preferito.",
   "tr": "Henüz favori eklenmedi."
  },
+ "No matches in the known period.": {
+  "fr": "Aucun match dans la période connue.",
+  "it": "Nessuna partita nel periodo noto.",
+  "tr": "Bilinen dönemde maç yok."
+ },
  "No matching favorites.": {
   "fr": "Aucun favori correspondant.",
   "it": "Nessun preferito corrispondente.",
@@ -774,6 +814,11 @@
   "it": "Nessun dato programma disponibile.",
   "tr": "Program bilgisi yok."
  },
+ "No sports channels were found in your list.": {
+  "fr": "Aucune chaîne de sport n’a été trouvée dans votre liste.",
+  "it": "Nella tua lista non ci sono canali sportivi.",
+  "tr": "Listende spor kanalı bulunamadı."
+ },
  "No stream address available.": {
   "fr": "Aucune adresse de flux disponible.",
   "it": "Nessun indirizzo di streaming disponibile.",
@@ -803,6 +848,16 @@
   "fr": "En ce moment sur tes favoris",
   "it": "Ora sui tuoi preferiti",
   "tr": "Favorilerinde şu an"
+ },
+ "On now according to the TV guide · until {time}": {
+  "fr": "En cours selon le programme TV · jusqu’à {time}",
+  "it": "In onda secondo la guida TV · fino alle {time}",
+  "tr": "Yayın akışına göre şu anda · {time} saatine kadar"
+ },
+ "Open channel now": {
+  "fr": "Ouvrir la chaîne maintenant",
+  "it": "Apri ora il canale",
+  "tr": "Kanalı şimdi aç"
  },
  "Open fullscreen": {
   "fr": "Ouvrir en plein écran",
@@ -944,6 +999,16 @@
   "it": "Rimuovere il profilo {name}?",
   "tr": "{name} profili kaldırılsın mı?"
  },
+ "Repeat": {
+  "fr": "Rediffusion",
+  "it": "Replica",
+  "tr": "Tekrar"
+ },
+ "Repeat according to the TV guide": {
+  "fr": "Rediffusion selon le programme TV",
+  "it": "Replica secondo la guida TV",
+  "tr": "Yayın akışına göre tekrar"
+ },
  "Restart": {
   "fr": "Redémarrer",
   "it": "Riavvia",
@@ -1004,10 +1069,30 @@
   "it": "Cerca contenuti …",
   "tr": "İçerik ara …"
  },
+ "Search for a team and follow it. Its next known matches will appear here.": {
+  "fr": "Cherchez une équipe et suivez-la. Ses prochains matchs connus apparaîtront ici.",
+  "it": "Cerca una squadra e seguila. Qui appariranno le sue prossime partite note.",
+  "tr": "Bir takım ara ve takip et. Bilinen sonraki maçları burada görünür."
+ },
+ "Search more sports channels ({count} of {total})": {
+  "fr": "Chercher d’autres chaînes de sport ({count} sur {total})",
+  "it": "Cerca altri canali sportivi ({count} di {total})",
+  "tr": "Daha fazla spor kanalı ara ({count} / {total})"
+ },
  "Search results": {
   "fr": "Résultats",
   "it": "Risultati",
   "tr": "Arama sonuçları"
+ },
+ "Searching more channels…": {
+  "fr": "Recherche d’autres chaînes…",
+  "it": "Ricerca di altri canali…",
+  "tr": "Diğer kanallar aranıyor…"
+ },
+ "Searching the TV guide…": {
+  "fr": "Recherche dans le programme TV…",
+  "it": "Ricerca nella guida TV…",
+  "tr": "Yayın akışı aranıyor…"
  },
  "Season": {
   "fr": "Saison",
@@ -1099,6 +1184,11 @@
   "it": "Ordina: Fornitore",
   "tr": "Sırala: Sağlayıcı"
  },
+ "Source: your provider's TV guide, as of {time}. Known until {day}.": {
+  "fr": "Source : programme TV de votre fournisseur, à {time}. Connu jusqu’au {day}.",
+  "it": "Fonte: guida TV del tuo fornitore, aggiornata alle {time}. Nota fino a {day}.",
+  "tr": "Kaynak: sağlayıcının yayın akışı, {time} itibarıyla. {day} tarihine kadar biliniyor."
+ },
  "Space": {
   "fr": "Espace",
   "it": "Spazio",
@@ -1109,6 +1199,11 @@
   "it": "Spagnolo",
   "tr": "İspanyolca"
  },
+ "Sports": {
+  "fr": "Sports",
+  "it": "Sport",
+  "tr": "Spor"
+ },
  "Start a channel or title. You can pick up right where you left off later.": {
   "fr": "Lance une chaîne ou un titre. Tu pourras reprendre directement ici plus tard.",
   "it": "Avvia un canale o un titolo. Potrai riprendere da qui più tardi.",
@@ -1118,6 +1213,11 @@
   "fr": "Reprendre du début",
   "it": "Ricomincia dall'inizio",
   "tr": "Baştan başla"
+ },
+ "Starting soon": {
+  "fr": "Bientôt",
+  "it": "Tra poco",
+  "tr": "Yakında başlıyor"
  },
  "Stream format": {
   "fr": "Format du flux",
@@ -1133,6 +1233,11 @@
   "fr": "Étirer",
   "it": "Allunga",
   "tr": "Uzat"
+ },
+ "Teams": {
+  "fr": "Équipes",
+  "it": "Squadre",
+  "tr": "Takımlar"
  },
  "The checksum does not match.": {
   "fr": "La somme de contrôle ne correspond pas.",
@@ -1164,10 +1269,20 @@
   "it": "Qui compaiono anteprima, guida e info del canale.",
   "tr": "Önizleme, program ve kanal bilgileri burada görünür."
  },
+ "The time is for the broadcast. The guide does not say when a single fight starts.": {
+  "fr": "L’heure est celle de l’émission. Le programme n’indique pas le début de chaque combat.",
+  "it": "L’orario vale per la trasmissione. La guida non indica quando inizia un singolo incontro.",
+  "tr": "Saat yayın içindir. Tek bir dövüşün ne zaman başlayacağı yayın akışında yazmaz."
+ },
  "This episode is no longer available.": {
   "fr": "Cet épisode n’est plus disponible.",
   "it": "Questo episodio non è più disponibile.",
   "tr": "Bu bölüm artık kullanılamıyor."
+ },
+ "This playlist has no TV guide. Add an XMLTV address to the profile.": {
+  "fr": "Cette playlist n’a pas de programme TV. Ajoutez une adresse XMLTV au profil.",
+  "it": "Questa playlist non ha una guida TV. Aggiungi un indirizzo XMLTV al profilo.",
+  "tr": "Bu listenin yayın akışı yok. Profile bir XMLTV adresi ekle."
  },
  "This receiver can only show one video at a time. The selected channel plays, the other one stays assigned.": {
   "fr": "Ce récepteur ne peut afficher qu’une vidéo à la fois. La chaîne sélectionnée est lue, l’autre reste enregistrée.",
@@ -1183,6 +1298,16 @@
   "fr": "Délai maximal",
   "it": "Timeout",
   "tr": "Zaman aşımı"
+ },
+ "Today": {
+  "fr": "Aujourd’hui",
+  "it": "Oggi",
+  "tr": "Bugün"
+ },
+ "Tomorrow": {
+  "fr": "Demain",
+  "it": "Domani",
+  "tr": "Yarın"
  },
  "Too many attempts. Please wait 30 seconds.": {
   "fr": "Trop d'essais. Attends 30 secondes.",
@@ -1274,6 +1399,11 @@
   "it": "Cosa stai cercando?",
   "tr": "Ne arıyorsun?"
  },
+ "Women": {
+  "fr": "Femmes",
+  "it": "Donne",
+  "tr": "Kadınlar"
+ },
  "Wrong PIN.": {
   "fr": "PIN incorrect.",
   "it": "PIN errato.",
@@ -1319,6 +1449,11 @@
   "it": "Il tuo programma. Il tuo momento.",
   "tr": "Senin programın. Senin anın."
  },
+ "Your provider cannot be reached right now.": {
+  "fr": "Votre fournisseur est injoignable pour le moment.",
+  "it": "Il tuo fornitore non è raggiungibile al momento.",
+  "tr": "Sağlayıcına şu anda ulaşılamıyor."
+ },
  "Your provider did not return any channels.": {
   "fr": "Ton fournisseur n’a renvoyé aucune chaîne.",
   "it": "Il tuo provider non ha restituito alcun canale.",
@@ -1333,6 +1468,21 @@
   "fr": "Ton fournisseur n'a renvoyé aucune série.",
   "it": "Il tuo fornitore non ha restituito alcuna serie.",
   "tr": "Sağlayıcın hiç dizi göndermedi."
+ },
+ "Your provider has no TV guide for these channels.": {
+  "fr": "Votre fournisseur ne propose pas de programme TV pour ces chaînes.",
+  "it": "Il tuo fornitore non offre una guida TV per questi canali.",
+  "tr": "Sağlayıcın bu kanallar için yayın akışı sunmuyor."
+ },
+ "Youth": {
+  "fr": "Jeunes",
+  "it": "Giovanili",
+  "tr": "Genç"
+ },
+ "{count} channels": {
+  "fr": "{count} chaînes",
+  "it": "{count} canali",
+  "tr": "{count} kanal"
  },
  "{count} min": {
   "fr": "{count} min",
@@ -1368,6 +1518,11 @@
   "fr": "▶ Lire",
   "it": "▶ Riproduci",
   "tr": "▶ Oynat"
+ },
+ "✓ Following": {
+  "fr": "✓ Suivi",
+  "it": "✓ Segui già",
+  "tr": "✓ Takip ediliyor"
  },
  "✓ Visible · OK shows or hides the category": {
   "fr": "✓ Visible · OK affiche ou masque la catégorie",

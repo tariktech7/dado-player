@@ -41,7 +41,7 @@ class MultiviewTests(PluginCase):
     def test_every_style_offers_it_and_the_notice_comes_once(self):
         for layout in LAYOUTS:
             screen = self.sign_in(layout)
-            key = next(key for key in (("multiview", 0), ("actions", 2), ("nav", 6)) if key in screen.scene.targets and
+            key = next(key for key in (("multiview", 0), ("actions", 2), ("nav", 7)) if key in screen.scene.targets and
                        key[0] == {"modern": "multiview", "classic": "actions", "cinema": "nav"}[layout])
             self.focus(*key)
             self.press("ok")

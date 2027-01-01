@@ -17,7 +17,7 @@ try:
 except ImportError:
     from Screens.VirtualKeyBoard import VirtualKeyBoard as VirtualKeyboard
 
-from . import install_update, updater
+from . import install_update, sport as sport_mod, updater
 from .artwork import ImageFiles
 from .canvas_ui import VideoHole, native
 from .catalog_ui import AREAS, END_MARGIN, Catalogue, epg_summary, resume_episode, search_text, seasons
@@ -37,12 +37,18 @@ TITLES = {key: (de, en) for key, de, en in NAV}
 RESUME_FROM = 60  # Seconds a title must have run before it asks where to go on.
 EPG_FRESH = 1800
 EPG_PARALLEL = 3
+SPORT_FRESH = 1800
+SPORT_PARALLEL = 2
+SPORT_STEP = 60
+SPORT_EPG_LIMIT = 40
+SPORT_CARDS = 30
+SPORT_REDRAW_INTERVAL = 2.0
 SEARCH_LIMIT = 120
 PICTURES = 342, 780, 1280  # Widths in which TMDB delivers.
 
 
 class Browser(Stage):
-    QUEUES = ("jobs", "refresh_jobs", "detail_jobs", "epg_jobs", "art_jobs", "update_jobs")
+    QUEUES = ("jobs", "refresh_jobs", "detail_jobs", "epg_jobs", "sport_jobs", "art_jobs", "update_jobs")
 
     def __init__(self, session, store, fhd, services, player, access_files):
         store.load()
@@ -72,11 +78,39 @@ class Browser(Stage):
         self.box_service = None
         self.epg, self.epg_active, self.epg_wanted = {}, set(), []
         self.infos, self.info_active, self.info_wanted = {}, set(), None
+        self.sport_tab = "football"
+        self.sport_event_id = ""
+        self.sport_return = None
+        self.sport_show_all = False
+        self.sport_state = "idle"
+        self.sport_guide = {}
+        self.sport_order = []
+        self.sport_named = []
+        self.sport_active = set()
+        self.sport_cursor = 0
+        self.sport_limit = SPORT_STEP
+        self.sport_failed = 0
+        self.sport_failed_at = {}
+        self.sport_at = 0
+        self.sport_version = 0
+        self.sport_index_rev = -1
+        self.sport_index_busy = False
+        self.sport_events_busy = False
+        self.sport_events_pending = False
+        self.sport_ready_events = []
+        self.sport_ready_meta = {"channels": 0, "searched": 0, "filled": 0, "named": 0, "at": 0, "until": 0}
+        self.sport_ready_rev = -1
+        self.sport_last_rebuild = 0.0
+        self.sport_rebuild_waiting = False
+        self.sport_events_cache = None
+        self.sport_meta = dict(self.sport_ready_meta)
         self.clock_text = ""
         self.update_offer = self.update_download = self.update_install = None
         self.update_note = ""
         self.update_restart_prompted = self.update_start_checked = False
         self.epg_timer = self._timer(self._fetch_epg)
+        self.sport_timer = self._timer(self._fetch_sport)
+        self.sport_rebuild_timer = self._timer(self._on_sport_rebuild_timer)
         self.info_timer = self._timer(self._fetch_info)
         self.rest_timer = self._timer(self._rest)
         self.icon_timer = self._timer(self._refresh_idle)
@@ -135,6 +169,7 @@ class Browser(Stage):
 
     def _close(self):
         self._cancel_download()
+        self._stop_sport()
         if self.update_install:
             self.update_install.notify = None
         if self.connecting:
@@ -146,7 +181,14 @@ class Browser(Stage):
             nav.stopService()
 
     def _tick(self):
-        if self.execing and self.clock() != self.clock_text:
+        if not self.execing:
+            return
+        if self.page == "sport" and not self.opened and self.profile:
+            if self.sport_index_rev != self.revision:
+                self._schedule_sport_index()
+            elif self.sport_state == "ready" and self._sport_has_stale():
+                self._fetch_sport()
+        if self.clock() != self.clock_text:
             self.render()
 
     def invalidate(self):
@@ -173,6 +215,12 @@ class Browser(Stage):
         self["video"].place(scene.video)
         if self.epg_wanted:
             self.epg_timer.start(250, True)
+        if self.page == "sport" and not self.opened and self.profile and (
+            self.sport_state == "idle"
+            or self.sport_index_rev != self.revision
+            or (self.sport_state == "ready" and self._sport_has_stale())
+        ):
+            self.sport_timer.start(50, True)
         if self.info_wanted:
             self.info_timer.start(250, True)
         if self._resting() is not None:
@@ -184,6 +232,8 @@ class Browser(Stage):
     def place(self):
         if self.opened:
             return "title/" + item_key(self.opened["item"])
+        if self.page == "sport" and self.sport_event_id:
+            return "sport/" + self.sport_event_id
         return self.page + ("/open" if self.memory(self.page)["open"] else "")
 
     def memory(self, page):
@@ -261,16 +311,24 @@ class Browser(Stage):
             return
         if page != KIND_LIVE:
             self.stop_preview()
+        if page != "sport":
+            self._stop_sport()
         in_menu = self.held[0] == "nav"
         self._leave_title()
         self._cancel_download()
         self.page, self.section, self.from_home = page, None, False
         self.memory(page)["open"] = False
+        if page == "sport":
+            self.sport_event_id = ""
+            self.sport_return = None
+            self.sport_show_all = False
+            if self.sport_state == "ready" and self._sport_has_stale():
+                self.sport_state = "idle"
         zone = {KIND_LIVE: "categories", KIND_VOD: "categories", KIND_SERIES: "categories", "settings": "tiles",
-                "history": "tabs", "favorites": "tabs", "search": "header"}.get(page)
+                "history": "tabs", "favorites": "tabs", "sport": "tabs", "search": "header"}.get(page)
         if self.layout == "cinema" and page in (KIND_VOD, KIND_SERIES, "favorites", "search"):
             zone = "pad" if page == "search" else None
-        elif page == "home" and self.layout == "modern" and in_menu:
+        elif page in ("home", "sport") and self.layout == "modern" and in_menu:
             zone = "nav"
         self.cursors.pop((self.place, "categories"), None)
         self.held = (zone, None) if zone != "header" else ("header", "field")
@@ -329,6 +387,8 @@ class Browser(Stage):
             self.ask_exit()
         elif self.opened:
             self.close_title()
+        elif self.page == "sport" and self.sport_event_id:
+            self.close_sport_detail()
         elif self.section:
             self.close_section()
         elif not self.profile:
@@ -361,7 +421,8 @@ class Browser(Stage):
         if page in (KIND_LIVE, KIND_VOD, KIND_SERIES):
             self.held = "library", (KIND_LIVE, KIND_VOD, KIND_SERIES).index(page)
         else:
-            actions = (["history"] if self.settings["watch_history"] else []) + ["favorites", "profiles", "settings"]
+            actions = (["history"] if self.settings["watch_history"] else []) + [
+                "favorites", "multiview", "sport", "profiles", "settings"]
             self.held = ("actions", actions.index(page)) if page in actions else ("library", None)
         self.changed()
 
@@ -526,7 +587,7 @@ class Browser(Stage):
         self._submit(self.jobs, load, loaded, lambda _: None)
 
     def _enter(self, profile, client, catalogue, automatic):
-        for jobs in (self.refresh_jobs, self.detail_jobs, self.epg_jobs):
+        for jobs in (self.refresh_jobs, self.detail_jobs, self.epg_jobs, self.sport_jobs):
             jobs.cancel_all()
         self.profile, self.client, self.catalogue = profile, client, catalogue
         self.refresh_state = "idle"
@@ -542,8 +603,20 @@ class Browser(Stage):
                 self.play(row["item"], row["position"])
 
     def _clear_programme(self):
+        self._stop_sport()
         self.epg, self.infos = {}, {}
         self.epg_active, self.info_active = set(), set()
+        self.sport_guide, self.sport_order, self.sport_named = {}, [], []
+        self.sport_cursor, self.sport_limit, self.sport_failed, self.sport_at = 0, SPORT_STEP, 0, 0
+        self.sport_failed_at = {}
+        self.sport_state, self.sport_event_id, self.sport_return = "idle", "", None
+        self.sport_index_rev = self.sport_ready_rev = -1
+        self.sport_ready_events = []
+        self.sport_ready_meta = {"channels": 0, "searched": 0, "filled": 0, "named": 0, "at": 0, "until": 0}
+        self.sport_last_rebuild = 0.0
+        self.sport_events_cache = None
+        self.sport_version += 1
+        self.sport_meta = dict(self.sport_ready_meta)
 
     def _cancel_connect(self):
         if self.connecting:
@@ -759,7 +832,7 @@ class Browser(Stage):
     def _signed_out(self):
         self._cancel_connect()
         self.stop_preview()
-        for jobs in (self.refresh_jobs, self.detail_jobs, self.epg_jobs):
+        for jobs in (self.refresh_jobs, self.detail_jobs, self.epg_jobs, self.sport_jobs):
             jobs.cancel_all()
         self.profile = self.client = None
         self.catalogue = Catalogue()
@@ -1132,6 +1205,434 @@ class Browser(Stage):
                 self.epg[key] = time.time(), rows
                 self.changed()
             self._submit(self.epg_jobs, lambda item=item: client.load_short_epg(item), loaded, lambda _, done=loaded: done([]))
+
+    # Sports
+
+    def _stop_sport(self):
+        self.sport_timer.stop()
+        self.sport_rebuild_timer.stop()
+        self.sport_rebuild_waiting = False
+        self.sport_jobs.cancel_all()
+        self.sport_active = set()
+        self.sport_index_busy = False
+        self.sport_events_busy = False
+        self.sport_events_pending = False
+        self.sport_cursor = 0
+        if self.sport_state == "loading":
+            self.sport_state = "idle"
+
+    def _sport_guide_key(self, channel):
+        epg_id = channel.get("epg_id") or channel.get("epgId")
+        return u"epg:%s" % to_text(epg_id) if epg_id else u"id:%s" % to_text(channel.get("id", u""))
+
+    def _group_state(self, group, now):
+        gkey = self._sport_guide_key(group[0])
+        cached = self.sport_guide.get(gkey)
+        if cached is not None and now - cached[0] < SPORT_FRESH:
+            return "fresh"
+        failed = self.sport_failed_at.get(gkey)
+        if failed is not None and now - failed < SPORT_FRESH:
+            return "failed"
+        return "needed"
+
+    def _sport_has_stale(self, now=None):
+        if now is None:
+            now = time.time()
+        if not self.sport_order:
+            return False
+        limit = min(len(self.sport_order), self.sport_limit)
+        for group in self.sport_order[:limit]:
+            if self._group_state(group, now) == "needed":
+                return True
+        return False
+
+    def sport_channels(self):
+        """Visible and unlocked live channels that Sports may inspect."""
+        if not self.profile:
+            return []
+        hidden = self.hidden()[KIND_LIVE]
+        return [item for item in self.catalogue.items(KIND_LIVE)
+                if item.get("category") not in hidden and not self._locked(item)]
+
+    def sport_guide_groups(self):
+        """Sports channels with an EPG ID, grouped so one request serves HD/FHD/4K."""
+        section = self.catalogue.section(KIND_LIVE)
+        names = {row["id"]: row["name"] for row in section.categories}
+        candidates = [
+            ch for ch in self.sport_channels()
+            if (ch.get("epg_id") or ch.get("epgId"))
+            and sport_mod.sport_channel(ch.get("name", u""), names.get(ch.get("category"), u""))
+        ]
+        return sport_mod.guide_groups(candidates)
+
+    def _filter_sport_events(self, events):
+        """Never leak a channel that was locked or hidden after the last background build."""
+        if not events or self.sport_ready_rev == self.revision:
+            return events
+        hidden = self.hidden()[KIND_LIVE]
+        filtered = []
+        for ev in events:
+            b_keep = [br for br in ev["broadcasts"]
+                      if br["channel"].get("category") not in hidden and not self._locked(br["channel"])]
+            l_keep = [br for br in ev["later"]
+                      if br["channel"].get("category") not in hidden and not self._locked(br["channel"])]
+            if not b_keep and not l_keep:
+                continue
+            if len(b_keep) == len(ev["broadcasts"]) and len(l_keep) == len(ev["later"]):
+                filtered.append(ev)
+            else:
+                copy_ev = dict(ev)
+                if not b_keep:
+                    copy_ev["broadcasts"] = l_keep[:1]
+                    copy_ev["later"] = l_keep[1:]
+                else:
+                    copy_ev["broadcasts"] = b_keep
+                    copy_ev["later"] = l_keep
+                filtered.append(copy_ev)
+        return filtered
+
+    def sport_events(self, now):
+        return self._filter_sport_events(self.sport_ready_events)
+
+    def sport_info(self, now):
+        meta = dict(self.sport_ready_meta)
+        meta["at"] = self.sport_at
+        return meta
+
+    def sport_teams(self):
+        return self.store.teams_for(self.pid)
+
+    def is_team_followed(self, side):
+        """True if this team or search term is followed (uses same_side for teams)."""
+        followed = self.store.teams_for(self.pid)
+        if not followed:
+            return False
+        sid = to_text(side.get("id", u""))
+        is_term = bool(side.get("term")) or sid.startswith(u"term:")
+        for entry in followed:
+            eid = to_text(entry.get("id", u""))
+            if is_term or entry.get("term") or eid.startswith(u"term:"):
+                if eid == sid:
+                    return True
+            elif sport_mod.same_side(eid, sid):
+                return True
+        return False
+
+    def sport_follows(self, event):
+        followed = self.store.teams_for(self.pid)
+        if not followed:
+            return False
+        for side in event["teams"]:
+            if self.is_team_followed(side):
+                return True
+        terms = [entry["name"] for entry in followed if entry.get("term")]
+        if terms:
+            haystack = u"%s %s %s" % (event["title"], event["competition"], u" ".join(side["name"] for side in event["teams"]))
+            for term in terms:
+                if sport_mod.matches_query(haystack, term):
+                    return True
+        return False
+
+    def toggle_team(self, team):
+        if self._save(lambda: self.store.toggle_team(self.pid, team, same=sport_mod.same_side)):
+            self.changed()
+
+    def choose_sport_tab(self, tab_key):
+        self.sport_tab = tab_key
+        self.sport_event_id = ""
+        self.sport_show_all = False
+        self.memory("sport")["query"] = ""
+        self._to_top("cards")
+        self.changed()
+
+    def open_sport_event(self, event_id, focus_key=None):
+        self.sport_return = focus_key or self.held
+        self.sport_event_id = event_id
+        self.held = ("channels", 0)
+        self.changed()
+
+    def close_sport_detail(self):
+        self.sport_event_id = ""
+        self.held = self.sport_return or ("cards", 0)
+        self.sport_return = None
+        self.changed()
+
+    def sport_more(self):
+        if self.sport_state == "loading":
+            return
+        self.sport_limit += SPORT_STEP
+        self.sport_cursor = 0
+        self.sport_state = "loading"
+        if self.sport_index_rev != self.revision:
+            self._schedule_sport_index()
+        else:
+            self._pump_sport()
+        self.changed()
+
+    def sport_retry(self):
+        self.sport_failed = 0
+        self.sport_failed_at = {}
+        self.sport_cursor = 0
+        self.sport_state = "loading"
+        if self.sport_index_rev != self.revision:
+            self._schedule_sport_index()
+        else:
+            self._pump_sport()
+        self.changed()
+
+    def _on_sport_rebuild_timer(self):
+        self.sport_rebuild_waiting = False
+        if self.execing and self.page == "sport" and not self.opened and self.profile:
+            self._schedule_sport_events(force=True)
+
+    def _schedule_sport_index(self):
+        """Scan live channels, build guide groups and named events in a background thread."""
+        if self.sport_index_busy or not self.profile or not self.client:
+            return
+        client = self.client
+        active = self.sport_active
+        rev = self.revision
+        pid = self.pid
+        now = time.time()
+        section = self.catalogue.section(KIND_LIVE)
+        items = list(section.items)
+        names = {row["id"]: row["name"] for row in section.categories}
+        hidden = set(self.hidden()[KIND_LIVE])
+        has_pin = self.store.has_pin()
+        locks = set(self.store.state["settings"].get("locks", {}).get(pid, [])) if has_pin else set()
+        self.sport_index_busy = True
+
+        def work():
+            candidates = []
+            named = []
+            for ch in items:
+                cat = ch.get("category")
+                if cat in hidden:
+                    continue
+                if has_pin:
+                    key = item_key(ch)
+                    series_key = u"series:%s" % ch.get("series_id") if ch.get("series_id") else key
+                    if key in locks or series_key in locks:
+                        continue
+                cname = ch.get("name", u"")
+                cat_name = names.get(cat, u"")
+                if (ch.get("epg_id") or ch.get("epgId")) and sport_mod.sport_channel(cname, cat_name):
+                    candidates.append(ch)
+                row = sport_mod.event_row(cname, cat_name, now)
+                if row:
+                    named.append({"channel": ch, "rows": [row]})
+            groups = sport_mod.guide_groups(candidates)
+            return groups, named
+
+        def done(result):
+            if active is not self.sport_active or self.client is not client:
+                return
+            self.sport_index_busy = False
+            groups, named = result
+            self.sport_order = groups
+            self.sport_named = named
+            self.sport_index_rev = rev
+            self.sport_cursor = 0
+            if self.revision != rev:
+                self._schedule_sport_index()
+                return
+            if self.page != "sport" or self.opened:
+                return
+            if self.client.profile["kind"] == PROFILE_M3U:
+                self.sport_state = "missing"
+                self._schedule_sport_events(force=True)
+                return
+            if not groups:
+                self.sport_state = "ready"
+                self.sport_at = int(time.time())
+                self._schedule_sport_events(force=True)
+                return
+            if self.sport_state in ("idle", "loading") or self._sport_has_stale():
+                self.sport_state = "loading"
+                self._pump_sport()
+            if named or self.sport_guide:
+                self._schedule_sport_events(force=True)
+
+        def failed(_error):
+            if active is not self.sport_active or self.client is not client:
+                return
+            self.sport_index_busy = False
+            self.sport_state = "error"
+            self.changed()
+
+        self._submit(self.sport_jobs, work, done, failed)
+
+    def _schedule_sport_events(self, force=False):
+        """Group cached guide rows into SportEvents on the background thread (throttled)."""
+        if not self.profile or not self.client:
+            return
+        now = time.time()
+        if not force:
+            elapsed = now - self.sport_last_rebuild
+            if elapsed < SPORT_REDRAW_INTERVAL:
+                if not self.sport_rebuild_waiting:
+                    self.sport_rebuild_waiting = True
+                    delay = max(50, int((SPORT_REDRAW_INTERVAL - elapsed) * 1000))
+                    self.sport_rebuild_timer.start(delay, True)
+                return
+        if self.sport_events_busy:
+            self.sport_events_pending = True
+            return
+        self.sport_rebuild_timer.stop()
+        self.sport_rebuild_waiting = False
+        self.sport_events_busy = True
+        self.sport_events_pending = False
+        client = self.client
+        active = self.sport_active
+        rev = self.revision
+        groups = list(self.sport_order)
+        named = list(self.sport_named)
+        at = self.sport_at
+        guide_snap = {}
+        done_count = 0
+        for group in groups:
+            gkey = self._sport_guide_key(group[0])
+            entry = self.sport_guide.get(gkey)
+            if entry is not None:
+                guide_snap[gkey] = entry[1] or []
+                if now - entry[0] < SPORT_FRESH:
+                    done_count += 1
+            else:
+                failed_ts = self.sport_failed_at.get(gkey)
+                if failed_ts is not None and now - failed_ts < SPORT_FRESH:
+                    done_count += 1
+
+        def work():
+            guide = []
+            filled = 0
+            until = 0
+            for group in groups:
+                epg_id = group[0].get("epg_id") or group[0].get("epgId")
+                gkey = u"epg:%s" % to_text(epg_id) if epg_id else u"id:%s" % to_text(group[0].get("id", u""))
+                rows = guide_snap.get(gkey)
+                if not rows:
+                    continue
+                filled += 1
+                for row in rows:
+                    end = row.get("end_epoch") or row.get("end") or 0
+                    if end > until:
+                        until = end
+                for ch in group:
+                    guide.append({"channel": ch, "rows": rows})
+            if named:
+                guide.extend(named)
+            events = sport_mod.sport_events(guide, now)
+            meta = {
+                "channels": len(groups),
+                "searched": done_count,
+                "filled": filled,
+                "named": len(named),
+                "at": at,
+                "until": until if until > now else 0,
+            }
+            return events, meta
+
+        def done(result):
+            if active is not self.sport_active or self.client is not client:
+                return
+            self.sport_events_busy = False
+            events, meta = result
+            self.sport_ready_events = events
+            self.sport_ready_meta = meta
+            self.sport_meta = meta
+            self.sport_ready_rev = rev
+            self.sport_last_rebuild = time.time()
+            if self.sport_events_pending:
+                self.sport_events_pending = False
+                self._schedule_sport_events(force=True)
+            self.changed()
+
+        def failed(_error):
+            if active is not self.sport_active or self.client is not client:
+                return
+            self.sport_events_busy = False
+            self.sport_events_pending = False
+
+        self._submit(self.sport_jobs, work, done, failed)
+
+    def _fetch_sport(self):
+        if not self.execing or self.page != "sport" or self.opened or not self.profile or not self.client:
+            return
+        if self.client.profile["kind"] == PROFILE_M3U:
+            self.sport_state = "missing"
+            if self.sport_index_rev != self.revision:
+                self._schedule_sport_index()
+            else:
+                self._schedule_sport_events(force=True)
+            return
+        if self.sport_index_rev != self.revision:
+            self.sport_state = "loading"
+            self._schedule_sport_index()
+            return
+        if not self.sport_order:
+            self.sport_state = "ready"
+            self.sport_at = int(time.time())
+            self._schedule_sport_events(force=True)
+            return
+        self.sport_cursor = 0
+        self.sport_state = "loading"
+        self._pump_sport()
+
+    def _pump_sport(self):
+        if not self.execing or self.page != "sport" or self.opened or not self.client:
+            return
+        client, active = self.client, self.sport_active
+        limit = min(len(self.sport_order), self.sport_limit)
+        hidden = self.hidden()[KIND_LIVE]
+        now = time.time()
+        while len(active) < SPORT_PARALLEL and self.sport_cursor < limit:
+            group = self.sport_order[self.sport_cursor]
+            self.sport_cursor += 1
+            visible = [ch for ch in group if ch.get("category") not in hidden and not self._locked(ch)]
+            if not visible:
+                continue
+            gkey = self._sport_guide_key(group[0])
+            if gkey in active:
+                continue
+            if self._group_state(group, now) != "needed":
+                continue
+            active.add(gkey)
+            rep = visible[0]
+
+            def finish(gkey=gkey, active=active, client=client):
+                active.discard(gkey)
+                if active is not self.sport_active or self.client is not client:
+                    return
+                self.sport_version += 1
+                self._pump_sport()
+                if not active:
+                    self._schedule_sport_events(force=True)
+                else:
+                    self._schedule_sport_events(force=False)
+
+            def loaded(rows, gkey=gkey, active=active, client=client, finish=finish):
+                if active is not self.sport_active or self.client is not client:
+                    return
+                if len(self.sport_guide) >= 600:
+                    self.sport_guide.pop(next(iter(self.sport_guide)))
+                self.sport_guide[gkey] = (time.time(), rows)
+                self.sport_failed_at.pop(gkey, None)
+                finish()
+
+            def failed(_error, gkey=gkey, active=active, client=client, finish=finish):
+                if active is not self.sport_active or self.client is not client:
+                    return
+                self.sport_failed_at[gkey] = time.time()
+                self.sport_failed += 1
+                finish()
+
+            self._submit(self.sport_jobs, lambda rep=rep: client.load_short_epg(rep, limit=SPORT_EPG_LIMIT), loaded, failed)
+
+        if not active:
+            self.sport_at = int(time.time())
+            has_any = any(entry[1] for entry in self.sport_guide.values())
+            self.sport_state = "error" if self.sport_failed and not has_any else "ready"
+            self._schedule_sport_events(force=True)
 
     # The page of one title
 

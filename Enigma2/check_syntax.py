@@ -96,7 +96,8 @@ def check_file(path):
     # Check that pure data modules never import Enigma2 UI/runtime modules.
     base = os.path.basename(path)
     if base in ("compat.py", "models.py", "storage.py", "client.py", "async_jobs.py", "skins.py",
-                "artwork.py", "catalog_ui.py", "presentation.py", "updater.py", "scene.py", "pages.py", "cinema.py"):
+                "artwork.py", "catalog_ui.py", "presentation.py", "updater.py", "scene.py", "pages.py", "cinema.py",
+                "sport.py"):
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
                 for alias in node.names:
