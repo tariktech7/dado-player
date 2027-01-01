@@ -11,7 +11,7 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
   - [x] Trailer von IMDb im eigenen Player (Tariks Entscheidung, 01.01., Hinweis auf die Bedingungen gegeben: IMDb erlaubt öffentliche oder kommerzielle Nutzung nicht ohne Zustimmung). `/title.json` liefert MP4, Szenenbild, Bewertung und Darsteller mit Rolle und Foto; kein YouTube mehr. Stichprobe: 39 von 60 Filmen mit Trailer, englisch. Am Fernseher mit HTML-Player und AVPlay geprüft
   - [x] Bilder von IMDb, wo der Anbieter keine hat; Beschreibungen bleiben vom Anbieter. Am Fernseher an drei Filmen geprüft
   - [x] Spielplan und freie Darstellerfotos in der nativen App (GPT, von Claude geprüft)
-  - [ ] TV-Build 83 veröffentlichen: volle Oberflächentests laufen
+  - [x] TV-Build 83 auf beiden Kanälen veröffentlicht, alle vier Raw-Dateien stimmen überein (167 + 158 + 9 Oberflächentests grün)
   - [ ] Liga-Filter, IMDb-Trailer und Bilder in der nativen App (GPT arbeitet daran), danach Release auf allen Plattformen
   - [x] Multiview vor Tizen 7: Fenster 1 über AVPlay, Fenster 2 über HTML-Video, bei Fehler zurück auf ein Bild. Diese Geräte haben einen Videodecoder, Tariks Anbieter erlaubt zudem nur eine Verbindung. Zwei Bilder sind dort nicht zugesichert
   - [x] Zurück aus einem Sender führt dorthin, wo man war, auch ins Sportmenü
