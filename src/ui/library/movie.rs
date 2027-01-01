@@ -1,90 +1,165 @@
 //! Movie-only elements around the shared play, favourite and back controls.
 use super::{components, focus, hit, tokens, App};
-use crate::types::{AppLanguage, CastMember};
+use crate::types::CastMember;
 use egui::{pos2, vec2, Align, Color32, Layout, Rect, RichText, Sense, Ui};
 
-struct Labels {
-    trailer: &'static str,
-    cast: &'static str,
-    failed: &'static str,
-}
+const STAR: Color32 = Color32::from_rgb(255, 200, 46);
 
-fn labels(language: AppLanguage) -> Labels {
-    let (trailer, cast, failed) = match language {
-        AppLanguage::De => ("Trailer ansehen", "Besetzung", "Der Trailer öffnet sich nicht? Prüfe, ob ein Browser oder die YouTube-App verfügbar ist."),
-        AppLanguage::En => ("Watch trailer", "Cast", "Trailer not opening? Check that a browser or the YouTube app is available."),
-        AppLanguage::Tr => ("Fragmanı izle", "Oyuncular", "Fragman açılmıyor mu? Bir tarayıcının veya YouTube uygulamasının yüklü olup olmadığını kontrol et."),
-        AppLanguage::Fr => ("Voir la bande-annonce", "Distribution", "La bande-annonce ne s’ouvre pas ? Vérifie que tu disposes d’un navigateur ou de l’application YouTube."),
-        AppLanguage::It => ("Guarda il trailer", "Cast", "Il trailer non si apre? Verifica di avere un browser o l’app YouTube."),
-    };
-    Labels {
-        trailer,
-        cast,
-        failed,
-    }
-}
-
-pub(super) fn trailer(app: &mut App, ui: &mut Ui, url: &str, size: f32) {
-    let labels = labels(app.settings.language);
-    let response = ui.add(
-        egui::Button::new(
-            RichText::new(labels.trailer)
-                .size(size)
-                .color(Color32::WHITE),
-        )
-        .wrap(false),
-    );
-    let notice = response.id.with(url);
-    let now = ui.input(|input| input.time);
+pub(super) fn trailer(app: &mut App, ui: &mut Ui, id: &str, size: f32) {
+    let label = app
+        .settings
+        .language
+        .text("Trailer ansehen", "Watch trailer");
+    let response = ui
+        .add(egui::Button::new(RichText::new(label).size(size).color(Color32::WHITE)).wrap(false));
     if hit(ui, &response, app.shared_remote_navigation()) {
-        if !crate::platform::open_trailer(ui.ctx(), url) {
-            app.description_open = Some((labels.trailer.into(), labels.failed.into()));
-        } else if !cfg!(windows) {
-            // GameActivity and egui only acknowledge dispatch. If the external
-            // app never appears, leave non-blocking help on the movie page.
-            ui.ctx().data_mut(|d| d.insert_temp(notice, now));
-            ui.ctx()
-                .request_repaint_after(std::time::Duration::from_millis(650));
-        }
-    }
-    if !cfg!(windows)
-        && ui
-            .ctx()
-            .data(|d| d.get_temp::<f64>(notice))
-            .is_some_and(|start| (0.6..7.0).contains(&(now - start)))
-    {
-        ui.ctx()
-            .request_repaint_after(std::time::Duration::from_secs(1));
-        egui::show_tooltip_for(ui.ctx(), notice, &response.rect, |ui| {
-            ui.set_max_width(320.0);
-            ui.label(labels.failed);
-        });
+        crate::trailer::open(app, ui.ctx(), id);
     }
 }
 
+/// A film without a scene of its own shows its whole poster, never an enlarged part of it.
 pub(super) fn poster(app: &mut App, ui: &Ui, key: &str, url: &str, area: Rect) {
     let key = format!("detail:{key}");
     app.request_image(key.clone(), url.to_owned());
     if let Some(texture) = app.image(&key) {
-        let height = (area.height() * 0.8).min(area.width() * 0.41).min(510.0);
-        let frame = Rect::from_center_size(
-            pos2(area.right() - height / 3.0, area.center().y),
-            vec2(height / 1.5, height),
-        );
-        ui.painter().image(
-            texture.id(),
-            crate::ui::contain_rect(frame, texture.size_vec2()),
-            Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
-            Color32::WHITE,
-        );
+        let height = (area.height() * 0.92).min(area.width() * 0.45).min(760.0);
+        let width = height / 1.5;
+        let center = area.right() - width * 0.5 - (area.width() * 0.3 - width).max(0.0) * 0.5;
+        let frame = Rect::from_center_size(pos2(center, area.center().y), vec2(width, height));
+        let rect = crate::ui::contain_rect(frame, texture.size_vec2());
+        crate::ui::kino::paint_cover(ui, texture, rect, 12.0, Color32::WHITE);
     }
+}
+
+pub(super) struct Facts {
+    pub rating: Option<f32>,
+    pub year: String,
+    pub runtime: String,
+    pub genre: String,
+}
+
+impl Facts {
+    fn text(&self, app: &App) -> String {
+        let rating = self.rating.map(|value| {
+            let value = app.settings.language.decimal(&format!("{value:.1}"));
+            format!("★ {value}/10")
+        });
+        [
+            rating.unwrap_or_default(),
+            self.year.clone(),
+            self.runtime.clone(),
+            self.genre.clone(),
+        ]
+        .into_iter()
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join("  ·  ")
+    }
+
+    /// Stars, year badge, running time and genre in one line. Returns false when the genre is cut.
+    fn paint(
+        &self,
+        ui: &Ui,
+        painter: Option<&egui::Painter>,
+        at: egui::Pos2,
+        size: f32,
+        width: f32,
+    ) -> bool {
+        let (mut x, middle, gap) = (at.x, at.y + size * 0.75, size * 0.85);
+        let put = |text: &str, font: egui::FontId, color, x: f32, room: f32| {
+            let galley = components::wrap(ui, text, font, color, room.max(1.0), 1);
+            let (width, whole) = (galley.size().x, !galley.elided);
+            if let Some(painter) = painter {
+                painter.galley(pos2(x, middle - galley.size().y * 0.5), galley, color);
+            }
+            (width, whole)
+        };
+        if let Some(rating) = self.rating {
+            let halves = rating.round() as i32;
+            for i in 0..5 {
+                let center = pos2(x + size * 0.55, middle);
+                if let Some(painter) = painter {
+                    star(painter, center, size * 0.55, Color32::from_white_alpha(70));
+                    let part = (halves - i * 2).clamp(0, 2) as f32 * 0.5;
+                    let clip = Rect::from_min_size(
+                        pos2(x, middle - size),
+                        vec2(size * 1.1 * part, size * 2.0),
+                    );
+                    star(
+                        &painter.with_clip_rect(clip.intersect(painter.clip_rect())),
+                        center,
+                        size * 0.55,
+                        STAR,
+                    );
+                }
+                x += size * 1.2;
+            }
+            x += gap * 0.7;
+        }
+        if !self.year.is_empty() {
+            let pad = size * 0.4;
+            let dark = Color32::from_gray(18);
+            let galley =
+                components::wrap(ui, &self.year, tokens::bold(size * 0.86), dark, width, 1);
+            let badge = Rect::from_min_size(
+                pos2(x, middle - size * 0.68),
+                vec2(galley.size().x + pad * 2.0, size * 1.36),
+            );
+            if let Some(painter) = painter {
+                painter.rect_filled(badge, size * 0.22, Color32::WHITE);
+                painter.galley(badge.center() - galley.size() * 0.5, galley, dark);
+            }
+            x = badge.right() + gap;
+        }
+        if !self.runtime.is_empty() {
+            let radius = size * 0.46;
+            if let Some(painter) = painter {
+                let center = pos2(x + radius, middle);
+                let stroke = egui::Stroke::new((size * 0.09).max(1.2), Color32::WHITE);
+                painter.circle_stroke(center, radius, stroke);
+                painter.line_segment([center, center - vec2(0.0, radius * 0.6)], stroke);
+                painter.line_segment([center, center + vec2(radius * 0.45, 0.0)], stroke);
+            }
+            x += radius * 2.0 + size * 0.35;
+            x += put(
+                &self.runtime,
+                tokens::medium(size),
+                Color32::WHITE,
+                x,
+                at.x + width - x,
+            )
+            .0 + gap;
+        }
+        self.genre.is_empty()
+            || put(
+                &self.genre,
+                tokens::medium(size),
+                Color32::from_gray(215),
+                x,
+                at.x + width - x,
+            )
+            .1
+    }
+}
+
+fn star(painter: &egui::Painter, center: egui::Pos2, radius: f32, color: Color32) {
+    let mut mesh = egui::Mesh::default();
+    mesh.colored_vertex(center, color);
+    for i in 0..10 {
+        let angle = std::f32::consts::TAU * i as f32 / 10.0 - std::f32::consts::FRAC_PI_2;
+        let reach = radius * if i % 2 == 0 { 1.0 } else { 0.45 };
+        mesh.colored_vertex(center + egui::Vec2::angled(angle) * reach, color);
+        mesh.add_triangle(0, i + 1, (i + 1) % 10 + 1);
+    }
+    painter.add(egui::Shape::mesh(mesh));
 }
 
 pub(super) fn copy(
     app: &mut App,
     ui: &mut Ui,
     area: Rect,
-    [name, facts, plot]: [&str; 3],
+    [name, plot]: [&str; 2],
+    facts: &Facts,
     action_h: f32,
 ) {
     if !area.is_positive() {
@@ -95,29 +170,26 @@ pub(super) fn copy(
     let size = (area.height() * 0.055).clamp(13.0, 27.0);
     let gap = size * 0.45;
     let title_size = (area.height() * 0.14).clamp(18.0, 64.0);
-    let title = components::wrap(
-        ui,
-        name,
-        tokens::bold(title_size),
-        white,
-        width,
-        if area.height() > 190.0 { 2 } else { 1 },
-    );
-    let facts = (!facts.is_empty())
-        .then(|| components::wrap(ui, facts, tokens::medium(size), white, width, 2));
-    let facts_h = facts.as_ref().map_or(0.0, |f| f.size().y + gap);
+    let title = components::wrap(ui, name, tokens::bold(title_size), white, width, 1);
+    let facts_text = facts.text(app);
+    let facts_h = if facts_text.is_empty() {
+        0.0
+    } else {
+        size * 1.5 + gap
+    };
+    let facts_whole = facts.paint(ui, None, area.min, size, width);
     let title_h = title.size().y + gap;
     let body_space = area.height() - title_h - facts_h;
     let line = ui.fonts(|f| f.row_height(&tokens::reg(size)));
     let summary = |height: f32| {
-        let rows = ((height / line).floor().max(0.0) as usize).min(5);
+        let rows = ((height / line).floor().max(0.0) as usize).min(4);
         (rows > 0 && !plot.is_empty())
             .then(|| components::wrap(ui, plot, tokens::reg(size), white, width, rows))
     };
     let mut body = summary(body_space);
     let more = title.elided
         || title_h + facts_h > area.height()
-        || facts.as_ref().is_some_and(|f| f.elided)
+        || !facts_whole
         || (!plot.is_empty() && body.as_ref().is_none_or(|b| b.elided));
     let link_h = if more {
         action_h
@@ -135,9 +207,9 @@ pub(super) fn copy(
     painter.galley(pos, title.clone(), white);
     pos.y += title_h;
     let mut hidden_facts = false;
-    if let Some(facts) = &facts {
-        if pos.y + facts.size().y <= area.bottom() - link_h {
-            painter.galley(pos, facts.clone(), white);
+    if facts_h > 0.0 {
+        if pos.y + size * 1.5 <= area.bottom() - link_h {
+            facts.paint(ui, Some(&painter), pos, size, width);
             pos.y += facts_h;
         } else {
             hidden_facts = true;
@@ -166,10 +238,8 @@ pub(super) fn copy(
             if title.elided {
                 details.push(name);
             }
-            if let Some(facts) = &facts {
-                if hidden_facts || facts.elided {
-                    details.push(facts.job.text.as_str());
-                }
+            if hidden_facts || !facts_whole {
+                details.push(facts_text.as_str());
             }
             if !plot.is_empty() {
                 details.push(plot);
@@ -181,7 +251,7 @@ pub(super) fn copy(
 
 pub(super) fn cast_height(content: Rect, present: bool) -> f32 {
     if present {
-        (content.height() * 0.31).min(310.0)
+        (content.height() * 0.35).min(380.0)
     } else {
         0.0
     }
@@ -209,7 +279,7 @@ pub(super) fn cast_row(app: &mut App, ui: &mut Ui, id: u32, area: Rect, cast: &[
     ui.painter().text(
         area.min,
         egui::Align2::LEFT_TOP,
-        labels(app.settings.language).cast,
+        app.settings.language.text("Besetzung", "Cast"),
         tokens::bold(heading),
         Color32::WHITE,
     );
@@ -222,7 +292,7 @@ pub(super) fn cast_row(app: &mut App, ui: &mut Ui, id: u32, area: Rect, cast: &[
         .auto_shrink([false, false])
         .animated(false)
         .show(&mut rail, |ui| {
-            let width = (row.height() * 0.74).max(font * 8.0);
+            let width = (row.height() * 0.62).max(font * 7.5);
             ui.spacing_mut().item_spacing.x = font * 0.8;
             for (i, person) in cast.iter().enumerate() {
                 let (rect, response) = ui.allocate_exact_size(
@@ -251,24 +321,27 @@ fn portrait(
 ) {
     let role = !person.role.is_empty() && rect.height() > font * 5.0;
     let text_h = font * if role { 3.0 } else { 1.65 };
-    let side = (rect.height() - text_h - 6.0).clamp(1.0, rect.width() - 4.0);
-    let center = pos2(rect.center().x, rect.top() + side * 0.5 + 3.0);
-    let photo = Rect::from_center_size(center, vec2(side, side));
+    let height = (rect.height() - text_h - 6.0).clamp(1.0, (rect.width() - 4.0) * 1.25);
+    let photo = Rect::from_min_size(
+        pos2(rect.left() + 3.0, rect.top() + 3.0),
+        vec2(height * 0.8, height),
+    );
+    let center = photo.center();
     let texture = person.photo.as_ref().and_then(|url| {
         let key = format!("card:cast:{id}:{index}");
         app.request_image(key.clone(), url.clone());
         app.image(&key)
     });
     if let Some(texture) = texture {
-        crate::ui::kino::paint_cover(ui, texture, photo, side * 0.5, Color32::WHITE);
+        crate::ui::kino::paint_cover(ui, texture, photo, 10.0, Color32::WHITE);
     } else {
         ui.painter()
-            .circle_filled(center, side * 0.5, Color32::from_rgb(46, 62, 81));
+            .rect_filled(photo, 10.0, Color32::from_rgb(46, 62, 81));
         ui.painter().text(
             center,
             egui::Align2::CENTER_CENTER,
             initials(&person.name),
-            tokens::medium(side * 0.34),
+            tokens::medium(height * 0.27),
             Color32::WHITE,
         );
     }
@@ -283,10 +356,7 @@ fn portrait(
             Color32::from_gray(200)
         };
         let g = components::wrap(ui, text, tokens::medium(font), color, rect.width() - 4.0, 1);
-        let pos = pos2(
-            center.x - g.size().x * 0.5,
-            photo.bottom() + 3.0 + i as f32 * font * 1.32,
-        );
+        let pos = pos2(photo.left(), photo.bottom() + 3.0 + i as f32 * font * 1.32);
         ui.painter().galley(pos, g, color);
     }
 }

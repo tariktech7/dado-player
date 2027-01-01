@@ -137,6 +137,10 @@ void dado_app_edit_finished(uint64_t id, int32_t next);
 void dado_app_edited(uint64_t id, const char *value);
 void dado_app_sync_scan(const char *value);
 void dado_host_scan_sync_qr(void);
+/// Plays a YouTube trailer on top of the app. `id` is the 11 character video ID.
+void dado_host_open_trailer(const char *id);
+/// The trailer did not start; Rust then offers a code for another device.
+void dado_app_trailer_failed(void);
 void dado_host_edit(uint64_t id, const char *title, const char *value, int32_t kind, double x, double y, double w, double h, int32_t mode, int32_t dark);
 int32_t dado_host_error_code(void);
 void dado_host_mobile_update(int32_t install);

@@ -1081,13 +1081,9 @@ fn web_address(raw: &str) -> Option<reqwest::Url> {
     })
 }
 
-fn trailer_url(raw: &str) -> Option<String> {
-    fn valid(id: &str) -> bool {
-        id.len() == 11
-            && id
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
-    }
+/// The video ID, from an ID or an address of YouTube.
+fn trailer_id(raw: &str) -> Option<String> {
+    use crate::trailer::valid;
     let raw = raw.trim();
     let id = if valid(raw) {
         raw.to_owned()
@@ -1109,7 +1105,7 @@ fn trailer_url(raw: &str) -> Option<String> {
             _ => return None,
         }
     };
-    valid(&id).then(|| format!("https://www.youtube.com/watch?v={id}"))
+    valid(&id).then_some(id)
 }
 
 fn cast_members(value: &serde_json::Value) -> Vec<CastMember> {
@@ -1166,7 +1162,7 @@ fn movie_info(info: &serde_json::Value) -> TitleInfo {
         trailer: ["youtube_trailer", "trailer"]
             .iter()
             .filter_map(|k| info[*k].as_str())
-            .find_map(trailer_url),
+            .find_map(trailer_id),
         ..title_info(info)
     }
 }
@@ -2269,10 +2265,10 @@ mod tests {
 
     #[test]
     fn movie_info_normalizes_only_youtube_trailers() {
-        let expected = "https://www.youtube.com/watch?v=AbC_ef-1234";
+        let expected = "AbC_ef-1234";
         for raw in [
             "AbC_ef-1234",
-            expected,
+            "https://www.youtube.com/watch?v=AbC_ef-1234",
             "https://youtu.be/AbC_ef-1234?t=10",
             "https://youtube.com/watch?x=3&v=AbC_ef-1234#fragment",
             "https://m.youtube.com/shorts/AbC_ef-1234",
@@ -2295,7 +2291,7 @@ mod tests {
             "javascript:alert(1)",
             "https://youtube.com/watch?v=short",
         ] {
-            assert_eq!(super::trailer_url(raw), None, "{raw}");
+            assert_eq!(super::trailer_id(raw), None, "{raw}");
         }
         let info = super::movie_info(
             &serde_json::json!({"youtube_trailer":false,"trailer":"AbC_ef-1234"}),

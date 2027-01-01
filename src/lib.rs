@@ -36,6 +36,7 @@ mod profile_migration;
 pub mod store;
 pub mod test_pattern;
 pub mod theme;
+mod trailer;
 mod translations;
 pub mod types;
 pub mod ui;

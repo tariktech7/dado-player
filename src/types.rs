@@ -826,6 +826,7 @@ pub struct TitleInfo {
     pub plot: String,
     pub backdrop: String,
     pub cast: std::sync::Arc<[CastMember]>,
+    /// YouTube video ID.
     pub trailer: Option<String>,
 }
 

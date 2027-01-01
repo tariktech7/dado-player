@@ -7,8 +7,8 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 - [ ] **Film- und Serienraster, neue Filmseite · 01.01.2027 · Claude, GPT · `feature/filme-und-sport`:** [Designauftrag und Abnahme](docs/plans/VOD-FILM-DESIGN.md), dazu Tariks Referenzfoto (privat, nicht im Repo). Trailer müssen direkt in Dado Player laufen, es darf sich keine YouTube-App öffnen (Tarik, 01.01.).
   - [x] TV-Client: vier Spalten, zwei volle Reihen und ein Viertel; Filmseite mit Szenenbild, Sternen, Jahr, Laufzeit, Trailer und Cast in allen drei Stilen. Trailer mit echtem YouTube-Player im Browser geprüft, nicht auf einem Fernseher
   - [x] Trailerseite am 01.01. mit Tariks Ja auf Dado Connect veröffentlicht, spielt dort einen echten Trailer; alle übrigen Seiten unverändert. `deploy.py` veröffentlicht dabei immer auch `dado-admin` neu (nur der Code, der im Lizenzdienst schon läuft)
-  - [ ] Google TV/Fire TV: eigenes Trailerfenster `TrailerActivity`, Bau in der CI prüfen
-  - [ ] Native App (GPT, Worktree `../dado-filme`, `feature/filme-nativ`): Raster und Filmseite, danach Trailer in der App statt im Browser
+  - [x] Google TV/Fire TV: eigenes Trailerfenster `TrailerActivity`, CI-Bau grün
+  - [x] Native App: Raster und Filmseite (GPT), Korrektur nach Tariks Foto und Trailer in der App (Claude, `src/trailer.rs`): Windows über WebView2, Android und iPhone im System-Webfenster, Linux und jeder Fehlschlag mit Handy-Code. Unter Windows mit echtem und falschem Trailer geprüft
   - [x] TV-Test „a late series error“ repariert: Die Startseite kannte die Serie manchmal schon
   - [x] Enigma2: gleiches Raster, Cover nie als Filmhintergrund, 86 Tests grün. Abweichung: kein Trailer, kein Cast; Bild auf einer Box nicht geprüft
 
@@ -18,7 +18,7 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
   - [x] 01.01.: Erkennung am echten Programmführer geprüft und neu geschrieben (vorher 0, jetzt rund 270 Spiele). Spiele aus Sendernamen mit Uhrzeit, Wiederholungen auf einer Karte, polnische, türkische und englische Programmtexte
   - [ ] Native App (Windows, Android-Handy, iPhone, Linux): GPT im Ordner `../dado-filme`, Zweig `feature/sport-nativ`
   - [ ] Enigma2: Antigravity im Ordner `../dado-enigma`, Zweig `feature/sport-enigma2`
-  - [ ] Trailer der nativen App im eigenen Fenster statt im Browser, Porträts und Sterne wie auf Tariks Foto (Claude)
+  - [x] Trailer der nativen App im eigenen Fenster statt im Browser, Porträts und Sterne wie auf Tariks Foto (Claude)
   - [ ] Tariks Auftrag vom 01.01.: nach bestandener Prüfung veröffentlichen, auch in die Stores
   - [ ] Mit einem echten Programmführer prüfen; bisher nur mit erfundenen Daten
 

@@ -23,6 +23,12 @@ pub fn storage_failed() -> bool {
     STORAGE_FAILED.load(Ordering::Relaxed)
 }
 
+/// Scratch space of the web view that plays trailers.
+#[cfg(windows)]
+pub(crate) fn web_view_dir() -> PathBuf {
+    app_dir().join("web-view")
+}
+
 fn app_dir() -> PathBuf {
     #[cfg(not(test))]
     if std::env::var_os("IPTV_DEMO").is_some() {

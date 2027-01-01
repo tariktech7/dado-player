@@ -261,6 +261,7 @@ pub struct App {
     pub catalog_queries: [String; 2],
     pub nav_collapsed: bool,
     pub description_open: Option<(String, String)>,
+    pub trailer: crate::trailer::Trailer,
     pub selected_movie: Option<u32>,
     pub favorite_section: usize,
     pub live_selected: Option<u32>,
@@ -732,6 +733,7 @@ impl App {
             catalog_queries: [String::new(), String::new()],
             nav_collapsed: false,
             description_open: None,
+            trailer: Default::default(),
             selected_movie: None,
             favorite_section: 0,
             live_selected: None,
@@ -1083,6 +1085,9 @@ impl App {
             return;
         }
         crate::client::set_tls_verify(self.settings.tls_verify);
+        if crate::trailer::show(self, ctx, frame) {
+            return;
+        }
         #[cfg(any(windows, target_os = "android", target_os = "ios"))]
         if std::env::var_os("IPTV_DEMO").is_none() && std::env::var_os("IPTV_TEST_STREAM").is_none()
         {

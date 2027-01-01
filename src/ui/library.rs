@@ -243,7 +243,11 @@ fn show_title_page(app: &mut App, ui: &mut Ui, entry: Entry, series: bool) {
             } else {
                 info.plot.clone()
             },
-            super::kino::title_facts(app, series, entry.id, &entry.name, info),
+            if series {
+                super::kino::title_facts(app, series, entry.id, &entry.name, info)
+            } else {
+                String::new()
+            },
         ),
         None if stage => (
             super::kino::clean_title(&entry.name),
@@ -253,7 +257,21 @@ fn show_title_page(app: &mut App, ui: &mut Ui, entry: Entry, series: bool) {
         None => (entry.name.clone(), entry.plot.clone(), String::new()),
     };
     if !series {
-        movie::copy(app, ui, copy_bounds, [&name, &facts, &plot], action_height);
+        let (rating, year, genre) =
+            super::kino::movie_facts(app, entry.id, &entry.name, info.as_ref());
+        let minutes = info.as_ref().map_or(0, |info| info.minutes);
+        let runtime = if minutes > 0 {
+            t("{count} Min.", "{count} min").replace("{count}", &minutes.to_string())
+        } else {
+            String::new()
+        };
+        let facts = movie::Facts {
+            rating,
+            year,
+            runtime,
+            genre,
+        };
+        movie::copy(app, ui, copy_bounds, [&name, &plot], &facts, action_height);
     } else if cinema {
         let mut area = copy_bounds;
         area.set_width(content.width() * if touch { 0.62 } else { 0.52 });
@@ -382,8 +400,8 @@ fn show_title_page(app: &mut App, ui: &mut Ui, entry: Entry, series: bool) {
                     random = hit(ui, &shuffle, tv);
                 }
                 if !series {
-                    if let Some(url) = info.as_ref().and_then(|i| i.trailer.as_deref()) {
-                        movie::trailer(app, ui, url, action_font);
+                    if let Some(id) = info.as_ref().and_then(|i| i.trailer.as_deref()) {
+                        movie::trailer(app, ui, id, action_font);
                     } else {
                         // Keep the heart's ID when the trailer arrives after first paint.
                         ui.skip_ahead_auto_ids(1);
@@ -1801,6 +1819,14 @@ pub fn description_dialog(app: &mut App, ctx: &egui::Context) {
                         ui.scroll_with_delta(vec2(0.0, step as f32 * body_height * 0.75));
                     }
                     ui.add(egui::Label::new(RichText::new(text).size(size)).wrap(true));
+                    if let Some(code) = &app.trailer.code {
+                        ui.add_space(size);
+                        crate::trailer::code_ui(
+                            ui,
+                            code,
+                            (body_height - size * 5.0).clamp(96.0, 260.0),
+                        );
+                    }
                 });
             ui.separator();
             let close = ui.add_sized(
@@ -1878,22 +1904,30 @@ mod tests {
                             .show(ctx, |ui| show_detail_page(&mut app, ui, false, id));
                     },
                 );
-                let mesh = output
+                // The rectangle on screen and the part of the picture inside it.
+                let (rect, uv) = output
                     .shapes
                     .iter()
                     .find_map(|s| match &s.shape {
-                        egui::Shape::Mesh(mesh) if mesh.texture_id == art.id() => Some(mesh),
+                        egui::Shape::Mesh(mesh) if mesh.texture_id == art.id() => Some((
+                            mesh.calc_bounds(),
+                            Rect::from_points(
+                                &mesh.vertices.iter().map(|v| v.uv).collect::<Vec<_>>(),
+                            ),
+                        )),
+                        egui::Shape::Rect(shape) if shape.fill_texture_id == art.id() => {
+                            Some((shape.rect, shape.uv))
+                        }
                         _ => None,
                     })
                     .expect("movie artwork");
-                let rect = mesh.calc_bounds();
                 if wide {
                     assert!(rect.width() > 1200.0);
                 } else {
                     assert!(rect.width() < 320.0);
                     assert!((rect.aspect_ratio() - 0.5).abs() < 0.01);
-                    assert!(mesh.vertices.iter().any(|v| v.uv == pos2(0.0, 0.0)));
-                    assert!(mesh.vertices.iter().any(|v| v.uv == pos2(1.0, 1.0)));
+                    assert!(uv.min.distance(pos2(0.0, 0.0)) < 0.01);
+                    assert!(uv.max.distance(pos2(1.0, 1.0)) < 0.01);
                 }
             }
         }
@@ -1914,7 +1948,7 @@ mod tests {
             (false, id),
             TitleInfo {
                 plot: "Mehr als ein kurzer Satz. ".repeat(100),
-                trailer: Some("https://www.youtube.com/watch?v=AbC_ef-1234".into()),
+                trailer: Some("AbC_ef-1234".into()),
                 cast: (0..20)
                     .map(|i| CastMember {
                         name: format!("Person {i}"),

@@ -35,37 +35,6 @@ pub fn open_url(ctx: &egui::Context, url: &str) {
     ctx.open_url(egui::OpenUrl::new_tab(url));
 }
 
-/// Open a validated trailer only on user activation. egui's OpenUrl does not
-/// report launch failures, so use the system result where it is available.
-pub(crate) fn open_trailer(_ctx: &egui::Context, url: &str) -> bool {
-    #[cfg(target_os = "android")]
-    return android::jni_bridge::open_url(url);
-    #[cfg(windows)]
-    {
-        #[link(name = "shell32")]
-        extern "system" {
-            fn ShellExecuteW(
-                window: isize,
-                operation: *const u16,
-                file: *const u16,
-                args: *const u16,
-                directory: *const u16,
-                show: i32,
-            ) -> isize;
-        }
-        let wide: Vec<u16> = url.encode_utf16().chain([0]).collect();
-        let null = std::ptr::null();
-        // SAFETY: NUL-terminated UTF-16 lives through the call. Null uses
-        // the default handler, with neither arguments nor working directory.
-        unsafe { ShellExecuteW(0, null, wide.as_ptr(), null, null, 1) > 32 }
-    }
-    #[cfg(not(any(windows, target_os = "android")))]
-    {
-        open_url(_ctx, url);
-        true
-    }
-}
-
 #[cfg(any(target_os = "android", target_os = "ios"))]
 pub fn copy_device_address(address: &str) -> bool {
     #[cfg(target_os = "android")]

@@ -607,31 +607,29 @@ pub(super) fn title_facts(
             .find(|item| item.id == id)
             .map(|item| item.rating.clone())
     };
-    if !series {
-        let language = app.settings.language;
-        let mut parts = Vec::new();
-        if let Some(value) =
-            data::rating(&info.rating).or_else(|| own.as_deref().and_then(data::rating))
-        {
-            parts.push(format!("★ {}/10", language.decimal(&format!("{value:.1}"))));
-        }
-        parts.push(if info.year.is_empty() {
+    facts(app, name, &own.unwrap_or_default(), Some(info))
+}
+/// Rating from 0 to 10, year and genre of a movie. What is unknown stays empty.
+pub(super) fn movie_facts(
+    app: &App,
+    id: u32,
+    name: &str,
+    info: Option<&TitleInfo>,
+) -> (Option<f32>, String, String) {
+    let own = app.library.movies.iter().find(|item| item.id == id);
+    let rating = info
+        .and_then(|info| data::rating(&info.rating))
+        .or_else(|| own.and_then(|item| data::rating(&item.rating)));
+    let year = info.map(|info| info.year.clone()).unwrap_or_default();
+    (
+        rating,
+        if year.is_empty() {
             data::title_parts(name).1
         } else {
-            info.year.clone()
-        });
-        if info.minutes > 0 {
-            parts.push(
-                language
-                    .text("{count} Min.", "{count} min")
-                    .replace("{count}", &info.minutes.to_string()),
-            );
-        }
-        parts.push(info.genre.clone());
-        parts.retain(|part| !part.is_empty());
-        return parts.join("  ·  ");
-    }
-    facts(app, name, &own.unwrap_or_default(), Some(info))
+            year
+        },
+        info.map(|info| info.genre.clone()).unwrap_or_default(),
+    )
 }
 /// The poster at the right edge of a title page that has no wide picture.
 pub(super) fn poster_aside(app: &mut App, ui: &Ui, key: &str, cover: &str, area: Rect) {

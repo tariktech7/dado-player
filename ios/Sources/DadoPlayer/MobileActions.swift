@@ -2,7 +2,7 @@ import UIKit
 import AVFoundation
 import DadoBridge
 
-private func presentingController() -> UIViewController? {
+func presentingController() -> UIViewController? {
     let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap { $0.windows }
     var controller = (windows.first { $0.isKeyWindow } ?? UIApplication.shared.windows.first { $0.isKeyWindow })?.rootViewController
     while let shown = controller?.presentedViewController { controller = shown }
