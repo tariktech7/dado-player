@@ -4,14 +4,17 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
-- [ ] **TV-Fehler nach 1.0.8 und Sport-Spielplan · 01.01.2027 · Claude, GPT:** Tarik hat auf Tizen 5 getestet.
-  - [x] Trailer „nicht verfügbar“: 3 von 21 Stichproben sperrt der Rechteinhaber auf jedem Gerät (YouTube-Fehler 150). Die App sagt das jetzt und zeigt den QR-Code; ein Trailer, der nie lief, schließt nicht mehr stumm. Im echten Chromium 63 laufen die freigegebenen Trailer
-  - [x] Multiview vor Tizen 7: Fenster 1 über AVPlay, Fenster 2 über HTML-Video, bei Fehler zurück auf ein Bild, Umschalter „Nur ein Bild / Zwei Bilder“. Samsung sichert das Paar nicht zu, nur Tariks Tizen-5-Gerät kann es bestätigen
-  - [x] Zurück aus einem Sender führt dorthin, wo man war: Ursache war der sichtbare Knopf der nativen App, er sprang immer in die Senderliste. Aus dem Sportmenü führt auch OK zurück zum Spiel
-  - [x] Sport im TV-Client: öffentlicher Spielplan (OpenLigaDB, openfootball, sporting-events.org), zentral alle drei Stunden auf GitHub gebaut, über Dado Connect verteilt, Namensabgleich nur auf dem Gerät. Mit dem echten Programmführer z. B. Leeds – Everton 14 statt 10 Sender
-  - [ ] Spielplan in der nativen App (GPT, `src/sport.rs`, `src/ui/sport.rs`)
-  - [ ] Auf Tariks Fernseher (Tizen 9) ausprobieren
+- [ ] **TV-Fehler nach 1.0.8 und Sport-Spielplan · 01.01.2027 · Claude, GPT, Antigravity:** Tarik hat auf Tizen 5 und Tizen 9 getestet. Stand: TV-Client fertig, Übertragung nach Rust läuft bei GPT. Nächster Schritt: prüfen, 1.0.9 veröffentlichen.
+  - [x] Trailer: Ton ohne Bild. Das Trailerfenster rutschte mit dem Fokus unter den Bildschirmrand (`[tabindex]:focus` setzte `position: relative`). Auf Tariks Tizen 9 nachgemessen: 1920 × 1080, Bild läuft. Fremde Seiten brauchen außerdem `allow-navigation` im installierten Paket, deshalb auf Tizen 5 und älteren Installationen das neue WGT nötig. Gesperrte Trailer (YouTube-Fehler 150) zeigen den QR-Code
+  - [x] Multiview vor Tizen 7: Fenster 1 über AVPlay, Fenster 2 über HTML-Video, bei Fehler zurück auf ein Bild. Diese Geräte haben einen Videodecoder, Tariks Anbieter erlaubt zudem nur eine Verbindung. Zwei Bilder sind dort nicht zugesichert
+  - [x] Zurück aus einem Sender führt dorthin, wo man war, auch ins Sportmenü
+  - [x] Darsteller-Fotos: Wikidata/Wikimedia Commons über Dado Connect mit Urheberangabe. Zu weniger bekannten Namen gibt es kein Foto
+  - [x] Sportsender: Die Kurzabfrage des Anbieters endete bei 210 von 317 Sportsendern zu früh oder war veraltet. Jetzt volle Tabelle für alle 828 Sender mit Programmführer, Sender in der App-Sprache zuerst
+  - [x] Falsche Tage: Wiederholungen werden am Saisonplan, an früheren Ausstrahlungen und an Dauerschleifen erkannt und getrennt gezeigt. Premier League und Eredivisie aus OpenLigaDB (Premier League 380 von 380 Terminen gleich mit einer zweiten Quelle), Süper Lig aus openfootball. Spanien, Italien, Frankreich, Portugal, Türkei und Championship haben dort nur Platzhalter-Tage, deshalb zeigt die App solche Spiele nur, wenn ein Sender sie nennt
+  - [x] FotMob und LiveOnSat erlauben kein automatisches Auslesen und werden nicht benutzt
+  - [ ] Native App auf denselben Stand bringen (GPT, `src/sport.rs`, `src/ui/sport.rs`)
   - [ ] TV-Webupdate veröffentlichen
+  - [ ] Übrige Plattformen und Stores
   - [ ] Später: Spielplan im Enigma2-Plugin
 
 - [ ] **Film- und Serienraster, neue Filmseite · 01.01.2027 · Claude, GPT · `feature/filme-und-sport`:** [Designauftrag und Abnahme](docs/plans/VOD-FILM-DESIGN.md), dazu Tariks Referenzfoto (privat, nicht im Repo). Trailer müssen direkt in Dado Player laufen, es darf sich keine YouTube-App öffnen (Tarik, 01.01.).
