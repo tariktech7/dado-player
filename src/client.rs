@@ -18,7 +18,7 @@ pub fn set_tls_verify(verify: bool) {
     API_TLS_VERIFY.store(verify, std::sync::atomic::Ordering::Relaxed);
 }
 
-fn http_client(timeout_s: u64) -> Client {
+pub(crate) fn http_client(timeout_s: u64) -> Client {
     let t = Duration::from_secs(timeout_s.max(5));
     // The timeout setting means "provider does not answer", not "the whole
     // catalogue must arrive within 20 s". A total timeout cut off big movie and
@@ -1131,6 +1131,7 @@ fn cast_members(value: &serde_json::Value) -> Vec<CastMember> {
             name: name.to_owned(),
             role: role.to_owned(),
             photo,
+            credit: None,
         });
         members.len() == 20
     };
@@ -1165,6 +1166,71 @@ fn movie_info(info: &serde_json::Value) -> TitleInfo {
             .find_map(trailer_id),
         ..title_info(info)
     }
+}
+
+pub(crate) type People = std::collections::HashMap<String, Option<(String, String)>>;
+
+/// Reads the response from `{connect-api}/people.json`.
+pub(crate) fn read_people(data: &serde_json::Value, requested: &[String]) -> People {
+    let mut out = std::collections::HashMap::with_capacity(requested.len());
+    let people = data.get("people").and_then(|v| v.as_object());
+    for name in requested {
+        let found = people.and_then(|map| map.get(name)).and_then(|entry| {
+            let photo = entry
+                .get("photo")
+                .and_then(|v| v.as_str())
+                .and_then(web_address)?;
+            let credit = entry
+                .get("credit")
+                .and_then(|v| v.as_str())
+                .map(|s| s.trim().chars().take(100).collect::<String>())
+                .unwrap_or_default();
+            Some((photo.to_string(), credit))
+        });
+        out.insert(name.clone(), found);
+    }
+    out
+}
+
+/// Looks up free portraits for cast names on Dado Connect. Only names are sent.
+pub(crate) async fn fetch_people(names: &[String]) -> Result<People, ()> {
+    if names.is_empty() {
+        return Ok(std::collections::HashMap::new());
+    }
+    let base =
+        serde_json::from_str::<serde_json::Value>(include_str!("../connect/public-config.json"))
+            .ok()
+            .and_then(|v| {
+                v["apiUrl"]
+                    .as_str()
+                    .map(|s| s.trim_end_matches('/').to_owned())
+            })
+            .filter(|s| !s.is_empty())
+            .ok_or(())?;
+    let mut url = reqwest::Url::parse(&format!("{base}/people.json")).map_err(|_| ())?;
+    {
+        let mut query = url.query_pairs_mut();
+        for name in names.iter().take(20) {
+            query.append_pair("n", name);
+        }
+    }
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(12))
+        .build()
+        .map_err(|_| ())?;
+    let mut response = client.get(url).send().await.map_err(|_| ())?;
+    if !response.status().is_success() {
+        return Err(());
+    }
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(|_| ())? {
+        if bytes.len() + chunk.len() > 256 * 1024 {
+            return Err(());
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    let value: serde_json::Value = serde_json::from_slice(&bytes).map_err(|_| ())?;
+    Ok(read_people(&value, names))
 }
 
 /// Panels name the same fact differently and mix texts, numbers and lists.
@@ -1285,7 +1351,13 @@ fn episodes_from_info(
 #[derive(Deserialize)]
 struct EpgResp {
     #[serde(default)]
-    epg_listings: Vec<EpgX>,
+    epg_listings: Vec<EpgRow>,
+}
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum EpgRow {
+    Programme(EpgX),
+    Invalid(serde::de::IgnoredAny),
 }
 #[derive(Deserialize)]
 struct EpgX {
@@ -1297,6 +1369,27 @@ struct EpgX {
     start_timestamp: String,
     #[serde(default, deserialize_with = "as_string")]
     stop_timestamp: String,
+    #[serde(default, deserialize_with = "as_string")]
+    start: String,
+    #[serde(default, deserialize_with = "as_string")]
+    end: String,
+}
+fn epg_time(stamp: &str, date: &str) -> Option<i64> {
+    use chrono::TimeZone;
+    stamp
+        .parse::<i64>()
+        .ok()
+        .filter(|n| (1..10_000_000_000).contains(n))
+        .or_else(|| {
+            if let Ok(date) = chrono::DateTime::parse_from_rfc3339(date) {
+                return Some(date.timestamp());
+            }
+            let local = chrono::NaiveDateTime::parse_from_str(date, "%Y-%m-%d %H:%M:%S").ok()?;
+            chrono::Local
+                .from_local_datetime(&local)
+                .earliest()
+                .map(|t| t.timestamp())
+        })
 }
 
 async fn xtream_epg_action(
@@ -1305,7 +1398,8 @@ async fn xtream_epg_action(
     pass: &str,
     action: &str,
     stream_id: u32,
-    timeout_s: u64,
+    client: &Client,
+    since: i64,
 ) -> Result<Vec<EpgEntry>> {
     let base = normalize_host(host)?;
     let url = format!(
@@ -1319,7 +1413,7 @@ async fn xtream_epg_action(
     // Never propagate `reqwest::Error` directly here: its Display includes the
     // full request URL, which carries `username=` and `password=` in the query.
     // The same rule as `api_json` applies — diagnose by kind, never echo the URL.
-    let response = http_client(timeout_s)
+    let response = client
         .get(&url)
         .send()
         .await
@@ -1337,10 +1431,13 @@ async fn xtream_epg_action(
     Ok(resp
         .epg_listings
         .into_iter()
-        .filter_map(|e| {
-            let start = e.start_timestamp.parse::<i64>().ok()?;
-            let end = e.stop_timestamp.parse::<i64>().ok()?;
-            (start > 0 && end > start).then(|| EpgEntry {
+        .filter_map(|entry| {
+            let EpgRow::Programme(e) = entry else {
+                return None;
+            };
+            let start = epg_time(&e.start_timestamp, &e.start)?;
+            let end = epg_time(&e.stop_timestamp, &e.end)?;
+            (start > 0 && end > start && end >= since).then(|| EpgEntry {
                 title: decode_epg(&e.title),
                 description: decode_epg(&e.description),
                 start,
@@ -1350,18 +1447,231 @@ async fn xtream_epg_action(
         .collect())
 }
 
-pub(crate) async fn sport_epg(profile: &Profile, id: u32, timeout: u64) -> Result<Vec<EpgEntry>> {
-    let mut rows = xtream_epg_action(
-        &profile.host,
-        &profile.username,
-        &profile.password,
-        "get_short_epg&limit=40",
-        id,
-        timeout,
-    )
-    .await?;
-    rows.truncate(40);
-    Ok(rows)
+pub(crate) async fn sport_epg(
+    profile: &Profile,
+    id: u32,
+    client: &Client,
+) -> Result<Vec<EpgEntry>> {
+    let now = chrono::Utc::now().timestamp();
+    let load = |action| {
+        xtream_epg_action(
+            &profile.host,
+            &profile.username,
+            &profile.password,
+            action,
+            id,
+            client,
+            now - 4 * 86400,
+        )
+    };
+    let mut table = load("get_simple_data_table").await.unwrap_or_default();
+    table.sort_by_key(|row| row.start);
+    let until = table.last().map_or(0, |row| row.end);
+    if until <= now + 86400 {
+        match load("get_short_epg&limit=40").await {
+            Ok(mut short) => {
+                short.sort_by_key(|row| row.start);
+                table.extend(short.into_iter().filter(|row| row.start >= until));
+            }
+            Err(error) if table.is_empty() => return Err(error),
+            Err(_) => {}
+        }
+    }
+    Ok(table)
+}
+
+/// Playlists share one guide. Only retain requested, unlocked channels and the
+/// same 48-hour window as the TV client. Never resolve DTDs or external entities.
+type XmlGuide = std::collections::HashMap<String, Vec<EpgEntry>>;
+pub(crate) async fn sport_xmltv(
+    url: &str,
+    timeout: u64,
+    ids: &std::collections::HashSet<&str>,
+    now: i64,
+) -> Result<XmlGuide, ()> {
+    let mut response = http_client(timeout)
+        .get(url)
+        .timeout(Duration::from_secs(timeout.clamp(10, 60)))
+        .send()
+        .await
+        .map_err(|_| ())?
+        .error_for_status()
+        .map_err(|_| ())?;
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(|_| ())? {
+        if bytes.len() + chunk.len() > 30_000_000 {
+            return Err(());
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    parse_xmltv(std::str::from_utf8(&bytes).map_err(|_| ())?, ids, now)
+}
+fn xmltv_time(value: &str) -> Option<i64> {
+    let value = value.trim();
+    let split = value
+        .find(|c: char| !c.is_ascii_digit())
+        .unwrap_or(value.len());
+    let format = match split {
+        12 => "%Y%m%d%H%M",
+        14 => "%Y%m%d%H%M%S",
+        _ => return None,
+    };
+    let date = chrono::NaiveDateTime::parse_from_str(&value[..split], format).ok()?;
+    let zone = value[split..].trim();
+    let offset = match zone.as_bytes() {
+        b"" | b"Z" => 0,
+        [sign @ (b'+' | b'-'), ..]
+            if zone.len() == 5 && zone[1..].bytes().all(|c| c.is_ascii_digit()) =>
+        {
+            let h = zone[1..3].parse::<i64>().ok()?;
+            let m = zone[3..].parse::<i64>().ok()?;
+            if h > 23 || m >= 60 {
+                return None;
+            }
+            (h * 3600 + m * 60) * if *sign == b'+' { 1 } else { -1 }
+        }
+        _ => return None,
+    };
+    Some(date.and_utc().timestamp() - offset)
+}
+fn xml_text(value: &str) -> String {
+    let mut text = String::new();
+    let mut rest = value;
+    while let Some((before, next)) = rest.split_once('&') {
+        text.push_str(before);
+        let Some((entity, tail)) = next.split_once(';') else {
+            text.push('&');
+            text.push_str(next);
+            return text;
+        };
+        let ch = match entity {
+            "amp" => Some('&'),
+            "lt" => Some('<'),
+            "gt" => Some('>'),
+            "apos" => Some('\''),
+            "quot" => Some('"'),
+            _ => entity
+                .strip_prefix("#x")
+                .and_then(|n| u32::from_str_radix(n, 16).ok())
+                .or_else(|| entity.strip_prefix('#')?.parse().ok())
+                .and_then(char::from_u32),
+        };
+        if let Some(c) = ch {
+            text.push(c);
+        } else {
+            text.push('&');
+            text.push_str(entity);
+            text.push(';');
+        }
+        rest = tail;
+    }
+    text.push_str(rest);
+    text
+}
+fn parse_xmltv(
+    mut xml: &str,
+    ids: &std::collections::HashSet<&str>,
+    now: i64,
+) -> Result<XmlGuide, ()> {
+    let mut guide = XmlGuide::new();
+    let mut in_tv = false;
+    let mut current = None;
+    let mut field = "";
+    while let Some((body, tag)) = xml.split_once('<') {
+        if let Some((_, ref mut entry)) = current {
+            let entry: &mut EpgEntry = entry;
+            match field {
+                "title" => entry.title.push_str(&xml_text(body)),
+                "desc" => entry.description.push_str(&xml_text(body)),
+                _ => {}
+            }
+        }
+        if let Some(comment) = tag.strip_prefix("!--") {
+            xml = comment.split_once("-->").ok_or(())?.1;
+            continue;
+        }
+        if let Some(data) = tag.strip_prefix("![CDATA[") {
+            let (literal, tail) = data.split_once("]]>").ok_or(())?;
+            if let Some((_, ref mut e)) = current {
+                match field {
+                    "title" => e.title.push_str(literal),
+                    "desc" => e.description.push_str(literal),
+                    _ => {}
+                }
+            }
+            xml = tail;
+            continue;
+        }
+        let (tag, tail) = tag.split_once('>').ok_or(())?;
+        xml = tail;
+        let (name, mut attrs) = tag.split_once(char::is_whitespace).unwrap_or((tag, ""));
+        match name {
+            "tv" => in_tv = true,
+            "/tv" if in_tv && current.is_none() => {
+                for list in guide.values_mut() {
+                    list.sort_by_key(|r| r.start);
+                }
+                return Ok(guide);
+            }
+            "programme" if in_tv => {
+                let (mut id, mut start, mut end) = (String::new(), None, None);
+                while let Some((key, value)) = attrs.trim_start().split_once('=') {
+                    let value = value.trim_start();
+                    let quote = value
+                        .chars()
+                        .next()
+                        .filter(|c| matches!(c, '\'' | '"'))
+                        .ok_or(())?;
+                    let (value, rest) = value[1..].split_once(quote).ok_or(())?;
+                    attrs = rest;
+                    match key.trim_end() {
+                        "channel" => id = xml_text(value),
+                        "start" => start = xmltv_time(value),
+                        "stop" => end = xmltv_time(value),
+                        _ => {}
+                    }
+                }
+                field = "";
+                current = None;
+                if let (Some(start), Some(end)) = (start, end) {
+                    if end > now
+                        && end > start
+                        && start <= now + 172800
+                        && ids.contains(id.as_str())
+                        && guide.get(&id).is_none_or(|rows| rows.len() < 100)
+                    {
+                        current = Some((
+                            id,
+                            EpgEntry {
+                                start,
+                                end,
+                                title: String::new(),
+                                description: String::new(),
+                            },
+                        ));
+                    }
+                }
+            }
+            "title" | "desc" if !tag.ends_with('/') => {
+                if let Some((_, e)) = &current {
+                    if (name == "title" && e.title.is_empty())
+                        || (name == "desc" && e.description.is_empty())
+                    {
+                        field = name;
+                    }
+                }
+            }
+            "/title" | "/desc" => field = "",
+            "/programme" => {
+                if let Some((id, e)) = current.take() {
+                    guide.entry(id).or_default().push(e);
+                }
+                field = "";
+            }
+            _ => {}
+        }
+    }
+    Err(())
 }
 
 pub async fn xtream_short_epg(
@@ -1371,7 +1681,16 @@ pub async fn xtream_short_epg(
     stream_id: u32,
     timeout_s: u64,
 ) -> Result<Vec<EpgEntry>> {
-    xtream_epg_action(host, user, pass, "get_short_epg", stream_id, timeout_s).await
+    xtream_epg_action(
+        host,
+        user,
+        pass,
+        "get_short_epg",
+        stream_id,
+        &http_client(timeout_s),
+        0,
+    )
+    .await
 }
 
 /// Full schedule where the Xtream portal implements the commonly available
@@ -1389,7 +1708,8 @@ pub async fn xtream_full_epg(
         pass,
         "get_simple_data_table",
         stream_id,
-        timeout_s,
+        &http_client(timeout_s),
+        0,
     )
     .await
 }
@@ -2285,6 +2605,127 @@ mod tests {
         assert_eq!(info.cast.len(), 20);
         assert_eq!(info.cast[19].name, "Person 19");
         assert!(super::movie_info(&serde_json::Value::Null).cast.is_empty());
+    }
+
+    #[test]
+    fn sport_timestamps_fall_back_to_panel_dates() {
+        assert_eq!(
+            super::epg_time("0", "2027-01-01T10:00:00+01:00"),
+            super::xmltv_time("202701010900 Z")
+        );
+        assert_eq!(super::epg_time("123", ""), Some(123));
+        assert_eq!(super::epg_time("9223372036854775807", ""), None);
+    }
+
+    #[test]
+    fn playlist_programmes_use_local_offsets_and_only_requested_channels() {
+        let now = super::xmltv_time("202701011100 Z").unwrap();
+        let ids = ["one"].into_iter().collect();
+        let xml = r#"<tv>
+            <programme channel="one" start="20270101120000 +0100" stop="20270101140000 +0100"><title lang="de">Fußball: A &amp; B</title><desc><![CDATA[Part 1]]></desc></programme>
+            <programme channel='one' start='202701010800' stop='202701010900'></programme>
+            <programme channel='one' start='202701101200' stop='202701101400'></programme>
+            <programme channel='two' start='202701011100' stop='202701011300'></programme>
+            </tv>"#;
+        let guide = super::parse_xmltv(xml, &ids, now).unwrap();
+        assert_eq!(guide.len(), 1);
+        assert_eq!(guide["one"].len(), 1);
+        let row = &guide["one"][0];
+        assert_eq!((row.start, row.end), (now, now + 7200));
+        assert_eq!(row.title, "Fußball: A & B");
+        assert_eq!(row.description, "Part 1");
+        assert!(super::parse_xmltv("<html/>", &ids, now).is_err());
+    }
+
+    #[tokio::test]
+    async fn sport_table_keeps_history_and_only_extends_short_tables() {
+        let now = chrono::Utc::now().timestamp();
+        let data =
+            |pairs: &[(i64, i64)]| -> &'static str {
+                let rows: Vec<_> = pairs.iter().map(|(start,end)| serde_json::json!({
+                "start_timestamp":now + start, "stop_timestamp":now + end, "title":"Sport"
+            })).collect();
+                Box::leak(
+                    serde_json::json!({"epg_listings": rows})
+                        .to_string()
+                        .into_boxed_str(),
+                )
+            };
+        let mut profile = Profile::new("Fixture", ProfileKind::Xtream);
+        for (end, requests) in [(90000, 1), (3600, 2)] {
+            let (host, server) = mock_xtream_server(
+                vec![
+                    (
+                        "get_simple_data_table",
+                        200,
+                        data(&[(-60, end), (-400000, -399000), (-300000, -299000)]),
+                    ),
+                    ("get_short_epg", 200, data(&[(1800, 3900), (3600, 6000)])),
+                ],
+                requests,
+            );
+            profile.host = host;
+            let rows = super::sport_epg(&profile, 1, &super::http_client(3))
+                .await
+                .unwrap();
+            let log = server.join().unwrap();
+            assert!(log[0].contains("get_simple_data_table"));
+            assert_eq!(rows.len(), requests + 1);
+            assert_eq!(rows[0].start, now - 300000);
+            if requests == 2 {
+                assert!(log[1].contains("get_short_epg&limit=40"));
+                assert_eq!(rows[2].start, now + 3600);
+            }
+        }
+        let (host, server) =
+            mock_xtream_server(vec![("get_simple_data_table", 200, data(&[(0, 100)]))], 2);
+        profile.host = host;
+        assert_eq!(
+            super::sport_epg(&profile, 1, &super::http_client(3))
+                .await
+                .unwrap()
+                .len(),
+            1
+        );
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn people_response_validates_urls_and_clamps_credit() {
+        let long_credit = "A".repeat(140);
+        let data = serde_json::json!({
+            "people": {
+                "Alice Smith": {
+                    "photo": "https://upload.wikimedia.org/alice.jpg",
+                    "credit": long_credit
+                },
+                "Bob Bad": {
+                    "photo": "javascript:alert(1)",
+                    "credit": "Evil"
+                },
+                "Cara Local": {
+                    "photo": "/local.jpg",
+                    "credit": "Local"
+                }
+            }
+        });
+        let req = vec![
+            "Alice Smith".to_owned(),
+            "Bob Bad".to_owned(),
+            "Cara Local".to_owned(),
+            "Missing Person".to_owned(),
+        ];
+        let parsed = super::read_people(&data, &req);
+        let alice = parsed["Alice Smith"].as_ref().unwrap();
+        assert_eq!(alice.0, "https://upload.wikimedia.org/alice.jpg");
+        assert_eq!(alice.1.chars().count(), 100);
+        assert_eq!(parsed["Bob Bad"], None);
+        assert_eq!(parsed["Cara Local"], None);
+        assert_eq!(parsed["Missing Person"], None);
+        assert_eq!(
+            super::read_people(&serde_json::Value::Null, &req)["Alice Smith"],
+            None
+        );
     }
 
     #[test]

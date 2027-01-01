@@ -708,6 +708,7 @@ fn cinema_evidence() {
                         name: (*name).into(),
                         role: ["Kim", "Tom", "Sophie", "Alex"][i % 4].into(),
                         photo: None,
+                        credit: None,
                     })
                     .collect();
                 }

@@ -320,7 +320,13 @@ fn portrait(
     font: f32,
 ) {
     let role = !person.role.is_empty() && rect.height() > font * 5.0;
-    let text_h = font * if role { 3.0 } else { 1.65 };
+    let credit = person
+        .credit
+        .as_deref()
+        .filter(|s| !s.is_empty())
+        .filter(|_| rect.height() > font * 5.0);
+    let credit_h = if credit.is_some() { font * 1.05 } else { 0.0 };
+    let text_h = font * if role { 3.0 } else { 1.65 } + credit_h;
     let height = (rect.height() - text_h - 6.0).clamp(1.0, (rect.width() - 4.0) * 1.25);
     let photo = Rect::from_min_size(
         pos2(rect.left() + 3.0, rect.top() + 3.0),
@@ -345,6 +351,7 @@ fn portrait(
             Color32::WHITE,
         );
     }
+    let mut y = photo.bottom() + 3.0;
     for (i, text) in [&person.name, &person.role]
         .iter()
         .take(if role { 2 } else { 1 })
@@ -356,7 +363,24 @@ fn portrait(
             Color32::from_gray(200)
         };
         let g = components::wrap(ui, text, tokens::medium(font), color, rect.width() - 4.0, 1);
-        let pos = pos2(photo.left(), photo.bottom() + 3.0 + i as f32 * font * 1.32);
-        ui.painter().galley(pos, g, color);
+        ui.painter().galley(pos2(photo.left(), y), g, color);
+        y += font * 1.32;
+    }
+    if let Some(credit) = credit {
+        let label = app
+            .settings
+            .language
+            .text("Foto: {credit}", "Photo: {credit}")
+            .replace("{credit}", credit);
+        let color = Color32::from_gray(165);
+        let g = components::wrap(
+            ui,
+            &label,
+            tokens::medium((font * 0.72).max(9.0)),
+            color,
+            rect.width() - 4.0,
+            1,
+        );
+        ui.painter().galley(pos2(photo.left(), y), g, color);
     }
 }

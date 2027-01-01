@@ -17,6 +17,7 @@ pub(crate) fn title_info() -> crate::types::TitleInfo {
             name: "Mira Lehn".into(),
             role: "Kim".into(),
             photo: None,
+            credit: None,
         }]
         .into(),
         trailer: Some("aqz-KE-bpKQ".into()),

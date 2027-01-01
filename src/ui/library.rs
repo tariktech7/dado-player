@@ -1954,6 +1954,7 @@ mod tests {
                         name: format!("Person {i}"),
                         role: "Test".into(),
                         photo: None,
+                        credit: None,
                     })
                     .collect(),
                 ..Default::default()

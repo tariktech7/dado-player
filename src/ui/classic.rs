@@ -162,9 +162,16 @@ pub(super) fn back(app: &mut App, ctx: &egui::Context) {
 }
 
 fn today(language: crate::types::AppLanguage) -> String {
+    calendar_date(language, chrono::Local::now().date_naive(), true)
+}
+
+pub(super) fn calendar_date(
+    language: crate::types::AppLanguage,
+    now: chrono::NaiveDate,
+    with_weekday: bool,
+) -> String {
     use crate::types::AppLanguage;
     use chrono::Datelike;
-    let now = chrono::Local::now();
     let weekday = match now.weekday() {
         chrono::Weekday::Mon => language.text("Montag", "Monday"),
         chrono::Weekday::Tue => language.text("Dienstag", "Tuesday"),
@@ -189,6 +196,12 @@ fn today(language: crate::types::AppLanguage) -> String {
         _ => language.text("Dezember", "December"),
     };
     let day = now.day();
+    if !with_weekday {
+        return match language {
+            AppLanguage::De => format!("{day}. {month}"),
+            _ => format!("{day} {month}"),
+        };
+    }
     match language {
         AppLanguage::De => format!("{weekday}, {day}. {month}"),
         AppLanguage::Tr => format!("{day} {month} {weekday}"),

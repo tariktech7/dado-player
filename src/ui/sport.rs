@@ -1,11 +1,10 @@
 use super::mobile::{components, focus, tokens};
 use crate::{
     app::{App, View},
-    sport::{self, Event, Guide, PlannedKind, Sport, Team},
+    sport::{self, Event, Guide, PlannedKind, Section, Sport, Team},
     store,
     types::{AppLanguage, InterfaceLayout, ProfileKind},
 };
-const PLAN_ONLY: i64 = 3 * 86400;
 use chrono::{Local, TimeZone};
 use egui::{vec2, Id, RichText, Ui};
 
@@ -16,7 +15,8 @@ pub(crate) struct Page {
     query: String,
     teams: Vec<Team>,
     opened: Option<Event>,
-    all: bool,
+    all: Option<Section>,
+    listing: Listing,
     restore: Option<Id>,
     anchor: Option<(Id, f32)>,
     first: bool,
@@ -52,14 +52,137 @@ fn variant(l: AppLanguage, s: &str) -> String {
         .collect::<Vec<_>>()
         .join(" · ")
 }
+#[derive(Default)]
+struct Listing {
+    key: Option<Id>,
+    positions: std::collections::HashMap<Id, (Section, usize)>,
+    found: Vec<usize>,
+    groups: Vec<(Section, Vec<usize>, usize)>,
+}
+fn listing(
+    g: &sport::Schedule,
+    l: AppLanguage,
+    tab: Option<Sport>,
+    query: &str,
+    teams: &[Team],
+    expanded: Option<Section>,
+    now: i64,
+) -> Listing {
+    let found = if query.is_empty() {
+        Vec::new()
+    } else {
+        g.teams
+            .iter()
+            .enumerate()
+            .filter(|(_, t)| {
+                sport::matches(&t.name, query) || sport::matches(sport::side_name(t, l), query)
+            })
+            .take(12)
+            .map(|(i, _)| i)
+            .collect()
+    };
+    let today = Local
+        .timestamp_opt(now, 0)
+        .single()
+        .unwrap_or_default()
+        .date_naive();
+    let mut positions = std::collections::HashMap::new();
+    let groups = sport::sections(&g.games, now, |e| {
+        let text = || {
+            let mut s = format!("{} {}", e.title, e.competition);
+            for team in &e.teams {
+                s.push(' ');
+                s.push_str(&team.name);
+                s.push(' ');
+                s.push_str(sport::side_name(team, l));
+            }
+            s
+        };
+        if !query.is_empty() {
+            sport::matches(&text(), query)
+        } else if tab.is_none() {
+            teams.iter().any(|a| {
+                if a.sport.is_none() {
+                    sport::matches(&text(), &a.name)
+                } else {
+                    e.teams.iter().any(|b| sport::same_side(&a.id, &b.id))
+                }
+            })
+        } else {
+            e.sport == tab && e.in_tab(now)
+        }
+    })
+    .into_iter()
+    .map(|(section, mut ids)| {
+        let total = ids.len();
+        if expanded != Some(section) {
+            sport::foremost(&g.games, &mut ids, section.limit(today));
+        }
+        for (position, &i) in ids.iter().enumerate() {
+            positions.insert(Id::new(("game", &g.games[i].id)), (section, position));
+        }
+        (section, ids, total)
+    })
+    .collect();
+    Listing {
+        key: None,
+        positions,
+        found,
+        groups,
+    }
+}
+fn channel_label(g: &sport::Schedule, e: &Event, l: AppLanguage) -> String {
+    let name = |id: &u32| g.names.get(id).map_or("", String::as_str);
+    if let Some(first) = e.broadcasts.first() {
+        let mut label = name(&first.channel).to_owned();
+        if e.broadcasts.len() > 1 {
+            label.push_str(" · ");
+            label.push_str(
+                &l.text("{count} Sender", "{count} channels")
+                    .replace("{count}", &e.broadcasts.len().to_string()),
+            );
+        }
+        label
+    } else if let Some(first) = e.likely.first() {
+        l.text("Vielleicht: {name}", "Maybe: {name}")
+            .replace("{name}", name(first))
+    } else {
+        l.text("Kein Sender gefunden", "No channel found").into()
+    }
+}
+
+fn heading(l: AppLanguage, section: Section, today: chrono::NaiveDate) -> String {
+    match section {
+        Section::Now => l.text("Jetzt", "Now"),
+        Section::Soon => l.text("Beginnt bald", "Starting soon"),
+        Section::Later => l.text("Später", "Later"),
+        Section::Open => l.text("Termin noch offen", "Date not set yet"),
+        Section::Repeats => l.text("Wiederholungen", "Repeats"),
+        Section::Day(date) => {
+            let title = super::classic::calendar_date(l, date, true);
+            let near = match (date - today).num_days() {
+                0 => l.text("Heute", "Today"),
+                1 => l.text("Morgen", "Tomorrow"),
+                2 => l.text("Übermorgen", "Day after tomorrow"),
+                _ => return title,
+            };
+            return format!("{near} · {title}");
+        }
+    }
+    .into()
+}
 fn day(l: AppLanguage, time: i64) -> String {
     let Some(date) = Local.timestamp_opt(time, 0).single() else {
         return String::new();
     };
     match (date.date_naive() - Local::now().date_naive()).num_days() {
         0 => l.text("Heute", "Today").into(),
-        1 => l.text("Morgen", "Tomorrow").into(),
-        _ => date.format("%d.%m.").to_string(),
+        1 => format!(
+            "{}, {}",
+            l.text("Morgen", "Tomorrow"),
+            super::classic::calendar_date(l, date.date_naive(), false)
+        ),
+        _ => super::classic::calendar_date(l, date.date_naive(), true),
     }
 }
 fn card(
@@ -73,12 +196,24 @@ fn card(
     let scale = (ui.ctx().screen_rect().width() / 1280.).clamp(0.85, 1.35);
     let h = (lines.len() as f32 * 22. + 22.) * scale;
     let (rect, _) = ui.allocate_exact_size(vec2(w, h.max(48.)), egui::Sense::hover());
+    card_at(ui, id, rect, lines, target, anchor)
+}
+fn card_at(
+    ui: &mut Ui,
+    id: Id,
+    rect: egui::Rect,
+    lines: &[(&str, bool)],
+    target: &mut Option<Id>,
+    anchor: &mut Option<(Id, f32)>,
+) -> bool {
     let r = ui.interact(rect, id, egui::Sense::click());
     if target.as_ref() == Some(&id) {
         focus::request_id(id);
         *target = None;
     }
     if ui.is_rect_visible(rect) {
+        let w = rect.width();
+        let scale = (ui.ctx().screen_rect().width() / 1280.).clamp(0.85, 1.35);
         let bg = if r.hovered() || focus::focused_id() == Some(id) {
             crate::theme::selection_surface(ui)
         } else {
@@ -137,6 +272,12 @@ pub(crate) fn show(app: &mut App, ui: &mut Ui) {
             p.guide.locks = policy.blocked.clone();
         }
     }
+    if p.guide
+        .language
+        .is_some_and(|language| language != app.settings.language)
+    {
+        p.guide.pause();
+    }
     let changed = p.opened.is_none() && p.guide.poll();
     if !app.parental.open && p.opened.is_none() && p.guide.due() {
         p.guide.start(app, ui.ctx(), profile.clone());
@@ -149,17 +290,34 @@ pub(crate) fn show(app: &mut App, ui: &mut Ui) {
     let clock = |ts| app.settings.clock_format.format(ts);
     let when = |e: &Event| {
         if e.planned == Some(PlannedKind::Day) {
-            t("{day}, Uhrzeit offen", "{day}, time not set").replace("{day}", &day(l, e.start))
-        } else if e.planned.is_some() && e.start <= now {
-            t("Läuft laut Spielplan", "On now according to the match plan").into()
-        } else if e.start <= now {
+            let date = Local
+                .timestamp_opt(e.start, 0)
+                .single()
+                .map(|d| super::classic::calendar_date(l, d.date_naive(), false))
+                .unwrap_or_default();
             t(
-                "Läuft laut TV-Plan · bis {time}",
-                "On now according to the TV guide · until {time}",
+                "Um den {day}, genauer Termin offen",
+                "Around {day}, exact date not set",
             )
-            .replace("{time}", &clock(e.end))
+            .replace("{day}", &date)
+        } else if e.planned.is_some() && e.start <= now {
+            format!(
+                "{} · {}",
+                day(l, e.time()),
+                t("Läuft laut Spielplan", "On now according to the match plan")
+            )
+        } else if e.start <= now {
+            format!(
+                "{} · {}",
+                day(l, e.time()),
+                t(
+                    "Läuft laut TV-Plan · bis {time}",
+                    "On now according to the TV guide · until {time}",
+                )
+                .replace("{time}", &clock(e.end))
+            )
         } else {
-            format!("{}, {}", day(l, e.start), clock(e.start))
+            format!("{}, {}", day(l, e.time()), clock(e.time()))
         }
     };
     let mut play = None;
@@ -195,7 +353,7 @@ pub(crate) fn show(app: &mut App, ui: &mut Ui) {
                 } else {
                     variant(l, &team.variant)
                 };
-                let text = [team.name.as_str(), &detail, label]
+                let text = [sport::side_name(team, l), &detail, label]
                     .into_iter()
                     .filter(|part| !part.is_empty())
                     .collect::<Vec<_>>()
@@ -222,19 +380,25 @@ pub(crate) fn show(app: &mut App, ui: &mut Ui) {
         .show(ui, |ui| {
             ui.spacing_mut().item_spacing = vec2(8., 8.);
             if let Some(e) = &p.opened {
+                let likely=&e.likely;
                 // Classic and Cinema have a back button in their header.
                 if own_back {
                     let r = ui.add_sized(
                         [98., 44.],
                         egui::Button::new(t("‹ Zurück", "‹ Back")).rounding(10.),
                     );
-                    if p.first && e.broadcasts.is_empty() && e.later.is_empty() {
+                    if p.first && e.broadcasts.is_empty() && likely.is_empty() && e.later.is_empty()
+                    {
                         focus::request_id(r.id);
                         p.first = false;
                     }
                     back = focus::clicked(ui, &r);
                 }
-                ui.heading(&e.title);
+                if let [a, b] = e.teams.as_slice() {
+                    ui.heading(format!("{} – {}", sport::side_name(a, l), sport::side_name(b, l)));
+                } else {
+                    ui.heading(&e.title);
+                }
                 let v = e
                     .teams
                     .first()
@@ -263,11 +427,40 @@ when a single fight starts.",
                 if e.broadcasts.is_empty() {
                     ui.heading(t("Sender in deiner Liste", "Channels in your list"));
                     ui.label(t(
-                        "Zu diesem Spiel wurde in deiner Senderliste kein Sender gefunden.",
-                        "No channel for this match was found in your list.",
+                        "Im Programmführer deines Anbieters steht dieses Spiel bei keinem Sender.",
+                        "Your provider's TV guide does not list this match on any channel.",
                     ));
                 }
                 for (later, list) in [(false, &e.broadcasts), (true, &e.later)] {
+                    if later && !likely.is_empty() {
+                        ui.heading(t(
+                            "Zeigen diesen Wettbewerb oft",
+                            "Often show this competition",
+                        ));
+                        ui.label(t(
+                            "Nach Übertragungsrechten. Im Programmführer deines Anbieters steht das Spiel bei diesen Sendern nicht.",
+                            "Based on broadcasting rights. Your provider's TV guide does not list the match on these channels.",
+                        ));
+                        for &ch_id in likely {
+                            let key = Id::new(("sport-likely", ch_id));
+                            if p.first {
+                                target = Some(key);
+                                p.first = false;
+                            }
+                            let title = format!("▶ {}", channel(&ch_id));
+                            let lines = vec![(title.as_str(), true)];
+                            if card(
+                                ui,
+                                key,
+                                ui.available_width(),
+                                &lines,
+                                &mut target,
+                                &mut anchor,
+                            ) {
+                                play = Some((ch_id, key));
+                            }
+                        }
+                    }
                     if list.is_empty() {
                         continue;
                     }
@@ -346,7 +539,7 @@ nicht immer.",
                         if focus::clicked(ui, &r) {
                             p.tab = tab;
                             p.query.clear();
-                            p.all = false;
+                            p.all = None;
                         }
                     }
                     let w = ui.available_width().clamp(165., 340.);
@@ -377,13 +570,13 @@ nicht immer.",
                     );
                 });
                 let query = p.query.trim();
+                let key = Id::new((p.tab, query, l.code(), now / 30));
+                if changed || p.listing.key != Some(key) {
+                    p.listing = listing(g, l, p.tab, query, &p.teams, p.all, now);
+                    p.listing.key = Some(key);
+                }
                 if !query.is_empty() {
-                    let found: Vec<_> = g
-                        .teams
-                        .iter()
-                        .filter(|a| sport::matches(&a.name, query))
-                        .take(12)
-                        .collect();
+                    let found: Vec<_> = p.listing.found.iter().map(|&i| &g.teams[i]).collect();
                     if found.is_empty() {
                         team_cards(
                             ui,
@@ -401,123 +594,88 @@ nicht immer.",
                 } else if p.tab.is_none() {
                     team_cards(ui, p.teams.iter().collect(), false);
                 }
-                let mut sections = [vec![], vec![], vec![], vec![]];
-                for e in &g.games {
-                    let text = || format!("{} {}", e.title, e.competition);
-                    let visible = if !query.is_empty() {
-                        sport::matches(&text(), query)
-                    } else if p.tab.is_none() {
-                        p.teams.iter().any(|a| {
-                            if a.sport.is_none() {
-                                sport::matches(&text(), &a.name)
-                            } else {
-                                e.teams.iter().any(|b| sport::same_side(&a.id, &b.id))
-                            }
-                        })
-                    } else {
-                        e.sport == p.tab && (e.planned.is_none() || e.start < now + PLAN_ONLY)
-                    };
-                    if visible && e.end > now {
-                        sections[sport::section(e, now)].push(e);
-                    }
-                }
-                sections[0].sort_by_key(|e| (e.repeat, std::cmp::Reverse(e.broadcasts.len())));
-                let empty = sections.iter().all(Vec::is_empty);
-                for (heading, list) in [
-                    t("Jetzt", "Now"),
-                    t("Beginnt bald", "Starting soon"),
-                    t("Demnächst", "Coming up"),
-                    t(
-                        "Laut Spielplan, ohne Sender in deiner Liste",
-                        "In the match plan, without a channel in your list",
-                    ),
-                ]
-                .into_iter()
-                .zip(sections)
-                {
-                    if list.is_empty() {
-                        continue;
-                    }
-                    ui.heading(heading);
-                    let cols = ((ui.available_width() / 300.).floor() as usize).clamp(1, 4);
-                    let width = (ui.available_width() + 8.) / cols as f32 - 8.;
-                    for chunk in list[..if p.all {
-                        list.len()
-                    } else {
-                        list.len().min(30)
-                    }]
-                        .chunks(cols)
-                    {
-                        ui.horizontal_top(|ui| {
-                            for &e in chunk {
+                let empty = p.listing.groups.is_empty();
+                let today = Local::now().date_naive();
+                let cols = ((ui.available_width() / 300.).floor() as usize).clamp(1, 4);
+                let width = (ui.available_width() + 8.) / cols as f32 - 8.;
+                let scale = (ui.ctx().screen_rect().width() / 1280.).clamp(0.85, 1.35);
+                let height = 132. * scale;
+                let stride = height + ui.spacing().item_spacing.y;
+                let viewport = ui.clip_rect().expand2(vec2(0., height * 1.5));
+                let desired = target.or_else(focus::focused_id)
+                    .and_then(|id| p.listing.positions.get(&id));
+                for (section, list, total) in &p.listing.groups {
+                    ui.heading(heading(l, *section, today));
+                    let rows = list.len().div_ceil(cols);
+                    let grid_height = rows as f32 * stride - ui.spacing().item_spacing.y;
+                    let (_, grid) = ui.allocate_space(vec2(ui.available_width(), grid_height));
+                    // Include the neighbours for D-pad navigation, plus a focused row
+                    // that moved while the guide was loading.
+                    let first = ((viewport.top() - grid.top()) / stride).floor() as usize;
+                    let last = ((viewport.bottom() - grid.top()) / stride).ceil() as usize;
+                    let visible = first.min(rows)..last.min(rows);
+                    let extra = desired.filter(|(s, i)| s == section && !visible.contains(&(i / cols)))
+                        .map(|(_, i)| i / cols);
+                    let before = extra.filter(|&n| n < first);
+                    let after = extra.filter(|&n| n >= last);
+                    for n in before.into_iter().chain(visible).chain(after) {
+                        let top = grid.min + vec2(0., n as f32 * stride);
+                        let chunk = &list[n * cols..((n + 1) * cols).min(list.len())];
+                        for (column, &i) in chunk.iter().enumerate() {
+                            let e = &g.games[i];
+                            let key = Id::new(("game", &e.id));
+                            let pos = top + vec2(column as f32 * (width + 8.), 0.);
+                            let rect = egui::Rect::from_min_size(pos, vec2(width, height));
+                            let clicked = if ui.is_rect_visible(rect) {
                                 let mut time = when(e);
                                 if e.repeat {
                                     time.push_str(" · ");
                                     time.push_str(t("Wiederholung", "Repeat"));
                                 }
                                 let mut comp = if e.competition.is_empty() {
-                                    name(l, e.sport).into()
+                                    name(l, e.sport).to_owned()
                                 } else {
                                     e.competition.clone()
                                 };
-                                if let Some(team) =
-                                    e.teams.first().filter(|a| !a.variant.is_empty())
-                                {
+                                if let Some(team) = e.teams.first().filter(|t| !t.variant.is_empty()) {
                                     comp.push_str(" · ");
                                     comp.push_str(&variant(l, &team.variant));
                                 }
-                                let count = if e.broadcasts.is_empty() {
-                                    t("Kein Sender gefunden", "No channel found").into()
-                                } else if e.broadcasts.len() == 1 {
-                                    channel(&e.broadcasts[0].channel).into()
-                                } else {
-                                    t("{count} Sender", "{count} channels")
-                                        .replace("{count}", &e.broadcasts.len().to_string())
+                                let count = channel_label(g, e, l);
+                                let (home, away) = match e.teams.as_slice() {
+                                    [a, b] => (sport::side_name(a, l), sport::side_name(b, l)),
+                                    _ => (e.title.as_str(), ""),
                                 };
-                                let mut lines = vec![(time.as_str(), false)];
-                                if e.teams.is_empty() {
-                                    lines.push((&e.title, true));
-                                    lines.push(("", false));
-                                } else {
-                                    for a in &e.teams {
-                                        lines.push((&a.name, true));
-                                    }
-                                }
-                                lines.extend([(comp.as_str(), false), (count.as_str(), false)]);
-                                if card(
-                                    ui,
-                                    Id::new(("game", &e.id)),
-                                    width,
-                                    &lines,
-                                    &mut target,
-                                    &mut anchor,
-                                ) {
-                                    open = Some(e.clone());
-                                }
+                                let lines = [
+                                    (time.as_str(), false), (home, true), (away, true),
+                                    (&comp, false), (&count, false),
+                                ];
+                                card_at(ui, key, rect, &lines, &mut target, &mut anchor)
+                            } else {
+                                card_at(ui, key, rect, &[], &mut target, &mut anchor)
+                            };
+                            if clicked {
+                                open = Some(e.clone());
                             }
-                        });
+                        }
                     }
-                    if !p.all && list.len() > 30 {
+                    if list.len() < *total {
                         let r = ui.add_sized(
                             [220., 46.],
-                            egui::Button::new(
-                                t("Alle {count} anzeigen", "Show all {count}")
-                                    .replace("{count}", &list.len().to_string()),
-                            ),
+                            egui::Button::new(t("Alle {count} anzeigen", "Show all {count}")
+                                .replace("{count}", &total.to_string())),
                         );
                         if focus::clicked(ui, &r) {
-                            p.all = true;
+                            p.all = Some(*section);
+                            p.listing.key = None;
+                            if let Some(&i) = list.first() {
+                                p.restore = Some(Id::new(("game", &g.games[i].id)));
+                            }
                         }
                     }
                 }
-                if m3u {
-                    ui.label(t(
-                        "Bei Playlists werden nur Spiele mit Datum im \
-Sendernamen angezeigt. XMLTV wird hier nicht \
-ausgewertet.",
-                        "For playlists, only matches with dates in channel names \
-are shown. XMLTV is not used here.",
-                    ));
+                if m3u && app.library.m3u_guide.is_none() {
+                    ui.label(t("Zu dieser Playlist fehlt ein Programmführer. Trage im Profil eine XMLTV-Adresse ein.", "This playlist has no TV guide. Add an XMLTV address to the profile."));
                 }
                 if empty {
                     ui.label(if g.loading {
@@ -569,8 +727,8 @@ until {day}.",
                 }
                 if g.has_plan {
                     ui.label(t(
-                        "Spielplan: OpenLigaDB, openfootball, sporting-events.org",
-                        "Match plan: OpenLigaDB, openfootball, sporting-events.org",
+                        "Spielplan: OpenLigaDB, Wikipedia (CC BY-SA 4.0), openfootball, sporting-events.org",
+                        "Match plan: OpenLigaDB, Wikipedia (CC BY-SA 4.0), openfootball, sporting-events.org",
                     ));
                 }
                 if g.loading && !empty {
@@ -625,6 +783,7 @@ until {day}.",
         p.failed = store::save_sport_teams(&pid, &teams).is_err();
         if !p.failed {
             p.teams = teams;
+            p.listing.key = None;
         }
     }
     if retry {
@@ -662,6 +821,128 @@ pub(crate) fn sample(app: &mut App, detail: bool) {
         app.sport.opened = Some(app.sport.guide.schedule.games[0].clone());
         app.sport.first = true;
     }
+}
+#[test]
+fn sports_dates_open_games_and_team_search() {
+    use chrono::NaiveDate;
+    let date = NaiveDate::from_ymd_opt(2027, 1, 1).unwrap();
+    let de = AppLanguage::De;
+    assert_eq!(
+        heading(de, Section::Day(date), date),
+        "Heute · Freitag, 1. Januar"
+    );
+    assert_eq!(
+        heading(de, Section::Day(date + chrono::Days::new(2)), date),
+        "Übermorgen · Sonntag, 3. Januar"
+    );
+    assert_eq!(
+        heading(de, Section::Day(date + chrono::Days::new(4)), date),
+        "Dienstag, 5. Januar"
+    );
+    let team = Team {
+        id: "football::germany".into(),
+        name: "Germany".into(),
+        sport: Some(Sport::Football),
+        variant: String::new(),
+    };
+    let g = sport::Schedule {
+        games: vec![Event {
+            teams: vec![team.clone()],
+            start: 1000,
+            end: 2000,
+            planned: Some(PlannedKind::Day),
+            sport: Some(Sport::Football),
+            ..Default::default()
+        }],
+        teams: vec![team.clone()],
+        ..Default::default()
+    };
+    assert!(listing(&g, de, Some(Sport::Football), "", &[], None, 900)
+        .groups
+        .is_empty());
+    let search = listing(&g, de, Some(Sport::Football), "deutschland", &[], None, 900);
+    assert_eq!(search.found, [0]);
+    assert_eq!(search.groups[0].0, Section::Open);
+    assert_eq!(
+        listing(&g, de, None, "", &[team], None, 900).groups[0].0,
+        Section::Open
+    );
+}
+#[test]
+fn sports_large_day_scroll_and_remote_return() {
+    use crate::platform::RemoteKey;
+    let mut app = App::test_app();
+    app.load_demo();
+    sample(&mut app, false);
+    let ctx = egui::Context::default();
+    crate::fonts::install(&ctx);
+    let start = chrono::Utc::now().timestamp() + 3600;
+    app.sport.guide.schedule.games = (0..250)
+        .map(|i| Event {
+            id: format!("test:{i}"),
+            title: format!("Spiel {i}"),
+            start,
+            end: start + 7200,
+            sport: Some(Sport::Football),
+            ..Default::default()
+        })
+        .collect();
+    let draw = |app: &mut App, keys: &[RemoteKey]| {
+        let _ = ctx.run(
+            egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    vec2(768., 384.),
+                )),
+                ..Default::default()
+            },
+            |ctx| {
+                focus::begin(keys, 55, false, false, true);
+                egui::CentralPanel::default().show(ctx, |ui| show(app, ui));
+                focus::end();
+            },
+        );
+    };
+    draw(&mut app, &[]);
+    assert_eq!(app.sport.listing.groups[0].1.len(), 30);
+    app.sport.restore = Some(Id::new(("game", "test:28")));
+    draw(&mut app, &[]);
+    draw(&mut app, &[]);
+    draw(&mut app, &[RemoteKey::Down]);
+    draw(&mut app, &[RemoteKey::Ok]);
+    assert_eq!(app.sport.all, Some(Section::Soon));
+    draw(&mut app, &[]);
+    draw(&mut app, &[]);
+    assert_eq!(app.sport.listing.groups[0].1.len(), 250);
+    let mut times = Vec::new();
+    for step in 0..124 {
+        let before = std::time::Instant::now();
+        draw(&mut app, &[RemoteKey::Down]);
+        times.push(before.elapsed());
+        let expected = format!("test:{}", 2 * step + 2);
+        assert_eq!(
+            focus::focused_id(),
+            Some(Id::new(("game", &expected))),
+            "step {step} index {:?} rect {:?}",
+            focus::index(),
+            focus::focus_rect()
+        );
+    }
+    times.sort_unstable();
+    eprintln!(
+        "250 cards, 124 D-pad frames, median {:?}, p95 {:?}",
+        times[62], times[117]
+    );
+    draw(&mut app, &[]);
+    let key = Id::new(("game", "test:248"));
+    assert_eq!(focus::focused_id(), Some(key));
+    let rect = focus::focus_rect().unwrap();
+    assert!(rect.top() >= 0. && rect.bottom() <= 384., "{rect:?}");
+    draw(&mut app, &[RemoteKey::Ok]);
+    assert_eq!(app.sport.opened.as_ref().unwrap().id, "test:248");
+    assert!(app.close_sport_match());
+    draw(&mut app, &[]);
+    assert_eq!(focus::focused_id(), Some(key));
 }
 #[test]
 fn sport_remote_and_return() {

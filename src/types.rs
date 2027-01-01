@@ -814,6 +814,8 @@ pub struct CastMember {
     pub name: String,
     pub role: String,
     pub photo: Option<String>,
+    /// Who took the picture and its licence, when it does not come from the provider.
+    pub credit: Option<String>,
 }
 
 /// Provider facts and artwork, cached per title.

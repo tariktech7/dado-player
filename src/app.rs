@@ -76,6 +76,7 @@ pub enum AppEvent {
     Epg(u64, u32, Result<Vec<EpgEntry>, String>),
     SeriesInfo(u64, u32, Result<Vec<Episode>, String>),
     TitleInfo(u64, bool, u32, Box<TitleInfo>),
+    CastPhotos(u64, Vec<String>, Result<client::People, ()>),
     Image(u64, String, Result<egui::ColorImage, String>),
     EpisodeFrame(u64, String, Option<egui::ColorImage>),
 }
@@ -320,6 +321,8 @@ pub struct App {
     pub(crate) kino_return: Option<View>,
     pub(crate) title_infos: HashMap<(bool, u32), TitleInfo>,
     title_requested: HashSet<(bool, u32)>,
+    people_cache: client::People,
+    people_requested: HashSet<String>,
     pending_history_key: Option<String>,
     pub(crate) untracked_playback: bool,
     /// Channel currently shown in the inline preview (list stays visible).
@@ -431,6 +434,23 @@ fn parse_tracks(json: &str, cur_a: i64, cur_s: i64) -> Option<(Vec<Track>, Vec<T
         }
     }
     Some((a, s, cur_a, cur_s))
+}
+
+fn fill_portraits(info: &mut TitleInfo, people: &client::People) {
+    if info
+        .cast
+        .iter()
+        .any(|m| m.photo.is_none() && matches!(people.get(&m.name), Some(Some(_))))
+    {
+        for member in std::sync::Arc::make_mut(&mut info.cast) {
+            if member.photo.is_none() {
+                if let Some(Some((url, credit))) = people.get(&member.name) {
+                    member.photo = Some(url.clone());
+                    member.credit = (!credit.is_empty()).then(|| credit.clone());
+                }
+            }
+        }
+    }
 }
 
 impl App {
@@ -817,6 +837,8 @@ impl App {
             kino_return: None,
             title_infos: HashMap::new(),
             title_requested: HashSet::new(),
+            people_cache: HashMap::new(),
+            people_requested: HashSet::new(),
             pending_history_key: None,
             untracked_playback: false,
             palette_open: false,
@@ -2211,10 +2233,45 @@ impl App {
                 {
                     return;
                 }
+                let mut info = *info;
+                fill_portraits(&mut info, &self.people_cache);
+                let open: Vec<_> = info
+                    .cast
+                    .iter()
+                    .filter(|m| m.photo.is_none() && !self.people_cache.contains_key(&m.name))
+                    .filter(|m| self.people_requested.insert(m.name.clone()))
+                    .take(20)
+                    .map(|m| m.name.clone())
+                    .collect();
+                if !open.is_empty() {
+                    let tx = self.tx.clone();
+                    self.rt.spawn(async move {
+                        let res = client::fetch_people(&open).await;
+                        let _ = tx.send(AppEvent::CastPhotos(generation, open, res));
+                    });
+                }
                 if self.title_infos.len() >= 300 {
                     self.title_infos.clear();
                 }
-                self.title_infos.insert((series, id), *info);
+                self.title_infos.insert((series, id), info);
+            }
+            AppEvent::CastPhotos(generation, requested, res) => {
+                if generation != self.login_generation {
+                    return;
+                }
+                for name in requested {
+                    self.people_requested.remove(&name);
+                }
+                if let Ok(found) = res {
+                    // One lookup can serve several titles opened in quick succession.
+                    for info in self.title_infos.values_mut() {
+                        fill_portraits(info, &found);
+                    }
+                    if self.people_cache.len() > 3000 {
+                        self.people_cache.clear();
+                    }
+                    self.people_cache.extend(found);
+                }
             }
             AppEvent::SeriesInfo(generation, id, res) => {
                 // Ignore completions from a previous profile. Series IDs can overlap
@@ -2380,6 +2437,7 @@ impl App {
         self.epg_requested.clear();
         self.series_requested.clear();
         self.title_requested.clear();
+        self.people_requested.clear();
         self.images.requested.clear();
         self.pending_history_key = None;
     }
@@ -2909,6 +2967,8 @@ impl App {
         self.series_error = None;
         self.title_infos.clear();
         self.title_requested.clear();
+        self.people_requested.clear();
+        self.people_cache.clear();
     }
 
     // ---- playback ----
@@ -6668,6 +6728,57 @@ mod tests {
     }
 
     #[test]
+    fn cast_photos_reach_both_titles_but_not_another_session() {
+        let mut app = App::test_app();
+        app.login_generation = 2;
+        let name = String::from("Demo Actor");
+        let cast = crate::types::CastMember {
+            name: name.clone(),
+            role: String::new(),
+            photo: None,
+            credit: None,
+        };
+        for id in 1..=3 {
+            let mut person = cast.clone();
+            if id == 3 {
+                person.photo = Some("provider".into());
+            }
+            app.title_infos.insert(
+                (false, id),
+                crate::types::TitleInfo {
+                    cast: vec![person].into(),
+                    ..Default::default()
+                },
+            );
+        }
+        app.people_requested.insert(name.clone());
+        let reply = |generation| {
+            AppEvent::CastPhotos(
+                generation,
+                vec![name.clone()],
+                Ok(
+                    [(name.clone(), Some(("portrait".into(), "Example".into())))]
+                        .into_iter()
+                        .collect(),
+                ),
+            )
+        };
+        app.handle_event(reply(1));
+        assert!(app.people_requested.contains(&name));
+        assert!(app.title_infos[&(false, 1)].cast[0].photo.is_none());
+        app.handle_event(reply(2));
+        for id in [1, 2] {
+            let member = &app.title_infos[&(false, id)].cast[0];
+            assert_eq!(member.photo.as_deref(), Some("portrait"));
+            assert_eq!(member.credit.as_deref(), Some("Example"));
+        }
+        assert_eq!(
+            app.title_infos[&(false, 3)].cast[0].photo.as_deref(),
+            Some("provider")
+        );
+        assert!(app.people_requested.is_empty());
+    }
+    #[test]
     fn movie_metadata_rejects_late_answers_for_another_title_or_profile() {
         let mut app = App::test_app();
         app.login_generation = 2;
@@ -7572,7 +7683,8 @@ mod tests {
         let mut app = App::test_app();
         app.load_demo();
         let key = format!("live:{}", app.library.channels[0].id);
-        for leave in [App::back_from_player, App::open_live_list] {
+        let mobile: fn(&mut App) = |app| assert!(app.mobile_back());
+        for leave in [App::back_from_player, App::open_live_list, mobile] {
             app.view = View::Sport;
             app.play(app.resolve_play(&key).unwrap());
             leave(&mut app);
