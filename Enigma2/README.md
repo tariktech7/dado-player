@@ -42,6 +42,20 @@ Punkt, OK holt ihn in das andere, ein weiteres OK öffnet das Vollbild. Beim Ton
 Zwei Bilder gleichzeitig brauchen einen zweiten Videodecoder. Hat die Box nur einen, läuft der ausgewählte Sender und
 der andere bleibt gespeichert.
 
+## Sport
+
+Die Sportansicht wertet den Programmführer und eindeutige Spielnamen in Sendernamen aus und bündelt Wiederholungen sowie
+mehrere Qualitätsstufen (HD/FHD/4K) auf einer Karte.
+
+- Reiter: **Fußball**, **Basketball**, **MMA / UFC**, **Meine Teams**; Gruppen: **Jetzt**, **Beginnt bald**, **Demnächst**.
+- Einstieg in Klassisch als kleiner Knopf in der unteren Reihe, in Modern und Kino direkt nach **Favoriten**.
+- Hintergrundabruf nur bei offener Sportansicht, nur für Sportsender mit `epg_id`, eine Abfrage je `epg_id`, höchstens
+  2 gleichzeitig, 60 Sender je Schritt und 30 Minuten Cache.
+- Gesperrte Sender werden weder abgefragt noch angezeigt; die Wiedergabe prüft weiterhin die Eltern-PIN.
+- Gefolgte Teams werden je Profil in `/etc/enigma2/dado_player.json` gespeichert.
+- Für M3U-Profile ohne XMLTV-Lader werden nur eindeutige Spielnamen im Sendernamen erkannt.
+- Auf einer echten Enigma2-Box und unter DreamOS (Python 2.7) ist die Sportansicht noch nicht getestet.
+
 ## Unterschiede zur TV-App
 
 - Multiview ist auf zwei statt vier Fenster begrenzt.
@@ -60,7 +74,7 @@ der andere bleibt gespeichert.
 | `pages.py`, `cinema.py` | Aufbau der Seiten für Modern und Klassisch bzw. Kino |
 | `scene.py` | Zeichenbefehle in den Maßen der TV-App (1920 × 1080), Fokuswege |
 | `canvas_ui.py` | Zeichnen auf der Box. Es werden nur geänderte Flächen neu gemalt |
-| `client.py`, `catalog_ui.py`, `storage.py` | Anbieter, Listen, Speicher |
+| `client.py`, `catalog_ui.py`, `storage.py`, `sport.py` | Anbieter, Listen, Speicher, Sporterkennung |
 
 Nach der Anmeldung lädt zuerst Live-TV und die App ist bedienbar, Filme und Serien kommen im Hintergrund nach.
 

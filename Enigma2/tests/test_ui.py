@@ -185,7 +185,7 @@ class FocusTests(PluginCase):
             self.press("ok")
             self.assertEqual(screen.page, row[0])
         self.assertEqual([row[1] for row in NAV], ["Startseite", "Live TV", "Filme", "Serien", "Fortsetzen", "Favoriten",
-                                                   "Suche", "Einstellungen"])
+                                                   "Sport", "Suche", "Einstellungen"])
 
     def test_no_page_loses_the_focus(self):
         keys = ("down", "right", "down", "down", "right", "up", "left", "left", "left", "down", "chminus", "right", "right",
@@ -194,7 +194,7 @@ class FocusTests(PluginCase):
             double.TIMERS[:] = []
             self.session = double.Session()
             screen = self.sign_in(layout)
-            for page in ("live", "vod", "series", "history", "favorites", "search", "settings", "home"):
+            for page in ("live", "vod", "series", "history", "favorites", "sport", "search", "settings", "home"):
                 screen.go(page)
                 self.settle()
                 for key in keys:
@@ -241,7 +241,7 @@ class PageTests(PluginCase):
             for language, label in labels.items():
                 screen._setting("language", language)
                 screen.render()
-                key = ("nav", 7) if layout == "cinema" else ("header", "refresh")
+                key = ("nav", 8) if layout == "cinema" else ("header", "refresh")
                 box = screen.scene.targets[key][0]
                 self.shows(label)
                 # Nothing in the same row covers it, and it ends before the clock.

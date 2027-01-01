@@ -461,6 +461,11 @@ class IptvClient(object):
             }
             if kind == KIND_LIVE:
                 self._number(entry, "number", get("num"), int)
+                epg_id = get("epg_channel_id")
+                if epg_id:
+                    epg_id = to_text(epg_id).strip()
+                    if epg_id:
+                        entry["epg_id"] = epg_id
             else:
                 self._number(entry, "added", get("added") or get("last_modified"), int)
                 self._number(entry, "rating", get("rating"), float)

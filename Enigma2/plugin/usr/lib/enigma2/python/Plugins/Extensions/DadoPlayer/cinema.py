@@ -149,7 +149,7 @@ def count_of(entry):
 
 KEYS = "abcdefghijklmnopqrstuvwxyz1234567890"
 TABS = (("search", None, None), ("home", "Startseite", "Home"), ("series", "Serien", "Series"), ("vod", "Filme", "Movies"),
-        ("live", "Live TV", "Live TV"), ("favorites", "Meine Liste", "My list"))
+        ("live", "Live TV", "Live TV"), ("favorites", "Meine Liste", "My list"), ("sport", "Sport", "Sports"))
 TOOLS = (("multiview", None, None), ("refresh", "Liste aktualisieren", "Refresh library"), ("settings", None, None))
 TABS += TOOLS
 
@@ -201,7 +201,9 @@ class CinemaPages(Pages):
         # The tools end before the clock. The pages stand in the middle of what is left beside the name.
         tabs = len(TABS) - len(TOOLS)
         tools = 1783 - sum(widths[tabs:]) - 8 * len(TOOLS)
-        x = 500 + (min(tools, 1460) - 500 - sum(widths[:tabs]) - 8 * (tabs - 1)) / 2.0
+        tab_span = sum(widths[:tabs]) + 8 * (tabs - 1)
+        start = 500 if tab_span <= min(tools, 1460) - 500 else 430
+        x = start + max(0, (min(tools, 1460) - start - tab_span) / 2.0)
         for index, (key, de, en) in enumerate(TABS):
             width = widths[index]
             if index == tabs:

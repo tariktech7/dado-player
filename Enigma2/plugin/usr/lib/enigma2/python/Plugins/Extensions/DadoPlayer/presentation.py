@@ -14,6 +14,7 @@ NAV = (
     ("series", "Serien", "Series"),
     ("history", "Fortsetzen", "Continue watching"),
     ("favorites", "Favoriten", "Favorites"),
+    ("sport", "Sport", "Sports"),
     ("search", "Suche", "Search"),
     ("settings", "Einstellungen", "Settings"),
 )

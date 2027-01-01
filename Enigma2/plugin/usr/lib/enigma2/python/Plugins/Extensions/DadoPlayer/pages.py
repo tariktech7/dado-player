@@ -211,7 +211,10 @@ class Pages(object):
             if selected or self.focused("nav", index):
                 self.surface(("nav", index), box, 18, on, None)
             ink = "select_text" if selected else "text"
-            name, tint = (ui.refresh_icon, ui.refresh_tint) if key == "refresh" else (key, "accent" if selected else "text")
+            name, tint = (ui.refresh_icon, ui.refresh_tint) if key == "refresh" else (
+                "live" if key == "sport" else key,
+                "accent" if selected else "text",
+            )
             s.icon((55 if wide else 60, y + 18, 32, 32), name, tint)
             if wide:
                 s.text((126, y, 236, 68), self.t(de, en), 30, ink, on=on)
@@ -650,6 +653,360 @@ class Pages(object):
             self.note(t("Keine passenden Favoriten.", "No matching favorites.") if ui.query else
                       t("Hier sind noch keine Favoriten gespeichert.", "No favorites here yet."), 340 + up)
 
+    def page_sport(self):
+        """Sports overview (tabs, Now / Soon / Coming up) and match detail view."""
+        import time as _time
+        from . import sport as sport_mod
+        from .presentation import DAYS, MONTHS
+
+        s, ui, t = self.s, self.ui, self.t
+        now = _time.time()
+        lang = ui.settings["language"]
+        if lang not in DAYS:
+            lang = "en"
+
+        def sport_name(kind):
+            if kind == "football":
+                return t("Fußball", "Football")
+            if kind == "basketball":
+                return t("Basketball", "Basketball")
+            return u"MMA / UFC"
+
+        def variant_name(variant):
+            parts = []
+            for part in (variant or u"").split(u"-"):
+                if not part:
+                    continue
+                if part == u"women":
+                    parts.append(t("Frauen", "Women"))
+                elif part == u"youth":
+                    parts.append(t("Jugend", "Youth"))
+                else:
+                    parts.append(part.upper())
+            return u" \u00b7 ".join(parts)
+
+        def day_label(at):
+            loc = _time.localtime(at)
+            cur = _time.localtime(now)
+            if (loc.tm_year, loc.tm_yday) == (cur.tm_year, cur.tm_yday):
+                return t("Heute", "Today")
+            nxt = _time.localtime(now + 86400)
+            if (loc.tm_year, loc.tm_yday) == (nxt.tm_year, nxt.tm_yday):
+                return t("Morgen", "Tomorrow")
+            weekday = DAYS[lang].split()[loc.tm_wday][:3]
+            month = MONTHS[lang].split()[loc.tm_mon - 1][:3]
+            return u"%s %d. %s" % (weekday, loc.tm_mday, month)
+
+        def when_text(start, end):
+            if start <= now:
+                return t("Läuft laut TV-Plan · bis {time}", "On now according to the TV guide · until {time}").format(
+                    time=ui.clock(end)
+                )
+            return u"%s, %s" % (day_label(start), ui.clock(start))
+
+        events = ui.sport_events(now)
+        info = ui.sport_info(now)
+        teams = ui.sport_teams()
+
+        def as_followed(side):
+            return {"id": side["id"], "name": side["name"], "sport": side["sport"], "variant": side["variant"]}
+
+        if ui.sport_event_id:
+            opened = next((ev for ev in events if ev["id"] == ui.sport_event_id), None)
+            if opened is None:
+                ui.sport_event_id = ""
+            else:
+                left = 144 + self.shift if self.modern else 42
+                width = (1740 - self.shift) if self.modern else 1836
+                y = (146 if self.modern else 128) + self.lift
+                s.first = "channels"
+                s.exits["back"] = {"down": "channels", "up": "~header", "left": "nav" if self.modern else None}
+                self.text_button(("back", 0), left, y, 52, t("‹ Zurück", "‹ Back"), ui.close_sport_detail, 24, 22,
+                                 weight=SEMIBOLD, radius=14, color="back")
+                y += 66
+                self.heading(opened["title"], left, y, width, 40, BOLD, 52)
+                y += 54
+                variant = opened["teams"][0]["variant"] if opened["teams"] else u""
+                meta = [when_text(opened["start"], opened["end"]), sport_name(opened["sport"]),
+                        opened["competition"], variant_name(variant)]
+                s.text((left, y, width, 34), u" \u00b7 ".join(p for p in meta if p), 24, "muted")
+                y += 38
+                if opened["repeat"]:
+                    s.text((left, y, width, 32), t("Wiederholung laut Programmführer", "Repeat according to the TV guide"),
+                           22, "accent")
+                    y += 34
+                if opened["sport"] == "mma":
+                    s.text((left, y, width, 48), t(
+                        "Die Zeit gilt für die Sendung. Wann ein einzelner Kampf beginnt, steht nicht im Programmführer.",
+                        "The time is for the broadcast. The guide does not say when a single fight starts.",
+                    ), 22, "muted", lines=2, leading=28, middle=False)
+                    y += 54
+                y += 8
+                s.text((left, y, width, 36), t("Sender in deiner Liste", "Channels in your list"), 28, "text", BOLD)
+                y += 44
+                channels = opened["broadcasts"]
+                ch_vis = min(len(channels), 4)
+                _, ch_offset = self.cursor("channels", len(channels), ch_vis, rule=edge)
+                s.exits["channels"] = {
+                    "up": "back",
+                    "down": "later" if opened["later"] else ("teams" if opened["teams"] else None),
+                    "left": "nav" if self.modern else None,
+                }
+                ch_h = 74
+                if len(channels) > ch_vis:
+                    s.text((left + width - 160, y - 40, 160, 32), "%d–%d / %d" % (
+                        ch_offset + 1, min(len(channels), ch_offset + ch_vis), len(channels)), 20, "muted", align="right")
+                for idx in range(ch_offset, min(len(channels), ch_offset + ch_vis)):
+                    br = channels[idx]
+                    ch = br["channel"]
+                    box = (left, y, width, ch_h)
+                    on = self.surface(("channels", idx), box, 16, "card", "line")
+                    s.text((left + 20, y + 8, width - 260, 30), u"\u25b6 " + ch["name"], 26, "text", BOLD, on=on)
+                    sub = u"%s \u2013 %s \u00b7 %s" % (ui.clock(br["start"]), ui.clock(br["end"]), br["title"])
+                    s.text((left + 20, y + 40, width - 260, 26), sub, 20, "muted", on=on)
+                    if br["start"] > now:
+                        s.text((left + width - 240, y, 220, ch_h), t("Sender jetzt öffnen", "Open channel now"),
+                               20, "accent", SEMIBOLD, "right", on)
+                    s.target(("channels", idx), box, lambda ch=ch: ui.play(ch), ch)
+                    y += ch_h + 10
+                later_all = opened["later"]
+                if later_all and y + 120 < 1030:
+                    y += 10
+                    s.text((left, y, width, 34), t("Weitere Sendezeiten", "More times"), 26, "text", BOLD)
+                    later_vis = min(len(later_all), max(1, min(4, int((1000 - (y + 38) - (90 if opened["teams"] else 0)) // 56))))
+                    _, later_offset = self.cursor("later", len(later_all), later_vis, rule=edge)
+                    if len(later_all) > later_vis:
+                        s.text((left + width - 160, y + 2, 160, 30), "%d–%d / %d" % (
+                            later_offset + 1, min(len(later_all), later_offset + later_vis), len(later_all)), 20, "muted", align="right")
+                    y += 38
+                    s.exits["later"] = {
+                        "up": "channels",
+                        "down": "teams" if opened["teams"] else None,
+                        "left": "nav" if self.modern else None,
+                    }
+                    for idx in range(later_offset, min(len(later_all), later_offset + later_vis)):
+                        br = later_all[idx]
+                        ch = br["channel"]
+                        box = (left, y, width, 48)
+                        on = self.surface(("later", idx), box, 14, "panel", "line")
+                        label = u"%s \u00b7 %s, %s \u2013 %s" % (
+                            ch["name"], day_label(br["start"]), ui.clock(br["start"]), ui.clock(br["end"]),
+                        )
+                        if br["repeat"]:
+                            label += u" \u00b7 " + t("Wiederholung", "Repeat")
+                        s.text((left + 18, y, width - 36, 48), label, 22, "muted", on=on)
+                        s.target(("later", idx), box, lambda ch=ch: ui.play(ch), ch)
+                        y += 54
+                if opened["teams"] and y + 70 < 1048:
+                    y += 10
+                    s.text((left, y, width, 32), t("Teams", "Teams"), 24, "text", BOLD)
+                    y += 36
+                    s.exits["teams"] = {
+                        "up": "later" if later_all else "channels",
+                        "left": "nav" if self.modern else None,
+                    }
+                    s.flows["teams"] = Flow(len(opened["teams"]), len(opened["teams"]), len(opened["teams"]))
+                    tx = left
+                    for idx, side in enumerate(opened["teams"]):
+                        on_flag = ui.is_team_followed(side)
+                        badge = t("✓ Gemerkt", "✓ Following") if on_flag else t("+ Folgen", "+ Follow")
+                        label = u"%s  %s" % (side["name"], badge)
+                        tw = min(width / 2.0 - 12, max(260, s.measure(label, 22) + 48))
+                        self.button(("teams", idx), (tx, y, tw, 52), label,
+                                    lambda side=side: ui.toggle_team(as_followed(side)), 22, selected=on_flag, pad=16)
+                        tx += tw + 14
+                return
+
+        # Overview
+        left = 144 + self.shift if self.modern else 42
+        width = (1740 - self.shift) if self.modern else 1836
+        y = (140 if self.modern else 124) + self.lift
+        s.first = "tabs"
+        self.heading(t("Sport", "Sports"), left, y, width, 42, BOLD, 50)
+        y += 58
+        tabs = (
+            ("football", sport_name("football")),
+            ("basketball", sport_name("basketball")),
+            ("mma", sport_name("mma")),
+            ("teams", t("Meine Teams", "My teams")),
+        )
+        search = ui.query.strip()
+        known = sport_mod.teams_of(events)
+
+        def event_text(ev):
+            return u"%s %s %s" % (ev["title"], ev["competition"], u" ".join(side["name"] for side in ev["teams"]))
+
+        visible = [
+            ev for ev in events
+            if (sport_mod.matches_query(event_text(ev), search) if search
+                else ui.sport_follows(ev) if ui.sport_tab == "teams"
+                else ev["sport"] == ui.sport_tab)
+        ]
+        sections = sport_mod.sport_sections(visible, now)
+        flat = []
+        for title, items in (
+            (t("Jetzt", "Now"), sections["now"]),
+            (t("Beginnt bald", "Starting soon"), sections["soon"]),
+            (t("Demnächst", "Coming up"), sections["later"]),
+        ):
+            if items:
+                shown = items if ui.sport_show_all else items[:30]
+                flat.append((title, shown, len(items)))
+
+        team_buttons = []
+        if search:
+            found = [side for side in known if sport_mod.matches_query(side["name"], search)][:6]
+            if found:
+                team_buttons = [as_followed(side) for side in found]
+            else:
+                team_buttons = [{"id": u"term:%s" % search.lower(), "name": search, "term": True}]
+        elif ui.sport_tab == "teams" and teams:
+            team_buttons = teams[:6]
+
+        self.cursor("tabs", len(tabs), len(tabs), len(tabs), start=next(
+            (i for i, row in enumerate(tabs) if row[0] == ui.sport_tab), 0), rule=edge)
+        s.exits["tabs"] = {
+            "up": "~header",
+            "left": "nav" if self.modern else None,
+            "down": "teams" if team_buttons else ("cards" if flat else ("foot" if ui.sport_state == "error" or info["searched"] < info["channels"] else None)),
+        }
+        tx = left
+        for idx, (tab_key, label) in enumerate(tabs):
+            selected = not search and ui.sport_tab == tab_key
+            tx = 12 + self.text_button(("tabs", idx), tx, y, 52, label,
+                                       lambda tab_key=tab_key: ui.choose_sport_tab(tab_key),
+                                       24, 24, selected=selected, radius=14)
+        y += 66
+
+        if team_buttons:
+            s.exits["teams"] = {
+                "up": "tabs",
+                "left": "nav" if self.modern else None,
+                "down": "cards" if flat else ("foot" if ui.sport_state == "error" or info["searched"] < info["channels"] else None),
+            }
+            s.flows["teams"] = Flow(len(team_buttons), len(team_buttons), len(team_buttons))
+            bx = left
+            for idx, entry in enumerate(team_buttons):
+                on_flag = ui.is_team_followed(entry)
+                badge = t("✓ Gemerkt", "✓ Following") if on_flag else t("+ Folgen", "+ Follow")
+                label = u"%s  %s" % (entry["name"], badge)
+                bw = min(380, max(180, s.measure(label, 20) + 36))
+                if bx + bw > left + width:
+                    break
+                self.button(("teams", idx), (bx, y, bw, 46), label,
+                            lambda entry=entry: ui.toggle_team(entry), 20, selected=on_flag, radius=14, pad=12)
+                bx += bw + 10
+            y += 60
+
+        foot_top = 986
+        footer_actions = []
+        if ui.sport_state == "error":
+            footer_actions.append((t("Erneut versuchen", "Try again"), ui.sport_retry))
+        elif ui.sport_state == "ready" and info["searched"] < info["channels"]:
+            footer_actions.append((
+                t("Weitere Sportsender durchsuchen ({count} von {total})",
+                  "Search more sports channels ({count} of {total})").format(
+                    count=info["searched"], total=info["channels"]
+                ),
+                ui.sport_more,
+            ))
+
+        all_cards = []
+        for title, shown, total in flat:
+            for ev in shown:
+                all_cards.append(ev)
+
+        if all_cards:
+            cols, gap = 3, 16
+            card_w = (width - gap * (cols - 1)) / float(cols)
+            card_h = 152
+            pitch = card_h + 14
+            avail_h = foot_top - y - 16
+            vis_rows = max(1, int(avail_h // pitch))
+            idx, offset = self.cursor("cards", len(all_cards), vis_rows, cols, rule=follow)
+            s.exits["cards"] = {
+                "up": "teams" if team_buttons else "tabs",
+                "left": "nav" if self.modern else None,
+                "down": "foot" if footer_actions else None,
+            }
+            # Display section heading for first visible card's group.
+            sec_title = flat[0][0]
+            count_acc = 0
+            start_card = offset * cols
+            for title, shown, _ in flat:
+                if start_card < count_acc + len(shown):
+                    sec_title = title
+                    break
+                count_acc += len(shown)
+            s.text((left, y, width, 34), sec_title, 26, "text", BOLD)
+            grid_top = y + 40
+            s.clip = s.bounds((left - 4, grid_top - 4, width + 8, foot_top - grid_top))
+            for place in range(start_card, min(len(all_cards), (offset + vis_rows) * cols)):
+                ev = all_cards[place]
+                r, c = divmod(place - start_card, cols)
+                cx, cy = left + c * (card_w + gap), grid_top + r * pitch
+                if cy + card_h > foot_top:
+                    continue
+                box = (cx, cy, card_w, card_h)
+                on = self.surface(("cards", place), box, 18, "card", "line")
+                when = when_text(ev["start"], ev["end"])
+                if ev["repeat"]:
+                    when += u" \u00b7 " + t("Wiederholung", "Repeat")
+                s.text((cx + 18, cy + 14, card_w - 36, 26), when, 19, "accent", on=on)
+                s.text((cx + 18, cy + 44, card_w - 36, 52), ev["title"], 24, "text", BOLD,
+                       on=on, lines=2, leading=26, middle=False)
+                variant = ev["teams"][0]["variant"] if ev["teams"] else u""
+                sub = u" \u00b7 ".join(p for p in (ev["competition"] or sport_name(ev["sport"]), variant_name(variant)) if p)
+                s.text((cx + 18, cy + 98, card_w - 36, 22), sub, 19, "muted", on=on)
+                ch_label = ev["broadcasts"][0]["channel"]["name"] if len(ev["broadcasts"]) == 1 else t(
+                    "{count} Sender", "{count} channels").format(count=len(ev["broadcasts"]))
+                s.text((cx + 18, cy + 122, card_w - 36, 22), ch_label, 19, "muted", on=on)
+                focus_key = ("cards", place)
+                s.target(focus_key, box, lambda eid=ev["id"], fk=focus_key: ui.open_sport_event(eid, fk))
+            s.clip = None
+        else:
+            if ui.sport_state == "missing":
+                empty_text = t("Zu dieser Playlist fehlt ein Programmführer. Trage im Profil eine XMLTV-Adresse ein.",
+                               "This playlist has no TV guide. Add an XMLTV address to the profile.")
+            elif not info["channels"] and not info["named"]:
+                empty_text = t("In deiner Senderliste wurden keine Sportsender gefunden.",
+                               "No sports channels were found in your list.")
+            elif ui.sport_state == "error" and not info["filled"]:
+                empty_text = t("Dein Anbieter ist gerade nicht erreichbar.",
+                               "Your provider cannot be reached right now.")
+            elif ui.sport_state in ("idle", "loading"):
+                empty_text = t("Programmführer wird durchsucht …", "Searching the TV guide…")
+            elif not info["filled"] and not info["named"]:
+                empty_text = t("Dein Anbieter liefert für diese Sender keinen Programmführer.",
+                               "Your provider has no TV guide for these channels.")
+            elif ui.sport_tab == "teams" and not search and not teams:
+                empty_text = t("Suche ein Team und folge ihm. Seine nächsten bekannten Spiele stehen dann hier.",
+                               "Search for a team and follow it. Its next known matches will appear here.")
+            else:
+                empty_text = t("Keine Spiele im bekannten Zeitraum.", "No matches in the known period.")
+            s.text((left, y + 60, width, 88), empty_text, 26, "muted", align="center", lines=2, leading=36)
+
+        # Footer
+        fx = left
+        if footer_actions:
+            s.exits["foot"] = {
+                "up": "cards" if all_cards else ("teams" if team_buttons else "tabs"),
+                "left": "nav" if self.modern else None,
+            }
+            s.flows["foot"] = Flow(len(footer_actions), len(footer_actions), len(footer_actions))
+            for idx, (label, action) in enumerate(footer_actions):
+                fx = 14 + self.text_button(("foot", idx), fx, foot_top, 48, label, action, 20, 20, radius=14)
+        status = u""
+        if info["at"] > 0 and info["until"] > 0:
+            status = t("Quelle: Programmführer deines Anbieters, Stand {time}. Bekannt bis {day}.",
+                       "Source: your provider's TV guide, as of {time}. Known until {day}.").format(
+                time=ui.clock(info["at"]), day=u"%s, %s" % (day_label(info["until"]), ui.clock(info["until"])))
+        elif ui.sport_state == "loading" and all_cards:
+            status = t("Weitere Sender werden durchsucht …", "Searching more channels…")
+        if status:
+            s.text((fx, foot_top, max(200, left + width - fx), 48), status, 20, "muted",
+                   align="right" if footer_actions else "left")
+
     def page_search(self):
         s, ui, t = self.s, self.ui, self.t
         up = 0 if self.modern else -42
@@ -874,6 +1231,7 @@ class Pages(object):
             s.target(("library", index), box, lambda kind=kind: ui.go(kind))
         actions = [("history", "play", t("Fortsetzen", "Continue"))] if ui.settings["watch_history"] else []
         actions += [("favorites", "action-favorites", t("Favoriten", "Favorites")), ("multiview", "multiview", "Multiview"),
+                    ("sport", "play", t("Sport", "Sports")),
                     ("profiles", "action-profiles", t("Profile", "Profiles")),
                     ("settings", "settings", t("Einstellungen", "Settings"))]
         step = (1722 + 22) / float(len(actions))

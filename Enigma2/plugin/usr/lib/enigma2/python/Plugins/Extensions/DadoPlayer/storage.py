@@ -48,6 +48,7 @@ def default_state():
         },
         "favorites": {},
         "history": {},
+        "teams": {},
     }
 
 
@@ -86,6 +87,7 @@ class Store(object):
                     state["settings"]["live_format"] = u"ts"
             state["favorites"] = parsed.get("favorites") if isinstance(parsed.get("favorites"), dict) else {}
             state["history"] = parsed.get("history") if isinstance(parsed.get("history"), dict) else {}
+            state["teams"] = parsed.get("teams") if isinstance(parsed.get("teams"), dict) else {}
             self.state = state
         except Exception:
             self.state = default_state()
@@ -232,6 +234,36 @@ class Store(object):
 
     def favorites_for(self, profile_id):
         return list(self.state["favorites"].get(profile_id, []))
+
+    def teams_for(self, profile_id):
+        return list(self.state.setdefault("teams", {}).get(profile_id, []))
+
+    def toggle_team(self, profile_id, team, same=None):
+        teams = self.state.setdefault("teams", {})
+        rows = list(teams.get(profile_id, []))
+        tid = to_text(team.get("id", u""))
+        is_term = bool(team.get("term")) or tid.startswith(u"term:")
+
+        def matches(row):
+            rid = to_text(row.get("id", u""))
+            if same and not is_term and not row.get("term") and not rid.startswith(u"term:"):
+                return same(rid, tid)
+            return rid == tid
+
+        filtered = [row for row in rows if not matches(row)]
+        added = len(filtered) == len(rows)
+        if added:
+            entry = {"id": tid, "name": to_text(team.get("name", u""))}
+            if team.get("sport"):
+                entry["sport"] = to_text(team["sport"])
+            if team.get("variant"):
+                entry["variant"] = to_text(team["variant"])
+            if team.get("term"):
+                entry["term"] = True
+            filtered.append(entry)
+        teams[profile_id] = filtered
+        self.save()
+        return added
 
     def is_favorite(self, profile_id, item):
         key = item_key(item)
