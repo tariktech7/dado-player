@@ -166,6 +166,14 @@ fn nations() -> &'static Nations {
     })
 }
 pub(crate) fn side_name(side: &Team, language: AppLanguage) -> &str {
+    if side.sport == Some(Football) {
+        if let Some(name) = nation_name(bare(&side.id), language) {
+            return name;
+        }
+    }
+    &side.name
+}
+pub(crate) fn nation_name(key: &str, language: AppLanguage) -> Option<&'static str> {
     let i = match language {
         AppLanguage::En => 0,
         AppLanguage::De => 1,
@@ -173,16 +181,7 @@ pub(crate) fn side_name(side: &Team, language: AppLanguage) -> &str {
         AppLanguage::Fr => 3,
         AppLanguage::It => 4,
     };
-    if side.sport == Some(Football) {
-        if let Some(name) = nations()
-            .names
-            .get(bare(&side.id))
-            .and_then(|names| names.get(i))
-        {
-            return name;
-        }
-    }
-    &side.name
+    nations().names.get(key)?.get(i).map(String::as_str)
 }
 
 fn compact(s: &str) -> String {
@@ -2149,6 +2148,40 @@ fn build_events<'a>(
     result.sort_by(|a, b| a.time().cmp(&b.time()).then_with(|| a.title.cmp(&b.title)));
     result
 }
+/// The entries of the league filter, most watched first: ID, name, country.
+pub(crate) const LEAGUE_LIST: &[(&str, &str, &str)] = &[
+    ("pl", "Premier League", "england"),
+    ("laliga", "La Liga", "spain"),
+    ("bundesliga", "Bundesliga", "germany"),
+    ("superlig", "Süper Lig", "turkiye"),
+    ("seriea", "Serie A", "italy"),
+    ("ligue1", "Ligue 1", "france"),
+    ("ucl", "Champions League", ""),
+    ("uel", "Europa League", ""),
+    ("uecl", "Conference League", ""),
+    ("national", "", ""),
+    ("dfb", "DFB-Pokal", "germany"),
+    ("kupa", "Türkiye Kupası · Süper Kupa", "turkiye"),
+    ("englandcups", "FA Cup · EFL Cup", "england"),
+    ("copa", "Copa del Rey · Supercopa", "spain"),
+    ("coppa", "Coppa Italia · Supercoppa", "italy"),
+    ("coupe", "Coupe de France", "france"),
+    ("bl2", "2. Bundesliga", "germany"),
+    ("bl3", "3. Liga", "germany"),
+    ("championship", "Championship", "england"),
+    ("laliga2", "La Liga 2", "spain"),
+    ("serieb", "Serie B", "italy"),
+    ("primeira", "Primeira Liga", "portugal"),
+    ("eredivisie", "Eredivisie", "netherlands"),
+    ("saudi", "Saudi Pro League", "saudi arabia"),
+    ("mls", "MLS", "usa"),
+    ("scotland", "Premiership", "scotland"),
+    ("belgium", "Pro League", "belgium"),
+    ("austria", "Bundesliga", "austria"),
+    ("switzerland", "Super League", "switzerland"),
+    ("greece", "Super League", "greece"),
+    ("other", "", ""),
+];
 // More specific competition names take precedence over names contained in
 // them (2. Bundesliga, Austrian Bundesliga, La Liga 2). See sport-leagues.ts.
 const LEAGUES:&[(&str,&str)]=&[
@@ -2268,6 +2301,14 @@ impl Event {
             Some(PlannedKind::Day) => false,
             Some(PlannedKind::Time) if importance(self) >= TOP => self.start < now + PLAN_TOP,
             Some(PlannedKind::Time) => self.start > now && self.start < now + PLAN_ONLY,
+        }
+    }
+    /// Whoever picks leagues sees their planned matches as early as the big ones.
+    pub fn in_chosen(&self, now: i64) -> bool {
+        match self.planned {
+            None => true,
+            Some(PlannedKind::Day) => false,
+            Some(PlannedKind::Time) => self.start < now + PLAN_TOP,
         }
     }
 }
@@ -3363,6 +3404,17 @@ mod tests {
         );
     }
     #[test]
+    fn league_list_covers_every_known_league_and_country() {
+        let mut listed: Vec<_> = LEAGUE_LIST.iter().map(|l| l.0).collect();
+        let mut known: Vec<_> = LEAGUES.iter().map(|l| l.0).chain(["other"]).collect();
+        listed.sort_unstable();
+        known.sort_unstable();
+        assert_eq!(listed, known);
+        for (id, _, nation) in LEAGUE_LIST.iter().filter(|l| !l.2.is_empty()) {
+            assert!(nation_name(nation, AppLanguage::De).is_some(), "{id}");
+        }
+    }
+    #[test]
     fn league_filter_knows_competitions_and_reverse_pairings() {
         let plan = Plan::new(vec![fixture(
             "Galatasaray",
@@ -4064,5 +4116,8 @@ impl Guide {
         data.push(extra);
         self.schedule.games =
             events_with_plan(data.iter().map(|(s, r)| (s, r.as_slice())), now, &[]);
+        for game in &mut self.schedule.games {
+            game.league_id = league_of(game, &Plan::default());
+        }
     }
 }

@@ -4,7 +4,7 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
-- [ ] **TV-Fehler nach 1.0.8 und Sport-Spielplan · 01.01.2027 · Claude, GPT, Antigravity:** Tarik hat auf Tizen 5 und Tizen 9 getestet. Stand: TV-Client fertig, Übertragung nach Rust läuft bei GPT. Nächster Schritt: prüfen, 1.0.9 veröffentlichen.
+- [ ] **TV-Fehler nach 1.0.8 und Sport-Spielplan · 01.01.2027 · Claude, GPT, Antigravity:** Tarik hat auf Tizen 5 und Tizen 9 getestet. Stand: TV-Client und native App fertig. Nächster Schritt: 1.0.9 auf allen Plattformen veröffentlichen.
   - [x] Trailer: Ton ohne Bild. Das Trailerfenster rutschte mit dem Fokus unter den Bildschirmrand (`[tabindex]:focus` setzte `position: relative`). Auf Tariks Tizen 9 nachgemessen: 1920 × 1080, Bild läuft. Fremde Seiten brauchen außerdem `allow-navigation` im installierten Paket, deshalb auf Tizen 5 und älteren Installationen das neue WGT nötig. Gesperrte Trailer (YouTube-Fehler 150) zeigen den QR-Code
   - [x] Falsche Trailer (Tarik, 01.01.): Der Anbieter verlinkt teils Interviews oder Werbung. Dado Connect liefert über `/trailer.json` den offiziellen Trailer von KinoCheck (Deutsch zuerst), sonst den Link des Anbieters nur, wenn der Videotitel ihn als Trailer ausweist. Stichprobe: 30 von 60 Filmen mit Trailer, alle 30 echt. Bedienelemente von YouTube aus, in den ersten Sekunden erscheinen Titel und Logo
   - [x] Quellen ohne YouTube geprüft: Apples Film-Vorschauen sind direkte Videodateien, die Bedingungen erlauben sie aber nur neben einem Kaufhinweis und nicht als eigenes Angebot. MovieGlu (MP4) und Internet Video Archive nur mit Vertrag, Preise auf Anfrage
@@ -12,7 +12,7 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
   - [x] Bilder von IMDb, wo der Anbieter keine hat; Beschreibungen bleiben vom Anbieter. Am Fernseher an drei Filmen geprüft
   - [x] Spielplan und freie Darstellerfotos in der nativen App (GPT, von Claude geprüft)
   - [x] TV-Build 83 auf beiden Kanälen veröffentlicht, alle vier Raw-Dateien stimmen überein (167 + 158 + 9 Oberflächentests grün)
-  - [ ] Liga-Filter, IMDb-Trailer und Bilder in der nativen App (GPT arbeitet daran), danach Release auf allen Plattformen
+  - [x] IMDb-Trailer und Bilder in der nativen App (GPT, von Claude geprüft), Liga-Filter (Claude), 249 Tests grün
   - [x] Multiview vor Tizen 7: Fenster 1 über AVPlay, Fenster 2 über HTML-Video, bei Fehler zurück auf ein Bild. Diese Geräte haben einen Videodecoder, Tariks Anbieter erlaubt zudem nur eine Verbindung. Zwei Bilder sind dort nicht zugesichert
   - [x] Zurück aus einem Sender führt dorthin, wo man war, auch ins Sportmenü
   - [x] Darsteller-Fotos: Wikidata/Wikimedia Commons über Dado Connect mit Urheberangabe. Zu weniger bekannten Namen gibt es kein Foto
@@ -23,8 +23,8 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
   - [x] Sportseite nach Datum: Jetzt, Beginnt bald, Heute, Morgen, Übermorgen, dann Wochentag mit Datum, Später, Wiederholungen. Nationalteams in der App-Sprache (`shared/nations.json`), verlegte Spiele am Programmführer erkannt. Auf Tariks Tizen 9 mit echtem Programmführer geprüft
   - [x] Filter für Ligen (Tarik, 01.01.): Knopf neben „Meine Teams“, Pop-up mit 30 Wettbewerben plus „Weitere“, oben „Alle abwählen“, Pfeil rechts führt zu „Speichern“, Auswahl je Profil. Auf Tariks Tizen 9 geprüft
   - [x] FotMob und LiveOnSat erlauben kein automatisches Auslesen und werden nicht benutzt
-  - [ ] Filter in der nativen App (GPT, nach der Übertragung der Sportseite)
-  - [ ] Native App auf denselben Stand bringen (GPT, `src/sport.rs`, `src/ui/sport.rs`)
+  - [x] Filter in der nativen App
+  - [x] Native App auf denselben Stand gebracht
   - [x] TV-Webupdate 1.0.9 (Build 82) für beide Profile veröffentlicht und öffentlich geprüft
   - [ ] Übrige Plattformen und Stores
   - [ ] Später: Spielplan im Enigma2-Plugin

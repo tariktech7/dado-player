@@ -406,9 +406,16 @@ fn draw_frame(
             ..Default::default()
         },
         |ctx| {
-            super::mobile::focus::begin(&[], 1, false, app.description_open.is_some(), true);
+            super::mobile::focus::begin(
+                &[],
+                1,
+                false,
+                app.description_open.is_some() || app.league_filter_open(),
+                true,
+            );
             super::desktop::show(app, ctx);
             super::library::description_dialog(app, ctx);
+            super::sport::league_dialog(app, ctx);
             super::mobile::focus::end();
         },
     )
@@ -780,13 +787,20 @@ fn sport_evidence() {
         ("kino", InterfaceLayout::Cinema),
     ] {
         for size in [[768, 384], [1280, 720]] {
-            for (name, detail) in [("sport", false), ("sport-match", true)] {
+            for (name, detail) in [
+                ("sport", false),
+                ("sport-match", true),
+                ("sport-filter", false),
+            ] {
                 let ctx = audit_context();
                 if layout == InterfaceLayout::Cinema {
                     crate::theme::apply_cinema(&ctx);
                 }
                 let mut app = fixture(layout);
                 super::sport::sample(&mut app, detail);
+                if name == "sport-filter" {
+                    super::sport::sample_filter(&mut app);
+                }
                 let mut frame = egui::FullOutput::default();
                 for tick in 0..5 {
                     frame.append(draw_frame(&ctx, &mut app, size, tick, vec![]));

@@ -265,6 +265,16 @@ pub fn current_row() -> Option<usize> {
 pub fn set_header_entry(id: egui::Id) {
     STATE.with(|cell| cell.borrow_mut().header_entry = Some(id));
 }
+/// Left and right always enter the current column at this control.
+pub fn set_zone_entry(id: egui::Id) {
+    STATE.with(|cell| {
+        let mut s = cell.borrow_mut();
+        if let Some(zone) = s.current_zone {
+            let screen = s.screen;
+            s.zone_memory.insert((screen, zone), id);
+        }
+    });
+}
 pub fn set_ordered_zone(zone: u16) {
     STATE.with(|cell| {
         let mut s = cell.borrow_mut();

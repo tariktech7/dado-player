@@ -14,6 +14,10 @@ pub(crate) struct Page {
     tab: Option<Sport>,
     query: String,
     teams: Vec<Team>,
+    /// None shows every league.
+    leagues: Option<Vec<String>>,
+    /// The choice being edited while the filter is open.
+    draft: Option<Vec<String>>,
     opened: Option<Event>,
     all: Option<Section>,
     listing: Listing,
@@ -23,6 +27,12 @@ pub(crate) struct Page {
     failed: bool,
 }
 impl App {
+    pub(crate) fn league_filter_open(&self) -> bool {
+        self.view == View::Sport && self.sport.draft.is_some()
+    }
+    pub(crate) fn close_league_filter(&mut self) -> bool {
+        self.sport.draft.take().is_some() && self.view == View::Sport
+    }
     pub(crate) fn close_sport_match(&mut self) -> bool {
         if self.view != View::Sport {
             return false;
@@ -65,6 +75,7 @@ fn listing(
     tab: Option<Sport>,
     query: &str,
     teams: &[Team],
+    leagues: Option<&[String]>,
     expanded: Option<Section>,
     now: i64,
 ) -> Listing {
@@ -109,7 +120,11 @@ fn listing(
                 }
             })
         } else {
-            e.sport == tab && e.in_tab(now)
+            e.sport == tab
+                && match leagues.filter(|_| tab == Some(Sport::Football)) {
+                    Some(chosen) => e.in_chosen(now) && chosen.iter().any(|id| id == e.league_id),
+                    None => e.in_tab(now),
+                }
         }
     })
     .into_iter()
@@ -249,6 +264,194 @@ fn card_at(
     }
     click
 }
+fn all_leagues() -> Vec<String> {
+    sport::LEAGUE_LIST.iter().map(|l| l.0.into()).collect()
+}
+fn league_row(ui: &mut Ui, id: &str, name: &str, detail: &str, on: bool) -> bool {
+    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 44.), egui::Sense::hover());
+    let r = ui.interact(rect, Id::new(("league", id)), egui::Sense::click());
+    r.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, on, name));
+    if ui.is_rect_visible(rect) {
+        let fill = if r.hovered() || focus::focused_id() == Some(r.id) {
+            crate::theme::selection_surface(ui)
+        } else {
+            ui.visuals().widgets.inactive.weak_bg_fill
+        };
+        ui.painter().rect_filled(rect, 10., fill);
+        let tick = egui::Rect::from_center_size(
+            egui::pos2(rect.left() + 24., rect.center().y),
+            vec2(20., 20.),
+        );
+        if on {
+            ui.painter().rect_filled(tick, 5., crate::theme::accent(ui));
+            let line = [vec2(-5., 0.), vec2(-1.5, 4.), vec2(5.5, -4.5)].map(|v| tick.center() + v);
+            ui.painter().add(egui::Shape::line(
+                line.into(),
+                egui::Stroke::new(2.5_f32, ui.visuals().window_fill),
+            ));
+        } else {
+            let stroke = egui::Stroke::new(1.5_f32, ui.visuals().weak_text_color());
+            ui.painter().rect_stroke(tick, 5., stroke);
+        }
+        let side = if detail.is_empty() {
+            0.
+        } else {
+            (rect.width() * 0.36).min(170.)
+        };
+        let left = egui::pos2(rect.left() + 46., rect.center().y);
+        let color = ui.visuals().strong_text_color();
+        let width = rect.width() - 58. - side;
+        components::draw_line(ui, left, name, tokens::bold(16.), color, width);
+        if side > 0. {
+            let at = egui::pos2(rect.right() - side, rect.center().y);
+            let color = ui.visuals().text_color();
+            components::draw_line(ui, at, detail, tokens::medium(14.), color, side - 10.);
+        }
+    }
+    focus::clicked_with_rounding(ui, &r, 10.)
+}
+/// The choice of leagues. Right always leads to saving, without scrolling to the end.
+pub(crate) fn league_dialog(app: &mut App, ctx: &egui::Context) {
+    if !app.league_filter_open() {
+        return;
+    }
+    let Some(mut draft) = app.sport.draft.take() else {
+        return;
+    };
+    focus::begin_modal(0);
+    let l = app.settings.language;
+    let t = |de, en| l.text(de, en);
+    let total = sport::LEAGUE_LIST.len();
+    let (mut save, mut cancel) = (false, false);
+    let (_, outside) =
+        super::centered_dialog(ctx, Id::new("league-dialog"), 780., |ui, width, height| {
+            ui.heading(t("Ligen auswählen", "Choose leagues"));
+            let narrow = width < 560.;
+            let list_width = if narrow { width } else { width - 232. };
+            let list_height = (height - if narrow { 210. } else { 130. }).clamp(96., 560.);
+            let list = |ui: &mut Ui, draft: &mut Vec<String>| {
+                if !narrow {
+                    focus::set_zone(1);
+                }
+                egui::ScrollArea::vertical()
+                    .id_source("league-list")
+                    .animated(false)
+                    .max_height(list_height)
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| {
+                        ui.spacing_mut().item_spacing.y = 6.;
+                        ui.set_width(list_width - 14.);
+                        let text = if draft.is_empty() {
+                            t("Alle auswählen", "Select all")
+                        } else {
+                            t("Alle abwählen", "Deselect all")
+                        };
+                        let all = ui.add_sized(
+                            [ui.available_width(), 44.],
+                            egui::Button::new(RichText::new(text).strong()).rounding(10.),
+                        );
+                        if focus::clicked(ui, &all) {
+                            *draft = if draft.is_empty() {
+                                all_leagues()
+                            } else {
+                                Vec::new()
+                            };
+                        }
+                        for &(id, name, nation) in sport::LEAGUE_LIST {
+                            let (name, detail) = match id {
+                                "national" => (
+                                    t(
+                                        "Länderspiele, WM und EM",
+                                        "National teams, World Cup and Euro",
+                                    ),
+                                    "",
+                                ),
+                                "other" => (
+                                    t("Weitere Wettbewerbe", "Other competitions"),
+                                    t("auch Frauen und Jugend", "women and youth too"),
+                                ),
+                                _ => (name, sport::nation_name(nation, l).unwrap_or_default()),
+                            };
+                            let on = draft.iter().any(|v| v == id);
+                            if league_row(ui, id, name, detail, on) {
+                                if on {
+                                    draft.retain(|v| v != id);
+                                } else {
+                                    draft.push(id.into());
+                                }
+                            }
+                        }
+                    });
+            };
+            let mut actions = |ui: &mut Ui, count: usize, width: f32| {
+                if !narrow {
+                    focus::set_zone(2);
+                }
+                let button = RichText::new(t("Speichern", "Save")).strong();
+                let r = ui.add_sized(
+                    [width, 46.],
+                    egui::Button::new(button).selected(true).rounding(10.),
+                );
+                focus::set_zone_entry(r.id);
+                save = focus::clicked(ui, &r);
+                let r = ui.add_sized(
+                    [width, 46.],
+                    egui::Button::new(t("Abbrechen", "Cancel")).rounding(10.),
+                );
+                cancel = focus::clicked(ui, &r);
+                ui.label(
+                    t(
+                        "{count} von {total} ausgewählt",
+                        "{count} of {total} selected",
+                    )
+                    .replace("{count}", &count.to_string())
+                    .replace("{total}", &total.to_string()),
+                );
+            };
+            if narrow {
+                list(ui, &mut draft);
+                actions(ui, draft.len(), width);
+            } else {
+                ui.horizontal_top(|ui| {
+                    ui.vertical(|ui| {
+                        ui.set_width(list_width);
+                        list(ui, &mut draft);
+                    });
+                    ui.vertical(|ui| {
+                        ui.set_width(216.);
+                        actions(ui, draft.len(), 216.);
+                        if app.shared_remote_navigation() {
+                            ui.label(t(
+                                "Mit der rechten Pfeiltaste kommst du jederzeit zu „Speichern“.",
+                                "The right arrow key always takes you to “Save”.",
+                            ));
+                        }
+                    });
+                });
+            }
+        });
+    if save {
+        let chosen: Vec<_> = all_leagues()
+            .into_iter()
+            .filter(|id| draft.contains(id))
+            .collect();
+        let chosen = (chosen.len() < total).then_some(chosen);
+        let Some(profile) = app.active_profile.as_ref() else {
+            return;
+        };
+        app.sport.failed = store::save_sport_leagues(&profile.data_id(), &chosen).is_err();
+        if !app.sport.failed {
+            app.sport.leagues = chosen;
+            app.sport.tab = Some(Sport::Football);
+            app.sport.query.clear();
+            app.sport.all = None;
+            app.sport.listing.key = None;
+        }
+    } else if !cancel && !outside && !ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+        app.sport.draft = Some(draft);
+    }
+    ctx.request_repaint();
+}
 pub(crate) fn show(app: &mut App, ui: &mut Ui) {
     let Some(profile) = app.active_profile.as_ref() else {
         return;
@@ -265,6 +468,7 @@ pub(crate) fn show(app: &mut App, ui: &mut Ui) {
         p = Page {
             tab: Some(Sport::Football),
             teams: store::sport_teams(&pid),
+            leagues: store::sport_leagues(&pid),
             ..Default::default()
         };
         p.guide.session = Some(generation);
@@ -542,6 +746,18 @@ nicht immer.",
                             p.all = None;
                         }
                     }
+                    let label = match &p.leagues {
+                        Some(chosen) => format!("{} · {}", t("Filter", "Filter"), chosen.len()),
+                        None => t("Filter", "Filter").into(),
+                    };
+                    let r = ui.add(
+                        egui::Button::new(RichText::new(label).strong())
+                            .rounding(10.)
+                            .min_size(vec2(68., 46.)),
+                    );
+                    if focus::clicked(ui, &r) {
+                        p.draft = Some(p.leagues.clone().unwrap_or_else(all_leagues));
+                    }
                     let w = ui.available_width().clamp(165., 340.);
                     ui.allocate_ui_with_layout(
                         vec2(w, 48.),
@@ -572,7 +788,7 @@ nicht immer.",
                 let query = p.query.trim();
                 let key = Id::new((p.tab, query, l.code(), now / 30));
                 if changed || p.listing.key != Some(key) {
-                    p.listing = listing(g, l, p.tab, query, &p.teams, p.all, now);
+                    p.listing = listing(g, l, p.tab, query, &p.teams, p.leagues.as_deref(), p.all, now);
                     p.listing.key = Some(key);
                 }
                 if !query.is_empty() {
@@ -705,6 +921,11 @@ Programmführer.",
 Spiele stehen dann hier.",
                             "Search for a team and follow it. Its next known matches \
 will appear here.",
+                        )
+                    } else if p.tab == Some(Sport::Football) && query.is_empty() && p.leagues.is_some() {
+                        t(
+                            "Für deine ausgewählten Ligen sind keine Spiele bekannt. Die Auswahl änderst du mit „Filter“.",
+                            "No matches are known for the leagues you chose. Change them with “Filter”.",
                         )
                     } else {
                         t(
@@ -857,16 +1078,93 @@ fn sports_dates_open_games_and_team_search() {
         teams: vec![team.clone()],
         ..Default::default()
     };
-    assert!(listing(&g, de, Some(Sport::Football), "", &[], None, 900)
-        .groups
-        .is_empty());
-    let search = listing(&g, de, Some(Sport::Football), "deutschland", &[], None, 900);
+    assert!(
+        listing(&g, de, Some(Sport::Football), "", &[], None, None, 900)
+            .groups
+            .is_empty()
+    );
+    let search = listing(
+        &g,
+        de,
+        Some(Sport::Football),
+        "deutschland",
+        &[],
+        None,
+        None,
+        900,
+    );
     assert_eq!(search.found, [0]);
     assert_eq!(search.groups[0].0, Section::Open);
     assert_eq!(
-        listing(&g, de, None, "", &[team], None, 900).groups[0].0,
+        listing(&g, de, None, "", &[team], None, None, 900).groups[0].0,
         Section::Open
     );
+}
+#[cfg(test)]
+pub(crate) fn sample_filter(app: &mut App) {
+    app.sport.draft = Some(all_leagues().into_iter().skip(2).collect());
+}
+#[test]
+fn league_filter_is_operated_by_remote_and_saved() {
+    use crate::platform::RemoteKey::{self, *};
+    let mut app = App::test_app();
+    app.load_demo();
+    sample(&mut app, false);
+    let pid = app.active_profile.as_ref().unwrap().data_id().into_owned();
+    app.sport.leagues = None;
+    let ctx = egui::Context::default();
+    crate::fonts::install(&ctx);
+    for size in [vec2(768., 384.), vec2(390., 760.)] {
+        let draw = |app: &mut App, keys: &[RemoteKey]| {
+            let _ = ctx.run(
+                egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)),
+                    ..Default::default()
+                },
+                |ctx| {
+                    focus::begin(keys, 77, false, app.league_filter_open(), true);
+                    egui::CentralPanel::default().show(ctx, |ui| show(app, ui));
+                    league_dialog(app, ctx);
+                    focus::end();
+                },
+            );
+        };
+        let games = app.sport.guide.schedule.games.len();
+        draw(&mut app, &[]);
+        assert_eq!(app.sport.listing.positions.len(), games);
+        app.sport.draft = Some(all_leagues());
+        draw(&mut app, &[]);
+        draw(&mut app, &[]);
+        draw(&mut app, &[Ok]);
+        assert!(app.sport.draft.as_ref().unwrap().is_empty());
+        for _ in 0..5 {
+            draw(&mut app, &[Down]);
+        }
+        draw(&mut app, &[Ok]);
+        assert_eq!(app.sport.draft.as_ref().unwrap(), &["seriea"]);
+        // Every row comes into view.
+        for _ in 0..26 {
+            draw(&mut app, &[Down]);
+            draw(&mut app, &[]);
+            let rect = focus::focus_rect().unwrap();
+            assert!(rect.top() >= 0. && rect.bottom() <= size.y, "{rect:?}");
+        }
+        assert_eq!(focus::focused_id(), Some(Id::new(("league", "other"))));
+        draw(&mut app, &[if size.x > 600. { Right } else { Down }]);
+        draw(&mut app, &[Ok]);
+        assert!(!app.league_filter_open() && !app.sport.failed, "{size:?}");
+        assert_eq!(store::sport_leagues(&pid).unwrap(), ["seriea"]);
+        draw(&mut app, &[]);
+        assert!(app.sport.listing.positions.is_empty());
+        // Back leaves the choice as it was.
+        app.sport.draft = Some(Vec::new());
+        assert!(app.mobile_back() && !app.league_filter_open());
+        assert_eq!(app.sport.leagues.as_deref().unwrap(), ["seriea"]);
+        store::save_sport_leagues(&pid, &None).unwrap();
+        assert_eq!(store::sport_leagues(&pid), None);
+        app.sport.leagues = None;
+        app.sport.listing.key = None;
+    }
 }
 #[test]
 fn sports_large_day_scroll_and_remote_return() {

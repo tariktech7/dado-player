@@ -1803,6 +1803,7 @@ impl App {
                 || self.parental.open
                 || self.pending_resume.is_some()
                 || self.description_open.is_some()
+                || self.league_filter_open()
                 || (self.shared_remote_navigation() && ui::desktop::exit_prompt(ctx));
 
             // PlayPause is a global media key. On the player it must only toggle
@@ -2075,6 +2076,7 @@ impl App {
         }
         ui::continue_watching::resume_dialog(self, ctx);
         ui::library::description_dialog(self, ctx);
+        ui::sport::league_dialog(self, ctx);
         ui::palette::show(self, ctx);
     }
 
@@ -2747,6 +2749,7 @@ impl App {
         }
         if (self.view == View::Settings && self.settings_section.is_some())
             || self.description_open.is_some()
+            || self.league_filter_open()
             || (self.tv && self.preview.is_some())
             || self.pending_delete.is_some()
             || self.mobile_more
@@ -2836,7 +2839,7 @@ impl App {
             }
             return true;
         }
-        if self.description_open.take().is_some() {
+        if self.description_open.take().is_some() || self.close_league_filter() {
             return true;
         }
         // A destructive confirm owns the back key: back cancels it and goes no
@@ -3744,6 +3747,7 @@ impl App {
             || self.pending_delete.is_some()
             || self.pending_resume.is_some()
             || self.description_open.is_some()
+            || self.league_filter_open()
             || self.multiview.is_some()
             || self.palette_open
             || ui::desktop::exit_prompt(ctx)

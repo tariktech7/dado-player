@@ -698,13 +698,18 @@ pub(crate) fn color_shortcut(app: &mut App, ctx: &Context, key: egui::Key) -> bo
     if !player && (app.active_profile.is_none() || !active(ctx)) {
         return false;
     }
-    if app.parental.open || app.pending_resume.is_some() || app.description_open.is_some() {
+    if app.parental.open
+        || app.pending_resume.is_some()
+        || app.description_open.is_some()
+        || app.league_filter_open()
+    {
         if key == egui::Key::Escape {
             if app.parental.open {
                 app.parental.close();
             } else {
                 app.clear_resume();
                 app.description_open = None;
+                app.close_league_filter();
             }
         }
         return true;
