@@ -255,7 +255,7 @@ export function eventRow(name: string, category: string, now: number): Epg | nul
   return row;
 }
 
-const REPLAY_SECONDS = 72 * 3600, SUMMARY_SECONDS = 50 * 60, ROUND_SECONDS = 5 * 86400, AHEAD_SECONDS = 15 * 86400, LOOP_MATCHES = 8;
+const REPLAY_SECONDS = 72 * 3600, SUMMARY_SECONDS = 50 * 60, ROUND_SECONDS = 5 * 86400, AHEAD_SECONDS = 45 * 86400, LOOP_MATCHES = 8;
 export const sameSide = (a: string, b: string) => a === b || (a.length > b.length ? part(a, b) : part(b, a));
 /** "newcastle" is the start of "newcastle united", "mavericks" the end of "dallas mavericks". */
 const part = (long: string, short: string) => {
@@ -555,6 +555,8 @@ export function foremost(list: SportEvent[], count: number): SportEvent[] {
 }
 
 export const SOON_SECONDS = 2 * 3600;
+/** Days in a row with a heading of their own. What comes after them shares one. */
+export const LATER_DAYS = 22;
 export interface SportDay { start: number; offset: number; events: SportEvent[] }
 /** What runs now, what starts soon, then one section for each calendar day. */
 export function sportSections(all: SportEvent[], now: number) {
@@ -565,10 +567,10 @@ export function sportSections(all: SportEvent[], now: number) {
   for (const event of dated.filter((event) => !running(event) && at(event) > now + SOON_SECONDS).sort((a, b) => at(a) - at(b) || importance(b) - importance(a))) {
     const date = new Date(at(event) * 1000);
     date.setHours(0, 0, 0, 0);
-    const last = days[days.length - 1];
+    const last = days[days.length - 1], offset = Math.round((date.getTime() - today.getTime()) / 86400_000);
     // Rounded, because a day has 23 or 25 hours when the clocks change.
-    if (last && last.start === date.getTime() / 1000) last.events.push(event);
-    else days.push({ start: date.getTime() / 1000, offset: Math.round((date.getTime() - today.getTime()) / 86400_000), events: [event] });
+    if (last && (last.start === date.getTime() / 1000 || last.offset >= LATER_DAYS)) last.events.push(event);
+    else days.push({ start: date.getTime() / 1000, offset, events: [event] });
   }
   return {
     now: dated.filter(running).sort((a, b) => Number(!!b.broadcasts.length) - Number(!!a.broadcasts.length) || importance(b) - importance(a)),

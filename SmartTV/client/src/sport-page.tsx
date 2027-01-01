@@ -2,13 +2,13 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/ho
 import type { Provider } from "./api";
 import { fmt, languageLocale, t } from "./i18n";
 import { TVInput } from "./input";
-import { channelIndex, eventRow, foremost, guideGroups, homeFirst, importance, likelyChannels, matchesQuery, planEntries, readAhead, sameSide, sideName, sportChannel, sportEvents, sportSections, teamsOf, type Fixture, type GuideEntry, type Sport, type SportDay, type SportEvent, type Team } from "./sport";
+import { LATER_DAYS, channelIndex, eventRow, foremost, guideGroups, homeFirst, importance, likelyChannels, matchesQuery, planEntries, readAhead, sameSide, sideName, sportChannel, sportEvents, sportSections, teamsOf, type Fixture, type GuideEntry, type Sport, type SportDay, type SportEvent, type Team } from "./sport";
 import { usePlan } from "./sport-plan";
 import { itemKey, type Category, type Epg, type FollowedTeam, type Item } from "./types";
 
 const GUIDE_MS = 30 * 60_000, LOADERS = 6, REDRAW_MS = 2000, CHANNELS_AT_ONCE = 1200, CARDS = 30, CARDS_LATER = 12;
-/** Matches without a channel: all of the next days, the important ones of two weeks. The rest appears for a search or a followed team. */
-const PLAN_ONLY = 3 * 86400, PLAN_TOP = 14 * 86400, TOP = 40;
+/** Matches without a channel: all that start in the next days, the important ones of three weeks. The rest appears for a search or a followed team. */
+const PLAN_ONLY = 3 * 86400, PLAN_TOP = 21 * 86400, TOP = 40;
 interface Stored { rows: Epg[]; at: number }
 /** Lives as long as the signed-in profile, so coming back asks nobody again. */
 const guides = new WeakMap<Provider, Map<string, Stored>>();
@@ -130,7 +130,7 @@ export function SportPage({ id, provider, channels, categories, teams, setTeams,
   const known = useMemo(() => teamsOf(events), [events]);
   const search = query.trim();
   const follows = (event: SportEvent) => teams.some((team) => team.term ? matchesQuery(text(event), team.name) : event.teams.some((side) => sameSide(side.id, team.id)));
-  const visible = useMemo(() => events.filter((event) => search ? matchesQuery(text(event), search) : tab === "teams" ? follows(event) : event.sport === tab && (!event.planned || (event.planned === "time" && event.start < now + (importance(event) >= TOP ? PLAN_TOP : PLAN_ONLY)))),
+  const visible = useMemo(() => events.filter((event) => search ? matchesQuery(text(event), search) : tab === "teams" ? follows(event) : event.sport === tab && (!event.planned || (event.planned === "time" && (importance(event) >= TOP ? event.start < now + PLAN_TOP : event.start > now && event.start < now + PLAN_ONLY)))),
     [events, search, tab, teams]);
   const sections = sportSections(visible, now);
   const opened = events.find((event) => event.id === openId);
@@ -145,6 +145,7 @@ export function SportPage({ id, provider, channels, categories, teams, setTeams,
       : date.toLocaleDateString(languageLocale(), { weekday: "short", day: "numeric", month: "short" });
   };
   const dayTitle = ({ start, offset }: SportDay) => {
+    if (offset >= LATER_DAYS) return t("Später", "Later");
     const date = new Date(start * 1000).toLocaleDateString(languageLocale(), { weekday: "long", day: "numeric", month: "long" });
     const near = offset === 0 ? t("Heute", "Today") : offset === 1 ? t("Morgen", "Tomorrow") : offset === 2 ? t("Übermorgen", "Day after tomorrow") : "";
     return near ? `${near} · ${date}` : date;
