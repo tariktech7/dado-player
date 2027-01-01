@@ -146,7 +146,7 @@ mod windows {
 
     const BAR: f32 = 56.0;
     /// A trailer that has not started by then will not start.
-    const WAIT: Duration = Duration::from_secs(15);
+    const WAIT: Duration = Duration::from_secs(30);
     const ESCAPE: i32 = 0x1B;
 
     #[derive(Clone, Copy, PartialEq)]

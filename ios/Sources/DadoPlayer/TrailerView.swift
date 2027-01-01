@@ -62,7 +62,7 @@ private final class TrailerController: UIViewController, WKNavigationDelegate, W
             DispatchQueue.main.async { self?.report(title) }
         }
         // A trailer that has not started by then will not start.
-        late = Timer.scheduledTimer(withTimeInterval: 15, repeats: false) { [weak self] _ in self?.finish(failed: true) }
+        late = Timer.scheduledTimer(withTimeInterval: 30, repeats: false) { [weak self] _ in self?.finish(failed: true) }
         web.load(URLRequest(url: page))
     }
 

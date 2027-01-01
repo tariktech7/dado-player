@@ -23,7 +23,7 @@ public final class TrailerActivity extends Activity {
     static final int FAILED = RESULT_FIRST_USER;
     private static final String PAGE = "https://dado-connect.dado-licensing.workers.dev/trailer?v=";
     /** A trailer that has not started by then will not start on this TV. */
-    private static final long WAIT_MS = 15_000;
+    private static final long WAIT_MS = 30_000;
     private WebView web;
     private final Runnable late = this::fail;
 

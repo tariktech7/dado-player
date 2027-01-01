@@ -21,6 +21,8 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
   - [x] Trailer der nativen App im eigenen Fenster statt im Browser, Porträts und Sterne wie auf Tariks Foto (Claude)
   - [ ] Tariks Auftrag vom 01.01.: nach bestandener Prüfung veröffentlichen, auch in die Stores
   - [x] Mit einem echten Programmführer geprüft: TV-Client, native App und Enigma2 finden dieselben 265 Spiele
+  - [x] Android-Emulator mit 1.0.8: Sportknopf, Filmseite, Trailer in der App und Zurück geprüft. Der Trailer brauchte dort 14 Sekunden, deshalb gilt überall eine Frist von 30 statt 15 Sekunden
+  - [ ] Später: Lädt Android bei offener App sein Farbschema neu (beobachtet direkt nach dem Hochfahren), baut das System die Activity neu auf und die App beendet sich. Älteres Verhalten, nicht durch 1.0.8 entstanden
 
 ### Android: Fernbedienung, Maus und Touch überall, Schrift auf dem Beamer · 30.12.2026 · GPT (Umsetzung), Claude (Prüfung) · `feature/android-eingabe`, Worktree `../dado-eingabe`
 

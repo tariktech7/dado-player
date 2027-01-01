@@ -27,7 +27,7 @@ export function useInfo(item: Item | null, load: LoadInfo, delay: number): Title
 }
 
 /** A trailer that has not started by then will not start on this TV. */
-const TRAILER_WAIT_MS = 15_000;
+const TRAILER_WAIT_MS = 30_000;
 const STAR = "M12 1.8l3.1 6.6 7.1.9-5.2 5 1.3 7.1L12 17.9l-6.3 3.5L7 14.3l-5.2-5 7.1-.9z";
 function Stars({ rating }: { rating: number }) {
   const half = Math.round(rating);
