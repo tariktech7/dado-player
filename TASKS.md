@@ -4,6 +4,13 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
+- [ ] **Webseite und GitHub auffrischen · 01.01.2027 · Antigravity, GPT, Prüfung Claude:** Tarik: Die Webseite soll zu den Stores verlinken (Android direkt in den Play Store), und alle GitHub-Seiten samt Profil, Beschreibungen und Bildern sind veraltet. Erst nach der Veröffentlichung von 1.0.9, umgesetzt von den anderen KIs. Nächster Schritt: Aufträge über `ki`.
+  - [ ] Webseite: Knöpfe für Microsoft Store, Google Play und Amazon, Paket-Download nur noch als zweite Möglichkeit, Texte und Bilder auf 1.0.9
+  - [ ] GitHub-Profil: Beschreibung und Projektliste aktuell
+  - [ ] Dado Player auf GitHub: README, Bilder, Funktionen, Beschreibung, Themen, Links
+  - [ ] Übrige öffentliche Projekte prüfen und veraltete Angaben berichtigen
+  - [ ] Ergebnisse geprüft und veröffentlicht
+
 - [ ] **Tempo und Aufräumen · 01.01.2027 · Claude:** Tarik: Im Hauptmenü dauert ein Tastendruck rund eine halbe Sekunde, alles soll sofort reagieren. Kommt noch in 1.0.9.
   - [x] Verzögerung am echten Fernseher gemessen und behoben: Fokus nach 9 bis 22 ms, Senderliste hält 50 Bilder je Sekunde, Plakate 24 bis 35 während des Ladens
   - [x] Ohne Folgenbild überall die Folgennummer, Standbilder aus Folgen auf allen Plattformen entfernt
@@ -15,7 +22,8 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
   - [x] Kacheln in „Dunkel“ wieder etwas heller (Tarik, 01.01.)
   - [x] „Kino“: „Gerade beliebt“ und „Top 10 auf IMDb“ für Serien und Filme. Dado Connect liefert die Ranglisten täglich über `/charts.json` mit Namen in allen Sprachen der App, gezeigt wird, was der Anbieter hat. Ohne Antwort zählt wieder die Bewertung des Anbieters
   - [x] „Sport“: „Jetzt“ erst ab Anpfiff und nur bis zum Spielende, „Demnächst“ für die nächsten 3 Stunden mit Countdown, „Heute“ mit allen Spielen des Tages. Vorher galt das Ende aus dem Programmführer („bis 6 Uhr“)
-  - [ ] Alles neu bauen, 1.0.9 veröffentlichen, Stores beliefern
+  - [x] Alles neu gebaut und 1.0.9 veröffentlicht: [GitHub](https://github.com/tariktech7/dado-player/releases/tag/v1.0.9), TV-Updates Build 84 öffentlich geprüft, Datenschutzseiten online
+  - [ ] Stores beliefern: Microsoft, Google Play, danach Amazon
 - [ ] **Serienseite wie die Filmseite · 01.01.2027 · Claude:** Tarik: Aussehen passt, aber der Hintergrund ist noch das vergrößerte Plakat. Stand: TV-Client, native App und Server fertig. Nächster Schritt: 1.0.9 damit veröffentlichen, danach die Stores.
   - [x] Standbilder aus Folgen wieder entfernt: langsam und oft unpassend, stattdessen steht dort die Folgennummer
   - [x] Tariks Korrekturen (01.01.): Titel, Knöpfe und Schauspieler stehen am Fernseher unten auf den Staffeln, gleicher Abstand über und unter den Schauspielern. Samsung gibt Videobilder nicht an Apps heraus, ohne IMDb-Bild steht dort die Folgennummer. Auf dem Gerät geprüft
