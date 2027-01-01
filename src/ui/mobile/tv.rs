@@ -28,12 +28,13 @@ use super::Layout;
 use crate::app::App;
 use crate::types::{Channel, Series, VodMovie};
 
-const HEADERS: [Icon; 9] = [
+const HEADERS: [Icon; 10] = [
     Icon::Tv,
     Icon::Film,
     Icon::Series,
     Icon::Play,
     Icon::StarOn,
+    Icon::Tv,
     Icon::Search,
     Icon::Settings,
     Icon::Home,
@@ -96,13 +97,17 @@ fn header_text(
             ),
         ),
         5 => (
+            language.text("Sport", "Sports"),
+            language.text("Meine Teams", "My teams"),
+        ),
+        6 => (
             language.text("Suche", "Search"),
             language.text(
                 "Titel per Buchstaben ohne Tastatur finden",
                 "Find titles by letter without a keyboard",
             ),
         ),
-        6 => (
+        7 => (
             if compact {
                 language.text("Setup", "Settings")
             } else {
@@ -113,7 +118,7 @@ fn header_text(
                 "Appearance, TV mode and profile",
             ),
         ),
-        7 => (
+        8 => (
             if compact {
                 language.text("Start", "Home")
             } else {
@@ -306,12 +311,17 @@ pub fn show(app: &mut App, ctx: &Context, l: &Layout) {
                 super::favorites::show(app, &mut cui, l);
                 return;
             }
-            if app.tv_nav == 7 {
+            if app.tv_nav == 5 {
+                app.view = crate::app::View::Sport;
+                crate::ui::sport::show(app, &mut cui);
+                return;
+            }
+            if app.tv_nav == 8 {
                 app.view = crate::app::View::Home;
                 crate::ui::home::show(app, &mut cui);
                 return;
             }
-            if app.tv_nav == 6 {
+            if app.tv_nav == 7 {
                 app.view = crate::app::View::Settings;
                 crate::ui::settings::show(app, &mut cui);
                 return;
@@ -747,7 +757,7 @@ fn build_rails(app: &mut App) -> Vec<Rail> {
         2 => series_rails(app),
         3 => continue_rails(app),
         4 => favorite_rails(app),
-        5 => search_rails(app),
+        6 => search_rails(app),
         _ => Vec::new(),
     }
 }

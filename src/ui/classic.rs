@@ -149,7 +149,7 @@ pub(super) fn back(app: &mut App, ctx: &egui::Context) {
         ctx.request_repaint();
         return;
     }
-    if app.close_catalog_detail() || super::kino::close_grid(app) {
+    if app.close_sport_match() || app.close_catalog_detail() || super::kino::close_grid(app) {
         ctx.request_repaint();
         return;
     }
@@ -582,8 +582,9 @@ fn dashboard(app: &mut App, ui: &mut Ui, gap: f32, scale: f32) {
             Icon::Star,
             false,
         ),
-        (View::Settings, t("Profile", "Profiles"), Icon::User, true),
+        (View::Sport, t("Sport", "Sports"), Icon::Tv, false),
         (View::Home, "Multiview", Icon::Series, false),
+        (View::Settings, t("Profile", "Profiles"), Icon::User, true),
         (
             View::Settings,
             t("Einstellungen", "Settings"),
@@ -591,7 +592,7 @@ fn dashboard(app: &mut App, ui: &mut Ui, gap: f32, scale: f32) {
             false,
         ),
     ];
-    let action_count = if app.settings.watch_history { 5.0 } else { 4.0 };
+    let action_count = (actions.len() - usize::from(!app.settings.watch_history)) as f32;
     let action_gap = media_gap * 0.75;
     let width = ((right - left - action_gap * (action_count - 1.0)) / action_count).max(1.0);
     let mut open_profiles = false;

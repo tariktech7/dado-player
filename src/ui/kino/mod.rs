@@ -1517,6 +1517,7 @@ fn navigation(app: &mut App, ui: &mut Ui, m: &Metrics, solid: f32) {
         (View::Movies, t("Filme", "Movies")),
         (View::Live, t("Live TV", "Live TV")),
         (View::Favorites, t("Meine Liste", "My list")),
+        (View::Sport, t("Sport", "Sports")),
     ]
     .map(|(view, label)| {
         let galley = ui

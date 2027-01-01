@@ -64,6 +64,7 @@ pub enum View {
     Continue,
     Settings,
     Player,
+    Sport,
 }
 
 pub enum AppEvent {
@@ -195,7 +196,8 @@ pub enum ContinueTab {
 
 pub struct App {
     pub parental: crate::parental::Controls,
-    rt: Runtime,
+    pub(crate) rt: Runtime,
+    pub(crate) sport: ui::sport::Page,
     tx: EventSender,
     rx: UnboundedReceiver<AppEvent>,
 
@@ -687,6 +689,7 @@ impl App {
         };
         let mut app = App {
             rt,
+            sport: Default::default(),
             tx,
             rx,
             profiles: store::load_profiles(),
@@ -1728,6 +1731,9 @@ impl App {
             }
             self.ui_activity = ctx.input(|i| i.time);
         }
+        if self.view != View::Sport || self.parental.open {
+            self.sport.guide.pause();
+        }
         let view_before_draw = self.view;
         let current_play_before_draw = self
             .current_play
@@ -1846,6 +1852,9 @@ impl App {
         }
         #[cfg(target_os = "ios")]
         crate::platform::ios::bridge::end_frame(ctx);
+        if self.view != View::Sport {
+            self.sport.guide.pause();
+        }
         if self.view != view_before_draw
             || self
                 .current_play
@@ -2327,6 +2336,7 @@ impl App {
     /// Keeping a category id from a different profile can make VOD/Series look
     /// empty even though the newly loaded library contains items.
     fn reset_profile_catalog_state(&mut self) {
+        self.sport = Default::default();
         self.pending_history_key = None;
         self.live_cat = "all".to_string();
         self.vod_cat = "all".to_string();
@@ -2624,6 +2634,9 @@ impl App {
             self.tv_goto(Self::tv_section(view));
         }
         self.view = view;
+        if view != View::Sport {
+            self.sport.guide.pause();
+        }
     }
 
     fn tv_section(view: View) -> usize {
@@ -2633,9 +2646,10 @@ impl App {
             View::Series => 2,
             View::Continue => 3,
             View::Favorites => 4,
-            View::Search => 5,
-            View::Settings => 6,
-            _ => 7,
+            View::Sport => 5,
+            View::Search => 6,
+            View::Settings => 7,
+            _ => 8,
         }
     }
     pub fn tv_goto(&mut self, nav: usize) {
@@ -2784,7 +2798,7 @@ impl App {
             self.close_preview();
             return true;
         }
-        if self.close_catalog_detail() || ui::kino::close_grid(self) {
+        if self.close_sport_match() || self.close_catalog_detail() || ui::kino::close_grid(self) {
             return true;
         }
         if self.tv && self.active_profile.is_some() {
@@ -5203,6 +5217,7 @@ fn qa_state_snapshot(app: &App) -> String {
         View::Series => "series",
         View::Search => "search",
         View::Favorites => "favorites",
+        View::Sport => "sport",
         View::Continue => "continue",
         View::Settings => "settings",
         View::Player => "player",

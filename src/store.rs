@@ -684,6 +684,13 @@ pub struct ProfileData {
     pub durations: HashMap<String, u64>,
     pub history: Vec<crate::types::HistEntry>,
 }
+pub(crate) fn sport_teams(id: &str) -> Vec<crate::sport::Team> {
+    read_json(&profile_data_path(id).with_extension("sport.json")).unwrap_or_default()
+}
+pub(crate) fn save_sport_teams(id: &str, teams: &[crate::sport::Team]) -> Result<()> {
+    write_json(&profile_data_path(id).with_extension("sport.json"), teams)
+}
+
 pub(crate) fn profile_data_path(id: &str) -> PathBuf {
     let digest = ring::digest::digest(&ring::digest::SHA256, id.as_bytes());
     let name: String = digest.as_ref().iter().map(|b| format!("{b:02x}")).collect();
