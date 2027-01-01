@@ -16,11 +16,11 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
   - [x] TV-Client: Spiele aus dem eigenen Programmführer erkennen (Fußball, Basketball, MMA/UFC), mehrere Sender je Spiel, normaler Player, zurück zum Spiel, Teams je Profil, PIN-Sperre, fünf Sprachen. Keine fremden Sportdienste
   - [x] Tariks Wunsch vom 01.01.: in Klassisch ist Sport ein kleiner Knopf in der unteren Reihe, keine große Kachel. In Modern und Kino steht er hinter den Favoriten
   - [x] 01.01.: Erkennung am echten Programmführer geprüft und neu geschrieben (vorher 0, jetzt rund 270 Spiele). Spiele aus Sendernamen mit Uhrzeit, Wiederholungen auf einer Karte, polnische, türkische und englische Programmtexte
-  - [ ] Native App (Windows, Android-Handy, iPhone, Linux): GPT im Ordner `../dado-filme`, Zweig `feature/sport-nativ`
-  - [ ] Enigma2: Antigravity im Ordner `../dado-enigma`, Zweig `feature/sport-enigma2`
+  - [x] Native App (Windows, Android-Handy, iPhone, Linux): GPT, Korrekturen von Claude. Senderwahl je Spiel, Teams folgen, zurück zum Spiel. Bei M3U-Playlists nur Spiele mit Datum im Sendernamen, XMLTV wird dort nicht ausgewertet
+  - [x] Enigma2: Antigravity, nach Review nachgebessert (alle Sender erreichbar, Programmführer wird erneuert, Suche im Hintergrund), 104 Tests. Auf einer echten Box nicht geprüft
   - [x] Trailer der nativen App im eigenen Fenster statt im Browser, Porträts und Sterne wie auf Tariks Foto (Claude)
   - [ ] Tariks Auftrag vom 01.01.: nach bestandener Prüfung veröffentlichen, auch in die Stores
-  - [ ] Mit einem echten Programmführer prüfen; bisher nur mit erfundenen Daten
+  - [x] Mit einem echten Programmführer geprüft: TV-Client, native App und Enigma2 finden dieselben 265 Spiele
 
 ### Android: Fernbedienung, Maus und Touch überall, Schrift auf dem Beamer · 30.12.2026 · GPT (Umsetzung), Claude (Prüfung) · `feature/android-eingabe`, Worktree `../dado-eingabe`
 

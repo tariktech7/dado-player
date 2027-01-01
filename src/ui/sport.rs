@@ -3,7 +3,7 @@ use crate::{
     app::{App, View},
     sport::{self, Event, Guide, Sport, Team},
     store,
-    types::{AppLanguage, ProfileKind},
+    types::{AppLanguage, InterfaceLayout, ProfileKind},
 };
 use chrono::{Local, TimeZone};
 use egui::{vec2, Id, RichText, Ui};
@@ -166,7 +166,7 @@ pub(crate) fn show(app: &mut App, ui: &mut Ui) {
     let mut anchor = None;
     let g = &p.guide.schedule;
     let channel = |id: &u32| g.names.get(id).map_or("", String::as_str);
-    let followed = |id: &str| p.teams.iter().any(|a| a.id == id);
+    let followed = |id: &str| p.teams.iter().any(|a| sport::same_side(&a.id, id));
     let id = ui.id().with((
         "sport",
         generation,
@@ -174,124 +174,414 @@ pub(crate) fn show(app: &mut App, ui: &mut Ui) {
         p.tab,
         &p.query,
     ));
+    let own_back = app.settings.interface_layout == InterfaceLayout::Modern;
     let mut target = p.restore.take();
     let mut team_cards = |ui: &mut Ui, list: Vec<&Team>| {
-        for team in list {
-            let label = if followed(&team.id) {
-                t("✓ Gemerkt", "✓ Following")
-            } else {
-                t("+ Folgen", "+ Follow")
-            };
-            let detail = if team.sport.is_some() {
-                format!("{} {}", name(l, team.sport), variant(l, &team.variant))
-            } else {
-                t("Suchbegriff", "Search term").into()
-            };
-            let resp = ui.add_sized(
-                [ui.available_width(), 48.],
-                egui::Button::new(format!("{}    ·    {}    {} ", team.name, detail, label)),
-            );
-            if focus::clicked(ui, &resp) {
-                toggle = Some(team.clone());
+        ui.horizontal_wrapped(|ui| {
+            for team in list {
+                let marked = followed(&team.id);
+                let label = if marked {
+                    t("✓ Gemerkt", "✓ Following")
+                } else {
+                    t("+ Folgen", "+ Follow")
+                };
+                let detail = if team.sport.is_none() {
+                    t("Suchbegriff", "Search term").to_owned()
+                } else {
+                    variant(l, &team.variant)
+                };
+                let text = [team.name.as_str(), &detail, label]
+                    .into_iter()
+                    .filter(|part| !part.is_empty())
+                    .collect::<Vec<_>>()
+                    .join("  ·  ");
+                let button = egui::Button::new(text)
+                    .selected(marked)
+                    .rounding(10.)
+                    .min_size(vec2(120., 48.));
+                let response = ui.add(button);
+                if focus::clicked(ui, &response) {
+                    toggle = Some(team.clone());
+                }
             }
-        }
+        });
     };
     focus::set_zone(1);
-    egui::ScrollArea::vertical().id_source(id).animated(false).auto_shrink([false,false]).show(ui,|ui|{
- ui.spacing_mut().item_spacing=vec2(8.,8.);
- if let Some(e)=&p.opened{
- let r=ui.add_sized([98.,44.],egui::Button::new(t("‹ Zurück","‹ Back")));
- back=focus::clicked(ui,&r);
- ui.heading(&e.title);
- let v=e.teams.first().map_or_else(String::new,|a|variant(l,&a.variant));
- ui.label([when(e),name(l,e.sport).into(),e.competition.clone(),v].into_iter().filter(|s|!s.is_empty()).collect::<Vec<_>>().join(" · "));
- if e.repeat{ui.label(t("Wiederholung laut Programmführer","Repeat according to the TV guide"));}
- if e.sport==Some(Sport::Mma){ui.label(t("Die Zeit gilt für die Sendung. Wann ein einzelner Kampf beginnt, steht nicht im Programmführer.","The time is for the broadcast. The guide does not say when a single fight starts."));}
- for (later,list) in [(false,&e.broadcasts),(true,&e.later)]{
- if list.is_empty(){continue;}
- if later{ui.heading(t("Weitere Sendezeiten","More times"));ui.label(t("Oft Wiederholungen. Der Programmführer kennzeichnet sie nicht immer.","Often repeats. The TV guide does not always mark them."));}
- else{ui.heading(t("Sender in deiner Liste","Channels in your list"));}
- for b in list.iter().take(if later{30}else{usize::MAX}){
- let key=Id::new(("sport-channel",b.channel,b.start));
- if p.first{target=Some(key);p.first=false;}
- let title=format!("▶ {}",channel(&b.channel));
- let times=format!("{} – {}",clock(b.start),clock(b.end));
- let sub=if later{format!("{}, {} {}",day(l,b.start),times,if b.repeat{t("Wiederholung","Repeat")}else{""})}else{format!("{} · {}",times,b.title)};
- let mut lines=vec![(title.as_str(),true),(sub.as_str(),false)];
- if !later&&b.start>now{lines.push((t("Sender jetzt öffnen","Open channel now"),false));}
- if card(ui,key,ui.available_width(),&lines,&mut target,&mut anchor){play=Some((b.channel,key));}
- }
- }
- if !e.teams.is_empty(){ui.heading(t("Teams","Teams"));team_cards(ui,e.teams.iter().collect());}
- }else{
- ui.heading(t("Sport","Sports"));
- ui.horizontal_wrapped(|ui|{
- for tab in [Some(Sport::Football),Some(Sport::Basketball),Some(Sport::Mma),None] {
- let r=ui.add(egui::Button::new(RichText::new(name(l,tab)).strong()).selected(p.tab==tab&&p.query.is_empty()).min_size(vec2(68.,46.)));
- if focus::clicked(ui,&r){p.tab=tab;p.query.clear();p.all=false;}
- }
- let w=ui.available_width().clamp(165.,340.);
- ui.allocate_ui_with_layout(vec2(w,48.),egui::Layout::top_down(egui::Align::Min),|ui|{
- let r=components::field(ui,"",&mut p.query,t("Team suchen","Search for a team"),components::Kb::Text,&mut false);
- if focus::clicked(ui,&r){r.request_focus();}
- if r.has_focus()&&ui.input(|i|i.key_pressed(egui::Key::Enter)||i.key_pressed(egui::Key::Escape)){r.surrender_focus();}
- });
- });
- let query=p.query.trim();
- if !query.is_empty(){
- let found:Vec<_>=g.teams.iter().filter(|a|sport::matches(&a.name,query)).take(12).collect();
- if found.is_empty(){team_cards(ui,vec![&Team{id:format!("term:{}",query.to_lowercase()),name:query.into(),sport:None,variant:String::new()}]);}
- else{team_cards(ui,found);}
- }else if p.tab.is_none(){team_cards(ui,p.teams.iter().collect());}
- let mut sections=[vec![],vec![],vec![]];
- for e in &g.games{
- let text=||format!("{} {}",e.title,e.competition);
- let visible=if !query.is_empty(){sport::matches(&text(),query)}else if p.tab.is_none(){
- p.teams.iter().any(|a|if a.sport.is_none(){sport::matches(&text(),&a.name)}else{e.teams.iter().any(|b|sport::same_side(&a.id,&b.id))})
- }else{e.sport==p.tab};
- if visible&&e.end>now{sections[sport::section(e,now)].push(e);}
- }
- sections[0].sort_by_key(|e|(e.repeat,std::cmp::Reverse(e.broadcasts.len())));
- let empty=sections.iter().all(Vec::is_empty);
- for (heading,list) in [t("Jetzt","Now"),t("Beginnt bald","Starting soon"),t("Demnächst","Coming up")].into_iter().zip(sections){
- if list.is_empty(){continue;}
- ui.heading(heading);
- let cols=((ui.available_width()/300.).floor() as usize).clamp(1,4);
- let width=(ui.available_width()+8.)/cols as f32-8.;
- for chunk in list[..if p.all{list.len()}else{list.len().min(30)}].chunks(cols){
- ui.horizontal_top(|ui|{
- for &e in chunk{
- let mut time=when(e);
- if e.repeat{time.push_str(" · ");time.push_str(t("Wiederholung","Repeat"));}
- let mut comp=if e.competition.is_empty(){name(l,e.sport).into()}else{e.competition.clone()};
- if let Some(team)=e.teams.first().filter(|a|!a.variant.is_empty()){comp.push_str(" · ");comp.push_str(&variant(l,&team.variant));}
- let count=if e.broadcasts.len()==1{channel(&e.broadcasts[0].channel).into()}else{t("{count} Sender","{count} channels").replace("{count}",&e.broadcasts.len().to_string())};
- let mut lines=vec![(time.as_str(),false)];
- if e.teams.is_empty(){lines.push((&e.title,true));lines.push(("",false));}else{for a in &e.teams{lines.push((&a.name,true));}}
- lines.extend([(comp.as_str(),false),(count.as_str(),false)]);
- if card(ui,Id::new(("game",&e.id)),width,&lines,&mut target,&mut anchor){open=Some(e.clone());}
- }
- });
- }
- if !p.all&&list.len()>30{let r=ui.add_sized([220.,46.],egui::Button::new(t("Alle {count} anzeigen","Show all {count}").replace("{count}",&list.len().to_string())));if focus::clicked(ui,&r){p.all=true;}}
- }
- if m3u{ui.label(t("Bei Playlists werden nur Spiele mit Datum im Sendernamen angezeigt. XMLTV wird hier nicht ausgewertet.","For playlists, only matches with dates in channel names are shown. XMLTV is not used here."));}
- if empty{
- ui.label(if g.loading{t("Programmführer wird durchsucht …","Searching the TV guide…")}else if g.error&&g.filled==0{t("Dein Anbieter ist gerade nicht erreichbar.","Your provider cannot be reached right now.")}else if g.total==0&&g.named==0{t("In deiner Senderliste wurden keine Sportsender gefunden.","No sports channels were found in your list.")}else if g.filled==0&&g.named==0{t("Dein Anbieter liefert für diese Sender keinen Programmführer.","Your provider has no TV guide for these channels.")}else if p.tab.is_none()&&query.is_empty()&&p.teams.is_empty(){t("Suche ein Team und folge ihm. Seine nächsten bekannten Spiele stehen dann hier.","Search for a team and follow it. Its next known matches will appear here.")}else{t("Keine Spiele im bekannten Zeitraum.","No matches in the known period.")});
- }
- if g.at>0&&g.until>0{ui.label(t("Quelle: Programmführer deines Anbieters, Stand {time}. Bekannt bis {day}.","Source: your provider's TV guide, as of {time}. Known until {day}.").replace("{time}",&clock(g.at)).replace("{day}",&format!("{}, {}",day(l,g.until),clock(g.until))));}
- if g.loading&&!empty{ui.label(t("Weitere Sender werden durchsucht …","Searching more channels…"));}
- if g.error{let r=ui.add_sized([220.,48.],egui::Button::new(t("Erneut versuchen","Try again")));retry=focus::clicked(ui,&r);}
- else if !g.loading&&g.searched<g.total{let r=ui.add_sized([ui.available_width(),48.],egui::Button::new(t("Weitere Sportsender durchsuchen ({count} von {total})","Search more sports channels ({count} of {total})").replace("{count}",&g.searched.to_string()).replace("{total}",&g.total.to_string())));more=focus::clicked(ui,&r);}
- if changed{if let (Some((a,y)),Some((b,z)))=(p.anchor,anchor){if a==b{ui.scroll_with_delta(vec2(0.,y-z));}}}
- p.anchor=anchor;
- }
- if p.failed{ui.label(t("Speichern fehlgeschlagen. Versuche es erneut.","Saving failed. Try again."));}
- });
+    egui::ScrollArea::vertical()
+        .id_source(id)
+        .animated(false)
+        .auto_shrink([false, false])
+        .show(ui, |ui| {
+            ui.spacing_mut().item_spacing = vec2(8., 8.);
+            if let Some(e) = &p.opened {
+                // Classic and Cinema have a back button in their header.
+                if own_back {
+                    let r = ui.add_sized(
+                        [98., 44.],
+                        egui::Button::new(t("‹ Zurück", "‹ Back")).rounding(10.),
+                    );
+                    back = focus::clicked(ui, &r);
+                }
+                ui.heading(&e.title);
+                let v = e
+                    .teams
+                    .first()
+                    .map_or_else(String::new, |a| variant(l, &a.variant));
+                ui.label(
+                    [when(e), name(l, e.sport).into(), e.competition.clone(), v]
+                        .into_iter()
+                        .filter(|s| !s.is_empty())
+                        .collect::<Vec<_>>()
+                        .join(" · "),
+                );
+                if e.repeat {
+                    ui.label(t(
+                        "Wiederholung laut Programmführer",
+                        "Repeat according to the TV guide",
+                    ));
+                }
+                if e.sport == Some(Sport::Mma) {
+                    ui.label(t(
+                        "Die Zeit gilt für die Sendung. Wann ein einzelner Kampf \
+beginnt, steht nicht im Programmführer.",
+                        "The time is for the broadcast. The guide does not say \
+when a single fight starts.",
+                    ));
+                }
+                for (later, list) in [(false, &e.broadcasts), (true, &e.later)] {
+                    if list.is_empty() {
+                        continue;
+                    }
+                    if later {
+                        ui.heading(t("Weitere Sendezeiten", "More times"));
+                        ui.label(t(
+                            "Oft Wiederholungen. Der Programmführer kennzeichnet sie \
+nicht immer.",
+                            "Often repeats. The TV guide does not always mark them.",
+                        ));
+                    } else {
+                        ui.heading(t("Sender in deiner Liste", "Channels in your list"));
+                    }
+                    for b in list.iter().take(if later { 30 } else { usize::MAX }) {
+                        let key = Id::new(("sport-channel", b.channel, b.start));
+                        if p.first {
+                            target = Some(key);
+                            p.first = false;
+                        }
+                        let title = format!("▶ {}", channel(&b.channel));
+                        let times = format!("{} – {}", clock(b.start), clock(b.end));
+                        let sub = if later {
+                            format!(
+                                "{}, {} {}",
+                                day(l, b.start),
+                                times,
+                                if b.repeat {
+                                    t("Wiederholung", "Repeat")
+                                } else {
+                                    ""
+                                }
+                            )
+                        } else {
+                            format!("{} · {}", times, b.title)
+                        };
+                        let mut lines = vec![(title.as_str(), true), (sub.as_str(), false)];
+                        if !later && b.start > now {
+                            lines.push((t("Sender jetzt öffnen", "Open channel now"), false));
+                        }
+                        if card(
+                            ui,
+                            key,
+                            ui.available_width(),
+                            &lines,
+                            &mut target,
+                            &mut anchor,
+                        ) {
+                            play = Some((b.channel, key));
+                        }
+                    }
+                }
+                if !e.teams.is_empty() {
+                    ui.heading(t("Teams", "Teams"));
+                    team_cards(ui, e.teams.iter().collect());
+                }
+            } else {
+                ui.heading(t("Sport", "Sports"));
+                ui.horizontal_wrapped(|ui| {
+                    for tab in [
+                        Some(Sport::Football),
+                        Some(Sport::Basketball),
+                        Some(Sport::Mma),
+                        None,
+                    ] {
+                        let r = ui.add(
+                            egui::Button::new(RichText::new(name(l, tab)).strong())
+                                .selected(p.tab == tab && p.query.is_empty())
+                                .rounding(10.)
+                                .min_size(vec2(68., 46.)),
+                        );
+                        if focus::clicked(ui, &r) {
+                            p.tab = tab;
+                            p.query.clear();
+                            p.all = false;
+                        }
+                    }
+                    let w = ui.available_width().clamp(165., 340.);
+                    ui.allocate_ui_with_layout(
+                        vec2(w, 48.),
+                        egui::Layout::top_down(egui::Align::Min),
+                        |ui| {
+                            let r = components::field(
+                                ui,
+                                "",
+                                &mut p.query,
+                                t("Team suchen", "Search for a team"),
+                                components::Kb::Text,
+                                &mut false,
+                            );
+                            if focus::clicked(ui, &r) {
+                                r.request_focus();
+                            }
+                            if r.has_focus()
+                                && ui.input(|i| {
+                                    i.key_pressed(egui::Key::Enter)
+                                        || i.key_pressed(egui::Key::Escape)
+                                })
+                            {
+                                r.surrender_focus();
+                            }
+                        },
+                    );
+                });
+                let query = p.query.trim();
+                if !query.is_empty() {
+                    let found: Vec<_> = g
+                        .teams
+                        .iter()
+                        .filter(|a| sport::matches(&a.name, query))
+                        .take(12)
+                        .collect();
+                    if found.is_empty() {
+                        team_cards(
+                            ui,
+                            vec![&Team {
+                                id: format!("term:{}", query.to_lowercase()),
+                                name: query.into(),
+                                sport: None,
+                                variant: String::new(),
+                            }],
+                        );
+                    } else {
+                        team_cards(ui, found);
+                    }
+                } else if p.tab.is_none() {
+                    team_cards(ui, p.teams.iter().collect());
+                }
+                let mut sections = [vec![], vec![], vec![]];
+                for e in &g.games {
+                    let text = || format!("{} {}", e.title, e.competition);
+                    let visible = if !query.is_empty() {
+                        sport::matches(&text(), query)
+                    } else if p.tab.is_none() {
+                        p.teams.iter().any(|a| {
+                            if a.sport.is_none() {
+                                sport::matches(&text(), &a.name)
+                            } else {
+                                e.teams.iter().any(|b| sport::same_side(&a.id, &b.id))
+                            }
+                        })
+                    } else {
+                        e.sport == p.tab
+                    };
+                    if visible && e.end > now {
+                        sections[sport::section(e, now)].push(e);
+                    }
+                }
+                sections[0].sort_by_key(|e| (e.repeat, std::cmp::Reverse(e.broadcasts.len())));
+                let empty = sections.iter().all(Vec::is_empty);
+                for (heading, list) in [
+                    t("Jetzt", "Now"),
+                    t("Beginnt bald", "Starting soon"),
+                    t("Demnächst", "Coming up"),
+                ]
+                .into_iter()
+                .zip(sections)
+                {
+                    if list.is_empty() {
+                        continue;
+                    }
+                    ui.heading(heading);
+                    let cols = ((ui.available_width() / 300.).floor() as usize).clamp(1, 4);
+                    let width = (ui.available_width() + 8.) / cols as f32 - 8.;
+                    for chunk in list[..if p.all {
+                        list.len()
+                    } else {
+                        list.len().min(30)
+                    }]
+                        .chunks(cols)
+                    {
+                        ui.horizontal_top(|ui| {
+                            for &e in chunk {
+                                let mut time = when(e);
+                                if e.repeat {
+                                    time.push_str(" · ");
+                                    time.push_str(t("Wiederholung", "Repeat"));
+                                }
+                                let mut comp = if e.competition.is_empty() {
+                                    name(l, e.sport).into()
+                                } else {
+                                    e.competition.clone()
+                                };
+                                if let Some(team) =
+                                    e.teams.first().filter(|a| !a.variant.is_empty())
+                                {
+                                    comp.push_str(" · ");
+                                    comp.push_str(&variant(l, &team.variant));
+                                }
+                                let count = if e.broadcasts.len() == 1 {
+                                    channel(&e.broadcasts[0].channel).into()
+                                } else {
+                                    t("{count} Sender", "{count} channels")
+                                        .replace("{count}", &e.broadcasts.len().to_string())
+                                };
+                                let mut lines = vec![(time.as_str(), false)];
+                                if e.teams.is_empty() {
+                                    lines.push((&e.title, true));
+                                    lines.push(("", false));
+                                } else {
+                                    for a in &e.teams {
+                                        lines.push((&a.name, true));
+                                    }
+                                }
+                                lines.extend([(comp.as_str(), false), (count.as_str(), false)]);
+                                if card(
+                                    ui,
+                                    Id::new(("game", &e.id)),
+                                    width,
+                                    &lines,
+                                    &mut target,
+                                    &mut anchor,
+                                ) {
+                                    open = Some(e.clone());
+                                }
+                            }
+                        });
+                    }
+                    if !p.all && list.len() > 30 {
+                        let r = ui.add_sized(
+                            [220., 46.],
+                            egui::Button::new(
+                                t("Alle {count} anzeigen", "Show all {count}")
+                                    .replace("{count}", &list.len().to_string()),
+                            ),
+                        );
+                        if focus::clicked(ui, &r) {
+                            p.all = true;
+                        }
+                    }
+                }
+                if m3u {
+                    ui.label(t(
+                        "Bei Playlists werden nur Spiele mit Datum im \
+Sendernamen angezeigt. XMLTV wird hier nicht \
+ausgewertet.",
+                        "For playlists, only matches with dates in channel names \
+are shown. XMLTV is not used here.",
+                    ));
+                }
+                if empty {
+                    ui.label(if g.loading {
+                        t(
+                            "Programmführer wird durchsucht …",
+                            "Searching the TV guide…",
+                        )
+                    } else if g.error && g.filled == 0 {
+                        t(
+                            "Dein Anbieter ist gerade nicht erreichbar.",
+                            "Your provider cannot be reached right now.",
+                        )
+                    } else if g.total == 0 && g.named == 0 {
+                        t(
+                            "In deiner Senderliste wurden keine Sportsender gefunden.",
+                            "No sports channels were found in your list.",
+                        )
+                    } else if g.filled == 0 && g.named == 0 {
+                        t(
+                            "Dein Anbieter liefert für diese Sender keinen \
+Programmführer.",
+                            "Your provider has no TV guide for these channels.",
+                        )
+                    } else if p.tab.is_none() && query.is_empty() && p.teams.is_empty() {
+                        t(
+                            "Suche ein Team und folge ihm. Seine nächsten bekannten \
+Spiele stehen dann hier.",
+                            "Search for a team and follow it. Its next known matches \
+will appear here.",
+                        )
+                    } else {
+                        t(
+                            "Keine Spiele im bekannten Zeitraum.",
+                            "No matches in the known period.",
+                        )
+                    });
+                }
+                if g.at > 0 && g.until > 0 {
+                    ui.label(
+                        t(
+                            "Quelle: Programmführer deines Anbieters, Stand {time}. \
+Bekannt bis {day}.",
+                            "Source: your provider's TV guide, as of {time}. Known \
+until {day}.",
+                        )
+                        .replace("{time}", &clock(g.at))
+                        .replace("{day}", &format!("{}, {}", day(l, g.until), clock(g.until))),
+                    );
+                }
+                if g.loading && !empty {
+                    ui.label(t(
+                        "Weitere Sender werden durchsucht …",
+                        "Searching more channels…",
+                    ));
+                }
+                if g.error {
+                    let r = ui.add_sized(
+                        [220., 48.],
+                        egui::Button::new(t("Erneut versuchen", "Try again")),
+                    );
+                    retry = focus::clicked(ui, &r);
+                } else if !g.loading && g.searched < g.total {
+                    let r = ui.add_sized(
+                        [ui.available_width(), 48.],
+                        egui::Button::new(
+                            t(
+                                "Weitere Sportsender durchsuchen ({count} von {total})",
+                                "Search more sports channels ({count} of {total})",
+                            )
+                            .replace("{count}", &g.searched.to_string())
+                            .replace("{total}", &g.total.to_string()),
+                        ),
+                    );
+                    more = focus::clicked(ui, &r);
+                }
+                if changed {
+                    if let (Some((a, y)), Some((b, z))) = (p.anchor, anchor) {
+                        if a == b {
+                            ui.scroll_with_delta(vec2(0., y - z));
+                        }
+                    }
+                }
+                p.anchor = anchor;
+            }
+            if p.failed {
+                ui.label(t(
+                    "Speichern fehlgeschlagen. Versuche es erneut.",
+                    "Saving failed. Try again.",
+                ));
+            }
+        });
     if let Some(team) = toggle {
         let mut teams = p.teams.clone();
         if followed(&team.id) {
-            teams.retain(|a| a.id != team.id);
+            teams.retain(|a| !sport::same_side(&a.id, &team.id));
         } else {
             teams.push(team);
         }

@@ -176,7 +176,7 @@ fn repeat(s: &str) -> bool {
 }
 fn generic(s: &str) -> bool {
     GENERIC.split('|').any(|p| s == p)
-        || s.starts_with("sport")
+        || (s.starts_with("sport") && s.chars().all(word))
         || matches!(words(s).next(), Some("sky" | "dazn"))
         || s.trim_end_matches(" uhr")
             .split(['.', ':', '/'])
@@ -1115,6 +1115,12 @@ mod tests {
         );
     }
     #[test]
+    fn clubs_called_sporting_are_teams() {
+        assert!(team_like("Sporting Gijon") && team_like("Sporting CP"));
+        assert!(!team_like("Sport1") && !team_like("Sports"));
+    }
+
+    #[test]
     fn provider_dates() {
         let at = |y, m, d, h, n| {
             Local
@@ -1405,7 +1411,7 @@ impl Guide {
         self.job.is_none()
             && self
                 .checked
-                .is_none_or(|t| !self.schedule.error && t.elapsed() >= Duration::from_secs(30))
+                .is_none_or(|t| !self.schedule.error && t.elapsed() >= Duration::from_secs(60))
     }
     pub fn more(&mut self) {
         self.limit += STEP;
