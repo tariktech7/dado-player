@@ -119,7 +119,7 @@ ${link('datenschutz/', t.nav.privacy)}
 
 function home(lang) {
   const t = copy[lang], base = `/${lang}/`;
-  const screens = [['live', 'live-tv'], ['sport', 'sport'], ['movies', 'filme'], ['series', 'serie'], ['kino', 'kino'], ['multi', 'multiview'], ['classic', 'klassisch']];
+  const screens = [['live', 'live-tv'], ['classic', 'klassisch'], ['modern', 'modern'], ['kino', 'kino'], ['sport', 'sport'], ['movies', 'filme'], ['series', 'serie'], ['multi', 'multiview']];
   const features = [['sport'], ['resume'], ['lock'], ['audio'], ['profiles'], ['sync'], ['connect']];
   const c = t.contact;
   return `<section class="hero wrap">
