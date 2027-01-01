@@ -57,7 +57,13 @@
   const mainButton = $("mainDownload");
   if (mainButton && device) {
     mainButton.firstElementChild.textContent = mainButton.dataset.label.replace("{x}", mainButton.dataset[device]);
-    mainButton.hash = device;
+    const storeHref = mainButton.dataset[`${device}Href`];
+    if (storeHref) {
+      mainButton.href = storeHref;
+      mainButton.setAttribute("rel", "noopener");
+    } else {
+      mainButton.hash = device;
+    }
   }
   const own = $("downloads") && device && $(device);
   if (own) {
