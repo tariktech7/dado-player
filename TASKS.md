@@ -4,12 +4,12 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
-- [ ] **Gerätesync nimmt Sport mit · 01.01.2027 · Claude:** Tarik: „Meine Teams“ und der Liga-Filter sollen zwischen gekoppelten Geräten abgeglichen werden, am liebsten ohne neue Version. Bisher gingen nur Favoriten und Fortschritt mit. Stand: 1.0.10 ist auf GitHub und als TV-Update online, bei Microsoft und Google in Prüfung. Nächster Schritt: nach Googles Freigabe in der Play Console „veröffentlichen“ klicken, danach Amazon.
+- [ ] **Gerätesync nimmt Sport mit · 01.01.2027 · Claude:** Tarik: „Meine Teams“ und der Liga-Filter sollen zwischen gekoppelten Geräten abgeglichen werden, am liebsten ohne neue Version. Bisher gingen nur Favoriten und Fortschritt mit. Stand: 1.0.10 ist auf GitHub und als TV-Update online, bei Microsoft und Google in Prüfung. Nächster Schritt: Amazon, sobald dort nichts mehr geprüft wird.
   - [x] Server überträgt Teams und Ligen, online seit 01.01.; Apps bis 1.0.9 bekommen sie nicht geschickt
   - [x] TV-Client und native App senden und übernehmen Teams und Ligen, Texte und Datenschutz angepasst, Tests grün
   - [x] 1.0.10 auf GitHub und als TV-Update, alle vier Raw-Dateien stimmen überein
   - [x] 1.0.10 bei Microsoft (1.0.83.0) und Google (Build 111) am 01.01. eingereicht, die freigegebene 1.0.8 im Play Store veröffentlicht
-  - [ ] 1.0.10 in Google Play nach der Freigabe veröffentlichen (verwaltete Veröffentlichung ist an)
+  - [ ] 1.0.10 im Play Store: erscheint nach Googles Freigabe von selbst, verwaltete Veröffentlichung am 01.01. auf Tariks Wunsch ausgeschaltet
   - [ ] 1.0.10 bei Amazon, sobald dort nichts mehr geprüft wird
   - [ ] Abgleich von Teams und Ligen zwischen zwei echten Geräten testen
 
@@ -90,7 +90,7 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
   - [x] [1.0.8](https://github.com/tariktech7/dado-player/releases/tag/v1.0.8) am 01.01. auf GitHub und für beide TV-Profile veröffentlicht, Datenschutzhinweise auf Webseite und Dado Connect ergänzt
   - [x] Microsoft Store: 1.0.81 am 01.01. eingereicht (Übermittlung 14, Zertifizierung läuft). Amazon: Build 109 am 01.01. eingereicht, laut Amazon live bis 06.01.2027
   - [x] Google Play: Build 109 am 01.01. zur Überprüfung gesendet, [Starttest](https://github.com/tariktech7/dado-player/actions/runs/53144328683) in 64 und 32 Bit grün
-  - [ ] Nach Googles Freigabe in der Play Console veröffentlichen, die verwaltete Veröffentlichung ist an
+  - [x] Nach Googles Freigabe am 01.01. in der Play Console veröffentlicht
   - [x] Mit einem echten Programmführer geprüft: TV-Client, native App und Enigma2 finden dieselben 265 Spiele
   - [x] Android-Emulator mit 1.0.8: Sportknopf, Filmseite, Trailer in der App und Zurück geprüft. Der Trailer brauchte dort 14 Sekunden, deshalb gilt überall eine Frist von 30 statt 15 Sekunden
   - [ ] Später: Lädt Android bei offener App sein Farbschema neu (beobachtet direkt nach dem Hochfahren), baut das System die Activity neu auf und die App beendet sich. Älteres Verhalten, nicht durch 1.0.8 entstanden

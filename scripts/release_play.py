@@ -179,7 +179,7 @@ def serve(ref):
 2. Nach gut einer Minute erscheint der Name „{release['androidBuild']} ({release['version']})“ von selbst, erst dann geht „Weiter“.
 3. Versionshinweise in ein Feld, je Sprache ein Block <en-US>…</en-US> und <de-DE>…</de-DE>. Die Warnung zu Debug-Symbolen blockiert nicht.
 4. „Speichern“, dann unter „Veröffentlichungen – Übersicht“ die Änderung zur Überprüfung einreichen.
-5. Nach Googles Freigabe dort noch einmal auf „veröffentlichen“ klicken, die verwaltete Veröffentlichung ist an.
+5. Nach Googles Freigabe erscheint das Update von selbst, die verwaltete Veröffentlichung ist seit 01.01.2027 aus.
 """)
     offer(path, "https://play.google.com", 'input[type=file][accept=".aab"]')
 
