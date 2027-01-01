@@ -5,6 +5,11 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 ## In Arbeit
 
 - [ ] **Film- und Serienraster, neue Filmseite · 01.01.2027 · Claude:** [Designauftrag und Abnahme](docs/plans/VOD-FILM-DESIGN.md) prüfen: vier TV-Spalten, zwei volle Reihen plus ein Viertel; nur Filmdetails mit Szenenbild, Cast, Trailer und Laufzeit überarbeiten.
+  - Tariks Auftrag vom 01.01.: zuerst Raster und Filmhintergrund, danach Sport, gern im selben Update. Zweig `feature/filme-und-sport`. Das Referenzbild fehlt noch, Tarik schickt es im Chat.
+  - [ ] TV-Client (Claude): Raster, danach Filmseite
+  - [ ] Native App (GPT, Worktree `../dado-filme`, `feature/filme-nativ`): Raster, danach Filmseite
+  - [ ] Flatterhaften TV-Test „a late series error“ reparieren
+  - [ ] Enigma2 prüfen und Abweichungen festhalten
 
 - [ ] **Sport im Hauptmenü · 31.12.2026 · Claude:** [Machbarkeit, Quellen und Abnahmeliste](docs/plans/SPORT-LIVE.md) lesen und selbst prüfen. Erster Schritt: Ein Spiel aus dem eigenen EPG auf zwei Sendern finden und den gewählten Sender im normalen Player öffnen.
 
