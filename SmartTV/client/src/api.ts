@@ -552,7 +552,7 @@ export class Provider {
   }
 }
 /** "Name, Name", a list of names, or a list of people with role and picture. */
-function castMembers(raw: unknown): CastMember[] {
+export function castMembers(raw: unknown): CastMember[] {
   const people = new Map<string, CastMember>();
   for (const entry of Array.isArray(raw) ? raw : typeof raw === "string" ? raw.split(",") : []) {
     const person = entry && typeof entry === "object" ? entry : { name: entry };

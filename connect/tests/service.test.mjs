@@ -198,7 +198,7 @@ test('the official trailer comes as a video file, never a teaser or advert',asyn
  let status=200,title,imdb='tt1234567';
  t.mock.method(globalThis,'fetch',async(url,options)=>{seen.push([url,options]);if(status!==200)return new Response('',{status});
   return Response.json(url.includes('wikidata')?{results:{bindings:imdb?[{i:{value:imdb}}]:[]}}:{data:{title}});});
- const ask=async query=>(await call('/trailer.json?'+query)),url=async query=>(await (await ask(query)).json()).url;
+ const ask=async query=>(await call('/title.json?'+query)),url=async query=>(await (await ask(query)).json()).trailer;
  const videos=(latest,...rest)=>{title={latestTrailer:latest,primaryVideos:{edges:rest.map(node=>({node}))}};};
  videos(video('Get Tickets',30),video('Official Teaser'),video('Behind',90,'Clip'),video('Official Trailer 2'),video('Official Trailer'));
  assert.equal(await url('k=vod&t=77'),'https://imdb-video.media-imdb.com/Official%20Trailer-1080p.mp4');
@@ -211,6 +211,13 @@ test('the official trailer comes as a video file, never a teaser or advert',asyn
  imdb='';seen.length=0;assert.equal(await url('t=82'),'');assert.equal(seen.length,1);
  seen.length=0;assert.equal(await url('t=1%22%20x'),'');assert.equal(await url(''),'');assert.deepEqual(seen,[]);
  status=503;assert.equal((await ask('t=83')).headers.get('cache-control'),'no-store');
+});
+test('scene and cast come in a size a TV can show',async t=>{const {call}=await setup(),image=(id,extra)=>({url:`https://m.media-amazon.com/images/M/${id}._V1_.jpg`,...extra});
+ const title={ratingsSummary:{aggregateRating:7.9},images:{edges:[{type:'poster',width:2000,height:1000},{type:'still_frame',width:900,height:500},{type:'still_frame',width:3000,height:1500}].map((extra,i)=>({node:image('MV'+i+'@',extra)}))},
+  credits:{edges:[{node:{name:{nameText:{text:'Ada Roe'},primaryImage:{url:'https://m.media-amazon.com/images/M/MVada._V1_CR15,9,11,16_.jpg'}},characters:[{name:'Cellist'}]}},{node:{name:{nameText:{text:'Bo'},primaryImage:{url:'https://evil.invalid/a._V1_.jpg'}},characters:null}}]}};
+ t.mock.method(globalThis,'fetch',async url=>Response.json(url.includes('wikidata')?{results:{bindings:[{i:{value:'tt1234567'}}]}}:{data:{title}}));
+ assert.deepEqual(await (await call('/title.json?t=5')).json(),{trailer:'',backdrop:'https://m.media-amazon.com/images/M/MV2@._V1_UX1280_.jpg',rating:7.9,
+  cast:[{name:'Ada Roe',role:'Cellist',photo:'https://m.media-amazon.com/images/M/MVada._V1_CR15,9,11,16_UX342_.jpg'},{name:'Bo',role:'',photo:''}]});
 });
 test('cast pictures come with their credit and only names are passed on',async t=>{const {call}=await setup(),seen=[];
  let ok=true;t.mock.method(globalThis,'fetch',async url=>{seen.push(decodeURIComponent(url));if(!ok)return new Response('',{status:429});

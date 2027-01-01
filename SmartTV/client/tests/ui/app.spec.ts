@@ -5494,13 +5494,14 @@ test('buttons are centred on every page of every style', async ({page}) => {
 
 const wideArt = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#274a63"/><stop offset="1" stop-color="#8a4b2c"/></linearGradient></defs><path fill="url(#g)" d="M0 0h1280v720H0z"/><circle cx="930" cy="250" r="110" fill="#e9b48a"/><path d="M730 720c0-230 400-230 400 0z" fill="#1d2733"/></svg>`;
 const person = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300"><path fill="#6d83a8" d="M0 0h200v300H0z"/><circle cx="100" cy="110" r="52" fill="#efc19b"/><path d="M10 300c0-170 180-170 180 0z" fill="#222c3d"/></svg>`;
+const online = {trailer: "", backdrop: "https://art.invalid/imdb-wide.svg", rating: 7.9, cast: [{name: "Ada Online", role: "Cellistin", photo: "https://art.invalid/online.svg"}, {name: "Jane Roe", role: "", photo: ""}]};
 const trailerFile = "https://imdb-video.media-imdb.com/vi1/film-1080p.mp4?Expires=1";
 async function films(page: Page, count: number, layout: "modern" | "classic" | "cinema", info: object) {
   await fixture(page, true, true);
   await page.route("https://art.invalid/**", route => route.fulfill({contentType: "image/svg+xml",
     body: route.request().url().includes("wide") ? wideArt : person}));
-  await page.route("https://dado-connect.dado-licensing.workers.dev/trailer.json*", route => route.fulfill({headers: {"Access-Control-Allow-Origin": "*"},
-    json: {url: new URL(route.request().url()).searchParams.get("t") === "42" ? trailerFile : ""}}));
+  await page.route("https://dado-connect.dado-licensing.workers.dev/title.json*", route => route.fulfill({headers: {"Access-Control-Allow-Origin": "*"},
+    json: {...online, trailer: new URL(route.request().url()).searchParams.get("t") === "42" ? trailerFile : ""}}));
   await page.route("https://provider.invalid/player_api.php*", async route => {
     const url = new URL(route.request().url()), action = url.searchParams.get("action");
     const json = (data: unknown) => route.fulfill({headers: {"Access-Control-Allow-Origin": "*"}, json: data});
@@ -5652,7 +5653,7 @@ test("a film without details keeps its poster and offers no empty sections", asy
 });
 for (const layout of ["modern", "cinema"] as const) test(`${layout}: the trailer closes at its end and returns to the film`, async ({page}) => {
   await films(page, 20, layout, filmInfo);
-  const asked = page.waitForRequest(/trailer\.json/);
+  const asked = page.waitForRequest(/title\.json/);
   await page.locator('[data-focus-key="vod"]').first().click();
   await page.locator(layout === "cinema" ? ".cinema-card" : ".catalog-poster").first().click();
   // Neither the video named by the provider nor the title is passed on.
@@ -5667,9 +5668,19 @@ for (const layout of ["modern", "cinema"] as const) test(`${layout}: the trailer
   await expect(trailer).toBeFocused();
   expect(await page.evaluate(() => /media-imdb|trailer:/.test(localStorage.getItem("dado.tv.v1")!))).toBe(false);
 });
+test("pictures and roles come from IMDb where the provider has none, its texts stay", async ({page}) => {
+  await films(page, 9, "modern", {...filmInfo, actors: undefined, cast: "Ada Online, Jane Roe", backdrop_path: [], rating: ""});
+  await page.locator('.navigation [data-focus-key="vod"]').click();
+  await page.locator(".catalog-poster").first().click();
+  const film = page.locator(".film-detail"), card = film.locator(".film-card", {hasText: "Ada Online"});
+  await expect(card.locator("img")).toHaveAttribute("src", /online/);
+  await expect(card).toContainText("Cellistin");
+  await expect(film.locator(".movie-art")).toHaveAttribute("src", /imdb-wide/);
+  await expect(film.locator(".title-copy p")).toContainText("Cellist Alex Serian");
+});
 test("without an official trailer there is no button", async ({page}) => {
   await films(page, 9, "modern", {...filmInfo, tmdb_id: 7});
-  const asked = page.waitForResponse(/trailer\.json/);
+  const asked = page.waitForResponse(/title\.json/);
   await page.locator('.navigation [data-focus-key="vod"]').click();
   await page.locator(".catalog-poster").first().click();
   await asked;
@@ -5679,7 +5690,7 @@ test("without an official trailer there is no button", async ({page}) => {
 });
 
 for (const layout of ["modern", "cinema"] as const) test(`${layout}: cast names get free photos with their credit, the title is not sent`, async ({page}) => {
-  await films(page, 20, layout, {...filmInfo, actors: undefined, cast: "Jane Roe, Max Muster"});
+  await films(page, 20, layout, {...filmInfo, tmdb_id: "", actors: undefined, cast: "Jane Roe, Max Muster"});
   const asked: string[] = [];
   await page.route("https://dado-connect.dado-licensing.workers.dev/people.json*", route => { asked.push(new URL(route.request().url()).search);
     return route.fulfill({headers: {"Access-Control-Allow-Origin": "*"}, json: {people: {"Jane Roe": {photo: "https://art.invalid/jane.svg", credit: "A. Fotograf, CC BY 4.0"}}}}); });

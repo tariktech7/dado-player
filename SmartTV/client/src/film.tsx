@@ -4,13 +4,13 @@ import { CastMember, Item, TRAILER, TitleInfo, itemKey } from "./types";
 import { sizedArt, titleParts } from "./cinema-data";
 import { tvMediaUrl } from "./google-tv";
 import connectConfig from "../../../connect/public-config.json" with { type: "json" };
-import { safeImage } from "./api";
+import { castMembers, safeImage } from "./api";
 import { fmt, t } from "./i18n";
 
 export type LoadInfo = (item: Item) => Promise<TitleInfo | null>;
 
 const portraits = new Map<string, { photo: string; credit: string } | null>();
-/** Most providers send names only. Dado Connect looks the names up in free picture sources. */
+/** Names without a picture on IMDb. Dado Connect looks them up in free picture sources. */
 async function castPhotos(cast: CastMember[]): Promise<CastMember[] | null> {
   const open = cast.filter((person) => !person.photo && !portraits.has(person.name)).map((person) => person.name);
   if (open.length) try {
@@ -27,13 +27,16 @@ async function castPhotos(cast: CastMember[]): Promise<CastMember[] | null> {
   return filled.some((person, i) => person.photo !== cast[i].photo) ? filled : null;
 }
 
-/** Only real trailers, as a video file for the player of the app. */
-async function officialTrailer(kind: string, tmdb: string): Promise<string> {
-  if (!tmdb) return "";
+/** What Dado Connect finds on IMDb for this title. Texts stay with the provider, which has them in the right language. */
+async function onlineFacts(kind: string, info: TitleInfo): Promise<TitleInfo> {
+  if (!info.tmdb) return info;
   try {
-    const answer = await fetch(`${connectConfig.apiUrl}/trailer.json?k=${kind}&t=${tmdb}`, { credentials: "omit" });
-    return answer.ok ? safeImage((await answer.json()).url) : "";
-  } catch { return ""; }
+    const answer = await fetch(`${connectConfig.apiUrl}/title.json?k=${kind}&t=${info.tmdb}`, { credentials: "omit" });
+    if (!answer.ok) return info;
+    const found = await answer.json(), cast = castMembers(found.cast), photos = (list: CastMember[]) => list.filter((person) => person.photo).length;
+    return { ...info, trailer: safeImage(found.trailer), backdrop: info.backdrop || safeImage(found.backdrop), rating: info.rating || Number(found.rating) || 0,
+      cast: !info.cast.length || photos(cast) > photos(info.cast) ? cast : info.cast };
+  } catch { return info; }
 }
 
 /** undefined while the answer is still on its way. */
@@ -46,13 +49,12 @@ export function useInfo(item: Item | null, load: LoadInfo, delay: number): Title
     const timer = setTimeout(() => {
       load(item).then((info) => {
         if (!active) return;
-        // The trailer and the photos arrive later, in any order.
-        let known = info && { ...info, trailer: "" };
-        const add = (more: Partial<TitleInfo>) => { if (active && known) { known = { ...known, ...more }; setResult({ key, info: known }); } };
-        setResult({ key, info: known });
-        if (!info) return;
-        void officialTrailer(item.kind, info.tmdb).then((trailer) => { if (trailer) add({ trailer }); });
-        if (info.cast.some((person) => !person.photo)) void castPhotos(info.cast).then((cast) => { if (cast) add({ cast }); });
+        setResult({ key, info });
+        if (info) void onlineFacts(item.kind, info).then(async (more) => {
+          if (active && more !== info) setResult({ key, info: more });
+          const cast = active && more.cast.some((person) => !person.photo) && await castPhotos(more.cast);
+          if (active && cast) setResult({ key, info: { ...more, cast } });
+        });
       }).catch(() => { if (active) setResult({ key, info: null }); });
     }, delay);
     return () => { active = false; clearTimeout(timer); };
