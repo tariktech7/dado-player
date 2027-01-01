@@ -88,13 +88,17 @@ final class EpisodeFrames {
         }
     }
 
+    /** A logo or an age rating on a black screen is no picture of the episode. */
     private static boolean hasVisibleImage(Bitmap image) {
+        int lit = 0;
+        int samples = 0;
         for (int y = 0; y < HEIGHT; y += 7) {
             for (int x = 0; x < WIDTH; x += 7) {
                 int color = image.getPixel(x, y);
-                if (Color.red(color) > 28 || Color.green(color) > 28 || Color.blue(color) > 28) return true;
+                samples++;
+                if (Color.red(color) > 28 || Color.green(color) > 28 || Color.blue(color) > 28) lit++;
             }
         }
-        return false;
+        return lit * 10 >= samples;
     }
 }

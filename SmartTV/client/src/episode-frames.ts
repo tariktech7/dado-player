@@ -8,7 +8,7 @@ function readFrame(url: string, done: (image: string) => void): () => void {
   if (googleTv()) {
     const controller = new AbortController();
     let cancelled = false;
-    const timer = window.setTimeout(() => controller.abort(), 9000);
+    const timer = window.setTimeout(() => controller.abort(), 15000);
     void fetch(tvFrameUrl(url, policy.episodePreviewSeconds), { signal: controller.signal })
       .then(response => response.ok ? response.text() : "")
       .catch(() => "")
@@ -64,11 +64,12 @@ function readFrame(url: string, done: (image: string) => void): () => void {
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(video, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
       const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      // A logo or an age rating on a black screen is no picture of the episode.
+      let lit = 0;
       for (let offset = 0; offset < pixels.length; offset += 148) {
-        if (Math.max(pixels[offset], pixels[offset + 1], pixels[offset + 2]) > 28) {
-          return finish(canvas.toDataURL("image/jpeg", 0.75));
-        }
+        if (Math.max(pixels[offset], pixels[offset + 1], pixels[offset + 2]) > 28) lit++;
       }
+      if (lit * 148 * 10 >= pixels.length) return finish(canvas.toDataURL("image/jpeg", 0.75));
       seekNext();
     } catch {
       finish("");
@@ -85,7 +86,7 @@ function readFrame(url: string, done: (image: string) => void): () => void {
   video.onloadeddata = () => { if (positioned) capture(); };
   video.onseeked = () => { positioned = true; capture(); };
   video.onerror = () => finish("");
-  const timer = window.setTimeout(() => finish(""), 5500);
+  const timer = window.setTimeout(() => finish(""), 14000);
   video.src = url;
   return () => finish();
 }

@@ -10,7 +10,8 @@
   "tvLiveBufferingMs": 10000,
   "episodePreviewSeconds": [
     8,
-    12,
-    16
+    16,
+    60,
+    180
   ]
 }

@@ -24,6 +24,15 @@ impl Drop for Surface {
     }
 }
 
+/// A logo or an age rating on a black screen is no picture of the episode.
+fn recognisable(pixels: &[u32]) -> bool {
+    let lit = pixels.iter().step_by(37).filter(|pixel| {
+        let [r, g, b, _] = pixel.to_ne_bytes();
+        r.max(g).max(b) > 28
+    });
+    lit.count() * 10 >= pixels.len().div_ceil(37)
+}
+
 pub(crate) fn frame(
     url: &str,
     settings: &Settings,
@@ -107,11 +116,18 @@ pub(crate) fn frame(
         Param(20, pixels.as_mut_ptr().cast()),
         Param(0, ptr::null_mut()),
     ];
-    let deadline = Instant::now() + Duration::from_secs(6);
+    // Opening a stream alone can take a provider several seconds.
+    let deadline = Instant::now() + Duration::from_secs(14);
     let mut candidates = EPISODE_PREVIEW_SECONDS.into_iter();
     let mut target: Option<f64> = None;
+    let mut drawn = false;
     while Instant::now() < deadline && !cancel.load(Ordering::Relaxed) {
-        if player.width() > 0 && player.get_flag("seeking") != Some(true) {
+        // mpv drops a picture nobody fetches within moments, even before it
+        // reports that the seek has ended.
+        if unsafe { update(surface.context) } & 1 == 1 {
+            drawn |= unsafe { render(surface.context, params.as_mut_ptr()) } >= 0;
+        }
+        if drawn && player.width() > 0 && player.get_flag("seeking") != Some(true) {
             if target.is_none() {
                 let mut next = candidates.next()?;
                 let duration = player.duration();
@@ -125,14 +141,9 @@ pub(crate) fn frame(
                     return None;
                 }
                 target = Some(next);
-            } else if (player.position() - target?).abs() <= 0.5
-                && unsafe { update(surface.context) } & 1 == 1
-                && unsafe { render(surface.context, params.as_mut_ptr()) } >= 0
-            {
-                if !pixels.iter().step_by(37).any(|pixel| {
-                    let [r, g, b, _] = pixel.to_ne_bytes();
-                    r.max(g).max(b) > 28
-                }) {
+                drawn = false;
+            } else if (player.position() - target?).abs() <= 0.5 {
+                if !recognisable(&pixels) {
                     target = None;
                     continue;
                 }
@@ -149,7 +160,38 @@ pub(crate) fn frame(
                 });
             }
         }
-        std::thread::sleep(Duration::from_millis(25));
+        std::thread::sleep(Duration::from_millis(10));
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_logo_on_black_is_no_episode_picture() {
+        let mut pixels = vec![0u32; 320 * 180];
+        assert!(!super::recognisable(&pixels));
+        pixels[..1000].fill(0x00ff_ffff);
+        assert!(!super::recognisable(&pixels));
+        pixels[..12_000].fill(0x0060_6060);
+        assert!(super::recognisable(&pixels));
+    }
+
+    /// Reads a real stream: `DADO_FRAME_URL` names it, `DADO_FRAME_OUT` takes the picture.
+    #[test]
+    #[ignore = "needs a stream and the mpv library"]
+    fn a_stream_gives_a_picture() {
+        let started = std::time::Instant::now();
+        let frame = super::frame(
+            &std::env::var("DADO_FRAME_URL").unwrap(),
+            &Default::default(),
+            &Default::default(),
+        );
+        println!("{:?} after {:?}", frame.is_some(), started.elapsed());
+        let frame = frame.expect("no picture");
+        if let Ok(path) = std::env::var("DADO_FRAME_OUT") {
+            let rgba = frame.as_raw().to_vec();
+            image::save_buffer(path, &rgba, 320, 180, image::ExtendedColorType::Rgba8).unwrap();
+        }
+    }
 }

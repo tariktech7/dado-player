@@ -513,9 +513,11 @@ private final class EpisodeStill: @unchecked Sendable {
                 return false
             }
             context.draw(candidate, in: CGRect(x: 0, y: 0, width: 16, height: 9))
-            return stride(from: 0, to: bytes.count, by: 4).contains {
+            // A logo or an age rating on a black screen is no picture of the episode.
+            let bright = stride(from: 0, to: bytes.count, by: 4).filter {
                 max(bytes[$0], bytes[$0 + 1], bytes[$0 + 2]) > 28
             }
+            return bright.count * 10 >= 16 * 9
         }
         if !lit { return }
         lock.lock()
@@ -551,7 +553,7 @@ public func dado_host_episode_frame(
     let tolerance = CMTime(seconds: 0.4, preferredTimescale: 600)
     generator.requestedTimeToleranceBefore = tolerance
     generator.requestedTimeToleranceAfter = tolerance
-    let deadline = DispatchTime.now() + 5
+    let deadline = DispatchTime.now() + 12
     let durationReady = DispatchSemaphore(value: 0)
     asset.loadValuesAsynchronously(forKeys: ["duration"]) { durationReady.signal() }
     guard durationReady.wait(timeout: deadline) == .success else { return 0 }
