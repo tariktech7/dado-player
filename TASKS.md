@@ -21,7 +21,8 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
   - [x] Trailer der nativen App im eigenen Fenster statt im Browser, Porträts und Sterne wie auf Tariks Foto (Claude)
   - [x] [1.0.8](https://github.com/tariktech7/dado-player/releases/tag/v1.0.8) am 01.01. auf GitHub und für beide TV-Profile veröffentlicht, Datenschutzhinweise auf Webseite und Dado Connect ergänzt
   - [x] Microsoft Store: 1.0.81 am 01.01. eingereicht (Übermittlung 14, Zertifizierung läuft). Amazon: Build 109 am 01.01. eingereicht, laut Amazon live bis 06.01.2027
-  - [ ] Google Play: Build 109 mit `release_play.py build v1.0.8` und `serve v1.0.8` einreichen
+  - [x] Google Play: Build 109 am 01.01. zur Überprüfung gesendet, [Starttest](https://github.com/tariktech7/dado-player/actions/runs/53144328683) in 64 und 32 Bit grün
+  - [ ] Nach Googles Freigabe in der Play Console veröffentlichen, die verwaltete Veröffentlichung ist an
   - [x] Mit einem echten Programmführer geprüft: TV-Client, native App und Enigma2 finden dieselben 265 Spiele
   - [x] Android-Emulator mit 1.0.8: Sportknopf, Filmseite, Trailer in der App und Zurück geprüft. Der Trailer brauchte dort 14 Sekunden, deshalb gilt überall eine Frist von 30 statt 15 Sekunden
   - [ ] Später: Lädt Android bei offener App sein Farbschema neu (beobachtet direkt nach dem Hochfahren), baut das System die Activity neu auf und die App beendet sich. Älteres Verhalten, nicht durch 1.0.8 entstanden
