@@ -51,8 +51,8 @@ const msBadges = Object.fromEntries(await Promise.all(languages.map(async lang =
   return [lang, Number(svg.match(/width="(\d+)"/)[1])];
 })));
 const playWidths = {de: 148, en: 148, es: 148, fr: 148, it: 148, pt: 148, ru: 148, tr: 148};
-const msBadge = lang => `<a class="store-badge" href="${msStore}?hl=${msLocale[lang]}&amp;gl=DE" rel="noopener"><img src="/images/store/microsoft-${lang}.svg" width="${msBadges[lang]}" height="44" alt="${esc(msAlt[lang])}"></a>`;
-const playBadge = lang => `<a class="store-badge" href="${playStore}&amp;hl=${lang}" rel="noopener"><img src="/images/store/google-play-${lang}.png" width="${playWidths[lang]}" height="44" alt="${esc(playAlt[lang])}"></a>`;
+const msBadge = lang => `<a class="store-badge" data-store="windows" href="${msStore}?hl=${msLocale[lang]}&amp;gl=DE" rel="noopener"><img src="/images/store/microsoft-${lang}.svg" width="${msBadges[lang]}" height="44" alt="${esc(msAlt[lang])}"></a>`;
+const playBadge = lang => `<a class="store-badge" data-store="android" href="${playStore}&amp;hl=${lang}" rel="noopener"><img src="/images/store/google-play-${lang}.png" width="${playWidths[lang]}" height="44" alt="${esc(playAlt[lang])}"></a>`;
 const storeBadges = lang => `<div class="store-badges">${msBadge(lang)}${playBadge(lang)}</div>`;
 const storeUrl = (id, lang) => id === 'windows' ? `${msStore}?hl=${msLocale[lang]}&gl=DE` : id === 'android' ? `${playStore}&hl=${lang}` : '';
 const literal = text => `^${text.replace(/[.]/g, '\\.')}$`;
@@ -83,6 +83,7 @@ ${locales.map(code => `<link rel="alternate" hreflang="${code}" href="${site}/${
 <link rel="preload" href="/fonts/source-sans-3-regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/source-sans-3-bold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/styles.css">
+<script src="/device.js"></script>
 <script defer src="/app.js"></script>
 </head>
 <body>

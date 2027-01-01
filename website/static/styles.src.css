@@ -88,3 +88,10 @@ a[aria-busy=true],button[aria-busy=true]{opacity:.65;pointer-events:none}
 .store-badges{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:0 0 14px}
 .store-badge{display:inline-block;line-height:0;border-radius:6px}.store-badge img{display:block;height:52px;width:auto}
 .store-badge:focus-visible{outline:2px solid #fff;outline-offset:3px}.downloads .store-badge{margin-top:18px}
+html[data-device=windows] .hero .store-badge:not([data-store=windows]),
+html[data-device=android] .hero .store-badge:not([data-store=android]),
+html[data-device=ios] .hero .store-badges,
+html[data-device=tizen] .hero .store-badges,
+html[data-device=tizen5] .hero .store-badges,
+html[data-device=webos] .hero .store-badges,
+html[data-device=firetv] .hero .store-badges{display:none}
