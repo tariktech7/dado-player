@@ -687,7 +687,7 @@ fn cinema_evidence() {
                     app.selected_movie = Some(1003);
                     let info = app.title_infos.get_mut(&(false, 1003)).unwrap();
                     info.plot = [DESCRIPTION; 6].join(" ");
-                    info.trailer = Some("AbC_ef-1234".into());
+                    info.trailer = Some("https://example.invalid/demo.mp4".into());
                     info.cast = [
                         "Mira Lehn",
                         "Deniz Eren",

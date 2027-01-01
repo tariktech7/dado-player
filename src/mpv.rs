@@ -543,6 +543,11 @@ impl Mpv {
         self.get_flag("eof-reached").unwrap_or(false)
     }
 
+    #[cfg(any(windows, target_os = "android"))]
+    pub(crate) fn idle(&self) -> bool {
+        self.get_flag("idle-active").unwrap_or(false)
+    }
+
     // ------------------------------------------------------------------
     // Stream metadata (read every frame into the corner overlay). Getters
     // return 0 / "" when the property is not yet available (before the first

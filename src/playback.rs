@@ -122,7 +122,12 @@ mod embedded {
             matches!(self, Self::Vlc(player) if player.error())
         }
 
-        #[cfg(windows)]
+        // With keep-open=no mpv can already be idle by the next UI poll.
+        // Only check this after the trailer has actually started.
+        pub(crate) fn trailer_ended(&self) -> bool {
+            self.ended() || matches!(self, Self::Mpv(p) if p.idle())
+        }
+
         pub(crate) fn ended(&self) -> bool {
             match self {
                 Self::Mpv(player) => player.eof(),

@@ -828,7 +828,9 @@ pub struct TitleInfo {
     pub plot: String,
     pub backdrop: String,
     pub cast: std::sync::Arc<[CastMember]>,
-    /// YouTube video ID.
+    /// Taken once when the detail page requests additional facts.
+    pub tmdb: Option<String>,
+    /// In-memory only. Never used as a history or sync key.
     pub trailer: Option<String>,
 }
 

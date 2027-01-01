@@ -693,23 +693,25 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                 false,
             );
             let favorite_x = title.width() / s - if cfg!(windows) { 108.0 } else { 54.0 };
-            let favorite = app.is_favorite(&item.progress_key);
-            let favorite_rect = control(favorite_x, 42.0);
-            if button(ui, "favorite", favorite_rect, "", 24.0 * s, favorite) {
-                app.toggle_favorite(&item.progress_key);
+            if !app.playing_trailer() {
+                let favorite = app.is_favorite(&item.progress_key);
+                let favorite_rect = control(favorite_x, 42.0);
+                if button(ui, "favorite", favorite_rect, "", 24.0 * s, favorite) {
+                    app.toggle_favorite(&item.progress_key);
+                }
+                let marked = app.is_favorite(&item.progress_key);
+                super::draw_favorite_star(
+                    ui,
+                    favorite_rect.center(),
+                    (13.0 * s).max(6.0),
+                    marked,
+                    if marked {
+                        Color32::from_rgb(255, 211, 107)
+                    } else {
+                        Palette::get().text
+                    },
+                );
             }
-            let marked = app.is_favorite(&item.progress_key);
-            super::draw_favorite_star(
-                ui,
-                favorite_rect.center(),
-                (13.0 * s).max(6.0),
-                marked,
-                if marked {
-                    Color32::from_rgb(255, 211, 107)
-                } else {
-                    Palette::get().text
-                },
-            );
             #[cfg(windows)]
             if button(
                 ui,

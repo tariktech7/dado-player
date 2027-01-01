@@ -5,7 +5,7 @@ use crate::types::*;
 
 const TEST: &str = "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8";
 
-/// Facts of the first demo film. The trailer is the freely licensed "Big Buck Bunny".
+/// Facts of the first demo film.
 pub(crate) fn title_info() -> crate::types::TitleInfo {
     crate::types::TitleInfo {
         year: "2024".into(),
@@ -20,7 +20,6 @@ pub(crate) fn title_info() -> crate::types::TitleInfo {
             credit: None,
         }]
         .into(),
-        trailer: Some("aqz-KE-bpKQ".into()),
         ..Default::default()
     }
 }

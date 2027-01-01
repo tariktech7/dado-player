@@ -5,16 +5,14 @@ use egui::{pos2, vec2, Align, Color32, Layout, Rect, RichText, Sense, Ui};
 
 const STAR: Color32 = Color32::from_rgb(255, 200, 46);
 
-pub(super) fn trailer(app: &mut App, ui: &mut Ui, id: &str, size: f32) {
+pub(super) fn trailer(app: &mut App, ui: &mut Ui, size: f32) -> bool {
     let label = app
         .settings
         .language
         .text("Trailer ansehen", "Watch trailer");
     let response = ui
         .add(egui::Button::new(RichText::new(label).size(size).color(Color32::WHITE)).wrap(false));
-    if hit(ui, &response, app.shared_remote_navigation()) {
-        crate::trailer::open(app, ui.ctx(), id);
-    }
+    hit(ui, &response, app.shared_remote_navigation())
 }
 
 /// A film without a scene of its own shows its whole poster, never an enlarged part of it.

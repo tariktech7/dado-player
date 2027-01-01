@@ -790,11 +790,6 @@ pub fn open_url(url: &str) -> bool {
     call_with_text("openUrl", url)
 }
 
-/// Plays the trailer in `TrailerActivity`, inside this app.
-pub(crate) fn open_trailer(id: &str) -> bool {
-    call_with_text("openTrailer", id)
-}
-
 fn call_with_text(method: &str, url: &str) -> bool {
     let Some(app) = super::entry::app_handle() else {
         return false;
@@ -890,15 +885,6 @@ pub(crate) fn scan_sync_qr() -> bool {
         let _ = env.exception_clear();
     }
     result.unwrap_or(false)
-}
-
-#[no_mangle]
-pub extern "system" fn Java_com_tarik_dadoplayer_GameActivity_nativeTrailerFailed(
-    _env: JNIEnv,
-    _class: JClass,
-) {
-    crate::trailer::host_failed();
-    wake_ui();
 }
 
 #[no_mangle]

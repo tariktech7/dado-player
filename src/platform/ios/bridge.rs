@@ -108,8 +108,6 @@ pub fn layout_seen() -> bool {
 extern "C" {
     #[cfg(target_os = "ios")]
     fn dado_host_scan_sync_qr();
-    #[cfg(target_os = "ios")]
-    fn dado_host_open_trailer(id: *const c_char);
     fn dado_host_motion_active(active: i32);
     fn dado_host_copy_device_address(address: *const c_char);
     fn dado_host_options(json: *const c_char);
@@ -144,24 +142,6 @@ extern "C" {
 #[cfg(target_os = "ios")]
 pub(crate) fn scan_sync_qr() {
     unsafe { dado_host_scan_sync_qr() };
-}
-
-#[cfg(target_os = "ios")]
-pub(crate) fn open_trailer(id: &str) -> bool {
-    let Ok(id) = std::ffi::CString::new(id) else {
-        return false;
-    };
-    unsafe { dado_host_open_trailer(id.as_ptr()) };
-    true
-}
-
-#[cfg(target_os = "ios")]
-#[no_mangle]
-pub extern "C" fn dado_app_trailer_failed() {
-    crate::trailer::host_failed();
-    if let Some(ctx) = PLAYBACK_CONTEXT.get() {
-        ctx.request_repaint();
-    }
 }
 
 #[cfg(target_os = "ios")]

@@ -1038,7 +1038,7 @@ pub async fn xtream_series_info(
     let info: SeriesInfo = api_json(&c, &url, "Serien-Episoden").await?;
     Ok((
         episodes_from_info(&info, series_id, &sb, user, pass),
-        title_info(&info.info),
+        movie_info(&info.info),
     ))
 }
 
@@ -1079,33 +1079,6 @@ fn web_address(raw: &str) -> Option<reqwest::Url> {
             && url.username().is_empty()
             && url.password().is_none()
     })
-}
-
-/// The video ID, from an ID or an address of YouTube.
-fn trailer_id(raw: &str) -> Option<String> {
-    use crate::trailer::valid;
-    let raw = raw.trim();
-    let id = if valid(raw) {
-        raw.to_owned()
-    } else {
-        let url = web_address(raw)?;
-        if url.scheme() != "https" || url.port().is_some() {
-            return None;
-        }
-        let path = url.path().strip_prefix('/')?.trim_end_matches('/');
-        match url.host_str()? {
-            "youtu.be" => path.to_owned(),
-            "youtube.com" | "www.youtube.com" | "m.youtube.com" => match path {
-                "watch" => url.query_pairs().find(|(k, _)| k == "v")?.1.into_owned(),
-                _ => path
-                    .strip_prefix("embed/")
-                    .or_else(|| path.strip_prefix("shorts/"))?
-                    .to_owned(),
-            },
-            _ => return None,
-        }
-    };
-    valid(&id).then_some(id)
 }
 
 fn cast_members(value: &serde_json::Value) -> Vec<CastMember> {
@@ -1160,10 +1133,20 @@ fn movie_info(info: &serde_json::Value) -> TitleInfo {
     }
     TitleInfo {
         cast: cast.into(),
-        trailer: ["youtube_trailer", "trailer"]
+        tmdb: ["tmdb_id", "tmdb"]
             .iter()
-            .filter_map(|k| info[*k].as_str())
-            .find_map(trailer_id),
+            .filter_map(|key| {
+                let v = &info[*key];
+                v.as_str()
+                    .map(str::to_owned)
+                    .or_else(|| v.as_u64().map(|n| n.to_string()))
+            })
+            .find(|s| {
+                !s.is_empty()
+                    && s.len() <= 9
+                    && !s.starts_with('0')
+                    && s.bytes().all(|b| b.is_ascii_digit())
+            }),
         ..title_info(info)
     }
 }
@@ -1197,16 +1180,7 @@ pub(crate) async fn fetch_people(names: &[String]) -> Result<People, ()> {
     if names.is_empty() {
         return Ok(std::collections::HashMap::new());
     }
-    let base =
-        serde_json::from_str::<serde_json::Value>(include_str!("../connect/public-config.json"))
-            .ok()
-            .and_then(|v| {
-                v["apiUrl"]
-                    .as_str()
-                    .map(|s| s.trim_end_matches('/').to_owned())
-            })
-            .filter(|s| !s.is_empty())
-            .ok_or(())?;
+    let base = facts_base()?;
     let mut url = reqwest::Url::parse(&format!("{base}/people.json")).map_err(|_| ())?;
     {
         let mut query = url.query_pairs_mut();
@@ -1214,7 +1188,23 @@ pub(crate) async fn fetch_people(names: &[String]) -> Result<People, ()> {
             query.append_pair("n", name);
         }
     }
+    Ok(read_people(&fetch_facts(url).await?, names))
+}
+
+fn facts_base() -> Result<String, ()> {
+    let v: serde_json::Value =
+        serde_json::from_str(include_str!("../connect/public-config.json")).map_err(|_| ())?;
+    Ok(v["apiUrl"]
+        .as_str()
+        .ok_or(())?
+        .trim_end_matches('/')
+        .to_owned())
+}
+
+async fn fetch_facts(url: reqwest::Url) -> Result<serde_json::Value, ()> {
     let client = reqwest::Client::builder()
+        .https_only(true)
+        .redirect(reqwest::redirect::Policy::none())
         .timeout(std::time::Duration::from_secs(12))
         .build()
         .map_err(|_| ())?;
@@ -1229,8 +1219,46 @@ pub(crate) async fn fetch_people(names: &[String]) -> Result<People, ()> {
         }
         bytes.extend_from_slice(&chunk);
     }
-    let value: serde_json::Value = serde_json::from_slice(&bytes).map_err(|_| ())?;
-    Ok(read_people(&value, names))
+    serde_json::from_slice(&bytes).map_err(|_| ())
+}
+
+pub(crate) async fn online_facts(series: bool, tmdb: &str, info: &mut TitleInfo) -> Result<(), ()> {
+    let mut url = reqwest::Url::parse(&format!("{}/title.json", facts_base()?)).map_err(|_| ())?;
+    url.query_pairs_mut()
+        .append_pair("k", if series { "series" } else { "vod" })
+        .append_pair("t", tmdb);
+    merge_facts(info, &fetch_facts(url).await?);
+    Ok(())
+}
+
+fn merge_facts(info: &mut TitleInfo, data: &serde_json::Value) {
+    let https = |v: &serde_json::Value| {
+        v.as_str()
+            .and_then(web_address)
+            .filter(|url| url.scheme() == "https")
+            .map(String::from)
+    };
+    info.trailer = https(&data["trailer"]);
+    if info.backdrop.is_empty() {
+        info.backdrop = https(&data["backdrop"]).unwrap_or_default();
+    }
+    if !info.rating.parse::<f64>().is_ok_and(|r| r > 0.0) {
+        if let Some(r) = data["rating"]
+            .as_f64()
+            .or_else(|| data["rating"].as_str()?.parse().ok())
+            .filter(|r| *r > 0.0 && *r <= 10.0)
+        {
+            info.rating = r.to_string();
+        }
+    }
+    let mut cast = cast_members(&data["cast"]);
+    for member in &mut cast {
+        member.photo = member.photo.take().filter(|s| s.starts_with("https://"));
+    }
+    let photos = |list: &[CastMember]| list.iter().filter(|m| m.photo.is_some()).count();
+    if info.cast.is_empty() || photos(&cast) > photos(&info.cast) {
+        info.cast = cast.into();
+    }
 }
 
 /// Panels name the same fact differently and mix texts, numbers and lists.
@@ -2729,39 +2757,43 @@ mod tests {
     }
 
     #[test]
-    fn movie_info_normalizes_only_youtube_trailers() {
-        let expected = "AbC_ef-1234";
-        for raw in [
-            "AbC_ef-1234",
-            "https://www.youtube.com/watch?v=AbC_ef-1234",
-            "https://youtu.be/AbC_ef-1234?t=10",
-            "https://youtube.com/watch?x=3&v=AbC_ef-1234#fragment",
-            "https://m.youtube.com/shorts/AbC_ef-1234",
-            "https://www.youtube.com/embed/AbC_ef-1234",
-        ] {
-            let info = super::movie_info(
-                &serde_json::json!({"youtube_trailer":raw,"trailer":"aaaaaaaaaaa"}),
-            );
-            assert_eq!(info.trailer.as_deref(), Some(expected), "{raw}");
-        }
-        for raw in [
-            "",
-            "AbC_ef-123",
-            "AbC_ef-123$",
-            "http://youtu.be/AbC_ef-1234",
-            "https://youtube.com.evil.invalid/watch?v=AbC_ef-1234",
-            "https://youtu.be/AbC_ef-1234/more",
-            "https://youtube.com@evil.invalid/watch?v=AbC_ef-1234",
-            "https://video.invalid/AbC_ef-1234",
-            "javascript:alert(1)",
-            "https://youtube.com/watch?v=short",
-        ] {
-            assert_eq!(super::trailer_id(raw), None, "{raw}");
-        }
-        let info = super::movie_info(
-            &serde_json::json!({"youtube_trailer":false,"trailer":"AbC_ef-1234"}),
+    fn online_title_facts_respect_provider_and_validate_links() {
+        use serde_json::json;
+        let mut info = super::movie_info(
+            &json!({"tmdb_id":123,"plot":"Text","cast":"Joe","trailer":"ignored"}),
         );
-        assert_eq!(info.trailer.as_deref(), Some(expected));
+        assert_eq!(info.tmdb.as_deref(), Some("123"));
+        assert_eq!(
+            super::movie_info(&json!({"tmdb":"34"})).tmdb.as_deref(),
+            Some("34")
+        );
+        assert_eq!(super::movie_info(&json!({"tmdb":"2&k=1"})).tmdb, None);
+        assert!(info.trailer.is_none());
+        super::merge_facts(&mut info, &json!({}));
+        super::merge_facts(
+            &mut info,
+            &json!({"trailer":"http://example.org/a","backdrop":"file:///x","cast":[{"name":"Sam","photo":"http://example.org/a"}]}),
+        );
+        assert!(info.trailer.is_none() && info.backdrop.is_empty());
+        assert_eq!(info.cast[0].name, "Joe");
+        let facts = json!({"trailer":"https://example.org/a.mp4","backdrop":"https://example.org/b","rating":7.5,"plot":"foreign","cast":[{"name":"Sam","role":"Lee","photo":"https://example.org/p"}]});
+        super::merge_facts(&mut info, &facts);
+        assert_eq!(info.trailer.as_deref(), Some("https://example.org/a.mp4"));
+        assert_eq!(
+            (&*info.backdrop, &*info.rating, &*info.plot),
+            ("https://example.org/b", "7.5", "Text")
+        );
+        assert_eq!(info.cast[0].role, "Lee");
+        info.rating = "8".into();
+        info.backdrop = "own".into();
+        super::merge_facts(
+            &mut info,
+            &json!({"rating":5,"backdrop":"https://example.org/x","cast":[{"name":"Max","photo":"https://example.org/2"}]}),
+        );
+        assert_eq!(
+            (&*info.backdrop, &*info.rating, &*info.cast[0].name),
+            ("own", "8", "Sam")
+        );
     }
 
     #[test]

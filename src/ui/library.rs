@@ -58,7 +58,7 @@ fn show_title_page(app: &mut App, ui: &mut Ui, entry: Entry, series: bool) {
     let key = format!("{}:{}", if series { "series" } else { "vod" }, entry.id);
     let cinema = super::kino::enabled(app);
     let stage = cinema || !series;
-    let info = stage.then(|| app.title_info(series, entry.id)).flatten();
+    let info = app.detail_info(series, entry.id);
     let wide = info.as_ref().map(super::kino::backdrop).unwrap_or_default();
     let (image_key, picture) = if stage {
         (format!("backdrop:{key}"), wide)
@@ -399,13 +399,17 @@ fn show_title_page(app: &mut App, ui: &mut Ui, entry: Entry, series: bool) {
                     );
                     random = hit(ui, &shuffle, tv);
                 }
-                if !series {
-                    if let Some(id) = info.as_ref().and_then(|i| i.trailer.as_deref()) {
-                        movie::trailer(app, ui, id, action_font);
-                    } else {
-                        // Keep the heart's ID when the trailer arrives after first paint.
-                        ui.skip_ahead_auto_ids(1);
+                if let Some(url) = info.as_ref().and_then(|i| i.trailer.as_deref()) {
+                    if movie::trailer(app, ui, action_font) {
+                        app.play_untracked(PlayItem {
+                            title: entry.name.clone(),
+                            url: url.into(),
+                            kind: PlayKind::Vod,
+                            progress_key: key.clone(),
+                        });
                     }
+                } else {
+                    ui.skip_ahead_auto_ids(1);
                 }
                 let marked = app.is_favorite(&key);
                 let heart = ui
@@ -1819,14 +1823,6 @@ pub fn description_dialog(app: &mut App, ctx: &egui::Context) {
                         ui.scroll_with_delta(vec2(0.0, step as f32 * body_height * 0.75));
                     }
                     ui.add(egui::Label::new(RichText::new(text).size(size)).wrap(true));
-                    if let Some(code) = &app.trailer.code {
-                        ui.add_space(size);
-                        crate::trailer::code_ui(
-                            ui,
-                            code,
-                            (body_height - size * 5.0).clamp(96.0, 260.0),
-                        );
-                    }
                 });
             ui.separator();
             let close = ui.add_sized(
@@ -1948,7 +1944,7 @@ mod tests {
             (false, id),
             TitleInfo {
                 plot: "Mehr als ein kurzer Satz. ".repeat(100),
-                trailer: Some("AbC_ef-1234".into()),
+                trailer: Some("https://example.invalid/demo.mp4".into()),
                 cast: (0..20)
                     .map(|i| CastMember {
                         name: format!("Person {i}"),

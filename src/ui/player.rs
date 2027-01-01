@@ -235,6 +235,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     if let Some(key) = app
         .current_play
         .as_ref()
+        .filter(|_| !app.playing_trailer())
         .map(|item| item.progress_key.clone())
     {
         let favorite = app.is_favorite(&key);

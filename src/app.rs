@@ -264,7 +264,6 @@ pub struct App {
     pub catalog_queries: [String; 2],
     pub nav_collapsed: bool,
     pub description_open: Option<(String, String)>,
-    pub trailer: crate::trailer::Trailer,
     pub selected_movie: Option<u32>,
     pub favorite_section: usize,
     pub live_selected: Option<u32>,
@@ -756,7 +755,6 @@ impl App {
             catalog_queries: [String::new(), String::new()],
             nav_collapsed: false,
             description_open: None,
-            trailer: Default::default(),
             selected_movie: None,
             favorite_section: 0,
             live_selected: None,
@@ -1114,9 +1112,6 @@ impl App {
             return;
         }
         crate::client::set_tls_verify(self.settings.tls_verify);
-        if crate::trailer::show(self, ctx, frame) {
-            return;
-        }
         #[cfg(any(windows, target_os = "android", target_os = "ios"))]
         if std::env::var_os("IPTV_DEMO").is_none() && std::env::var_os("IPTV_TEST_STREAM").is_none()
         {
@@ -1366,6 +1361,19 @@ impl App {
             if let Some(player) = &self.player {
                 player.mpv.set_pause(paused);
             }
+        }
+        if self.playing_trailer() {
+            let ended = self.player.as_ref().is_some_and(|pl| {
+                if pl.duration <= 0.0 && pl.position <= 0.0 {
+                    return false;
+                }
+                #[cfg(any(windows, target_os = "android"))]
+                return pl.mpv.trailer_ended();
+                #[cfg(not(any(windows, target_os = "android")))]
+                return pl.mpv.eof();
+            });
+            self.finish_trailer(ended);
+            ctx.request_repaint_after(Duration::from_millis(200));
         }
         let mut position_changed = false;
         if let Some(pl) = &mut self.player {
@@ -2234,6 +2242,13 @@ impl App {
                     return;
                 }
                 let mut info = *info;
+                if self.title_infos.len() >= 300 && !self.title_infos.contains_key(&(series, id)) {
+                    self.title_infos.clear();
+                }
+                if info.tmdb.is_some() {
+                    self.title_infos.insert((series, id), info);
+                    return;
+                }
                 fill_portraits(&mut info, &self.people_cache);
                 let open: Vec<_> = info
                     .cast
@@ -2249,9 +2264,6 @@ impl App {
                         let res = client::fetch_people(&open).await;
                         let _ = tx.send(AppEvent::CastPhotos(generation, open, res));
                     });
-                }
-                if self.title_infos.len() >= 300 {
-                    self.title_infos.clear();
                 }
                 self.title_infos.insert((series, id), info);
             }
@@ -3117,6 +3129,20 @@ impl App {
             return;
         }
         self.play_authorized(item, false);
+    }
+
+    pub(crate) fn playing_trailer(&self) -> bool {
+        self.untracked_playback
+            && self
+                .current_play
+                .as_ref()
+                .is_some_and(|item| item.kind == PlayKind::Vod)
+    }
+
+    fn finish_trailer(&mut self, ended: bool) {
+        if ended && self.playing_trailer() {
+            self.back_from_player();
+        }
     }
 
     pub(crate) fn play_untracked(&mut self, item: PlayItem) {
@@ -4638,6 +4664,9 @@ impl App {
     }
 
     pub fn toggle_favorite(&mut self, key: &str) {
+        if self.playing_trailer() {
+            return;
+        }
         let normalized = favorite_key(key);
         let key = normalized.as_str();
         if self.favorites.contains(key) {
@@ -4879,6 +4908,25 @@ impl App {
                 r.map_err(|e| e.to_string()),
             ));
         });
+    }
+
+    pub(crate) fn detail_info(&mut self, series: bool, id: u32) -> Option<TitleInfo> {
+        let info = self.title_info(series, id)?;
+        if let Some(tmdb) = self
+            .title_infos
+            .get_mut(&(series, id))
+            .and_then(|v| v.tmdb.take())
+        {
+            let tx = self.tx.clone();
+            let generation = self.login_generation;
+            let mut more = info.clone();
+            more.tmdb = None;
+            self.rt.spawn(async move {
+                let _ = client::online_facts(series, &tmdb, &mut more).await;
+                let _ = tx.send(AppEvent::TitleInfo(generation, series, id, Box::new(more)));
+            });
+        }
+        Some(info)
     }
 
     /// Year, description and wide artwork of a title, requested once.
@@ -7544,6 +7592,27 @@ mod tests {
             Some((2, 1740))
         );
     }
+    #[test]
+    fn trailer_returns_to_detail_without_history_or_progress() {
+        let mut app = App::test_app();
+        app.view = View::Movies;
+        app.selected_movie = Some(7);
+        app.progress.insert("vod:7".into(), 123);
+        app.play_untracked(crate::types::PlayItem {
+            kind: crate::types::PlayKind::Vod,
+            title: "Example".into(),
+            url: String::new(),
+            progress_key: "vod:7".into(),
+        });
+        app.finish_trailer(false);
+        assert!(app.playing_trailer());
+        app.toggle_favorite("vod:7");
+        app.finish_trailer(true);
+        assert_eq!(app.catalog_detail(), Some((false, 7)));
+        assert!(app.current_play.is_none() && app.history.is_empty() && !app.is_favorite("vod:7"));
+        assert_eq!(app.progress["vod:7"], 123);
+    }
+
     #[test]
     fn untracked_series_playback_preserves_the_continue_target() {
         let mut app = App::test_app();

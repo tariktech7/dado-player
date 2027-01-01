@@ -94,10 +94,8 @@ public class GameActivity extends com.google.androidgamesdk.GameActivity {
     private StoreBilling storeBilling;
     private static native void nativeStoreState(int state, String price, String token);
     private static native void nativeSyncQr(String result);
-    private static native void nativeTrailerFailed();
     private static native void nativeOnHasTouchscreen(boolean hasTouch);
     private static final int SYNC_QR_REQUEST = 17488;
-    private static final int TRAILER_REQUEST = 7317;
 
     public static boolean scanSyncQr() {
         GameActivity activity = sSelf;
@@ -169,21 +167,6 @@ public class GameActivity extends com.google.androidgamesdk.GameActivity {
         return true;
     }
 
-    /** Plays a trailer inside the app. The answer comes through onActivityResult. */
-    public static boolean openTrailer(String id) {
-        GameActivity activity = sSelf;
-        if (activity == null || !TrailerActivity.valid(id)) return false;
-        activity.runOnUiThread(() -> {
-            try {
-                activity.startActivityForResult(new Intent(activity, TrailerActivity.class)
-                        .putExtra(TrailerActivity.ID, id), TRAILER_REQUEST);
-            } catch (RuntimeException error) {
-                nativeTrailerFailed();
-            }
-        });
-        return true;
-    }
-
     public static boolean copyDeviceAddress(String address) {
         GameActivity activity = sSelf;
         if (activity == null) return false;
@@ -212,10 +195,6 @@ public class GameActivity extends com.google.androidgamesdk.GameActivity {
                 String code = data.getStringExtra("SCAN_RESULT");
                 if (code != null) nativeSyncQr(code);
             }
-            return;
-        }
-        if (request == TRAILER_REQUEST) {
-            if (result == TrailerActivity.FAILED) nativeTrailerFailed();
             return;
         }
         if (request == PlayerUpdate.PERMISSION_REQUEST) {

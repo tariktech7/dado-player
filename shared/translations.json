@@ -3029,21 +3029,6 @@
     "fr": "Voir la bande-annonce",
     "it": "Guarda il trailer"
   },
-  "QR code for the trailer": {
-    "tr": "Fragman için QR kodu",
-    "fr": "Code QR de la bande-annonce",
-    "it": "Codice QR del trailer"
-  },
-  "Trailers play on this TV once Dado Player has been installed again. Until then, scan the code with your phone.": {
-    "tr": "Fragmanlar bu televizyonda, Dado Player bir kez yeniden yüklendikten sonra oynar. O zamana kadar kodu telefonunla tara.",
-    "fr": "Les bandes-annonces seront lues sur ce téléviseur une fois Dado Player réinstallé. En attendant, scannez le code avec votre téléphone.",
-    "it": "I trailer partiranno su questo televisore dopo aver reinstallato Dado Player una volta. Fino ad allora scansiona il codice con il telefono."
-  },
-  "YouTube does not allow this trailer here. Scan the code, it may play on your phone.": {
-    "tr": "YouTube bu fragmana burada izin vermiyor. Kodu tara, belki telefonunda açılır.",
-    "fr": "YouTube n’autorise pas cette bande-annonce ici. Scannez le code, elle fonctionnera peut-être sur votre téléphone.",
-    "it": "YouTube non consente questo trailer qui. Scansiona il codice, forse funziona sul telefono."
-  },
   "Two pictures at once did not play. Either this TV can only show one, or your provider allows only one connection. Multiview now shows the selected channel. Use “Two pictures” at the top to try again.": {
     "tr": "İki görüntü aynı anda oynatılamadı. Ya televizyon yalnızca bir görüntü gösterebiliyor ya da sağlayıcın yalnızca bir bağlantıya izin veriyor. Multiview şimdi seçili kanalı gösteriyor. Yukarıdaki “İki görüntü” ile yeniden deneyebilirsin.",
     "fr": "Deux images simultanées n’ont pas fonctionné. Soit ce téléviseur n’en affiche qu’une, soit votre fournisseur n’autorise qu’une connexion. Multiview affiche maintenant la chaîne sélectionnée. Réessayez avec « Deux images » en haut.",
@@ -3058,11 +3043,6 @@
     "tr": "Tek görüntü",
     "fr": "Une image",
     "it": "Un’immagine"
-  },
-  "The trailer does not start here? Scan the code with your phone.": {
-    "tr": "Fragman burada başlamıyor mu? Kodu telefonunla tara.",
-    "fr": "La bande-annonce ne démarre pas ici ? Scannez le code avec votre téléphone.",
-    "it": "Il trailer non parte qui? Scansiona il codice con il telefono."
   },
   "Around {day}, exact date not set": {
     "tr": "{day} civarı, kesin tarih belli değil",
