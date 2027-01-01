@@ -1059,7 +1059,116 @@ pub async fn xtream_movie_info(
     );
     let answer: serde_json::Value =
         api_json(&http_client(timeout_s), &url, "Film-Informationen").await?;
-    Ok(title_info(&answer["info"]))
+    Ok(movie_info(&answer["info"]))
+}
+
+fn web_address(raw: &str) -> Option<reqwest::Url> {
+    let raw = raw.trim();
+    if raw
+        .chars()
+        .any(|c| c.is_whitespace() || c.is_control() || c == '\\')
+        || !raw
+            .split_once("://")
+            .is_some_and(|(_, rest)| !rest.starts_with('/'))
+    {
+        return None;
+    }
+    reqwest::Url::parse(raw).ok().filter(|url| {
+        matches!(url.scheme(), "http" | "https")
+            && url.has_host()
+            && url.username().is_empty()
+            && url.password().is_none()
+    })
+}
+
+fn trailer_url(raw: &str) -> Option<String> {
+    fn valid(id: &str) -> bool {
+        id.len() == 11
+            && id
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
+    }
+    let raw = raw.trim();
+    let id = if valid(raw) {
+        raw.to_owned()
+    } else {
+        let url = web_address(raw)?;
+        if url.scheme() != "https" || url.port().is_some() {
+            return None;
+        }
+        let path = url.path().strip_prefix('/')?.trim_end_matches('/');
+        match url.host_str()? {
+            "youtu.be" => path.to_owned(),
+            "youtube.com" | "www.youtube.com" | "m.youtube.com" => match path {
+                "watch" => url.query_pairs().find(|(k, _)| k == "v")?.1.into_owned(),
+                _ => path
+                    .strip_prefix("embed/")
+                    .or_else(|| path.strip_prefix("shorts/"))?
+                    .to_owned(),
+            },
+            _ => return None,
+        }
+    };
+    valid(&id).then(|| format!("https://www.youtube.com/watch?v={id}"))
+}
+
+fn cast_members(value: &serde_json::Value) -> Vec<CastMember> {
+    let mut members = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    let mut add = |name: &str, item: &serde_json::Value| {
+        let name = name.trim();
+        if name.is_empty() || !seen.insert(name.to_lowercase()) {
+            return false;
+        }
+        let role = ["character", "role"]
+            .iter()
+            .filter_map(|key| item[*key].as_str())
+            .map(str::trim)
+            .find(|s| !s.is_empty())
+            .unwrap_or_default();
+        let photo = ["profile_path", "image", "photo"]
+            .iter()
+            .filter_map(|key| item[*key].as_str())
+            .find_map(web_address)
+            .map(String::from);
+        members.push(CastMember {
+            name: name.to_owned(),
+            role: role.to_owned(),
+            photo,
+        });
+        members.len() == 20
+    };
+    if let Some(text) = value.as_str() {
+        for name in text.split(',') {
+            if add(name, value) {
+                break;
+            }
+        }
+    } else if let Some(list) = value.as_array() {
+        for item in list {
+            if let Some(name) = item.as_str().or_else(|| item["name"].as_str()) {
+                if add(name, item) {
+                    break;
+                }
+            }
+        }
+    }
+    members
+}
+
+fn movie_info(info: &serde_json::Value) -> TitleInfo {
+    let mut cast = cast_members(&info["cast"]);
+    if cast.is_empty() {
+        cast = cast_members(&info["actors"]);
+    }
+    TitleInfo {
+        cast: cast.into(),
+        trailer: ["youtube_trailer", "trailer"]
+            .iter()
+            .filter_map(|k| info[*k].as_str())
+            .find_map(trailer_url),
+        ..title_info(info)
+    }
 }
 
 /// Panels name the same fact differently and mix texts, numbers and lists.
@@ -1115,6 +1224,7 @@ fn title_info(info: &serde_json::Value) -> TitleInfo {
         rating: text(&["rating"]),
         plot: text(&["plot", "description"]),
         backdrop: backdrop.unwrap_or_default(),
+        ..Default::default()
     }
 }
 
@@ -2129,6 +2239,71 @@ mod tests {
     }
 
     #[test]
+    fn movie_info_takes_only_provider_cast_and_valid_photos() {
+        let info = super::movie_info(&serde_json::json!({
+            "cast":[null, 3, "", {"name":" Ji Lin ", "role":" Doctor ", "profile_path":"/local", "image":"https://art.invalid/1.jpg"},
+                "ji LIN", "Ada", {"name":"Anne","character":"Pilot","role":"Other","photo":"file:///x"},
+                {"name":"Ali","profile_path":"http://art.invalid/a"}],
+            "actors":"Unused"
+        }));
+        assert_eq!(info.cast.len(), 4);
+        assert_eq!(info.cast[0].name, "Ji Lin");
+        assert_eq!(info.cast[0].role, "Doctor");
+        assert_eq!(
+            info.cast[0].photo.as_deref(),
+            Some("https://art.invalid/1.jpg")
+        );
+        assert_eq!(info.cast[1].name, "Ada");
+        assert_eq!(info.cast[2].role, "Pilot");
+        assert_eq!(info.cast[2].photo, None);
+        assert!(info.cast[3].photo.is_some());
+        let names = (0..35)
+            .map(|i| format!("Person {i}"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let info = super::movie_info(&serde_json::json!({"cast":[" ",false],"actors":names}));
+        assert_eq!(info.cast.len(), 20);
+        assert_eq!(info.cast[19].name, "Person 19");
+        assert!(super::movie_info(&serde_json::Value::Null).cast.is_empty());
+    }
+
+    #[test]
+    fn movie_info_normalizes_only_youtube_trailers() {
+        let expected = "https://www.youtube.com/watch?v=AbC_ef-1234";
+        for raw in [
+            "AbC_ef-1234",
+            expected,
+            "https://youtu.be/AbC_ef-1234?t=10",
+            "https://youtube.com/watch?x=3&v=AbC_ef-1234#fragment",
+            "https://m.youtube.com/shorts/AbC_ef-1234",
+            "https://www.youtube.com/embed/AbC_ef-1234",
+        ] {
+            let info = super::movie_info(
+                &serde_json::json!({"youtube_trailer":raw,"trailer":"aaaaaaaaaaa"}),
+            );
+            assert_eq!(info.trailer.as_deref(), Some(expected), "{raw}");
+        }
+        for raw in [
+            "",
+            "AbC_ef-123",
+            "AbC_ef-123$",
+            "http://youtu.be/AbC_ef-1234",
+            "https://youtube.com.evil.invalid/watch?v=AbC_ef-1234",
+            "https://youtu.be/AbC_ef-1234/more",
+            "https://youtube.com@evil.invalid/watch?v=AbC_ef-1234",
+            "https://video.invalid/AbC_ef-1234",
+            "javascript:alert(1)",
+            "https://youtube.com/watch?v=short",
+        ] {
+            assert_eq!(super::trailer_url(raw), None, "{raw}");
+        }
+        let info = super::movie_info(
+            &serde_json::json!({"youtube_trailer":false,"trailer":"AbC_ef-1234"}),
+        );
+        assert_eq!(info.trailer.as_deref(), Some(expected));
+    }
+
+    #[test]
     fn title_info_reads_the_spellings_of_different_panels() {
         let info = super::title_info(&serde_json::json!({
             "releasedate": "2024-05-01", "genre": "Drama / Krimi, Thriller", "duration_secs": 6120,
@@ -2143,6 +2318,7 @@ mod tests {
                 rating: "7.8".into(),
                 plot: "Text".into(),
                 backdrop: "https://art.invalid/a.jpg".into(),
+                ..Default::default()
             }
         );
         let info = super::title_info(&serde_json::json!({

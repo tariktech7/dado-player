@@ -1791,6 +1791,10 @@ impl App {
             // linear (a form with no horizontal neighbours) and so does the
             // player (one row of transport controls).
             let spatial = in_player || self.shared_remote_navigation();
+            if self.description_open.is_some() && matches!(self.catalog_detail(), Some((false, _)))
+            {
+                crate::ui::library::movie_description_keys(ctx, &focus_keys);
+            }
             crate::ui::mobile::focus::begin(&focus_keys, screen, pointer_used, modal, spatial);
 
             if in_player && play_pause {
@@ -2184,6 +2188,11 @@ impl App {
                     return;
                 }
                 self.title_requested.remove(&(series, id));
+                if !series
+                    && matches!(self.catalog_detail(), Some((false, selected)) if selected != id)
+                {
+                    return;
+                }
                 if self.title_infos.len() >= 300 {
                     self.title_infos.clear();
                 }
@@ -6627,6 +6636,30 @@ mod tests {
         assert!(app.error.is_some());
         assert_eq!(app.profiles.len(), 1);
         assert_eq!(app.profiles[0].m3u_file, "fixture.m3u");
+    }
+
+    #[test]
+    fn movie_metadata_rejects_late_answers_for_another_title_or_profile() {
+        let mut app = App::test_app();
+        app.login_generation = 2;
+        app.view = crate::app::View::Movies;
+        app.selected_movie = Some(7);
+        let answer = |generation, id| {
+            AppEvent::TitleInfo(
+                generation,
+                false,
+                id,
+                Box::new(crate::types::TitleInfo {
+                    plot: "plot".into(),
+                    ..Default::default()
+                }),
+            )
+        };
+        app.handle_event(answer(1, 7));
+        app.handle_event(answer(2, 8));
+        assert!(app.title_infos.is_empty());
+        app.handle_event(answer(2, 7));
+        assert_eq!(app.title_info(false, 7).unwrap().plot, "plot");
     }
 
     #[test]

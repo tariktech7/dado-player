@@ -233,7 +233,13 @@ fn fade(ui: &Ui, rect: Rect, steps: &[(f32, f32)], horizontal: bool) {
 }
 
 /// Fills `rect` with the picture and cuts off what does not fit.
-fn paint_cover(ui: &Ui, texture: &egui::TextureHandle, rect: Rect, rounding: f32, tint: Color32) {
+pub(super) fn paint_cover(
+    ui: &Ui,
+    texture: &egui::TextureHandle,
+    rect: Rect,
+    rounding: f32,
+    tint: Color32,
+) {
     let size = texture.size_vec2();
     let ratio = rect.aspect_ratio() / (size.x / size.y).max(0.01);
     let visible = vec2(ratio.min(1.0), ratio.recip().min(1.0));
@@ -601,6 +607,30 @@ pub(super) fn title_facts(
             .find(|item| item.id == id)
             .map(|item| item.rating.clone())
     };
+    if !series {
+        let language = app.settings.language;
+        let mut parts = Vec::new();
+        if let Some(value) =
+            data::rating(&info.rating).or_else(|| own.as_deref().and_then(data::rating))
+        {
+            parts.push(format!("★ {}/10", language.decimal(&format!("{value:.1}"))));
+        }
+        parts.push(if info.year.is_empty() {
+            data::title_parts(name).1
+        } else {
+            info.year.clone()
+        });
+        if info.minutes > 0 {
+            parts.push(
+                language
+                    .text("{count} Min.", "{count} min")
+                    .replace("{count}", &info.minutes.to_string()),
+            );
+        }
+        parts.push(info.genre.clone());
+        parts.retain(|part| !part.is_empty());
+        return parts.join("  ·  ");
+    }
     facts(app, name, &own.unwrap_or_default(), Some(info))
 }
 /// The poster at the right edge of a title page that has no wide picture.
