@@ -762,3 +762,41 @@ fn cinema_frame(
         },
     )
 }
+
+#[test]
+#[ignore = "writes sport screenshot evidence with synthetic listings"]
+fn sport_evidence() {
+    let directory = PathBuf::from(std::env::var_os("DADO_UI_CAPTURE_DIR").unwrap());
+    std::fs::create_dir_all(&directory).unwrap();
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let capture = rt.block_on(Capture::new());
+    for (style, layout) in [
+        ("classic", InterfaceLayout::Classic),
+        ("modern", InterfaceLayout::Modern),
+        ("kino", InterfaceLayout::Cinema),
+    ] {
+        for size in [[768, 384], [1280, 720]] {
+            for (name, detail) in [("sport", false), ("sport-match", true)] {
+                let ctx = audit_context();
+                if layout == InterfaceLayout::Cinema {
+                    crate::theme::apply_cinema(&ctx);
+                }
+                let mut app = fixture(layout);
+                super::sport::sample(&mut app, detail);
+                let mut frame = egui::FullOutput::default();
+                for tick in 0..5 {
+                    frame.append(draw_frame(&ctx, &mut app, size, tick, vec![]));
+                }
+                capture.save(
+                    &ctx,
+                    frame,
+                    size,
+                    &directory.join(format!("{style}-{}-{name}.png", size[0])),
+                );
+            }
+        }
+    }
+}

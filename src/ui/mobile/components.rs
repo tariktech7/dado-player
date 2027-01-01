@@ -504,7 +504,10 @@ pub fn nav_bar(app: &mut App, ui: &mut Ui) -> bool {
             app.view == view
         } else {
             // Favoriten lives in the sheet now, so "Mehr" stays lit on it.
-            matches!(app.view, View::Settings | View::Search | View::Favorites) || app.mobile_more
+            matches!(
+                app.view,
+                View::Settings | View::Search | View::Favorites | View::Sport
+            ) || app.mobile_more
         };
 
         let resp = ui.interact(cell, ui.id().with(("nav", i)), Sense::click());

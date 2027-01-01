@@ -13,11 +13,16 @@ pub fn sheet(app: &mut App, ctx: &Context, l: &Layout) {
     // order so OK cannot activate a hidden tab or list row behind this sheet.
     focus::begin_modal(0);
     let screen = ctx.screen_rect();
-    let rows: [(Icon, &str, Option<View>); 5] = [
+    let rows: [(Icon, &str, Option<View>); 6] = [
         (Icon::Play, "Fortsetzen", Some(View::Continue)),
         (Icon::Search, "Suche", Some(View::Search)),
         // Fortsetzen is a tab now; Favoriten took its place here (§20).
         (Icon::Star, "Favoriten", Some(View::Favorites)),
+        (
+            Icon::Tv,
+            app.settings.language.text("Sport", "Sports"),
+            Some(View::Sport),
+        ),
         (Icon::Settings, "Einstellungen", Some(View::Settings)),
         (
             Icon::Refresh,

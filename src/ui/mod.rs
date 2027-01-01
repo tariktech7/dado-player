@@ -20,6 +20,7 @@ mod screenshot_audit;
 pub mod search;
 pub mod series;
 pub mod settings;
+pub(crate) mod sport;
 #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
 pub mod support;
 pub(crate) mod terms;

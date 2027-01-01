@@ -3223,5 +3223,15 @@
     "tr": "Çoğu tekrar yayındır. Yayın rehberi bunu her zaman belirtmez.",
     "fr": "Souvent des rediffusions. Le guide TV ne les signale pas toujours.",
     "it": "Spesso repliche. La guida TV non le segnala sempre."
+  },
+  "For playlists, only matches with dates in channel names are shown. XMLTV is not used here.": {
+    "tr": "Çalma listelerinde yalnızca kanal adında tarih bulunan maçlar gösterilir. Burada XMLTV kullanılmaz.",
+    "fr": "Pour les listes de lecture, seuls les matchs datés dans le nom de la chaîne sont affichés. XMLTV n’est pas utilisé ici.",
+    "it": "Per le playlist compaiono solo le partite con la data nel nome del canale. Qui XMLTV non viene usato."
+  },
+  "Saving failed. Try again.": {
+    "tr": "Kaydedilemedi. Tekrar dene.",
+    "fr": "Échec de l’enregistrement. Réessaie.",
+    "it": "Salvataggio non riuscito. Riprova."
   }
 }

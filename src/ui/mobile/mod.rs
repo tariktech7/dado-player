@@ -336,6 +336,7 @@ fn shell(app: &mut App, ctx: &Context, l: &Layout) {
                     ("Serien", View::Series),
                     ("Suche", View::Search),
                     ("Favoriten", View::Favorites),
+                    (app.settings.language.text("Sport", "Sports"), View::Sport),
                     ("Fortsetzen", View::Continue),
                     ("Einstellungen", View::Settings),
                 ] {
@@ -414,6 +415,7 @@ fn shell(app: &mut App, ctx: &Context, l: &Layout) {
                 View::Series => series::show(app, ui, l),
                 View::Search => search::show(app, ui, l),
                 View::Favorites => favorites::show(app, ui, l),
+                View::Sport => super::sport::show(app, ui),
                 View::Continue => continue_watching::show(app, ui, l),
                 View::Settings => {
                     Frame::none()
@@ -471,6 +473,11 @@ fn bar_content(app: &App) -> (String, bool, Option<(Icon, &'static str)>) {
         ),
         View::Search => (
             app.settings.language.text("Suche", "Search").to_string(),
+            true,
+            None,
+        ),
+        View::Sport => (
+            app.settings.language.text("Sport", "Sports").into(),
             true,
             None,
         ),

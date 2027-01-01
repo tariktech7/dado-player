@@ -741,7 +741,8 @@ pub(crate) fn color_shortcut(app: &mut App, ctx: &Context, key: egui::Key) -> bo
     match key {
         egui::Key::F1 => super::parental::open_management(app),
         egui::Key::Escape => {
-            if app.close_settings_section() || app.close_catalog_detail() {
+            if app.close_sport_match() || app.close_settings_section() || app.close_catalog_detail()
+            {
                 ctx.request_repaint();
                 return true;
             }
@@ -867,6 +868,7 @@ pub(super) fn section(app: &mut App, ui: &mut Ui, view: View) {
         View::Series => ui::series::show(app, ui),
         View::Search => ui::search::show(app, ui),
         View::Favorites => ui::favorites::show(app, ui),
+        View::Sport => ui::sport::show(app, ui),
         View::Continue => ui::continue_watching::show(app, ui),
         View::Settings => ui::settings::show(app, ui),
         _ => {}
@@ -1301,6 +1303,11 @@ fn navigation(app: &mut App, ui: &mut Ui, rect: Rect, s: f32, visibility: f32, i
                     app.settings.language.text("Favoriten", "Favorites"),
                     View::Favorites,
                     Icon::Star,
+                ),
+                (
+                    app.settings.language.text("Sport", "Sports"),
+                    View::Sport,
+                    Icon::Tv,
                 ),
                 (
                     app.settings.language.text("Suche", "Search"),

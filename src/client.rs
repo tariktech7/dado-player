@@ -1354,6 +1354,20 @@ async fn xtream_epg_action(
         .collect())
 }
 
+pub(crate) async fn sport_epg(profile: &Profile, id: u32, timeout: u64) -> Result<Vec<EpgEntry>> {
+    let mut rows = xtream_epg_action(
+        &profile.host,
+        &profile.username,
+        &profile.password,
+        "get_short_epg&limit=40",
+        id,
+        timeout,
+    )
+    .await?;
+    rows.truncate(40);
+    Ok(rows)
+}
+
 pub async fn xtream_short_epg(
     host: &str,
     user: &str,
@@ -1429,14 +1443,18 @@ pub fn parse_m3u(content: &str) -> Library {
     let mut logo: Option<String> = None;
     let mut group: Option<String> = None;
     let mut radio = false;
+    let mut epg_id = String::new();
     let mut expecting_url = false;
     let mut id = 0u32;
     let mut shows = std::collections::HashMap::new();
 
     for raw in content.strip_prefix('\u{feff}').unwrap_or(content).lines() {
         let line = raw.trim();
-        if line.starts_with("#EXTINF") {
-            let (n, l, g, r) = parse_extinf(line);
+        if line.starts_with("#EXTM3U") {
+            lib.m3u_guide = parse_extinf(line).4.filter(|url| !url.is_empty());
+        } else if line.starts_with("#EXTINF") {
+            let (n, l, g, r, epg) = parse_extinf(line);
+            epg_id = epg.unwrap_or_default();
             name = Some(n);
             logo = l;
             group = g;
@@ -1461,6 +1479,7 @@ pub fn parse_m3u(content: &str) -> Library {
                 .take()
                 .filter(|n| !n.is_empty())
                 .unwrap_or_else(|| bare_channel_name(line));
+            let epg_channel_id = std::mem::take(&mut epg_id);
             let group = group.take();
             let logo = logo.take().unwrap_or_default();
             let is_radio = std::mem::take(&mut radio);
@@ -1555,7 +1574,7 @@ pub fn parse_m3u(content: &str) -> Library {
                 name: display,
                 logo,
                 category_id: category,
-                epg_channel_id: String::new(),
+                epg_channel_id,
                 stream_url: line.to_string(),
                 radio: is_radio,
             });
@@ -1643,7 +1662,8 @@ fn bare_channel_name(url: &str) -> String {
     path.rsplit('/').next().unwrap_or(url).to_string()
 }
 
-fn parse_extinf(line: &str) -> (String, Option<String>, Option<String>, bool) {
+fn parse_extinf(line: &str) -> (String, Option<String>, Option<String>, bool, Option<String>) {
+    let mut epg = None;
     let mut logo = None;
     let mut group = None;
     let mut radio = false;
@@ -1695,6 +1715,10 @@ fn parse_extinf(line: &str) -> (String, Option<String>, Option<String>, bool) {
         i = next;
         match key {
             "tvg-logo" => logo = Some(val.to_string()),
+            "tvg-id" if line.starts_with("#EXTINF") => epg = Some(val.trim().to_owned()),
+            "x-tvg-url" | "url-tvg" if line.starts_with("#EXTM3U") => {
+                epg = Some(val.trim().to_owned())
+            }
             "group-title" => group = Some(val.to_string()),
             // IPTVnator parity: radio="true" marks audio-only stations.
             "radio" => radio = val.eq_ignore_ascii_case("true"),
@@ -1707,7 +1731,7 @@ fn parse_extinf(line: &str) -> (String, Option<String>, Option<String>, bool) {
         .rfind(',')
         .map(|p| line[p + 1..].trim().to_string())
         .unwrap_or_default();
-    (name, logo, group, radio)
+    (name, logo, group, radio, epg)
 }
 
 /// Validate credentials / availability and load the full library for a profile.
@@ -2669,5 +2693,20 @@ mod tests {
     fn episode_number_falls_back_to_legacy_field_then_title() {
         assert_eq!(first_number("Folge 12: Der Anfang"), 12);
         assert_eq!(first_number("Keine Nummer"), 0);
+    }
+}
+
+#[test]
+fn sport_playlist_retains_guide_and_channel_ids() {
+    for attr in ["url-tvg", "x-tvg-url"] {
+        let list = parse_m3u(&format!(
+            r#"#EXTM3U {attr}="https://guide.invalid/epg"
+#EXTINF:-1 tvg-id="sport.1",Sport 1
+https://stream.invalid/1.ts
+https://stream.invalid/2.ts"#
+        ));
+        assert_eq!(list.m3u_guide.as_deref(), Some("https://guide.invalid/epg"));
+        assert_eq!(list.channels[0].epg_channel_id, "sport.1");
+        assert!(list.channels[1].epg_channel_id.is_empty());
     }
 }

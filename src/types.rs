@@ -888,6 +888,7 @@ pub struct CatalogIssue {
 
 #[derive(Debug, Clone, Default)]
 pub struct Library {
+    pub(crate) m3u_guide: Option<String>,
     /// Base URL used to build stream URLs (prefers the provider's https_port).
     pub stream_base: String,
     pub live_categories: Vec<Category>,

@@ -33,6 +33,7 @@ pub mod parental;
 pub mod platform;
 mod playback;
 mod profile_migration;
+mod sport;
 pub mod store;
 pub mod test_pattern;
 pub mod theme;

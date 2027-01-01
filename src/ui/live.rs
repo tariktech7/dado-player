@@ -1024,7 +1024,7 @@ fn channels(app: &mut App, ui: &mut Ui, controls: bool) {
     }
 }
 
-fn play_item(channel: &Channel) -> PlayItem {
+pub(super) fn play_item(channel: &Channel) -> PlayItem {
     PlayItem {
         title: channel.name.clone(),
         url: channel.stream_url.clone(),
