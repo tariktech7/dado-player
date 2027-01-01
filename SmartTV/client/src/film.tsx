@@ -1,0 +1,150 @@
+// Facts, cast and trailer of one film. Shared by the film page of all styles.
+import { createPortal } from "preact/compat";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import qrcode from "qrcode-generator";
+import { CastMember, Item, TitleInfo, itemKey } from "./types";
+import { sizedArt, titleParts } from "./cinema-data";
+import { isBackKey, keepScreenAwake } from "./platform";
+import { googleTv, tvCommand, tvMediaUrl } from "./google-tv";
+import connectConfig from "../../../connect/public-config.json" with { type: "json" };
+import { fmt, t } from "./i18n";
+
+export type LoadInfo = (item: Item) => Promise<TitleInfo | null>;
+
+/** undefined while the answer is still on its way. */
+export function useInfo(item: Item | null, load: LoadInfo, delay: number): TitleInfo | null | undefined {
+  const [result, setResult] = useState<{ key: string; info: TitleInfo | null } | null>(null);
+  const key = item && (item.kind === "vod" || item.kind === "series") ? itemKey(item) : "";
+  useEffect(() => {
+    if (!key || !item) return;
+    let active = true;
+    const timer = setTimeout(() => {
+      load(item).then((info) => { if (active) setResult({ key, info }); }).catch(() => { if (active) setResult({ key, info: null }); });
+    }, delay);
+    return () => { active = false; clearTimeout(timer); };
+  }, [key]);
+  return !key ? null : result?.key === key ? result.info : undefined;
+}
+
+/** A trailer that has not started by then will not start on this TV. */
+const TRAILER_WAIT_MS = 15_000;
+const STAR = "M12 1.8l3.1 6.6 7.1.9-5.2 5 1.3 7.1L12 17.9l-6.3 3.5L7 14.3l-5.2-5 7.1-.9z";
+function Stars({ rating }: { rating: number }) {
+  const half = Math.round(rating);
+  return <span class="film-stars" role="img" aria-label={`${rating.toFixed(1)} / 10`}>
+    {[0, 1, 2, 3, 4].map((star) => <svg key={star} viewBox="0 0 24 24" aria-hidden="true">
+      <path class="film-star-empty" d={STAR} />
+      {half > star * 2 && <path d={STAR} style={half === star * 2 + 1 ? { clipPath: "inset(0 50% 0 0)" } : undefined} />}
+    </svg>)}
+    <span aria-hidden="true">{rating.toFixed(1)}</span>
+  </span>;
+}
+
+export function FilmFacts({ item, info }: { item: Item; info?: TitleInfo | null }) {
+  const parts = titleParts(item.name);
+  const rating = info?.rating || item.rating || 0, year = info?.year || item.year || parts.year;
+  const genre = info?.genre || item.genre, minutes = info?.minutes;
+  return <div class="film-facts">
+    {rating > 0 && rating <= 10 && <Stars rating={rating} />}
+    {year && <span class="film-year">{year}</span>}
+    {!!minutes && <span class="film-time">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M12 6v6.5l4 2.5" /></svg>
+      {fmt(t("{count} Min.", "{count} min"), { count: minutes })}
+    </span>}
+    {genre && <span>{genre}</span>}
+    {parts.quality && <span>{parts.quality}</span>}
+  </div>;
+}
+
+/** A portrait, or the initials when the provider only names the person. */
+export function Portrait({ person }: { person: CastMember }) {
+  const initials = person.name.split(/\s+/).filter(Boolean).map((word) => [...word][0]);
+  return <>
+    <span class="film-initials" aria-hidden="true">{(initials[0] || "") + (initials.length > 1 ? initials[initials.length - 1] : "")}</span>
+    {person.photo && <img src={tvMediaUrl(sizedArt(person.photo, 342))} alt="" loading="lazy" decoding="async"
+      onError={(event) => { event.currentTarget.hidden = true; }} />}
+    <span class="film-person"><strong>{person.name}</strong>{person.role && <small>{person.role}</small>}</span>
+  </>;
+}
+
+export function FilmCast({ cast }: { cast: CastMember[] }) {
+  if (!cast.length) return null;
+  return <section class="film-cast" aria-label={t("Cast", "Cast")}>
+    <h3>{t("Cast", "Cast")}</h3>
+    <div class="series-rail film-people" role="list">
+      {cast.map((person) => <div key={person.name} class="film-card" role="listitem" tabIndex={0}><Portrait person={person} /></div>)}
+    </div>
+  </section>;
+}
+
+/** The official video, always inside the app: in a frame on Samsung and LG, in a window of its own
+    on Android TVs, whose packages forbid foreign pages. The code helps where neither works. */
+export function TrailerButton({ id }: { id: string }) {
+  const [view, setView] = useState<"" | "video" | "code">("");
+  const trigger = useRef<HTMLButtonElement>(null), close = useRef<HTMLButtonElement>(null),
+    stage = useRef<HTMLDivElement>(null), frame = useRef<HTMLIFrameElement>(null);
+  const image = useMemo(() => {
+    if (view !== "code") return "";
+    const qr = qrcode(0, "M");
+    qr.addData(`https://www.youtube.com/watch?v=${id}`);
+    qr.make();
+    return qr.createDataURL(8, 32);
+  }, [view, id]);
+  const leave = () => { setView(""); trigger.current?.focus(); };
+  const toggle = () => frame.current?.contentWindow?.postMessage("dado-trailer:toggle", "*");
+  useLayoutEffect(() => {
+    if (!view) return;
+    (view === "video" ? stage.current : close.current)?.focus();
+    const key = (event: KeyboardEvent) => {
+      if (isBackKey(event)) leave();
+      else if (view === "video") { if (event.key === "Enter" && !event.repeat) toggle(); }
+      else return;
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    document.addEventListener("keydown", key, true);
+    return () => document.removeEventListener("keydown", key, true);
+  }, [view]);
+  useEffect(() => {
+    if (view !== "video") return;
+    if (googleTv()) {
+      // Older packages do not know the command and stay silent.
+      const late = setTimeout(() => setView("code"), 1000);
+      const state = (event: Event) => {
+        const detail = (event as CustomEvent<string>).detail;
+        clearTimeout(late);
+        if (detail === "error") setView("code");
+        else if (detail === "ended") leave();
+      };
+      window.addEventListener("dado-trailer", state);
+      tvCommand("trailer", { id });
+      return () => { clearTimeout(late); window.removeEventListener("dado-trailer", state); };
+    }
+    const release = keepScreenAwake();
+    const late = setTimeout(() => setView("code"), TRAILER_WAIT_MS);
+    const message = (event: MessageEvent) => {
+      if (event.source !== frame.current?.contentWindow) return;
+      if (event.data === "dado-trailer:playing") clearTimeout(late);
+      else if (event.data === "dado-trailer:error") setView("code");
+      else if (event.data === "dado-trailer:ended") leave();
+    };
+    window.addEventListener("message", message);
+    return () => { clearTimeout(late); window.removeEventListener("message", message); release(); };
+  }, [view]);
+  const title = t("Trailer ansehen", "Watch trailer");
+  return <>
+    <button ref={trigger} class="film-trailer" onClick={() => setView("video")}>{title}</button>
+    {view === "video" && createPortal(<div ref={stage} class="trailer-stage" tabIndex={0} role="dialog" aria-modal="true" aria-label={title} onClick={toggle}>
+      {!googleTv() && <iframe ref={frame} title={title} allow="autoplay; encrypted-media" tabIndex={-1} src={`${connectConfig.apiUrl}/trailer?v=${id}`} />}
+    </div>, document.getElementById("app")!)}
+    {view === "code" && createPortal(<div class="scrim">
+      <section class="modal glass trailer-dialog" role="dialog" aria-modal="true" aria-label={title}>
+        <h2>{title}</h2>
+        <img src={image} alt={t("QR-Code zum Trailer", "QR code for the trailer")} />
+        <p>{t("Der Trailer startet hier nicht? Scanne den Code mit dem Handy.",
+          "The trailer does not start here? Scan the code with your phone.")}</p>
+        <div class="modal-actions"><button ref={close} onClick={leave}>{t("Schließen", "Close")}</button></div>
+      </section>
+    </div>, document.getElementById("app")!)}
+  </>;
+}

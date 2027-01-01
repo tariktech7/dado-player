@@ -33,6 +33,11 @@ export interface Item {
   genre?: string;
 }
 /** What the provider knows about a film or series beyond its list entry. */
+export interface CastMember {
+  name: string;
+  role: string;
+  photo: string;
+}
 export interface TitleInfo {
   year: string;
   genre: string;
@@ -40,6 +45,9 @@ export interface TitleInfo {
   rating: number;
   plot: string;
   backdrop: string;
+  cast: CastMember[];
+  /** ID of a YouTube video, or empty. */
+  trailer: string;
 }
 export interface Epg {
   title: string;

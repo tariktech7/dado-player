@@ -1,3 +1,4 @@
+import {trailerPage,trailerScript,trailerCss} from './trailer.mjs';
 import {page,script,css,privacy} from './web.mjs';
 import {logoSvg} from '../shared/brand.mjs';
 import {deviceSync} from './device-sync.mjs';
@@ -45,6 +46,10 @@ export function createHandler({clock=()=>Math.floor(Date.now()/1000)}={}){return
   if(request.method==='GET'&&['/update-transfer','/update-transfer.js'].includes(path)){
    const js=path.endsWith('.js');
    return new Response(js?updateTransferScript:updateTransferPage,{headers:{'Content-Type':js?'text/javascript; charset=utf-8':'text/html; charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",'Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY'}});
+  }
+  if(request.method==='GET'&&['/trailer','/trailer.js','/trailer.css'].includes(path)){
+   const [body,type]=path==='/trailer'?[trailerPage,'text/html']:path==='/trailer.js'?[trailerScript,'text/javascript']:[trailerCss,'text/css'];
+   return new Response(body,{headers:{'Content-Type':type+'; charset=utf-8','Cache-Control':'public, max-age=3600','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; frame-src https://www.youtube-nocookie.com; base-uri 'none'; form-action 'none'",'Referrer-Policy':'strict-origin-when-cross-origin','X-Content-Type-Options':'nosniff'}});
   }
   if(request.method==='GET'&&['/','/privacy','/portal.js','/style.css'].includes(path)){
    return new Response(path==='/'?page:path==='/privacy'?privacy:path==='/portal.js'?script:css,{headers:{'Content-Type':['/','/privacy'].includes(path)?'text/html; charset=utf-8':path==='/portal.js'?'text/javascript; charset=utf-8':'text/css; charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",'Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY'}});

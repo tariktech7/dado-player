@@ -3018,5 +3018,25 @@
     "tr": "Sinema her zaman koyudur. Renk şeması Modern ve Klasik için geçerlidir.",
     "fr": "Cinéma est toujours sombre. Le thème de couleurs s'applique à Moderne et Classique.",
     "it": "Cinema è sempre scuro. La combinazione di colori vale per Moderno e Classico."
+  },
+  "Cast": {
+    "tr": "Oyuncular",
+    "fr": "Distribution",
+    "it": "Cast"
+  },
+  "Watch trailer": {
+    "tr": "Fragmanı izle",
+    "fr": "Voir la bande-annonce",
+    "it": "Guarda il trailer"
+  },
+  "QR code for the trailer": {
+    "tr": "Fragman için QR kodu",
+    "fr": "Code QR de la bande-annonce",
+    "it": "Codice QR del trailer"
+  },
+  "The trailer does not start here? Scan the code with your phone.": {
+    "tr": "Fragman burada başlamıyor mu? Kodu telefonunla tara.",
+    "fr": "La bande-annonce ne démarre pas ici ? Scannez le code avec votre téléphone.",
+    "it": "Il trailer non parte qui? Scansiona il codice con il telefono."
   }
 }

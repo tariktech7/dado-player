@@ -2,7 +2,7 @@
 import { Catalog, Category, Item, TitleInfo, Watched, itemKey } from "./types";
 import { fmt, t } from "./i18n";
 
-export type RowKind = "poster" | "wide" | "top" | "chips";
+export type RowKind = "poster" | "wide" | "top" | "chips" | "cast";
 export interface CinemaRow {
   id: string;
   title: string;

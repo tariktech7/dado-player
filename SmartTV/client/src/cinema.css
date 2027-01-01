@@ -136,6 +136,8 @@
 .cinema-top { width: 336px; height: 312px; }
 .cinema-wide { width: 328px; height: 184px; }
 .cinema-chips { width: 208px; height: 64px; }
+.cinema-cast { width: 208px; height: 264px; }
+#app button.cinema-cast { overflow: hidden; background: var(--card); }
 .cinema-picture { position: absolute; top: 0; right: 0; bottom: 0; left: 0; overflow: hidden; border-radius: 8px; background: var(--card); }
 .cinema-picture img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }
 .cinema-fallback {

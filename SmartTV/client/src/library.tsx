@@ -7,11 +7,12 @@ import {
 } from "preact/hooks";
 import { createPortal } from "preact/compat";
 import { Item, Category, Watched, itemKey } from "./types";
-import { isBackKey } from "./platform";
+import { POSTER_GAP, isBackKey } from "./platform";
 import { useEpisodeFrames } from "./episode-frames";
 import { tvMediaUrl } from "./google-tv";
 import { FavoriteMark } from "./favorite-mark";
-import appearance from "./shell-appearance";
+import { sizedArt, titleParts } from "./cinema-data";
+import { FilmCast, FilmFacts, TrailerButton, useInfo, type LoadInfo } from "./film";
 import policy from '../../../shared/product-policy.json' with { type: 'json' };
 
 export function resumeEpisode(episodes: Item[], history: Watched[]) {
@@ -220,7 +221,6 @@ function PosterGrid({
   favoriteKeys,
   emptyMessage,
   emptyAction,
-  classic,
   resetKey,
 }: {
   items: Item[];
@@ -229,20 +229,20 @@ function PosterGrid({
   favoriteKeys: ReadonlySet<string>;
   emptyMessage: string;
   emptyAction?: ComponentChildren;
-  classic: boolean;
   resetKey: string;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const [top, setTop] = useState(0),
-    [width, setWidth] = useState(600),
     [height, setHeight] = useState(700);
-  const columns = Math.max(2, Math.floor(width / (classic ? appearance.classicPosterWidth : appearance.catalogPosterWidth))),
-    rowHeight = appearance.classicPosterRowHeight;
+  // Four columns, two full rows and a quarter of the next, labels included.
+  const columns = 4,
+    cardHeight = Math.max(200, Math.floor((height - 4 - 2 * POSTER_GAP) / 2.25)),
+    rowHeight = cardHeight + POSTER_GAP;
   useLayoutEffect(() => {
     const el = root.current!;
     const resize = () => {
-      setWidth(el.clientWidth);
-      setHeight(el.clientHeight);
+      // The on-screen keyboard covers the grid for a moment. Keep its size.
+      if (el.clientHeight && !document.getElementById("app")?.classList.contains("keyboard-open")) setHeight(el.clientHeight);
     };
     resize();
     if (typeof ResizeObserver !== "undefined") {
@@ -250,32 +250,22 @@ function PosterGrid({
       observer.observe(el);
       return () => observer.disconnect();
     }
-    // The navigation changes the grid width without resizing the TV viewport.
-    const observer = new MutationObserver(resize);
-    const shell = el.closest(".shell");
-    if (shell) observer.observe(shell, { attributes: true, attributeFilter: ["class"] });
     window.addEventListener("resize", resize);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener("resize", resize);
-    };
+    return () => window.removeEventListener("resize", resize);
   }, []);
   useLayoutEffect(() => {
     if (root.current) root.current.scrollTop = 0;
     setTop(0);
   }, [resetKey]);
-  const previousColumns = useRef(columns);
+  const previousRow = useRef(rowHeight);
   useLayoutEffect(() => {
-    if (previousColumns.current !== columns && root.current) {
-      const anchor =
-        Math.floor(root.current.scrollTop / rowHeight) *
-        previousColumns.current;
-      const next = Math.floor(anchor / columns) * rowHeight;
+    if (previousRow.current !== rowHeight && root.current) {
+      const next = Math.round(root.current.scrollTop / previousRow.current) * rowHeight;
       root.current.scrollTop = next;
       setTop(next);
-      previousColumns.current = columns;
+      previousRow.current = rowHeight;
     }
-  }, [columns]);
+  }, [rowHeight]);
   const selectRef = useRef(select);
   selectRef.current = select;
   const selectedId = selected?.id ?? null;
@@ -303,7 +293,7 @@ function PosterGrid({
             <span class="poster-favorite"><FavoriteMark marked={isFavorite} /></span>
             {i.logo ? (
               <img
-                src={tvMediaUrl(i.logo)}
+                src={tvMediaUrl(sizedArt(i.logo, 342))}
                 alt=""
                 loading="lazy"
                 decoding="async"
@@ -338,7 +328,8 @@ function PosterGrid({
               left: 0,
               right: 0,
               transform: `translate3d(0, ${start * rowHeight}px, 0)`,
-              gridTemplateColumns: `repeat(${columns},minmax(0,1fr))`,
+              "--catalog-poster-row-height": `${cardHeight}px`,
+              "--catalog-poster-gap": `${POSTER_GAP}px`,
             }}
           >
             {cards}
@@ -371,6 +362,7 @@ export function CatalogBrowser({
   close,
   favorites,
   detail,
+  loadInfo,
   episodes,
   episodeLoad,
   reloadEpisodes,
@@ -398,6 +390,7 @@ export function CatalogBrowser({
   close: () => void;
   favorites: Item[];
   detail: Item | null;
+  loadInfo: LoadInfo;
   episodes: Item[];
   episodeLoad: EpisodeLoad;
   reloadEpisodes: (item: Item) => void;
@@ -523,7 +516,7 @@ export function CatalogBrowser({
             {alphabetic ? t("Sortierung: A–Z", "Sort: A–Z") : t("Sortierung: Anbieter", "Sort: Provider")}
           </button>}
         </header>
-        <PosterGrid items={filtered} selected={selected} select={activate} favoriteKeys={favoriteKeys} classic={classic}
+        <PosterGrid items={filtered} selected={selected} select={activate} favoriteKeys={favoriteKeys}
           resetKey={JSON.stringify([category, query, alphabetic])}
           emptyMessage={
             !query.trim() && category === "all" && items.length === 0
@@ -538,7 +531,7 @@ export function CatalogBrowser({
             ) : undefined
           } />
       </section>
-      {item && <TitleDetail item={item} profileId={profileId} t={t} panel={preview} close={close}
+      {item && <TitleDetail item={item} loadInfo={loadInfo} profileId={profileId} t={t} panel={preview} close={close}
         episodeLoad={episodeLoad} reloadEpisodes={() => reloadEpisodes(item)}
         episodes={episodes} history={history} marked={favoriteKeys.has(itemKey(item))}
         toggle={toggle} play={play} playDirect={playDirect} previews={allowEpisodePreviews(item)} />}
@@ -547,9 +540,10 @@ export function CatalogBrowser({
 }
 
 
-export function TitleDetail({item, profileId, t, panel, close, episodes, history, marked, toggle, play, playDirect, previews, episodeLoad, reloadEpisodes}: {
+export function TitleDetail({item, loadInfo, profileId, t, panel, close, episodes, history, marked, toggle, play, playDirect, previews, episodeLoad, reloadEpisodes}: {
   profileId: string;
   item: Item;
+  loadInfo: LoadInfo;
   t: (de: string, en: string) => string;
   panel: RefObject<HTMLElement>;
   close: () => void;
@@ -571,8 +565,10 @@ export function TitleDetail({item, profileId, t, panel, close, episodes, history
       <path d="M12 20.5 3.7 12a5 5 0 0 1 7.1-7L12 6.2 13.2 5a5 5 0 0 1 7.1 7Z" />
     </svg>
   </button>;
+  if (item.kind === "vod") return <FilmPage key={itemKey(item)} item={item} loadInfo={loadInfo} t={t} panel={panel} close={close}
+    favorite={favorite} play={() => play(item, position)} />;
   return (
-      <aside ref={panel} class={`catalog-details movie-detail${item.kind === "series" ? " series-detail" : ""}`} data-focus-zone="details">
+      <aside ref={panel} class="catalog-details movie-detail series-detail" data-focus-zone="details">
         {item.logo && <img key={itemKey(item)} alt="" class="movie-art" src={tvMediaUrl(item.logo)}
           onError={(event) => { event.currentTarget.hidden = true; }} />}
         <header class="catalog-detail-header">
@@ -582,23 +578,54 @@ export function TitleDetail({item, profileId, t, panel, close, episodes, history
           <h2>{item.name}</h2>
           {item.description && <p>{item.description}</p>}
         </div>
-        {item.kind === "vod" ? (
-          <div class="movie-controls" key={itemKey(item)}>
-            <div class="movie-actions">
-              <button class="primary movie-play" onClick={() => play(item, position)}>
-                {t("▶ Abspielen", "▶ Play")}
-              </button>
-              {favorite}
-            </div>
-          </div>
-        ) : (
           <div class="series-controls" key={itemKey(item)}>
             <EpisodePicker episodes={episodes} history={history} play={play} playDirect={playDirect} t={t} previews={previews} seriesCover={item.logo} profileId={profileId}
               episodeLoad={episodeLoad} reloadEpisodes={reloadEpisodes}
               actions={<>{favorite}{item.description && <Description t={t} text={item.description}
                 action={t("Mehr lesen", "Read more")} />}</>} />
           </div>
-        )}
       </aside>
+  );
+}
+
+function FilmPage({item, loadInfo, t, panel, close, favorite, play}: {
+  item: Item;
+  loadInfo: LoadInfo;
+  t: (de: string, en: string) => string;
+  panel: RefObject<HTMLElement>;
+  close: () => void;
+  favorite: ComponentChildren;
+  play: () => void;
+}) {
+  const info = useInfo(item, loadInfo, 0);
+  const [broken, setBroken] = useState(false), [long, setLong] = useState(false);
+  const plot = info?.plot || item.description || "";
+  const copy = useRef<HTMLParagraphElement>(null);
+  useLayoutEffect(() => {
+    const el = copy.current;
+    setLong(!!el && el.scrollHeight > el.clientHeight + 4);
+  }, [plot]);
+  const backdrop = !broken && info?.backdrop || "";
+  return (
+    <aside ref={panel} class="catalog-details movie-detail film-detail" data-focus-zone="details">
+      {backdrop ? <img alt="" class="movie-art" src={tvMediaUrl(backdrop)} decoding="async" onError={() => setBroken(true)} />
+        : info !== undefined && item.logo && <img alt="" class="film-poster" src={tvMediaUrl(sizedArt(item.logo, 780))} decoding="async"
+          onError={(event) => { event.currentTarget.hidden = true; }} />}
+      <header class="catalog-detail-header">
+        <button class="menu-back" onClick={close}>{t("‹ Zurück", "‹ Back")}</button>
+      </header>
+      <div class="title-copy">
+        <h2>{titleParts(item.name).title}</h2>
+        <FilmFacts item={item} info={info} />
+        {plot && <p ref={copy}>{plot}</p>}
+      </div>
+      <div class="movie-actions">
+        <button class="primary movie-play" onClick={play}>{t("▶ Abspielen", "▶ Play")}</button>
+        {info?.trailer && <TrailerButton id={info.trailer} />}
+        {long && <Description t={t} text={plot} action={t("Mehr lesen", "Read more")} />}
+        {favorite}
+      </div>
+      <FilmCast cast={info?.cast || []} />
+    </aside>
   );
 }

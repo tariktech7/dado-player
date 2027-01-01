@@ -10,6 +10,7 @@ import { EpisodeLoad, resumeEpisode } from "./library";
 import { focusNavigation, registerStage, focusStage } from "./platform";
 import { tvMediaUrl } from "./google-tv";
 import { TVInput } from "./input";
+import { LoadInfo, Portrait, TrailerButton, useInfo } from "./film";
 import { fmt, t } from "./i18n";
 
 const GAP = 16;
@@ -22,6 +23,7 @@ const SIZE: Record<RowKind, { width: number; height: number; below: number }> = 
   top: { width: 336, height: 312, below: 0 },
   wide: { width: 328, height: 184, below: 72 },
   chips: { width: 208, height: 64, below: 0 },
+  cast: { width: 208, height: 264, below: 0 },
 };
 const step = (row: CinemaRow) => SIZE[row.kind].width + GAP;
 const rowHeight = (row: CinemaRow) => TITLE + SIZE[row.kind].height + SIZE[row.kind].below +
@@ -33,7 +35,6 @@ const count = (row: CinemaRow) => row.items.length + (row.more ? 1 : 0);
 interface Place { row: string | null; columns: Record<string, [column: number, offset: number]> }
 const places = new Map<string, Place>();
 
-export type LoadInfo = (item: Item) => Promise<TitleInfo | null>;
 export interface CinemaContext {
   load: LoadInfo;
   /** The series an episode belongs to, otherwise the item itself. */
@@ -42,21 +43,6 @@ export interface CinemaContext {
   program: (item: Item) => Epg | undefined;
   loadProgram: (item: Item) => void;
   time: (seconds: number) => string;
-}
-
-/** undefined while the answer is still on its way. */
-function useInfo(item: Item | null, load: LoadInfo, delay: number): TitleInfo | null | undefined {
-  const [result, setResult] = useState<{ key: string; info: TitleInfo | null } | null>(null);
-  const key = item && (item.kind === "vod" || item.kind === "series") ? itemKey(item) : "";
-  useEffect(() => {
-    if (!key || !item) return;
-    let active = true;
-    const timer = setTimeout(() => {
-      load(item).then((info) => { if (active) setResult({ key, info }); }).catch(() => { if (active) setResult({ key, info: null }); });
-    }, delay);
-    return () => { active = false; clearTimeout(timer); };
-  }, [key]);
-  return !key ? null : result?.key === key ? result.info : undefined;
 }
 
 const Art = memo(function Art({ source, poster }: { source: string; poster: boolean }) {
@@ -83,7 +69,7 @@ function Card({ item, row, index, active, context, open }: {
       {row.kind === "top" && <span class={index < 9 ? "cinema-rank" : "cinema-rank cinema-rank-ten"} aria-hidden="true">
         {String(index + 1).split("").map((digit) => <span>{digit}</span>)}
       </span>}
-      {row.kind === "chips" ? item.name : <span class="cinema-picture">
+      {row.kind === "cast" ? <Portrait person={{ name: item.name, role: item.description || "", photo: item.logo }} /> : row.kind === "chips" ? item.name : <span class="cinema-picture">
         <span class="cinema-fallback">{titleParts(subject.name).title}</span>
         {art && <img src={tvMediaUrl(sizedArt(art, 342))} alt="" decoding="async"
           onError={(event) => { event.currentTarget.hidden = true; }} />}
@@ -306,7 +292,7 @@ export function CinemaStage({ id, rows, feature, headline, actions, context, ope
 function Billboard({ feature, headline, rested, context }: {
   feature: Item | null; headline?: Headline; rested: { item: Item; row: CinemaRow } | null; context: CinemaContext;
 }) {
-  const chosen = rested && rested.row.kind !== "chips" ? rested : null;
+  const chosen = rested && rested.row.kind !== "chips" && rested.row.kind !== "cast" ? rested : null;
   const item = chosen?.item || null;
   // Episodes on a title page keep the picture of their series.
   const inSeries = !!item && item.kind === "episode" && chosen!.row.kind === "wide";
@@ -360,6 +346,7 @@ export function CinemaTitle({ item, episodes, episodeLoad, reloadEpisodes, histo
   const season = chosen ?? target?.item.season ?? seasons[0] ?? 1;
   const watched = series ? target : { item, position: history.find((entry) => itemKey(entry.item) === itemKey(item))?.position || 0 };
   const resuming = !!watched && watched.position >= 30;
+  const info = useInfo(series ? null : item, context.load, 0);
   const rows = useMemo(() => {
     const list: CinemaRow[] = [];
     if (seasons.length > 1) list.push({ id: "seasons", title: t("Staffeln", "Seasons"), kind: "chips",
@@ -368,9 +355,11 @@ export function CinemaTitle({ item, episodes, episodeLoad, reloadEpisodes, histo
     const shown = episodes.filter((episode) => (episode.season ?? 1) === season);
     if (shown.length) list.push({ id: `episodes-${season}`, title: seasons.length > 1 ? `${t("Folgen", "Episodes")} · ${t("Staffel", "Season")} ${season}` : t("Folgen", "Episodes"),
       kind: "wide", items: shown });
+    if (info?.cast.length) list.push({ id: "cast", title: t("Cast", "Cast"), kind: "cast",
+      items: info.cast.map((person) => ({ id: `cast-${person.name}`, kind: "vod", name: person.name, category: "", logo: person.photo, url: "", description: person.role })) });
     if (related.length) list.push({ id: "related", title: t("Mehr davon", "More like this"), kind: "poster", items: related });
     return list;
-  }, [episodes, seasons, season, related]);
+  }, [episodes, seasons, season, related, info]);
   // The rows open at the season and episode to watch next.
   const start = useMemo(() => ({
     seasons: Math.max(0, seasons.indexOf(season)),
@@ -390,6 +379,7 @@ export function CinemaTitle({ item, episodes, episodeLoad, reloadEpisodes, histo
         open={(entry, row) => {
           if (row.id === "seasons") setChosen(Number(entry.category));
           else if (row.id === "related") openRelated(entry);
+          else if (row.id === "cast") return;
           else {
             const saved = history.find((value) => itemKey(value.item) === itemKey(entry));
             play(entry, saved && saved.duration - saved.position > 60 ? saved.position : 0);
@@ -406,6 +396,7 @@ export function CinemaTitle({ item, episodes, episodeLoad, reloadEpisodes, histo
             {series && target && <small>{target.item.name}</small>}
           </button>
           {resuming && <button onClick={() => watched && play(watched.item, 0)}>{t("Von vorne", "From the start")}</button>}
+          {info?.trailer && <TrailerButton id={info.trailer} />}
           <button aria-pressed={marked} onClick={() => toggle(item)}>{marked ? "✓" : "+"} {t("Meine Liste", "My list")}</button>
           {series && episodes.length > 1 && <button onClick={() => play(episodes[Math.floor(Math.random() * episodes.length)], 0, true)}>
             {t("Zufällige Folge", "Random episode")}</button>}

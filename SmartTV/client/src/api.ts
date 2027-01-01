@@ -5,6 +5,7 @@ import {
   Category,
   Catalog,
   TitleInfo,
+  CastMember,
   Epg,
   emptyCatalog,
   itemKey,
@@ -534,6 +535,25 @@ export class Provider {
     return info;
   }
 }
+/** "Name, Name", a list of names, or a list of people with role and picture. */
+function castMembers(raw: unknown): CastMember[] {
+  const people = new Map<string, CastMember>();
+  for (const entry of Array.isArray(raw) ? raw : typeof raw === "string" ? raw.split(",") : []) {
+    const person = entry && typeof entry === "object" ? entry : { name: entry };
+    const name = String(person.name || "").trim(), key = name.toLowerCase();
+    if (!name || key === "n/a" || people.has(key)) continue;
+    people.set(key, { name, role: String(person.character || person.role || "").trim(),
+      photo: safeImage(person.profile_path || person.image || person.photo) });
+    if (people.size === 20) break;
+  }
+  return [...people.values()];
+}
+/** Only a plain video ID or an address on YouTube counts as a trailer. */
+export function trailerId(raw: unknown): string {
+  const value = String(raw || "").trim();
+  return (/^([\w-]{11})$/.exec(value) ||
+    /^https:\/\/(?:(?:www\.|m\.)?youtube\.com\/(?:watch\?(?:[^#]*&)?v=|embed\/|shorts\/)|youtu\.be\/)([\w-]{11})(?![\w-])/.exec(value))?.[1] || "";
+}
 /** Panels name the same fact differently and mix texts, numbers and lists. */
 export function titleInfo(raw: any): TitleInfo {
   const info = raw && typeof raw === "object" ? raw : {};
@@ -546,6 +566,8 @@ export function titleInfo(raw: any): TitleInfo {
     rating: Number(info.rating) || 0,
     plot: String(info.plot || info.description || "").trim(),
     backdrop: sizedArt(backdrops.map(safeImage).find(Boolean) || "", 1280),
+    cast: [info.cast, info.actors].map(castMembers).find((list) => list.length) || [],
+    trailer: trailerId(info.youtube_trailer) || trailerId(info.trailer),
   };
 }
 export function safeImage(value: unknown): string {

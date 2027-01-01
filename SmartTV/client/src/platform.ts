@@ -135,6 +135,8 @@ export function exitApp(): void {
     /* Desktop preview stays open. */
   }
 }
+/** Space between the rows of the poster grid. */
+export const POSTER_GAP = 16;
 const selector =
   'button:not([disabled]):not([tabindex="-1"]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex="0"]';
 const hidden = '[hidden],[aria-hidden="true"]';
@@ -422,8 +424,11 @@ function revealFocused(target: HTMLElement, requestedAt: number): void {
       // Avoid repainting the poster grid while the next card is already fully
       // visible. When a card needs scrolling, keep the same landing margin.
       const edge = posters ? 8 * scale : pad;
-      if (!atStart && rect.top-shift < box.top+edge) top -= (box.top+pad-rect.top+shift)/scale;
-      else if (!atStart && rect.bottom-shift > box.bottom-edge) top += (rect.bottom-shift-box.bottom+pad)/scale;
+      // Posters always rest on two full rows with the start of the third below.
+      const above = posters ? 4 * scale : pad,
+        below = posters ? box.height - 2 * rect.height - (POSTER_GAP + 4) * scale : pad;
+      if (!atStart && rect.top-shift < box.top+edge) top -= (box.top+above-rect.top+shift)/scale;
+      else if (!atStart && rect.bottom-shift > box.bottom-edge) top += (rect.bottom-shift-box.bottom+below)/scale;
       moveScroll(parent,scrollDestination(parent).left,top,requestedAt);
     }
   }

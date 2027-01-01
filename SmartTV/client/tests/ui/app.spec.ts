@@ -9,6 +9,8 @@ import {page as connectPage,script as connectScript,css as connectCss} from '../
 import {deviceCode,fingerprint,signLicense} from '../../../../licensing/shared/protocol.mjs';
 import {withPin,emptyPolicy,lockKey} from '../../src/parental';
 import {accessStorage, signingContext, updateStorage} from '../../src/update-format';
+// @ts-ignore Plain module of the connect service.
+import { trailerCss, trailerPage, trailerScript } from "../../../../connect/trailer.mjs";
 const profile = {
   id: "qa",
   name: "TV Demo",
@@ -323,7 +325,9 @@ test('catalogue opens a title page and restores the unchanged poster grid', asyn
   const columns = await grid.getAttribute('data-focus-grid');
   await card.click();
   await expect(preview.getByRole('heading', {name:'Demo Film'})).toBeVisible();
-  await expect(preview.locator('.movie-art')).toBeVisible();
+  // Without a wide picture the cover stays a normal poster.
+  await expect(preview.locator('.film-poster')).toBeVisible();
+  await expect(preview.locator('.movie-art')).toHaveCount(0);
   await expect(preview.locator('.title-copy p')).not.toBeEmpty();
   await expect(preview.locator('.movie-actions button')).toHaveCount(2);
   await expect(card).toBeHidden();
@@ -5197,6 +5201,9 @@ test("Kino: a late series error cannot open the abandoned title over movies", as
     await pending;
     await route.fulfill({status:503, headers:{"Access-Control-Allow-Origin":"*"}, body:""});
   });
+  // The start page may already know this series. Begin again with its answer held back.
+  await page.reload();
+  await expect(page.locator(".shell.cinema-page")).toBeVisible();
   const response = page.waitForResponse(r => info(new URL(r.url())));
   await page.locator('.cinema-nav [data-focus-key="series"]').click();
   await page.locator('.cinema-stage button[data-focus-key^="feature:series"]').click();
@@ -5392,4 +5399,193 @@ test('buttons are centred on every page of every style', async ({page}) => {
       if (layout === 'classic') await page.locator('.classic-back').click();
     }
   }
+});
+
+const wideArt = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#274a63"/><stop offset="1" stop-color="#8a4b2c"/></linearGradient></defs><path fill="url(#g)" d="M0 0h1280v720H0z"/><circle cx="930" cy="250" r="110" fill="#e9b48a"/><path d="M730 720c0-230 400-230 400 0z" fill="#1d2733"/></svg>`;
+const person = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300"><path fill="#6d83a8" d="M0 0h200v300H0z"/><circle cx="100" cy="110" r="52" fill="#efc19b"/><path d="M10 300c0-170 180-170 180 0z" fill="#222c3d"/></svg>`;
+/** The real trailer page of the service around a stand-in for the YouTube player. */
+async function trailerService(page: Page) {
+  await page.route("https://dado-connect.dado-licensing.workers.dev/trailer*", route => {
+    const path = new URL(route.request().url()).pathname;
+    return route.fulfill(path === "/trailer" ? {contentType: "text/html", body: trailerPage}
+      : path === "/trailer.js" ? {contentType: "text/javascript", body: trailerScript} : {contentType: "text/css", body: trailerCss});
+  });
+  await page.route("https://www.youtube-nocookie.com/embed/**", route => route.fulfill({contentType: "text/html", body: `<body><script>
+    const id = location.pathname.split("/").pop(), say = data => parent.postMessage(JSON.stringify(data), "*");
+    const state = (value, text) => { document.body.textContent = id + text; say({event: "onStateChange", info: value}); };
+    let known = false;
+    addEventListener("message", event => { const data = JSON.parse(event.data);
+      if (data.event === "listening" && !known) { known = true; if (id === "gesperrt_00") say({event: "onError", info: 150}); else state(1, " spielt"); }
+      if (data.func === "pauseVideo") state(2, " pausiert");
+      if (data.func === "playVideo") state(1, " spielt"); });
+  </script></body>`}));
+}
+async function films(page: Page, count: number, layout: "modern" | "classic" | "cinema", info: object) {
+  await fixture(page, true, true);
+  await page.route("https://art.invalid/**", route => route.fulfill({contentType: "image/svg+xml",
+    body: route.request().url().includes("wide") ? wideArt : person}));
+  await trailerService(page);
+  await page.route("https://provider.invalid/player_api.php*", async route => {
+    const url = new URL(route.request().url()), action = url.searchParams.get("action");
+    const json = (data: unknown) => route.fulfill({headers: {"Access-Control-Allow-Origin": "*"}, json: data});
+    if (action === "get_vod_streams") return json(Array.from({length: count}, (_, i) => ({stream_id: 1000 + i, category_id: "1", container_extension: "mp4",
+      name: i % 5 === 1 ? `DE - Ein ziemlich langer Filmtitel mit Untertitel Nummer ${i + 1} (2026)` : `DE - Behemoth! Stücke eines Lebens ${i + 1} (2026)`, stream_icon: `https://art.invalid/${i}.svg`})));
+    if (action === "get_series") return json(Array.from({length: count}, (_, i) => ({series_id: 5000 + i, category_id: "1", name: `Reihe ${i + 1}`, cover: `https://art.invalid/s${i}.svg`})));
+    if (action === "get_vod_info") return json({info});
+    return route.fallback();
+  });
+  await page.addInitScript(layout => {
+    const saved = JSON.parse(localStorage.getItem("dado.tv.v1")!);
+    saved.settings.interfaceLayout = layout;
+    localStorage.setItem("dado.tv.v1", JSON.stringify(saved));
+  }, layout);
+  await page.goto("/");
+}
+const filmInfo = {
+  plot: "Der begnadete Cellist Alex Serian kehrt nach 20 Jahren auf Tournee in seine Heimatstadt Los Angeles zurück. Die Musik, die stets der beständige, alles verzehrende Strom seines Lebens war, trägt Alex nun in ein Abenteuer, das ihn für immer verändern wird. ".repeat(3),
+  genre: "Musik, Drama", releasedate: "2026-03-01", duration_secs: 7440, rating: "7.2", youtube_trailer: "abcdefghijk", backdrop_path: ["https://art.invalid/wide.svg"],
+  actors: Array.from({length: 12}, (_, i) => ({name: `Vorname Nachname ${i + 1}`, character: `Rolle ${i + 1}`, profile_path: i % 4 === 3 ? "" : `https://art.invalid/p${i}.svg`})),
+};
+for (const layout of ["modern", "classic"] as const) for (const kind of ["vod", "series"] as const) {
+  test(`${layout} ${kind} shows four columns, two full rows and a quarter of the third`, async ({page}) => {
+    await films(page, 400, layout, filmInfo);
+    await page.locator(`[data-focus-key="${kind}"]`).first().click();
+    const cards = page.locator(".catalog-poster"), list = page.locator(".catalog-title-list");
+    for (const viewport of [{width: 1920, height: 1080}, {width: 1280, height: 720}]) {
+      await page.setViewportSize(viewport);
+      await expect(page.locator(".catalog-grid")).toHaveAttribute("data-focus-grid", "4");
+      const visible = () => list.evaluate(el => {
+        const box = el.getBoundingClientRect();
+        return [...el.querySelectorAll(".catalog-poster")].map(card => card.getBoundingClientRect())
+          .map(card => (Math.min(card.bottom, box.bottom) - Math.max(card.top, box.top)) / card.height).filter(part => part > 0.02)
+          .map(part => Math.round(part * 100));
+      });
+      await expect.poll(async () => (await visible()).slice(0, 8)).toEqual(Array(8).fill(100));
+      const peek = (await visible()).slice(8);
+      expect(peek).toHaveLength(4);
+      for (const part of peek) { expect(part).toBeGreaterThanOrEqual(20); expect(part).toBeLessThanOrEqual(30); }
+    }
+    await page.setViewportSize({width: 1920, height: 1080});
+    await page.screenshot({path: test.info().outputPath(`raster-${layout}-${kind}.png`), animations: "disabled"});
+    await cards.nth(1).focus();
+    for (const index of [5, 9, 13]) {
+      await page.keyboard.press("ArrowDown");
+      await expect(page.locator(`.catalog-poster[data-grid-index="${index}"]`)).toBeFocused();
+      await expect(page.locator(`.catalog-poster[data-grid-index="${index}"]`)).toBeInViewport({ratio: 1});
+    }
+    // The chosen row is the second full one, the next still peeks out below.
+    await expect.poll(() => list.evaluate(el => {
+      const box = el.getBoundingClientRect(), part = (index: number) => {
+        const card = el.querySelector(`[data-grid-index="${index}"]`)!.getBoundingClientRect();
+        return Math.round((Math.min(card.bottom, box.bottom) - Math.max(card.top, box.top)) / card.height * 100);
+      };
+      return [part(9), part(13), part(17) >= 20 && part(17) <= 30];
+    })).toEqual([100, 100, true]);
+  });
+}
+test("short film lists keep the card size and need no filler", async ({page}) => {
+  await films(page, 1, "modern", {});
+  await page.locator('.navigation [data-focus-key="vod"]').click();
+  await expect(page.locator(".catalog-poster")).toHaveCount(1);
+  const card = (await page.locator(".catalog-poster").boundingBox())!, list = (await page.locator(".catalog-title-list").boundingBox())!;
+  expect(card.width).toBeLessThan(list.width / 4);
+  expect(card.height).toBeLessThan(list.height / 2);
+});
+for (const layout of ["modern", "classic", "cinema"] as const) {
+  test(`${layout} film page shows the scene, facts, trailer and cast and returns to the film`, async ({page}) => {
+    await films(page, 60, layout, filmInfo);
+    await page.locator('[data-focus-key="vod"]').first().click();
+    if (layout === "cinema") {
+      await page.locator('.cinema-row .cinema-card.cinema-poster').first().click();
+      const title = page.locator(".cinema-title");
+      await expect(title.locator(".cinema-cast").first()).toContainText("Vorname Nachname 1");
+      await expect(title.getByRole("button", {name: "Trailer ansehen"})).toBeVisible();
+      await page.screenshot({path: test.info().outputPath("film-cinema.png"), animations: "disabled"});
+      await page.keyboard.press("ArrowDown");
+      await expect.poll(() => kinoFocus(page)).toMatchObject({row: "cast", column: 0});
+      await page.keyboard.press("Enter");
+      await expect(title.locator("h1")).toContainText("Behemoth");
+      await expect(page.locator(".fullscreen")).toHaveCount(0);
+      await page.keyboard.press("ArrowUp");
+      await expect.poll(() => kinoFocus(page)).toMatchObject({row: "actions"});
+      return;
+    }
+    for (let i = 0; i < 9; i += 4) await page.locator(`.catalog-poster[data-grid-index="${i}"]`).focus();
+    const card = page.locator('.catalog-poster[data-grid-index="8"]');
+    await expect(card).toBeInViewport({ratio: 1});
+    await card.press("Enter");
+    const film = page.locator(".film-detail");
+    await expect(film.locator(".movie-art")).toBeVisible();
+    await expect(film.locator(".film-poster")).toHaveCount(0);
+    await expect(film.locator(".film-facts")).toContainText("2026");
+    await expect(film.locator(".film-facts")).toContainText("124 Min.");
+    await expect(film.locator(".film-facts")).toContainText("Musik, Drama");
+    const play = film.getByRole("button", {name: "▶ Abspielen"}), trailer = film.getByRole("button", {name: "Trailer ansehen"});
+    await expect(play).toBeFocused();
+    for (const viewport of [{width: 1280, height: 720}, {width: 1920, height: 1080}]) {
+      await page.setViewportSize(viewport);
+      for (const element of [film.locator("h2"), film.locator(".title-copy p"), play, trailer, film.locator(".film-card").first()])
+        await expect(element).toBeInViewport({ratio: 0.99});
+    }
+    await expect.poll(() => film.locator(".movie-art").evaluate((image: HTMLImageElement) => image.complete)).toBe(true);
+    await page.waitForTimeout(300);
+    await page.screenshot({path: test.info().outputPath(`film-${layout}.png`), animations: "disabled"});
+    await page.keyboard.press("ArrowRight");
+    await expect(trailer).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".trailer-stage iframe")).toBeVisible();
+    const player = page.frameLocator(".trailer-stage iframe").frameLocator("iframe");
+    await expect(player.locator("body")).toHaveText("abcdefghijk spielt");
+    await page.keyboard.press("Enter");
+    await expect(player.locator("body")).toHaveText("abcdefghijk pausiert");
+    await page.keyboard.press("Enter");
+    await expect(player.locator("body")).toHaveText("abcdefghijk spielt");
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".trailer-stage")).toHaveCount(0);
+    await expect(trailer).toBeFocused();
+    await expect(film).toBeVisible();
+    await page.keyboard.press("ArrowRight");
+    await expect(film.getByRole("button", {name: "Mehr lesen"})).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await expect(film.getByRole("button", {name: "Favorit"})).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(page.locator(".film-card:focus")).toHaveCount(1);
+    for (let i = 0; i < 12; i++) await page.keyboard.press("ArrowRight");
+    await expect(film.locator(".film-card").last()).toBeFocused();
+    await expect(film.locator(".film-card").last()).toBeInViewport({ratio: 1});
+    await page.keyboard.press("ArrowUp");
+    await expect(film.locator(".movie-actions button:focus")).toHaveCount(1);
+    expect(await page.evaluate(() => localStorage.getItem("dado.tv.v1")!.includes("abcdefghijk"))).toBe(false);
+    await page.keyboard.press("Escape");
+    await expect(card).toBeFocused();
+    await expect(card).toBeInViewport({ratio: 1});
+  });
+}
+test("a film without details keeps its poster and offers no empty sections", async ({page}) => {
+  await films(page, 9, "modern", {backdrop_path: ["https://broken.invalid/wide.jpg"], cast: "Ada Beispiel, Bo Muster"});
+  await page.route("https://broken.invalid/**", route => route.abort());
+  await page.locator('.navigation [data-focus-key="vod"]').click();
+  await page.locator(".catalog-poster").first().click();
+  const film = page.locator(".film-detail");
+  await expect(film.locator(".film-poster")).toBeVisible();
+  await expect(film.locator(".movie-art")).toHaveCount(0);
+  await expect(film.locator(".film-card")).toHaveCount(2);
+  await expect(film.locator(".film-initials").first()).toHaveText("AB");
+  await expect(film.getByRole("button", {name: "Trailer ansehen"})).toHaveCount(0);
+  await expect(film.getByRole("button", {name: "Mehr lesen"})).toHaveCount(0);
+  await expect(film.locator(".film-facts")).not.toContainText("Min.");
+  await page.screenshot({path: test.info().outputPath("film-ohne-daten.png"), animations: "disabled"});
+});
+test("a trailer that may not play here offers the code for the phone", async ({page}) => {
+  await films(page, 9, "modern", {...filmInfo, youtube_trailer: "gesperrt_00"});
+  await page.locator('.navigation [data-focus-key="vod"]').click();
+  await page.locator(".catalog-poster").first().click();
+  const trailer = page.getByRole("button", {name: "Trailer ansehen"});
+  await trailer.click();
+  await expect(page.locator(".trailer-dialog img")).toBeVisible();
+  await expect(page.locator(".trailer-stage")).toHaveCount(0);
+  await expect(page.locator(".trailer-dialog").getByRole("button")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".trailer-dialog")).toHaveCount(0);
+  await expect(trailer).toBeFocused();
 });

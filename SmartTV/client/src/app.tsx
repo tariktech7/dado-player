@@ -3235,6 +3235,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
                     }}
                     favorites={favorites}
                     detail={detail}
+                    loadInfo={cinemaContext.load}
                     episodes={episodes}
                     episodeLoad={episodeLoad}
                     reloadEpisodes={(item) => void openDetail(item, true, true)}
@@ -3266,7 +3267,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
               reloadEpisodes={() => void openDetail(cinemaTitle, false, true)} history={history} related={cinemaRelated}
               marked={isFavorite(cinemaTitle)} context={cinemaContext} toggle={toggleFavorite} play={playDirect}
               openRelated={(item) => { cinemaTrail.current.push(cinemaTitle); openCinema(item); }} />}
-            {externalTitle && !cinema && <TitleDetail item={externalTitle} profileId={pid} t={t} panel={externalTitlePanel}
+            {externalTitle && !cinema && <TitleDetail item={externalTitle} loadInfo={cinemaContext.load} profileId={pid} t={t} panel={externalTitlePanel}
               close={closeExternalTitle} episodes={episodes} history={history}
               episodeLoad={episodeLoad} reloadEpisodes={() => void openDetail(externalTitle, true, true)}
               marked={isFavorite(externalTitle)} toggle={toggleFavorite} play={playTitle} playDirect={playDirect}

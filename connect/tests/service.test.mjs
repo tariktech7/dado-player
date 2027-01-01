@@ -187,3 +187,8 @@ test('named groups support three devices and the active device gets five daily c
  assert.equal((await exchange(tv,'open')).status,200);
  assert.equal((await exchange(tv,'checkpoint',[note(10)])).status,200);
 });
+test('trailer page may be framed by the TV apps and only frames the official player',async()=>{const {call}=await setup();
+ const page=await call('/trailer?v=abcdefghijk');assert.equal(page.status,200);assert.equal(page.headers.get('x-frame-options'),null);
+ const policy=page.headers.get('content-security-policy');assert.match(policy,/frame-src https:\/\/www\.youtube-nocookie\.com;/);assert.ok(!policy.includes('frame-ancestors'));
+ assert.ok(!(await page.text()).includes('abcdefghijk'));assert.equal((await call('/trailer.js')).status,200);assert.equal((await call('/trailer.css')).status,200);
+ assert.equal((await call('/')).headers.get('x-frame-options'),'DENY');});
