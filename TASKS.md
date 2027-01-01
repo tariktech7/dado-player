@@ -19,7 +19,9 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
   - [x] Native App (Windows, Android-Handy, iPhone, Linux): GPT, Korrekturen von Claude. Senderwahl je Spiel, Teams folgen, zurück zum Spiel. Bei M3U-Playlists nur Spiele mit Datum im Sendernamen, XMLTV wird dort nicht ausgewertet
   - [x] Enigma2: Antigravity, nach Review nachgebessert (alle Sender erreichbar, Programmführer wird erneuert, Suche im Hintergrund), 104 Tests. Auf einer echten Box nicht geprüft
   - [x] Trailer der nativen App im eigenen Fenster statt im Browser, Porträts und Sterne wie auf Tariks Foto (Claude)
-  - [ ] Tariks Auftrag vom 01.01.: nach bestandener Prüfung veröffentlichen, auch in die Stores
+  - [x] [1.0.8](https://github.com/tariktech7/dado-player/releases/tag/v1.0.8) am 01.01. auf GitHub und für beide TV-Profile veröffentlicht, Datenschutzhinweise auf Webseite und Dado Connect ergänzt
+  - [x] Microsoft Store: 1.0.81 am 01.01. eingereicht (Übermittlung 14, Zertifizierung läuft). Amazon: Build 109 am 01.01. eingereicht, laut Amazon live bis 06.01.2027
+  - [ ] Google Play: Build 109 mit `release_play.py build v1.0.8` und `serve v1.0.8` einreichen
   - [x] Mit einem echten Programmführer geprüft: TV-Client, native App und Enigma2 finden dieselben 265 Spiele
   - [x] Android-Emulator mit 1.0.8: Sportknopf, Filmseite, Trailer in der App und Zurück geprüft. Der Trailer brauchte dort 14 Sekunden, deshalb gilt überall eine Frist von 30 statt 15 Sekunden
   - [ ] Später: Lädt Android bei offener App sein Farbschema neu (beobachtet direkt nach dem Hochfahren), baut das System die Activity neu auf und die App beendet sich. Älteres Verhalten, nicht durch 1.0.8 entstanden
@@ -111,7 +113,7 @@ Tariks Auftrag: Auch in Multiview sollen Dolby-Sender Ton haben. Bisher spielte 
 - [x] Eigene Media3-Fenster (`TvTiles.java`, `multiview-google.tsx`), ältere APKs behalten nach einem Web-Update das HTML-Video
 - [x] Oberflächentest und Emulator-Prüfung mit Dolby-Sendern: Raster, Tonwechsel, Vollbild
 - [x] [1.0.6](https://github.com/tariktech7/dado-player/releases/tag/v1.0.6) auf GitHub veröffentlicht
-- [ ] 1.0.6 bei Amazon einreichen (`python scripts/release_amazon.py`), sobald 1.0.5 dort live ist (laut Amazon spätestens 02.01.2027)
+- [x] 1.0.6 bei Amazon: durch Build 109 (1.0.8) ersetzt, am 01.01. eingereicht
 - [ ] Auf einem echten Fire TV testen, auch mit vier Fenstern
 
 ### Stabile Version 1.0.4 · 27.12.2026 · Claude · `release/v1.0.4`
