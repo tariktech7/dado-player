@@ -609,17 +609,24 @@ pub(super) fn title_facts(
     };
     facts(app, name, &own.unwrap_or_default(), Some(info))
 }
-/// Rating from 0 to 10, year and genre of a movie. What is unknown stays empty.
-pub(super) fn movie_facts(
+/// Rating from 0 to 10, year and genre of a title. What is unknown stays empty.
+pub(super) fn title_facts_parts(
     app: &App,
     id: u32,
     name: &str,
     info: Option<&TitleInfo>,
+    series: bool,
 ) -> (Option<f32>, String, String) {
-    let own = app.library.movies.iter().find(|item| item.id == id);
+    let own = if series {
+        let mut all = app.library.series.iter();
+        all.find(|item| item.id == id).map(|item| &item.rating)
+    } else {
+        let mut all = app.library.movies.iter();
+        all.find(|item| item.id == id).map(|item| &item.rating)
+    };
     let rating = info
         .and_then(|info| data::rating(&info.rating))
-        .or_else(|| own.and_then(|item| data::rating(&item.rating)));
+        .or_else(|| own.and_then(|rating| data::rating(rating)));
     let year = info.map(|info| info.year.clone()).unwrap_or_default();
     (
         rating,
@@ -750,8 +757,21 @@ pub(super) fn title_copy(
 pub(super) fn clean_title(name: &str) -> String {
     data::title_parts(name).0
 }
+/// Title and year for a lookup, without what providers add to a name.
+pub(crate) fn title_and_year(name: &str) -> (String, String) {
+    let (title, year, _) = data::title_parts(name);
+    (title, year)
+}
 pub(super) fn backdrop(info: &TitleInfo) -> String {
+    // The picture of the provider only steps in when no better one was found.
+    if info.pending() && !crate::client::sharp_art(&info.backdrop) {
+        return String::new();
+    }
     data::sized_art(&info.backdrop, 1280)
+}
+/// The picture for an episode from its provider, in a size that fits a card.
+pub(super) fn episode_art(url: &str) -> String {
+    data::sized_art(url, 780)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -773,7 +793,7 @@ fn stage(
         feature.id
     );
     let visible = rect.intersects(ui.clip_rect());
-    let info = app.title_info(feature.series, feature.id);
+    let info = app.detail_info(feature.series, feature.id);
     let title_size = m.text(66.0, 27.0);
     let button_height = if cfg!(target_os = "android") {
         desktop::handheld_size(64.0 * m.scale, 44.0).max(44.0)
@@ -811,7 +831,7 @@ fn stage(
                 &[(0.32, 0.0), (0.48, 0.2), (0.78, 0.88), (1.0, 1.0)],
                 false,
             );
-        } else if info.is_some() {
+        } else if info.as_ref().is_some_and(|info| !info.pending()) {
             let top = m.nav.bottom() - m.window.top() + 14.0 * m.scale;
             let height = (rect.height() - top - 40.0 * m.scale).max(60.0);
             let poster = Rect::from_min_size(

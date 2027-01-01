@@ -54,6 +54,10 @@ export interface TitleInfo {
   trailer: string;
   /** Number of the title in the public film database, or empty. */
   tmdb: string;
+  /** Number of the title on IMDb once Dado Connect found it. */
+  imdb?: string;
+  /** Dado Connect has not answered yet. */
+  waiting?: boolean;
 }
 export interface Epg {
   title: string;

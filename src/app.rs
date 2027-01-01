@@ -76,6 +76,7 @@ pub enum AppEvent {
     Epg(u64, u32, Result<Vec<EpgEntry>, String>),
     SeriesInfo(u64, u32, Result<Vec<Episode>, String>),
     TitleInfo(u64, bool, u32, Box<TitleInfo>),
+    EpisodePictures(u64, (u32, u32), client::EpisodePictures),
     CastPhotos(u64, Vec<String>, Result<client::People, ()>),
     Image(u64, String, Result<egui::ColorImage, String>),
     EpisodeFrame(u64, String, Option<egui::ColorImage>),
@@ -319,6 +320,8 @@ pub struct App {
     /// "Kino": page a title was opened from.
     pub(crate) kino_return: Option<View>,
     pub(crate) title_infos: HashMap<(bool, u32), TitleInfo>,
+    /// By series and season. `None` while the answer is on its way.
+    episode_pictures: HashMap<(u32, u32), Option<std::sync::Arc<client::EpisodePictures>>>,
     title_requested: HashSet<(bool, u32)>,
     people_cache: client::People,
     people_requested: HashSet<String>,
@@ -834,6 +837,7 @@ impl App {
             kino_grid: false,
             kino_return: None,
             title_infos: HashMap::new(),
+            episode_pictures: HashMap::new(),
             title_requested: HashSet::new(),
             people_cache: HashMap::new(),
             people_requested: HashSet::new(),
@@ -2239,6 +2243,7 @@ impl App {
                 }
                 self.title_requested.remove(&(series, id));
                 if !series
+                    && !self.title_infos.contains_key(&(series, id))
                     && matches!(self.catalog_detail(), Some((false, selected)) if selected != id)
                 {
                     return;
@@ -2268,6 +2273,12 @@ impl App {
                     });
                 }
                 self.title_infos.insert((series, id), info);
+            }
+            AppEvent::EpisodePictures(generation, season, pictures) => {
+                if generation == self.login_generation {
+                    let pictures = Some(std::sync::Arc::new(pictures));
+                    self.episode_pictures.insert(season, pictures);
+                }
             }
             AppEvent::CastPhotos(generation, requested, res) => {
                 if generation != self.login_generation {
@@ -2981,6 +2992,7 @@ impl App {
         self.series_failed.clear();
         self.series_error = None;
         self.title_infos.clear();
+        self.episode_pictures.clear();
         self.title_requested.clear();
         self.people_requested.clear();
         self.people_cache.clear();
@@ -4915,22 +4927,64 @@ impl App {
     }
 
     pub(crate) fn detail_info(&mut self, series: bool, id: u32) -> Option<TitleInfo> {
-        let info = self.title_info(series, id)?;
-        if let Some(tmdb) = self
-            .title_infos
-            .get_mut(&(series, id))
-            .and_then(|v| v.tmdb.take())
-        {
+        let mut info = self.title_info(series, id)?;
+        if let Some(tmdb) = self.title_infos.get_mut(&(series, id)).and_then(|v| {
+            let tmdb = v.tmdb.take()?;
+            v.waiting = true;
+            Some(tmdb)
+        }) {
+            let name = if series {
+                let mut all = self.library.series.iter();
+                all.find(|item| item.id == id).map(|item| &item.name)
+            } else {
+                let mut all = self.library.movies.iter();
+                all.find(|item| item.id == id).map(|item| &item.name)
+            };
+            let (name, year) = name
+                .map(|name| crate::ui::kino::title_and_year(name))
+                .unwrap_or_default();
             let tx = self.tx.clone();
             let generation = self.login_generation;
+            info.tmdb = None;
             let mut more = info.clone();
-            more.tmdb = None;
+            info.waiting = true;
             self.rt.spawn(async move {
-                let _ = client::online_facts(series, &tmdb, &mut more).await;
+                let _ = client::online_facts(series, &tmdb, (&name, &year), &mut more).await;
                 let _ = tx.send(AppEvent::TitleInfo(generation, series, id, Box::new(more)));
             });
         }
         Some(info)
+    }
+
+    /// Scenes of a season by episode number. `None` while they may still arrive.
+    pub(crate) fn episode_pictures(
+        &mut self,
+        series: u32,
+        season: u32,
+    ) -> Option<std::sync::Arc<client::EpisodePictures>> {
+        let key = (series, season);
+        if let Some(known) = self.episode_pictures.get(&key) {
+            return known.clone();
+        }
+        let imdb = match self.title_info(true, series) {
+            Some(info) if !info.pending() => info.imdb,
+            _ => return None,
+        };
+        if imdb.is_empty() {
+            return Some(Default::default());
+        }
+        if self.episode_pictures.len() >= 200 {
+            self.episode_pictures.clear();
+        }
+        self.episode_pictures.insert(key, None);
+        let tx = self.tx.clone();
+        let generation = self.login_generation;
+        self.rt.spawn(async move {
+            let pictures = client::episode_pictures(&imdb, season).await;
+            let pictures = pictures.unwrap_or_default();
+            let _ = tx.send(AppEvent::EpisodePictures(generation, key, pictures));
+        });
+        None
     }
 
     /// Year, description and wide artwork of a title, requested once.
@@ -5723,6 +5777,7 @@ mod scroll_profile {
         for (w, h, expected) in [
             (1000, 1600, (400, 640)),
             (1600, 900, (640, 360)),
+            (3840, 2160, (640, 360)),
             (32, 16, (32, 16)),
         ] {
             let mut encoded = std::io::Cursor::new(Vec::new());
@@ -5842,7 +5897,10 @@ async fn fetch_image(url: &str, timeout_s: u64, max_edge: u32) -> anyhow::Result
 }
 
 fn decode_image(bytes: &[u8], max_edge: u32) -> anyhow::Result<egui::ColorImage> {
-    const MAX_DECODED_BYTES: u64 = 8 * 1024 * 1024;
+    // Providers link scenes in 4K. One at a time keeps the peak small on old TV boxes.
+    const MAX_DECODED_BYTES: u64 = 3840 * 2160 * 4;
+    static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
     anyhow::ensure!(max_edge > 0, "image edge must be positive");
     let mut reader = image::ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format()?;
     let mut limits = image::Limits::default();

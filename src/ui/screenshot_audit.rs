@@ -154,6 +154,7 @@ fn fixture(layout: InterfaceLayout) -> App {
 fn windows_catalogue_evidence() {
     let directory = PathBuf::from(std::env::var_os("DADO_UI_CAPTURE_DIR").unwrap());
     std::fs::create_dir_all(&directory).unwrap();
+    let only = std::env::var("DADO_UI_CAPTURE_ONLY").unwrap_or_default();
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -200,6 +201,9 @@ fn windows_catalogue_evidence() {
                 ("movie-player-aspect", View::Player),
                 ("movie-player-audio", View::Player),
             ] {
+                if !only.is_empty() && !only.split(',').any(|part| part == name) {
+                    continue;
+                }
                 let mut app = fixture(layout);
                 app.view = view;
                 if let Some(section) = name.strip_prefix("settings-") {
@@ -222,7 +226,37 @@ fn windows_catalogue_evidence() {
                         app.selected_movie = Some(1000);
                         app.description_open = Some(("Der letzte Zug".into(), DESCRIPTION.into()));
                     }
-                    "series-detail" => app.selected_series = Some(2000),
+                    "series-detail" => {
+                        app.selected_series = Some(2000);
+                        app.title_infos.insert(
+                            (true, 2000),
+                            crate::types::TitleInfo {
+                                year: "2024".into(),
+                                genre: "Drama, Thriller".into(),
+                                rating: "7.8".into(),
+                                plot: [DESCRIPTION; 4].join(" "),
+                                backdrop: "https://art.invalid/wide.jpg".into(),
+                                trailer: Some("https://example.invalid/demo.mp4".into()),
+                                cast: [
+                                    "Mira Lehn",
+                                    "Deniz Eren",
+                                    "Léa Richard",
+                                    "Luca Alti",
+                                    "Ali Kaya",
+                                    "Ina Berger",
+                                    "Emre Öz",
+                                ]
+                                .map(|name| crate::types::CastMember {
+                                    name: name.into(),
+                                    role: "Kim".into(),
+                                    photo: None,
+                                    credit: None,
+                                })
+                                .into(),
+                                ..Default::default()
+                            },
+                        );
+                    }
                     "search" => app.search_q = "Der".into(),
                     "favorites-movies" => app.favorite_section = 2,
                     "favorites-series" => app.favorite_section = 1,
@@ -255,6 +289,13 @@ fn windows_catalogue_evidence() {
                     _ => {}
                 }
                 let ctx = audit_context();
+                if name == "series-detail" {
+                    let scene = scene(2001, 1280, 720);
+                    let texture = ctx.load_texture("scene", scene, egui::TextureOptions::LINEAR);
+                    app.images
+                        .textures
+                        .insert("backdrop:series:2000".into(), texture);
+                }
                 if name == "movie-player-aspect" {
                     super::player_desktop::toggle_aspect_shortcut(&mut app, &ctx);
                 } else if name == "movie-player-audio" {

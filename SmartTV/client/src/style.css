@@ -1634,7 +1634,7 @@ hr {
 .movie-detail .catalog-detail-header,
 .title-copy,
 .series-controls { position: relative; z-index: 2; }
-.series-controls { margin-top: auto; min-width: 0; }
+.series-controls { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 /* Film page: wide scene on the right, text on the left, cast along the bottom. */
 .film-detail .movie-art { object-position: 50% 20%; }
 .film-detail::before {
@@ -1659,7 +1659,7 @@ hr {
 .film-detail .movie-actions > * { margin: 0 22px 0 0; }
 #app .film-detail .movie-actions .movie-play { min-width: 250px; min-height: 80px; padding: 10px 32px; border-color: #fff; background: #f5f8fe; color: #0c1522; font-size: 32px; }
 #app .film-detail .movie-actions .movie-play:focus { box-shadow: 0 0 0 5px #0c1522, 0 0 0 10px #9ac9f3; }
-.film-detail .movie-actions .film-trailer, .film-detail .movie-actions .read-more {
+.film-detail .movie-actions .film-trailer, .film-detail .movie-actions .read-more, .film-detail .movie-actions .series-random {
   height: 80px; min-height: 80px; padding: 10px 28px; border-color: transparent; border-radius: 18px; background: rgba(255, 255, 255, .12); color: #f5f8fe; font-size: 30px; font-weight: 600;
 }
 .film-cast { position: relative; z-index: 2; margin-top: auto; }
@@ -1698,7 +1698,23 @@ hr {
   -webkit-line-clamp: 9;
   overflow: hidden;
 }
-.series-detail .title-copy p { -webkit-line-clamp: 4; }
+.series-detail .title-copy p { -webkit-line-clamp: 3; }
+/* Series page: the film page with seasons and episodes, so everything above them is flatter. */
+.series-detail .catalog-detail-header { margin-bottom: 10px; }
+/* The row scrolls sideways and would cut the focus ring. */
+.film-detail .series-actions { margin: -12px 0 6px -12px; padding: 12px var(--detail-inset) 12px 12px; }
+#app .film-detail .series-actions .favorite-toggle { width: 80px; height: 80px; min-height: 80px; border-radius: 18px; }
+.series-detail .title-copy { margin-bottom: 20px; }
+.series-detail .title-copy h2 { font-size: 60px; -webkit-line-clamp: 1; }
+.series-detail .film-facts { margin: 14px 0; }
+.series-detail .film-poster { width: 270px; height: 405px; top: 72px; }
+.series-detail .film-cast { margin-top: 0; }
+.series-detail .film-cast h3 { display: none; }
+.series-detail .film-people { margin: 0 0 0 -8px; }
+.series-detail .film-card { display: flex; align-items: center; width: auto; max-width: 380px; height: 92px; margin-right: 16px; padding-right: 22px; border-radius: 46px; background: rgba(36, 54, 75, .78); }
+.series-detail .film-card img { top: 6px; left: 6px; width: 80px; height: 80px; border-radius: 50%; }
+.series-detail .film-initials { position: static; flex: none; width: 80px; height: 80px; margin: 0 14px 0 6px; border-radius: 50%; background: #31475f; font-size: 30px; }
+.series-detail .film-person { position: static; min-width: 0; padding: 0; background: none; }
 .movie-actions { display: flex;  align-items: center; }
 .movie-detail .movie-play {
   min-width: 280px;
@@ -1749,8 +1765,8 @@ hr {
   background: transparent;
   flex-shrink: 0;
 }
+.series-controls, .series-episodes { flex: 1 1 auto; }
 .series-episodes { display: flex; flex-direction: column; min-width: 0; }
-.series-controls { flex: 0 0 auto; }
 /* Shared sizing for the series action row and season controls. */
 .shell.has-title-detail .series-detail {
   --detail-inset: 52px;
@@ -1788,6 +1804,7 @@ hr {
 .movie-detail .favorite-toggle svg { display: block; width: 32px; height: 32px; }
 .movie-detail button.favorite-toggle[aria-pressed="true"] { color: #ff879d; }
 .series-episodes h3 { margin: 0 0 7px; font-size: 27px; }
+.series-episodes > h3 { margin-top: auto; }
 .series-episodes .series-rail {
   position: relative;
   display: flex;
@@ -1812,7 +1829,7 @@ hr {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  flex-basis: calc((100% - 48px) / 3.1);
+  flex-basis: calc((100% - 72px) / 4.2);
   max-width: 600px;
   min-width: 0;
   margin: 0;
@@ -1828,7 +1845,7 @@ hr {
   display: grid;
   align-items: center; justify-items: center;
   width: 100%;
-  height: 282px;
+  height: 236px;
   overflow: hidden;
   border-radius: 8px;
   background: #0c1b2c;

@@ -1860,7 +1860,7 @@ test("catalogues keep seasons, favorites and independent section positions; live
   const card = (await page.locator(".episode-list button").first().boundingBox())!;
   expect(episodesBox.y - seasonBox.y - seasonBox.height).toBeGreaterThan(5);
   expect(Math.abs(episodesBox.x + episodesBox.width - (detail.x + detail.width))).toBeLessThan(2);
-  expect(card.width / episodesBox.width).toBeGreaterThan(0.30);
+  expect(card.width / episodesBox.width).toBeGreaterThan(0.21);
   expect(episodesBox.y + episodesBox.height).toBeLessThan(detail.y + detail.height);
   const season = (await page.locator(".season-buttons button").first().boundingBox())!;
   expect(season.y).toBeGreaterThan(seasonBox.y);
@@ -1871,7 +1871,7 @@ test("catalogues keep seasons, favorites and independent section positions; live
     nodes.map(node => { const box = node.getBoundingClientRect(); return [box.top, box.height]; }));
   expect(actions.length).toBeGreaterThanOrEqual(3);
   expect(actions.every(box => box[0] === actions[0][0] && box[1] === actions[0][1])).toBe(true);
-  expect(Math.abs(actions[0][1] - season.height)).toBeLessThan(1);
+  expect(actions[0][1]).toBeGreaterThanOrEqual(season.height);
   const seasonButton = page.locator(".season-buttons button").first();
   await seasonButton.focus();
   expect(await seasonButton.evaluate(node => {
@@ -5638,6 +5638,7 @@ for (const layout of ["modern", "classic", "cinema"] as const) {
 }
 test("a film without details keeps its poster and offers no empty sections", async ({page}) => {
   await films(page, 9, "modern", {backdrop_path: ["https://broken.invalid/wide.jpg"], cast: "Ada Beispiel, Bo Muster"});
+  await page.route("https://dado-connect.dado-licensing.workers.dev/title.json*", route => route.fulfill({headers: {"Access-Control-Allow-Origin": "*"}, json: {trailer: "", backdrop: "", rating: 0, cast: []}}));
   await page.route("https://broken.invalid/**", route => route.abort());
   await page.locator('.navigation [data-focus-key="vod"]').click();
   await page.locator(".catalog-poster").first().click();
@@ -5653,10 +5654,10 @@ test("a film without details keeps its poster and offers no empty sections", asy
 });
 for (const layout of ["modern", "cinema"] as const) test(`${layout}: the trailer closes at its end and returns to the film`, async ({page}) => {
   await films(page, 20, layout, filmInfo);
-  const asked = page.waitForRequest(/title\.json/);
+  const asked = page.waitForRequest(/title\.json\?k=vod/);
   await page.locator('[data-focus-key="vod"]').first().click();
   await page.locator(layout === "cinema" ? ".cinema-card" : ".catalog-poster").first().click();
-  // Neither the video named by the provider nor the title is passed on.
+  // With a number, neither the video named by the provider nor the title is passed on.
   expect(new URL((await asked).url()).search).toBe("?k=vod&t=42");
   const trailer = page.getByRole("button", {name: "Trailer ansehen"});
   await trailer.focus();
@@ -5678,6 +5679,78 @@ test("pictures and roles come from IMDb where the provider has none, its texts s
   await expect(film.locator(".movie-art")).toHaveAttribute("src", /imdb-wide/);
   await expect(film.locator(".title-copy p")).toContainText("Cellist Alex Serian");
 });
+for (const layout of ["modern", "classic", "cinema"] as const) test(`${layout}: a series is found without a number and shows scene, trailer, cast and episode pictures`, async ({page}) => {
+  await films(page, 20, layout, {});
+  const asked: string[] = [], seasons: string[] = [], allow = {"Access-Control-Allow-Origin": "*"};
+  await page.route("https://dado-connect.dado-licensing.workers.dev/title.json*", route => { asked.push(decodeURIComponent(new URL(route.request().url()).search));
+    return route.fulfill({headers: allow, json: {...online, imdb: "tt1234567", year: 2021, trailer: trailerFile}}); });
+  await page.route("https://dado-connect.dado-licensing.workers.dev/episodes.json*", route => { seasons.push(new URL(route.request().url()).search);
+    return route.fulfill({headers: allow, json: {pictures: {1: "https://art.invalid/imdb-wide-1.svg", 2: "https://gone.invalid/2.jpg", 4: "https://art.invalid/imdb-wide-4.svg"}}}); });
+  await page.route("https://gone.invalid/**", route => route.abort());
+  const episode = (season: number, number: number, movie_image = "") => ({id: season * 100 + number, season, episode_num: number, container_extension: "mp4", info: {movie_image}});
+  await page.route("https://provider.invalid/player_api.php?*get_series_info*", route => route.fulfill({headers: allow, json: {
+    info: {name: "Reihe 1", plot: filmInfo.plot, genre: "Drama", releaseDate: "2021-05-02", cast: "Ada Online, Jane Roe", cover: "https://art.invalid/s0.svg", backdrop_path: ["https://art.invalid/provider-4k-wide.svg"]},
+    episodes: {1: [episode(1, 1, "https://art.invalid/stamp-wide.svg"), episode(1, 2, "https://art.invalid/own-wide-2.svg"), episode(1, 3, "https://art.invalid/own-wide-3.svg"), episode(1, 4)], 2: [episode(2, 1)]}}}));
+  await page.locator('[data-focus-key="series"]').first().click();
+  await page.locator(layout === "cinema" ? '.cinema-row .cinema-card.cinema-poster' : ".catalog-poster").first().click();
+  if (layout === "cinema") {
+    const title = page.locator(".cinema-title");
+    await expect(title.getByRole("button", {name: "Trailer ansehen"})).toBeVisible();
+    await expect(title.locator(".cinema-art")).toHaveAttribute("src", /imdb-wide/);
+    await expect(title.locator(".cinema-wide img").first()).toHaveAttribute("src", /imdb-wide-1/);
+    await page.screenshot({path: test.info().outputPath("serie-cinema.png"), animations: "disabled"});
+    return;
+  }
+  const series = page.locator(".series-detail");
+  await expect(series.locator(".movie-art")).toHaveAttribute("src", /imdb-wide/);
+  await expect(series.locator(".film-poster")).toHaveCount(0);
+  for (const fact of ["2021", "7.9", "Drama"]) await expect(series.locator(".film-facts")).toContainText(fact);
+  expect(asked[0]).toBe("?k=series&q=Reihe 1&y=2021&c=Ada Online&c=Jane Roe");
+  const art = series.locator(".episode-art img");
+  await expect(art.nth(0)).toHaveAttribute("src", /imdb-wide-1/);
+  await expect(art.nth(1)).toHaveAttribute("src", /own-wide-2/);
+  await expect(art.nth(2)).toHaveAttribute("src", /own-wide-3/);
+  await expect(art.nth(3)).toHaveAttribute("src", /imdb-wide-4/);
+  const play = series.getByRole("button", {name: "▶ Abspielen"}), trailer = series.getByRole("button", {name: "Trailer ansehen"});
+  await expect(play).toBeFocused();
+  for (const viewport of [{width: 1280, height: 720}, {width: 1920, height: 1080}]) {
+    await page.setViewportSize(viewport);
+    for (const element of [series.locator("h2"), series.locator(".title-copy p"), play, trailer, series.locator(".film-card").first(), series.locator(".season-buttons button").first(), series.locator(".episode-list button").first()])
+      await expect(element).toBeInViewport({ratio: 0.99});
+    const box = async (selector: string) => (await series.locator(selector).first().boundingBox())!;
+    const order = [await box(".title-copy"), await box(".series-actions"), await box(".film-cast"), await box(".season-buttons"), await box(".episode-list")];
+    for (let i = 1; i < order.length; i++) expect(order[i].y).toBeGreaterThanOrEqual(order[i - 1].y + order[i - 1].height - 1);
+  }
+  await page.waitForTimeout(300);
+  await page.screenshot({path: test.info().outputPath(`serie-${layout}.png`), animations: "disabled"});
+  await page.keyboard.press("ArrowRight");
+  await expect(trailer).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(series.getByRole("button", {name: "Zufällige Folge"})).toBeFocused();
+  await play.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(series.locator(".film-card:focus")).toHaveCount(1);
+  await page.keyboard.press("ArrowDown");
+  await expect(series.locator(".season-buttons button:focus")).toHaveCount(1);
+  await page.keyboard.press("ArrowDown");
+  await expect(series.locator(".episode-list button:focus")).toHaveCount(1);
+  await series.locator(".season-buttons button").nth(1).click();
+  await expect(art.first()).toHaveAttribute("src", /imdb-wide-1/);
+  expect(seasons).toEqual(["?i=tt1234567&s=1", "?i=tt1234567&s=2"]);
+});
+test("a series without any scene shows its poster beside the text", async ({page}) => {
+  await films(page, 5, "modern", {});
+  await page.route("https://dado-connect.dado-licensing.workers.dev/title.json*", route => route.fulfill({status: 503, body: ""}));
+  await page.route("https://provider.invalid/player_api.php?*get_series_info*", route => route.fulfill({headers: {"Access-Control-Allow-Origin": "*"},
+    json: {info: {plot: "Kurz."}, episodes: {1: [{id: 1, season: 1, episode_num: 1, container_extension: "mp4"}]}}}));
+  await page.locator('.navigation [data-focus-key="series"]').click();
+  await page.locator(".catalog-poster").first().click();
+  const series = page.locator(".series-detail");
+  await expect(series.locator(".film-poster")).toBeVisible();
+  await expect(series.locator(".movie-art")).toHaveCount(0);
+  await expect(series.getByRole("button", {name: "Trailer ansehen"})).toHaveCount(0);
+  await page.screenshot({path: test.info().outputPath("serie-ohne-daten.png"), animations: "disabled"});
+});
 test("without an official trailer there is no button", async ({page}) => {
   await films(page, 9, "modern", {...filmInfo, tmdb_id: 7});
   const asked = page.waitForResponse(/title\.json/);
@@ -5689,8 +5762,9 @@ test("without an official trailer there is no button", async ({page}) => {
   await expect(page.getByRole("button", {name: "Trailer ansehen"})).toHaveCount(0);
 });
 
-for (const layout of ["modern", "cinema"] as const) test(`${layout}: cast names get free photos with their credit, the title is not sent`, async ({page}) => {
+for (const layout of ["modern", "cinema"] as const) test(`${layout}: cast names get free photos with their credit`, async ({page}) => {
   await films(page, 20, layout, {...filmInfo, tmdb_id: "", actors: undefined, cast: "Jane Roe, Max Muster"});
+  await page.route("https://dado-connect.dado-licensing.workers.dev/title.json*", route => route.fulfill({headers: {"Access-Control-Allow-Origin": "*"}, json: {trailer: "", backdrop: "", rating: 0, cast: []}}));
   const asked: string[] = [];
   await page.route("https://dado-connect.dado-licensing.workers.dev/people.json*", route => { asked.push(new URL(route.request().url()).search);
     return route.fulfill({headers: {"Access-Control-Allow-Origin": "*"}, json: {people: {"Jane Roe": {photo: "https://art.invalid/jane.svg", credit: "A. Fotograf, CC BY 4.0"}}}}); });

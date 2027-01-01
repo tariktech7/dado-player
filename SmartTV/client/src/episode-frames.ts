@@ -131,7 +131,8 @@ export async function clearEpisodeFrames() {
 }
 
 export function useEpisodeFrames(
-  rows: Item[], rail: {current: HTMLDivElement | null}, enabled: boolean, profileId: string,
+  /** Episodes without any picture. The others keep their place as a gap. */
+  rows: (Item | undefined)[], rail: {current: HTMLDivElement | null}, enabled: boolean, profileId: string,
 ) {
   const stop = useRef<() => void>(() => {});
   const [, repaint] = useState(0);
@@ -173,7 +174,7 @@ export function useEpisodeFrames(
         return !images.has(id) && !failed.has(id);
       });
       if (next === undefined) return;
-      const episode = rows[next];
+      const episode = rows[next]!;
       const id = key(episode);
       active = true;
       void previewStorage<string>("readonly", store => store.get(id)).then(cached => {

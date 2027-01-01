@@ -4,6 +4,14 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
+- [ ] **Serienseite wie die Filmseite · 01.01.2027 · Claude:** Tarik: Aussehen passt, aber der Hintergrund ist noch das vergrößerte Plakat. Stand: TV-Client, native App und Server fertig. Nächster Schritt: 1.0.9 damit veröffentlichen, danach die Stores.
+  - [x] Echtes Szenenbild als Hintergrund, nie das vergrößerte Plakat. Serien haben beim Anbieter keine TMDB-Nummer, deshalb sucht Dado Connect nach Titel, Jahr und Schauspielern (Stichprobe: 33 von 40 gefunden, 31 mit Szenenbild, 26 mit Trailer). 4K-Bilder scheiterten in der nativen App an der Speichergrenze
+  - [x] Trailer neben Abspielen, zufälliger Folge und Mehr lesen
+  - [x] IMDb-Bewertung, Jahr und weitere Angaben
+  - [x] Schauspieler in der Lücke zwischen den Knöpfen und den Staffeln, auf niedrigen Bildschirmen ausgeblendet
+  - [x] Manche Folgen haben keine richtige Vorschau: Der Anbieter liefert meist kein Bild, sonst oft nur 154 × 87 Pixel oder einen toten Link. Reihenfolge jetzt TMDB, IMDb (`/episodes.json`), Anbieter, Standbild
+  - [ ] TV-Client und native App, danach veröffentlichen und Stores beliefern
+
 - [ ] **TV-Fehler nach 1.0.8 und Sport-Spielplan · 01.01.2027 · Claude, GPT, Antigravity:** Tarik hat auf Tizen 5 und Tizen 9 getestet. Stand: TV-Client und native App fertig. Nächster Schritt: 1.0.9 auf allen Plattformen veröffentlichen.
   - [x] Trailer: Ton ohne Bild. Das Trailerfenster rutschte mit dem Fokus unter den Bildschirmrand (`[tabindex]:focus` setzte `position: relative`). Auf Tariks Tizen 9 nachgemessen: 1920 × 1080, Bild läuft. Fremde Seiten brauchen außerdem `allow-navigation` im installierten Paket, deshalb auf Tizen 5 und älteren Installationen das neue WGT nötig. Gesperrte Trailer (YouTube-Fehler 150) zeigen den QR-Code
   - [x] Falsche Trailer (Tarik, 01.01.): Der Anbieter verlinkt teils Interviews oder Werbung. Dado Connect liefert über `/trailer.json` den offiziellen Trailer von KinoCheck (Deutsch zuerst), sonst den Link des Anbieters nur, wenn der Videotitel ihn als Trailer ausweist. Stichprobe: 30 von 60 Filmen mit Trailer, alle 30 echt. Bedienelemente von YouTube aus, in den ersten Sekunden erscheinen Titel und Logo

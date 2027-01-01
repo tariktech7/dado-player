@@ -10,7 +10,7 @@ import { EpisodeLoad, resumeEpisode } from "./library";
 import { focusNavigation, registerStage, focusStage } from "./platform";
 import { tvMediaUrl } from "./google-tv";
 import { TVInput } from "./input";
-import { LoadInfo, Portrait, TrailerButton, useInfo } from "./film";
+import { LoadInfo, Portrait, TrailerButton, useEpisodePictures, useInfo } from "./film";
 import { fmt, t } from "./i18n";
 
 const GAP = 16;
@@ -313,7 +313,7 @@ function Billboard({ feature, headline, rested, context }: {
     title: words!.title, text: info?.plot || title.description, facts: [...facts(title, info), ...(item ? [] : headline?.facts || [])],
   } : headline!;
   return <>
-    {title && title.kind !== "live" && (art || (title.logo && info !== undefined)) && <Art source={art || sizedArt(title.logo, 780)} poster={!art} />}
+    {title && title.kind !== "live" && (art || (title.logo && info !== undefined && !info?.waiting)) && <Art source={art || sizedArt(title.logo, 780)} poster={!art} />}
     {item?.kind === "live" && item.logo && <span class="cinema-channel"><img key={item.logo} src={tvMediaUrl(item.logo)} alt=""
       onError={(event) => { event.currentTarget.hidden = true; }} /></span>}
     <div class="cinema-shade" aria-hidden="true" />
@@ -346,20 +346,21 @@ export function CinemaTitle({ item, episodes, episodeLoad, reloadEpisodes, histo
   const season = chosen ?? target?.item.season ?? seasons[0] ?? 1;
   const watched = series ? target : { item, position: history.find((entry) => itemKey(entry.item) === itemKey(item))?.position || 0 };
   const resuming = !!watched && watched.position >= 30;
-  const info = useInfo(series ? null : item, context.load, 0);
+  const info = useInfo(item, context.load, 0);
+  const shown = useMemo(() => episodes.filter((episode) => (episode.season ?? 1) === season), [episodes, season]);
+  const pictures = useEpisodePictures(shown, season, info, item.logo);
   const rows = useMemo(() => {
     const list: CinemaRow[] = [];
     if (seasons.length > 1) list.push({ id: "seasons", title: t("Staffeln", "Seasons"), kind: "chips",
       items: seasons.map((value) => ({ id: `season-${value}`, kind: "series", name: `${t("Staffel", "Season")} ${value}`,
         category: String(value), logo: "", url: value === season ? "selected" : "" })) });
-    const shown = episodes.filter((episode) => (episode.season ?? 1) === season);
     if (shown.length) list.push({ id: `episodes-${season}`, title: seasons.length > 1 ? `${t("Folgen", "Episodes")} · ${t("Staffel", "Season")} ${season}` : t("Folgen", "Episodes"),
-      kind: "wide", items: shown });
+      kind: "wide", items: shown.map((episode) => ({ ...episode, preview: pictures.of(episode)[0] || "" })) });
     if (info?.cast.length) list.push({ id: "cast", title: t("Cast", "Cast"), kind: "cast",
       items: info.cast.map((person) => ({ id: `cast-${person.name}`, kind: "vod", name: person.name, category: "", logo: person.photo, url: "", description: person.role, genre: person.credit })) });
     if (related.length) list.push({ id: "related", title: t("Mehr davon", "More like this"), kind: "poster", items: related });
     return list;
-  }, [episodes, seasons, season, related, info]);
+  }, [shown, seasons, season, related, info, pictures]);
   // The rows open at the season and episode to watch next.
   const start = useMemo(() => ({
     seasons: Math.max(0, seasons.indexOf(season)),

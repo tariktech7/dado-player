@@ -828,10 +828,21 @@ pub struct TitleInfo {
     pub plot: String,
     pub backdrop: String,
     pub cast: std::sync::Arc<[CastMember]>,
-    /// Taken once when the detail page requests additional facts.
+    /// Number in TMDB, or empty. Taken once when the detail page requests additional facts.
     pub tmdb: Option<String>,
+    /// The additional facts are on their way.
+    pub waiting: bool,
+    /// Number on IMDb once it is known.
+    pub imdb: String,
     /// In-memory only. Never used as a history or sync key.
     pub trailer: Option<String>,
+}
+
+impl TitleInfo {
+    /// Better pictures may still arrive.
+    pub fn pending(&self) -> bool {
+        self.waiting || self.tmdb.is_some()
+    }
 }
 
 #[derive(Debug, Clone)]

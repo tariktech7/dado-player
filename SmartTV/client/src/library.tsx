@@ -6,13 +6,13 @@ import {
   useState,
 } from "preact/hooks";
 import { createPortal } from "preact/compat";
-import { Item, Category, Watched, itemKey } from "./types";
+import { Item, Category, TitleInfo, Watched, itemKey } from "./types";
 import { POSTER_GAP, isBackKey } from "./platform";
 import { useEpisodeFrames } from "./episode-frames";
 import { tvMediaUrl } from "./google-tv";
 import { FavoriteMark } from "./favorite-mark";
 import { sizedArt, titleParts } from "./cinema-data";
-import { FilmCast, FilmFacts, TrailerButton, useInfo, type LoadInfo } from "./film";
+import { FilmCast, FilmFacts, TrailerButton, useEpisodePictures, useInfo, type LoadInfo } from "./film";
 import policy from '../../../shared/product-policy.json' with { type: 'json' };
 
 export function resumeEpisode(episodes: Item[], history: Watched[]) {
@@ -41,13 +41,16 @@ export function resumeEpisode(episodes: Item[], history: Watched[]) {
 
 export type EpisodeLoad = "loading" | "ready" | "failed";
 
-export function EpisodePicker({episodes, history, play, playDirect, t, actions, previews, seriesCover, profileId, episodeLoad, reloadEpisodes}: {
+export function EpisodePicker({episodes, history, play, playDirect, t, actions, trailer, people, info, previews, seriesCover, profileId, episodeLoad, reloadEpisodes}: {
   episodes: Item[];
   history: Watched[];
   play: (item: Item, position: number) => void;
   playDirect: (item: Item, position: number, untracked?: boolean) => void;
   t: (de: string, en: string) => string;
   actions?: ComponentChildren;
+  trailer?: ComponentChildren;
+  people?: ComponentChildren;
+  info: TitleInfo | null | undefined;
   previews: boolean;
   profileId: string;
   seriesCover: string;
@@ -64,16 +67,12 @@ export function EpisodePicker({episodes, history, play, playDirect, t, actions, 
   const tabs = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const rows = useMemo(() => ordered.filter(e => (e.season ?? 1) === season), [ordered, season]);
-  const frames = useEpisodeFrames(rows, list, previews, profileId);
-  const artSource = (url?: string) => (url || "").trim().split(/[?#]/, 1)[0];
-  const artCounts = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const episode of ordered) {
-      const source = artSource(episode.preview);
-      if (source) counts.set(source, (counts.get(source) ?? 0) + 1);
-    }
-    return counts;
-  }, [ordered]);
+  const pictures = useEpisodePictures(rows, season, info, seriesCover);
+  const [broken, setBroken] = useState<ReadonlySet<string>>(new Set());
+  const picture = (episode: Item) => pictures.of(episode).find(url => !broken.has(url)) || "";
+  // A frame costs the provider's only connection, so it is the last resort.
+  const bare = useMemo(() => rows.map(episode => picture(episode) ? undefined : episode), [rows, pictures, broken]);
+  const frames = useEpisodeFrames(bare, list, previews && pictures.ready, profileId);
   const watched = useMemo(() => new Map(history.map(h => [itemKey(h.item), h])), [history]);
 
   useLayoutEffect(() => {
@@ -101,12 +100,14 @@ export function EpisodePicker({episodes, history, play, playDirect, t, actions, 
           }}>
           {episodeLoad === "failed" ? t("Folgen erneut laden", "Reload episodes") : `▶ ${t("Abspielen", "Play")}`}
         </button>
+        {trailer}
         {!!ordered.length && <button class="series-random" onClick={() => {
           const episode = ordered[Math.floor(Math.random() * ordered.length)];
           if (episode) { frames.stop(); playDirect(episode, 0, true); }
         }}>{t("Zufällige Folge", "Random episode")}</button>}
         {actions}
       </div>
+      {people}
       {ordered.length ? <>
         <h3>{t("Staffeln", "Seasons")}</h3>
         <div ref={tabs} class="season-buttons series-rail" role="group" aria-label={t("Staffeln", "Seasons")}>
@@ -120,9 +121,9 @@ export function EpisodePicker({episodes, history, play, playDirect, t, actions, 
         <div ref={list} class="episode-list series-rail" role="group" aria-label={t("Folgen", "Episodes")}>
           {rows.map((e, index) => {
             const saved = watched.get(itemKey(e));
-            const frame = previews ? frames.image(e) : "";
-            const art = artSource(e.preview);
-            const image = frame || (previews && art && art !== artSource(seriesCover) && artCounts.get(art) === 1 ? e.preview : "");
+            const found = previews ? picture(e) : "";
+            const image = found || (previews ? frames.image(e) : "");
+            const drop = () => setBroken(old => new Set(old).add(found));
             const active = target && itemKey(target.item) === itemKey(e);
             const progress = saved && saved.duration > 0
               ? Math.max(0, Math.min(1, saved.position / saved.duration)) : 0;
@@ -134,9 +135,9 @@ export function EpisodePicker({episodes, history, play, playDirect, t, actions, 
                   {image && <img key={image} src={tvMediaUrl(image)} alt="" loading="lazy" decoding="async"
                     onLoad={event => {
                       const img = event.currentTarget;
-                      img.hidden = !frame && img.naturalWidth < img.naturalHeight * 1.25;
+                      if (found && img.naturalWidth < img.naturalHeight * 1.25) drop();
                     }}
-                    onError={event => { event.currentTarget.hidden = true; }} />}
+                    onError={event => { if (found) drop(); else event.currentTarget.hidden = true; }} />}
                   {progress > 0 && <progress value={progress} max={1} />}
                 </span>
                 <strong>{t("Folge", "Episode")} {e.episode ?? 1}</strong>
@@ -567,24 +568,58 @@ export function TitleDetail({item, loadInfo, profileId, t, panel, close, episode
   </button>;
   if (item.kind === "vod") return <FilmPage key={itemKey(item)} item={item} loadInfo={loadInfo} t={t} panel={panel} close={close}
     favorite={favorite} play={() => play(item, position)} playDirect={playDirect} />;
+  return <SeriesPage key={itemKey(item)} item={item} loadInfo={loadInfo} profileId={profileId} t={t} panel={panel} close={close}
+    episodes={episodes} history={history} favorite={favorite} play={play} playDirect={playDirect} previews={previews}
+    episodeLoad={episodeLoad} reloadEpisodes={reloadEpisodes} />;
+}
+
+/** The scene behind a title. Without one its poster stands beside the text, never stretched. */
+function Scene({item, info}: { item: Item; info: TitleInfo | null | undefined }) {
+  const [broken, setBroken] = useState("");
+  const backdrop = info?.backdrop || "";
+  if (backdrop && backdrop !== broken) return <img alt="" class="movie-art" src={tvMediaUrl(backdrop)} decoding="async" onError={() => setBroken(backdrop)} />;
+  if (info === undefined || info?.waiting || !item.logo) return null;
+  return <img alt="" class="film-poster" src={tvMediaUrl(sizedArt(item.logo, 780))} decoding="async"
+    onError={(event) => { event.currentTarget.hidden = true; }} />;
+}
+
+function SeriesPage({item, loadInfo, profileId, t, panel, close, episodes, history, favorite, play, playDirect, previews, episodeLoad, reloadEpisodes}: {
+  item: Item;
+  loadInfo: LoadInfo;
+  profileId: string;
+  t: (de: string, en: string) => string;
+  panel: RefObject<HTMLElement>;
+  close: () => void;
+  episodes: Item[];
+  history: Watched[];
+  favorite: ComponentChildren;
+  play: (item: Item, position: number) => void;
+  playDirect: (item: Item, position: number, untracked?: boolean) => void;
+  previews: boolean;
+  episodeLoad: EpisodeLoad;
+  reloadEpisodes: () => void;
+}) {
+  const info = useInfo(item, loadInfo, 0);
+  const plot = info?.plot || item.description || "";
   return (
-      <aside ref={panel} class="catalog-details movie-detail series-detail" data-focus-zone="details">
-        {item.logo && <img key={itemKey(item)} alt="" class="movie-art" src={tvMediaUrl(item.logo)}
-          onError={(event) => { event.currentTarget.hidden = true; }} />}
-        <header class="catalog-detail-header">
-          <button class="menu-back" onClick={close}>{t("‹ Zurück", "‹ Back")}</button>
-        </header>
-        <div class="title-copy" key={`copy:${itemKey(item)}`}>
-          <h2>{item.name}</h2>
-          {item.description && <p>{item.description}</p>}
-        </div>
-          <div class="series-controls" key={itemKey(item)}>
-            <EpisodePicker episodes={episodes} history={history} play={play} playDirect={playDirect} t={t} previews={previews} seriesCover={item.logo} profileId={profileId}
-              episodeLoad={episodeLoad} reloadEpisodes={reloadEpisodes}
-              actions={<>{favorite}{item.description && <Description t={t} text={item.description}
-                action={t("Mehr lesen", "Read more")} />}</>} />
-          </div>
-      </aside>
+    <aside ref={panel} class="catalog-details movie-detail film-detail series-detail" data-focus-zone="details">
+      <Scene item={item} info={info} />
+      <header class="catalog-detail-header">
+        <button class="menu-back" onClick={close}>{t("‹ Zurück", "‹ Back")}</button>
+      </header>
+      <div class="title-copy">
+        <h2>{titleParts(item.name).title}</h2>
+        <FilmFacts item={item} info={info} />
+        {plot && <p>{plot}</p>}
+      </div>
+      <div class="series-controls">
+        <EpisodePicker episodes={episodes} history={history} play={play} playDirect={playDirect} t={t} previews={previews} seriesCover={item.logo} profileId={profileId}
+          episodeLoad={episodeLoad} reloadEpisodes={reloadEpisodes} info={info}
+          trailer={info?.trailer && <TrailerButton item={item} url={info.trailer} play={playDirect} />}
+          people={<FilmCast cast={info?.cast || []} />}
+          actions={<>{plot && <Description t={t} text={plot} action={t("Mehr lesen", "Read more")} />}{favorite}</>} />
+      </div>
+    </aside>
   );
 }
 
@@ -599,19 +634,16 @@ function FilmPage({item, loadInfo, t, panel, close, favorite, play, playDirect}:
   playDirect: (item: Item, position: number, untracked?: boolean) => void;
 }) {
   const info = useInfo(item, loadInfo, 0);
-  const [broken, setBroken] = useState(false), [long, setLong] = useState(false);
+  const [long, setLong] = useState(false);
   const plot = info?.plot || item.description || "";
   const copy = useRef<HTMLParagraphElement>(null);
   useLayoutEffect(() => {
     const el = copy.current;
     setLong(!!el && el.scrollHeight > el.clientHeight + 4);
   }, [plot]);
-  const backdrop = !broken && info?.backdrop || "";
   return (
     <aside ref={panel} class="catalog-details movie-detail film-detail" data-focus-zone="details">
-      {backdrop ? <img alt="" class="movie-art" src={tvMediaUrl(backdrop)} decoding="async" onError={() => setBroken(true)} />
-        : info !== undefined && item.logo && <img alt="" class="film-poster" src={tvMediaUrl(sizedArt(item.logo, 780))} decoding="async"
-          onError={(event) => { event.currentTarget.hidden = true; }} />}
+      <Scene item={item} info={info} />
       <header class="catalog-detail-header">
         <button class="menu-back" onClick={close}>{t("‹ Zurück", "‹ Back")}</button>
       </header>

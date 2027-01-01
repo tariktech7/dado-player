@@ -1146,7 +1146,8 @@ fn movie_info(info: &serde_json::Value) -> TitleInfo {
                     && s.len() <= 9
                     && !s.starts_with('0')
                     && s.bytes().all(|b| b.is_ascii_digit())
-            }),
+            })
+            .or_else(|| Some(String::new())),
         ..title_info(info)
     }
 }
@@ -1222,13 +1223,73 @@ async fn fetch_facts(url: reqwest::Url) -> Result<serde_json::Value, ()> {
     serde_json::from_slice(&bytes).map_err(|_| ())
 }
 
-pub(crate) async fn online_facts(series: bool, tmdb: &str, info: &mut TitleInfo) -> Result<(), ()> {
+pub(crate) async fn online_facts(
+    series: bool,
+    tmdb: &str,
+    (name, year): (&str, &str),
+    info: &mut TitleInfo,
+) -> Result<(), ()> {
     let mut url = reqwest::Url::parse(&format!("{}/title.json", facts_base()?)).map_err(|_| ())?;
-    url.query_pairs_mut()
-        .append_pair("k", if series { "series" } else { "vod" })
-        .append_pair("t", tmdb);
+    title_query(&mut url, series, tmdb, (name, year), info);
     merge_facts(info, &fetch_facts(url).await?);
     Ok(())
+}
+
+/// Most series come without a number. Year and cast tell titles of the same name apart.
+fn title_query(
+    url: &mut reqwest::Url,
+    series: bool,
+    tmdb: &str,
+    (name, year): (&str, &str),
+    info: &TitleInfo,
+) {
+    let mut query = url.query_pairs_mut();
+    query.append_pair("k", if series { "series" } else { "vod" });
+    if !tmdb.is_empty() {
+        query.append_pair("t", tmdb);
+        return;
+    }
+    query.append_pair("q", name);
+    query.append_pair(
+        "y",
+        if info.year.is_empty() {
+            year
+        } else {
+            &info.year
+        },
+    );
+    for person in info.cast.iter().take(5) {
+        query.append_pair("c", &person.name);
+    }
+}
+
+pub(crate) type EpisodePictures = std::collections::HashMap<u32, String>;
+
+/// Scenes of one season from IMDb, by episode number.
+pub(crate) async fn episode_pictures(imdb: &str, season: u32) -> Result<EpisodePictures, ()> {
+    let mut url =
+        reqwest::Url::parse(&format!("{}/episodes.json", facts_base()?)).map_err(|_| ())?;
+    url.query_pairs_mut()
+        .append_pair("i", imdb)
+        .append_pair("s", &season.to_string());
+    Ok(read_episode_pictures(&fetch_facts(url).await?))
+}
+
+fn read_episode_pictures(data: &serde_json::Value) -> EpisodePictures {
+    let pictures = data["pictures"].as_object();
+    pictures
+        .into_iter()
+        .flatten()
+        .filter_map(|(number, url)| {
+            let url = web_address(url.as_str()?).filter(|url| url.scheme() == "https")?;
+            Some((number.parse().ok()?, url.into()))
+        })
+        .collect()
+}
+
+/// Other servers of the providers send 4K scenes and stamp-sized previews, or nothing at all.
+pub(crate) fn sharp_art(url: &str) -> bool {
+    url.contains("//image.tmdb.org/")
 }
 
 fn merge_facts(info: &mut TitleInfo, data: &serde_json::Value) {
@@ -1239,18 +1300,27 @@ fn merge_facts(info: &mut TitleInfo, data: &serde_json::Value) {
             .map(String::from)
     };
     info.trailer = https(&data["trailer"]);
-    if info.backdrop.is_empty() {
-        info.backdrop = https(&data["backdrop"]).unwrap_or_default();
-    }
-    if !info.rating.parse::<f64>().is_ok_and(|r| r > 0.0) {
-        if let Some(r) = data["rating"]
-            .as_f64()
-            .or_else(|| data["rating"].as_str()?.parse().ok())
-            .filter(|r| *r > 0.0 && *r <= 10.0)
-        {
-            info.rating = r.to_string();
+    if !sharp_art(&info.backdrop) {
+        if let Some(scene) = https(&data["backdrop"]) {
+            info.backdrop = scene;
         }
     }
+    if let Some(r) = data["rating"].as_f64().filter(|r| *r > 0.0 && *r <= 10.0) {
+        info.rating = r.to_string();
+    }
+    if info.year.is_empty() {
+        if let Some(year) = data["year"].as_u64().filter(|y| (1880..2100).contains(y)) {
+            info.year = year.to_string();
+        }
+    }
+    info.imdb = data["imdb"]
+        .as_str()
+        .filter(|id| {
+            id.strip_prefix("tt")
+                .is_some_and(|n| n.len() <= 12 && n.bytes().all(|b| b.is_ascii_digit()))
+        })
+        .unwrap_or_default()
+        .to_owned();
     let mut cast = cast_members(&data["cast"]);
     for member in &mut cast {
         member.photo = member.photo.take().filter(|s| s.starts_with("https://"));
@@ -2767,7 +2837,10 @@ mod tests {
             super::movie_info(&json!({"tmdb":"34"})).tmdb.as_deref(),
             Some("34")
         );
-        assert_eq!(super::movie_info(&json!({"tmdb":"2&k=1"})).tmdb, None);
+        assert_eq!(
+            super::movie_info(&json!({"tmdb":"2&k=1"})).tmdb.as_deref(),
+            Some("")
+        );
         assert!(info.trailer.is_none());
         super::merge_facts(&mut info, &json!({}));
         super::merge_facts(
@@ -2785,15 +2858,45 @@ mod tests {
         );
         assert_eq!(info.cast[0].role, "Lee");
         info.rating = "8".into();
-        info.backdrop = "own".into();
+        info.backdrop = "https://image.tmdb.org/t/p/original/own.jpg".into();
         super::merge_facts(
             &mut info,
-            &json!({"rating":5,"backdrop":"https://example.org/x","cast":[{"name":"Max","photo":"https://example.org/2"}]}),
+            &json!({"rating":5,"imdb":"tt12","year":2020,"backdrop":"https://example.org/x","cast":[{"name":"Max","photo":"https://example.org/2"}]}),
         );
         assert_eq!(
             (&*info.backdrop, &*info.rating, &*info.cast[0].name),
-            ("own", "8", "Sam")
+            ("https://image.tmdb.org/t/p/original/own.jpg", "5", "Sam")
         );
+        assert_eq!((&*info.imdb, &*info.year), ("tt12", "2020"));
+        info.backdrop = "http://provider.invalid/4k.jpg".into();
+        super::merge_facts(&mut info, &json!({"imdb":"x","backdrop":""}));
+        assert_eq!(
+            (&*info.imdb, &*info.backdrop),
+            ("", "http://provider.invalid/4k.jpg")
+        );
+        super::merge_facts(&mut info, &facts);
+        assert_eq!(info.backdrop, "https://example.org/b");
+    }
+
+    #[test]
+    fn titles_without_a_number_are_asked_by_name_year_and_cast() {
+        use serde_json::json;
+        let query = |tmdb: &str, info: &crate::types::TitleInfo| {
+            let mut url = reqwest::Url::parse("https://a.invalid/title.json").unwrap();
+            super::title_query(&mut url, true, tmdb, ("Reihe & Co", "2019"), info);
+            url.query().unwrap().to_owned()
+        };
+        let info = super::movie_info(&json!({"cast":"Ada Roe, Bo"}));
+        assert_eq!(query("7", &info), "k=series&t=7");
+        assert_eq!(
+            query("", &info),
+            "k=series&q=Reihe+%26+Co&y=2019&c=Ada+Roe&c=Bo"
+        );
+        let pictures = super::read_episode_pictures(
+            &json!({"pictures":{"1":"https://a.invalid/1","2":"http://a.invalid/2","x":"https://a.invalid/3"}}),
+        );
+        assert_eq!(pictures.len(), 1);
+        assert_eq!(pictures[&1], "https://a.invalid/1");
     }
 
     #[test]

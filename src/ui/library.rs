@@ -57,15 +57,12 @@ fn show_title_page(app: &mut App, ui: &mut Ui, entry: Entry, series: bool) {
     let t = |de, en| language.text(de, en);
     let key = format!("{}:{}", if series { "series" } else { "vod" }, entry.id);
     let cinema = super::kino::enabled(app);
-    let stage = cinema || !series;
     let info = app.detail_info(series, entry.id);
-    let wide = info.as_ref().map(super::kino::backdrop).unwrap_or_default();
-    let (image_key, picture) = if stage {
-        (format!("backdrop:{key}"), wide)
-    } else {
-        (format!("detail:{key}"), entry.cover.clone())
-    };
-    let mut poster_aside = !series || (cinema && info.is_some() && picture.is_empty());
+    let image_key = format!("backdrop:{key}");
+    let picture = info.as_ref().map(super::kino::backdrop).unwrap_or_default();
+    // Without a scene the whole poster stands beside the text, never an enlarged part of it.
+    let waiting = info.as_ref().is_none_or(|info| info.pending());
+    let mut poster_aside = !waiting && picture.is_empty() || app.images.failed.contains(&image_key);
     let base = if cinema {
         crate::theme::CINEMA_BG
     } else {
@@ -73,13 +70,13 @@ fn show_title_page(app: &mut App, ui: &mut Ui, entry: Entry, series: bool) {
     };
     ui.painter().rect_filled(bounds, 0.0, base);
     crate::theme::ambient(ui, bounds);
-    if !picture.is_empty() && (series || picture != entry.cover) {
+    if picture == entry.cover {
+        poster_aside |= !picture.is_empty();
+    } else if !picture.is_empty() {
         app.request_image(image_key.clone(), picture);
-        if let Some(texture) = app
-            .image(&image_key)
-            .filter(|image| series || image.size()[0] > image.size()[1])
-        {
-            poster_aside = false;
+        let texture = app.image(&image_key);
+        poster_aside |= texture.is_some_and(|image| image.size()[0] <= image.size()[1]);
+        if let Some(texture) = texture.filter(|_| !poster_aside) {
             let art = bounds;
             let size = texture.size_vec2();
             let ratio = (art.width() / art.height()) / (size.x / size.y);
@@ -91,61 +88,8 @@ fn show_title_page(app: &mut App, ui: &mut Ui, entry: Entry, series: bool) {
             ui.painter().image(texture.id(), art, uv, Color32::WHITE);
         }
     }
-    let shade = |rect: Rect, colours: [Color32; 4]| {
-        let mut mesh = egui::Mesh::default();
-        for (point, colour) in [
-            rect.left_top(),
-            rect.right_top(),
-            rect.right_bottom(),
-            rect.left_bottom(),
-        ]
-        .into_iter()
-        .zip(colours)
-        {
-            mesh.colored_vertex(point, colour);
-        }
-        mesh.add_triangle(0, 1, 2);
-        mesh.add_triangle(0, 2, 3);
-        ui.painter().add(egui::Shape::mesh(mesh));
-    };
     let touch = super::desktop::handheld();
-    if stage {
-        super::kino::title_shades(ui, bounds);
-    }
-    let shade_split = bounds.left() + bounds.width() * if touch { 0.69 } else { 0.58 };
-    let fade_end = bounds.left() + bounds.width() * 0.92;
-    let shade_start = Color32::from_black_alpha(228);
-    let shade_mid = Color32::from_black_alpha(158);
-    if !stage {
-        shade(
-            Rect::from_min_max(bounds.min, pos2(shade_split, bounds.bottom())),
-            [shade_start, shade_mid, shade_mid, shade_start],
-        );
-        shade(
-            Rect::from_min_max(
-                pos2(shade_split, bounds.top()),
-                pos2(fade_end, bounds.bottom()),
-            ),
-            [
-                shade_mid,
-                Color32::TRANSPARENT,
-                Color32::TRANSPARENT,
-                shade_mid,
-            ],
-        );
-        shade(
-            Rect::from_min_max(
-                pos2(bounds.left(), bounds.top() + bounds.height() * 0.35),
-                bounds.max,
-            ),
-            [
-                Color32::TRANSPARENT,
-                Color32::TRANSPARENT,
-                Color32::BLACK,
-                Color32::BLACK,
-            ],
-        );
-    }
+    super::kino::title_shades(ui, bounds);
     let scale = super::desktop::scale(ui.ctx());
     let inset = super::desktop::handheld_size(24.0 * scale, 14.0);
     let safe = bounds.intersect(super::desktop::safe_rect(ui.ctx(), false));
@@ -191,25 +135,43 @@ fn show_title_page(app: &mut App, ui: &mut Ui, entry: Entry, series: bool) {
     );
     let season_height = season_label_height + gap * 0.5 + action_height + 2.0 * rail_padding;
     let fact_size = (bounds.height() * 0.027).clamp(13.0, 25.0);
-    let title_height = if cinema {
-        font_size * 1.45 + fact_size * 1.9 + gap * 0.5
-    } else {
-        font_size * 1.4
-    };
+    // Title, facts and two lines of text stay readable, the episodes take what is left.
+    let title_size = (bounds.height() * 0.056).clamp(18.0, 60.0);
+    let text_size = (bounds.height() * 0.025).clamp(13.0, 27.0);
+    let copy_height = title_size * 1.3 + text_size * 5.2;
     let episode_budget = content.bottom()
         - back.rect.bottom()
-        - title_height
+        - copy_height
         - play_size.y
         - season_height
         - 4.0 * gap
         - 2.0 * rail_padding;
-    let episode_height = (content.height() * 0.38)
-        .min(320.0)
-        .min(episode_budget.max(32.0));
     let cast = info.as_ref().map_or(&[][..], |info| info.cast.as_ref());
+    let mut strip_height = if series && !cast.is_empty() {
+        (content.height() * 0.085).clamp(40.0, 92.0)
+    } else {
+        0.0
+    };
+    // On a low screen the episodes are worth more than the cast.
+    if episode_budget - strip_height - gap < content.height() * 0.22 {
+        strip_height = 0.0;
+    }
+    let strip_room = if strip_height > 0.0 {
+        strip_height + gap
+    } else {
+        0.0
+    };
+    let episode_height = (content.height() * if strip_room > 0.0 { 0.29 } else { 0.38 })
+        .min(320.0)
+        .min((episode_budget - strip_room).max(32.0));
     let cast_height = movie::cast_height(content, !cast.is_empty());
     let controls_bottom = if series {
-        content.bottom() - season_height - 2.0 * gap - episode_height - 2.0 * rail_padding
+        content.bottom()
+            - season_height
+            - 2.0 * gap
+            - strip_room
+            - episode_height
+            - 2.0 * rail_padding
     } else {
         content.bottom() - cast_height.max(content.height() * 0.08)
     };
@@ -235,44 +197,18 @@ fn show_title_page(app: &mut App, ui: &mut Ui, entry: Entry, series: bool) {
             movie::poster(app, ui, &key, &entry.cover, area);
         }
     }
-    let (name, plot, facts) = match &info {
-        Some(info) => (
-            super::kino::clean_title(&entry.name),
-            if info.plot.is_empty() {
-                entry.plot.clone()
-            } else {
-                info.plot.clone()
-            },
-            if series {
-                super::kino::title_facts(app, series, entry.id, &entry.name, info)
-            } else {
-                String::new()
-            },
-        ),
-        None if stage => (
-            super::kino::clean_title(&entry.name),
-            entry.plot.clone(),
-            String::new(),
-        ),
-        None => (entry.name.clone(), entry.plot.clone(), String::new()),
-    };
-    if !series {
-        let (rating, year, genre) =
-            super::kino::movie_facts(app, entry.id, &entry.name, info.as_ref());
-        let minutes = info.as_ref().map_or(0, |info| info.minutes);
-        let runtime = if minutes > 0 {
-            t("{count} Min.", "{count} min").replace("{count}", &minutes.to_string())
-        } else {
-            String::new()
-        };
-        let facts = movie::Facts {
-            rating,
-            year,
-            runtime,
-            genre,
-        };
-        movie::copy(app, ui, copy_bounds, [&name, &plot], &facts, action_height);
-    } else if cinema {
+    let name = super::kino::clean_title(&entry.name);
+    let plot = info
+        .as_ref()
+        .map(|info| &info.plot)
+        .filter(|plot| !plot.is_empty())
+        .unwrap_or(&entry.plot)
+        .clone();
+    if series && cinema {
+        let facts = info
+            .as_ref()
+            .map(|info| super::kino::title_facts(app, series, entry.id, &entry.name, info))
+            .unwrap_or_default();
         let mut area = copy_bounds;
         area.set_width(content.width() * if touch { 0.62 } else { 0.52 });
         area.max.y -= gap * 0.5;
@@ -288,37 +224,31 @@ fn show_title_page(app: &mut App, ui: &mut Ui, entry: Entry, series: bool) {
             ],
             3,
         );
-    } else if copy_bounds.is_positive() {
-        let mut copy =
-            ui.child_ui_with_id_source(copy_bounds, Layout::top_down(Align::Min), "title-copy");
-        copy.set_clip_rect(copy_bounds.intersect(ui.clip_rect()));
-        let width = copy.available_width();
-        let title = components::wrap(
-            &copy,
-            &name,
-            tokens::bold(font_size),
-            Color32::WHITE,
-            width,
-            2,
+    } else {
+        let (rating, year, genre) =
+            super::kino::title_facts_parts(app, entry.id, &entry.name, info.as_ref(), series);
+        let minutes = info.as_ref().map_or(0, |info| info.minutes);
+        let runtime = if minutes > 0 {
+            t("{count} Min.", "{count} min").replace("{count}", &minutes.to_string())
+        } else {
+            String::new()
+        };
+        let facts = movie::Facts {
+            rating,
+            year,
+            runtime,
+            genre,
+        };
+        let sizes = series.then_some([title_size, text_size]);
+        movie::copy(
+            app,
+            ui,
+            copy_bounds,
+            [&name, &plot],
+            &facts,
+            action_height,
+            sizes,
         );
-        copy.label(title);
-        if !plot.is_empty() {
-            let text_size = (bounds.height() * 0.033).clamp(13.0, 27.0);
-            let lines = (copy.available_height() / (text_size * 1.28))
-                .floor()
-                .max(0.0) as usize;
-            if lines > 0 {
-                let plot = components::wrap(
-                    &copy,
-                    &plot,
-                    tokens::reg(text_size),
-                    Color32::WHITE,
-                    width,
-                    lines.min(4),
-                );
-                copy.label(plot);
-            }
-        }
     }
     let mut bottom = ui.child_ui_with_id_source(
         controls,
@@ -353,9 +283,7 @@ fn show_title_page(app: &mut App, ui: &mut Ui, entry: Entry, series: bool) {
                 ui.spacing_mut().interact_size.y = play_size.y;
                 ui.spacing_mut().button_padding.y = 0.0;
                 ui.spacing_mut().item_spacing.x = (14.0 * scale).max(8.0);
-                if stage {
-                    super::kino::button_style(ui);
-                }
+                super::kino::button_style(ui);
                 let play_text = RichText::new(if retry {
                     t("Folgen erneut laden", "Reload episodes")
                 } else {
@@ -363,20 +291,12 @@ fn show_title_page(app: &mut App, ui: &mut Ui, entry: Entry, series: bool) {
                 })
                 .size(action_font)
                 .strong()
-                .color(if stage { base } else { Color32::WHITE });
+                .color(base);
                 let primary = egui::Button::new(play_text)
                     .wrap(false)
                     .min_size(play_size)
-                    .fill(if stage {
-                        Color32::WHITE
-                    } else {
-                        crate::theme::accent_fill(ui)
-                    })
-                    .stroke(if stage {
-                        egui::Stroke::NONE
-                    } else {
-                        egui::Stroke::new(1.5_f32, Color32::from_rgb(154, 201, 243))
-                    });
+                    .fill(Color32::WHITE)
+                    .stroke(egui::Stroke::NONE);
                 let play = if retry {
                     let response = ui.add(primary);
                     if hit(ui, &response, tv) {
@@ -389,16 +309,6 @@ fn show_title_page(app: &mut App, ui: &mut Ui, entry: Entry, series: bool) {
                     ui.add_enabled(false, primary);
                     false
                 };
-                if series && target.is_some() {
-                    let shuffle = ui.add(
-                        egui::Button::new(
-                            RichText::new(t("Zufällige Folge", "Random episode")).size(action_font),
-                        )
-                        .wrap(false)
-                        .min_size(vec2(0.0, play_size.y)),
-                    );
-                    random = hit(ui, &shuffle, tv);
-                }
                 if let Some(url) = info.as_ref().and_then(|i| i.trailer.as_deref()) {
                     if movie::trailer(app, ui, action_font) {
                         app.play_untracked(PlayItem {
@@ -410,6 +320,16 @@ fn show_title_page(app: &mut App, ui: &mut Ui, entry: Entry, series: bool) {
                     }
                 } else {
                     ui.skip_ahead_auto_ids(1);
+                }
+                if series && target.is_some() {
+                    let shuffle = ui.add(
+                        egui::Button::new(
+                            RichText::new(t("Zufällige Folge", "Random episode")).size(action_font),
+                        )
+                        .wrap(false)
+                        .min_size(vec2(0.0, play_size.y)),
+                    );
+                    random = hit(ui, &shuffle, tv);
                 }
                 let marked = app.is_favorite(&key);
                 let heart = ui
@@ -455,8 +375,18 @@ fn show_title_page(app: &mut App, ui: &mut Ui, entry: Entry, series: bool) {
         })
         .inner;
     if series {
+        if strip_height > 0.0 {
+            let area = Rect::from_min_size(
+                pos2(content.left(), controls_bottom + gap),
+                vec2(bounds.right() - content.left(), strip_height),
+            );
+            movie::cast_strip(app, ui, entry.id, area, cast);
+        }
         let rails = Rect::from_min_max(
-            pos2(content.left() - rail_padding, controls_bottom + gap),
+            pos2(
+                content.left() - rail_padding,
+                controls_bottom + gap + strip_room,
+            ),
             pos2(bounds.right(), content.bottom()),
         );
         let mut rows = ui.child_ui_with_id_source(
@@ -1545,6 +1475,7 @@ fn episode_rows(
     let season = app.series_season;
     let rows = &episodes[episodes.partition_point(|e| e.season < season)
         ..episodes.partition_point(|e| e.season <= season)];
+    let online = app.episode_pictures(sid, season);
     let target_id = target.filter(|e| e.season == season).map(|e| e.id);
     let focus_index = returning.and_then(|e| rows.iter().position(|row| row.id == e.id));
     let episode_width = ((bounds.width() - rail_padding - 3.0 * gap) / 3.15).max(95.0);
@@ -1601,35 +1532,25 @@ fn episode_rows(
                     rect.min + vec2(3.0, 3.0),
                     rect.max - vec2(3.0, label_height),
                 );
-                let art_key = format!("episode-art:{sid}:{}", e.id);
-                let frame = if locked {
-                    None
-                } else {
-                    let use_mpv_frame = !cfg!(all(windows, feature = "windows-store"))
-                        || app.settings.effective_player_backend()
-                            == crate::types::PlayerBackend::Mpv;
-                    let frame_key = if use_mpv_frame {
-                        let frame_key = format!("episode-frame:{sid}:{}", e.id);
+                let frame_key = format!("episode-frame:{sid}:{}", e.id);
+                let art_key = (!locked)
+                    .then(|| {
+                        let own = if unique_art.contains(&e.id) {
+                            crate::ui::kino::episode_art(e.preview.trim())
+                        } else {
+                            String::new()
+                        };
+                        episode_picture(app, sid, e, own, online.as_deref())
+                    })
+                    .flatten();
+                let frame = match &art_key {
+                    Some(key) => app.image(key),
+                    None if locked || online.is_none() => None,
+                    None => {
+                        // A frame costs the provider's only connection, so it is the last resort.
                         app.request_episode_frame(&frame_key, e);
-                        Some(frame_key)
-                    } else {
-                        None
-                    };
-                    if frame_key
-                        .as_deref()
-                        .and_then(|key| app.image(key))
-                        .is_none()
-                        && unique_art.contains(&e.id)
-                    {
-                        app.request_image(art_key.clone(), e.preview.trim().into());
+                        app.image(&frame_key)
                     }
-                    frame_key
-                        .as_deref()
-                        .and_then(|key| app.image(key))
-                        .or_else(|| {
-                            app.image(&art_key)
-                                .filter(|image| image.aspect_ratio() >= 1.25)
-                        })
                 };
                 if let Some(image) = frame {
                     let dimensions = image.size_vec2();
@@ -1642,7 +1563,7 @@ fn episode_rows(
                         Color32::WHITE,
                     );
                 } else {
-                    components::thumb(app, ui, &art_key, "", art, "▶");
+                    components::thumb(app, ui, &frame_key, "", art, "▶");
                 }
                 if let Some(duration) = app.durations.get(&key).filter(|duration| **duration > 0) {
                     let progress =
@@ -1683,6 +1604,41 @@ fn episode_rows(
     if let Some(index) = selected {
         app.play_selected(episode_item(sid, &rows[index]));
     }
+}
+
+/// The best picture of an episode that can be shown, requested when needed. TMDB and the provider
+/// know their own numbering, IMDb has the better pictures.
+fn episode_picture(
+    app: &mut App,
+    sid: u32,
+    episode: &Episode,
+    own: String,
+    online: Option<&crate::client::EpisodePictures>,
+) -> Option<String> {
+    let sharp = crate::client::sharp_art(&own);
+    let scene = online
+        .and_then(|pictures| pictures.get(&episode.episode))
+        .cloned()
+        .unwrap_or_default();
+    // The small picture of the provider waits until IMDb has answered.
+    let own = if sharp || online.is_some() {
+        own
+    } else {
+        String::new()
+    };
+    let (own, scene) = (("own", own), ("imdb", scene));
+    for (source, url) in if sharp { [own, scene] } else { [scene, own] } {
+        let key = format!("episode-art:{source}:{sid}:{}", episode.id);
+        let portrait = app
+            .image(&key)
+            .is_some_and(|image| image.aspect_ratio() < 1.25);
+        if url.is_empty() || portrait || app.images.failed.contains(&key) {
+            continue;
+        }
+        app.request_image(key.clone(), url);
+        return Some(key);
+    }
+    None
 }
 
 fn season_button(ui: &mut Ui, rect: Rect, label: &str, selected: bool, tv: bool) -> bool {
@@ -2015,6 +1971,122 @@ mod tests {
             frame(&mut app, &[RemoteKey::Ok]);
             assert!(app.description_open.take().is_some());
         }
+    }
+
+    #[test]
+    fn series_remote_passes_actions_cast_seasons_and_episodes() {
+        use crate::types::{CastMember, TitleInfo};
+        for layout in [InterfaceLayout::Modern, InterfaceLayout::Cinema] {
+            let mut app = App::test_app();
+            app.library = crate::demo::library();
+            app.tv = true;
+            app.settings.interface_layout = layout;
+            let id = app.library.series[0].id;
+            app.library.series[0].cover.clear();
+            app.view = crate::app::View::Series;
+            app.selected_series = Some(id);
+            app.title_infos.insert(
+                (true, id),
+                TitleInfo {
+                    plot: "Mehr als ein kurzer Satz. ".repeat(40),
+                    trailer: Some("https://example.invalid/demo.mp4".into()),
+                    cast: (0..20)
+                        .map(|i| CastMember {
+                            name: format!("Person {i}"),
+                            role: "Test".into(),
+                            photo: None,
+                            credit: None,
+                        })
+                        .collect(),
+                    ..Default::default()
+                },
+            );
+            let episode = |season: u32, episode: u32| Episode {
+                preview: String::new(),
+                id: season * 100 + episode,
+                series_id: id,
+                season,
+                episode,
+                title: String::new(),
+                container_extension: "mp4".into(),
+                stream_url: String::new(),
+            };
+            let all = (1..3).flat_map(|season| (1..6).map(move |e| (season, e)));
+            let all = all.map(|(season, e)| episode(season, e)).collect();
+            app.series_episodes.insert(id, all);
+            let ctx = egui::Context::default();
+            crate::fonts::install(&ctx);
+            crate::theme::apply(&ctx, true);
+            let screen = Rect::from_min_size(egui::Pos2::ZERO, vec2(1280.0, 720.0));
+            app.catalog_focus_play = true;
+            let mut frame = |keys: &[RemoteKey]| {
+                let _ = ctx.run(
+                    egui::RawInput {
+                        screen_rect: Some(screen),
+                        ..Default::default()
+                    },
+                    |ctx| {
+                        focus::begin(keys, 457, false, false, true);
+                        egui::CentralPanel::default()
+                            .show(ctx, |ui| show_detail_page(&mut app, ui, true, id));
+                        focus::end();
+                    },
+                );
+                focus::focus_rect().unwrap()
+            };
+            let play = frame(&[]);
+            focus::assert_reachable();
+            let mut last = play;
+            // Cast, seasons, episodes: each step lands lower and stays on the screen.
+            for _ in 0..3 {
+                frame(&[RemoteKey::Down]);
+                let next = frame(&[]);
+                assert!(
+                    next.top() >= last.bottom() - 1.0,
+                    "{layout:?} {last:?} {next:?}"
+                );
+                assert!(screen.contains_rect(next));
+                last = next;
+            }
+            for _ in 0..3 {
+                frame(&[RemoteKey::Up]);
+            }
+            assert!((frame(&[]).center().y - play.center().y).abs() < 2.0);
+        }
+    }
+
+    #[test]
+    fn episodes_take_the_sharpest_picture_and_skip_broken_ones() {
+        let mut app = App::test_app();
+        let episode = Episode {
+            preview: String::new(),
+            id: 5,
+            series_id: 1,
+            season: 1,
+            episode: 2,
+            title: String::new(),
+            container_extension: "mp4".into(),
+            stream_url: String::new(),
+        };
+        let online: crate::client::EpisodePictures =
+            [(2, "https://art.invalid/imdb".to_owned())].into();
+        let (own, tmdb) = (
+            "http://art.invalid/stamp",
+            "https://image.tmdb.org/t/p/w780/a.jpg",
+        );
+        let imdb_key = "episode-art:imdb:1:5".to_owned();
+        let own_key = Some("episode-art:own:1:5".to_owned());
+        let mut pick =
+            |own: &str, online| episode_picture(&mut app, 1, &episode, own.into(), online);
+        assert_eq!(pick(own, None), None);
+        assert_eq!(pick(tmdb, None), own_key);
+        assert_eq!(pick(tmdb, Some(&online)), own_key);
+        assert_eq!(pick(own, Some(&online)).as_ref(), Some(&imdb_key));
+        app.images.failed.insert(imdb_key);
+        let mut pick =
+            |own: &str, online| episode_picture(&mut app, 1, &episode, own.into(), online);
+        assert_eq!(pick(own, Some(&online)), own_key);
+        assert_eq!(pick("", Some(&online)), None);
     }
 
     #[test]

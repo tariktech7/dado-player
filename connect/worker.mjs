@@ -1,5 +1,5 @@
 import {trailerPage,trailerScript,trailerCss} from './trailer.mjs';
-import {EMPTY,titleFacts,titleQuery} from './title.mjs';
+import {EMPTY,seasonPictures,seasonQuery,titleFacts,titleQuery} from './title.mjs';
 import {castNames,people} from './people.mjs';
 import {page,script,css,privacy} from './web.mjs';
 import {logoSvg} from '../shared/brand.mjs';
@@ -74,6 +74,11 @@ export function createHandler({clock=()=>Math.floor(Date.now()/1000)}={}){return
    // The address of the trailer lasts for a day.
    const found=await titleFacts(titleQuery(url.searchParams)).catch(()=>null);
    return new Response(JSON.stringify(found||EMPTY),{headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':found?'public, max-age=21600':'no-store','Access-Control-Allow-Origin':'*','X-Content-Type-Options':'nosniff'}});
+  }
+  if(path==='/episodes.json'&&request.method==='GET'){
+   await limit(env,'episodes:'+ip,now,90,60);
+   const pictures=await seasonPictures(seasonQuery(url.searchParams)).catch(()=>null);
+   return new Response(JSON.stringify({pictures:pictures||{}}),{headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':pictures?'public, max-age=86400':'no-store','Access-Control-Allow-Origin':'*','X-Content-Type-Options':'nosniff'}});
   }
   if(transfer&&request.method==='POST'){
    await limit(env,'update-transfer:'+transfer+':'+ip,now,transfer==='poll'?150:24,60);

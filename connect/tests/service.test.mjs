@@ -216,8 +216,27 @@ test('scene and cast come in a size a TV can show',async t=>{const {call}=await 
  const title={ratingsSummary:{aggregateRating:7.9},images:{edges:[{type:'poster',width:2000,height:1000},{type:'still_frame',width:900,height:500},{type:'still_frame',width:3000,height:1500}].map((extra,i)=>({node:image('MV'+i+'@',extra)}))},
   credits:{edges:[{node:{name:{nameText:{text:'Ada Roe'},primaryImage:{url:'https://m.media-amazon.com/images/M/MVada._V1_CR15,9,11,16_.jpg'}},characters:[{name:'Cellist'}]}},{node:{name:{nameText:{text:'Bo'},primaryImage:{url:'https://evil.invalid/a._V1_.jpg'}},characters:null}}]}};
  t.mock.method(globalThis,'fetch',async url=>Response.json(url.includes('wikidata')?{results:{bindings:[{i:{value:'tt1234567'}}]}}:{data:{title}}));
- assert.deepEqual(await (await call('/title.json?t=5')).json(),{trailer:'',backdrop:'https://m.media-amazon.com/images/M/MV2@._V1_UX1280_.jpg',rating:7.9,
+ assert.deepEqual(await (await call('/title.json?t=5')).json(),{imdb:'tt1234567',year:0,trailer:'',backdrop:'https://m.media-amazon.com/images/M/MV2@._V1_UX1280_.jpg',rating:7.9,
   cast:[{name:'Ada Roe',role:'Cellist',photo:'https://m.media-amazon.com/images/M/MVada._V1_CR15,9,11,16_UX342_.jpg'},{name:'Bo',role:'',photo:''}]});
+});
+test('a title without a number is found by name, but only when year or cast agree',async t=>{const {call}=await setup(),asked=[];
+ const entity=(id,name,year,...cast)=>({node:{entity:{id,titleText:{text:name},originalTitleText:{text:name},releaseYear:{year},akas:{edges:[{node:{text:'Alias '+name}}]},credits:{edges:cast.map(text=>({node:{name:{nameText:{text}}}}))}}}});
+ const found=[entity('tt1000001','The Gifted',2013),entity('tt1000002','The Gifted',2017,'Amy Acker','Stephen Moyer'),entity('tt1000003','Çukur',2017,'Aras Bulut İynemli')];
+ t.mock.method(globalThis,'fetch',async(url,options)=>{const {query,variables}=JSON.parse(options.body);asked.push(variables);
+  return Response.json({data:query.includes('mainSearch')?{mainSearch:{edges:found}}:{title:{releaseYear:{year:2017}}}});});
+ const id=async query=>(await (await call('/title.json?k=series&'+query)).json()).imdb;
+ assert.equal(await id('q=EN%20%7C%20The%20Gifted%20(2017)%204K&y=2017'),'tt1000002');assert.deepEqual(asked[0],{q:'The Gifted',type:'TV'});
+ assert.equal(await id('q=Cukur&y=2018'),'tt1000003');assert.equal(await id('q=(TR-)%20Alias%20%C3%87ukur%20-%20GAIN&c=Aras%20Bulut%20%C4%B0ynemli'),'tt1000003');
+ assert.equal(await id('q=The%20Gifted'),'');assert.equal(await id('q=The%20Gifted&y=1990'),'');assert.equal(await id('q=Other&y=2017'),'');
+});
+test('episode pictures skip posters and follow long seasons',async t=>{const {call}=await setup(),seen=[];
+ const episode=(number,width,height)=>({node:{series:{displayableEpisodeNumber:{episodeNumber:{text:String(number)}}},primaryImage:{url:`https://m.media-amazon.com/images/M/E${number}._V1_.jpg`,width,height}}});
+ t.mock.method(globalThis,'fetch',async(url,options)=>{const {variables}=JSON.parse(options.body);seen.push(variables);
+  return Response.json({data:{title:{episodes:{episodes:variables.after?{pageInfo:{hasNextPage:false},edges:[episode(101,1920,1080)]}:{pageInfo:{hasNextPage:true,endCursor:'n'},edges:[episode(1,1920,1080),episode(2,1000,1500)]}}}}});});
+ const answer=await call('/episodes.json?i=tt1234567&s=02');
+ assert.deepEqual(Object.keys((await answer.json()).pictures),['1','101']);assert.deepEqual(seen.map(({season,after})=>[season,after]),[[['2'],null],[['2'],'n']]);
+ assert.equal(answer.headers.get('cache-control'),'public, max-age=86400');
+ seen.length=0;assert.deepEqual(await (await call('/episodes.json?i=x&s=1')).json(),{pictures:{}});assert.deepEqual(seen,[]);
 });
 test('cast pictures come with their credit and only names are passed on',async t=>{const {call}=await setup(),seen=[];
  let ok=true;t.mock.method(globalThis,'fetch',async url=>{seen.push(decodeURIComponent(url));if(!ok)return new Response('',{status:429});
