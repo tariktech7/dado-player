@@ -3129,10 +3129,10 @@
     "fr": "Aucune chaîne trouvée",
     "it": "Nessun canale trovato"
   },
-  "Match plan: OpenLigaDB, openfootball, sporting-events.org": {
-    "tr": "Maç programı: OpenLigaDB, openfootball, sporting-events.org",
-    "fr": "Calendrier : OpenLigaDB, openfootball, sporting-events.org",
-    "it": "Calendario: OpenLigaDB, openfootball, sporting-events.org"
+  "Match plan: OpenLigaDB, Wikipedia (CC BY-SA 4.0), openfootball, sporting-events.org": {
+    "tr": "Maç programı: OpenLigaDB, Wikipedia (CC BY-SA 4.0), openfootball, sporting-events.org",
+    "fr": "Calendrier : OpenLigaDB, Wikipedia (CC BY-SA 4.0), openfootball, sporting-events.org",
+    "it": "Calendario: OpenLigaDB, Wikipedia (CC BY-SA 4.0), openfootball, sporting-events.org"
   },
   "Sports": {
     "tr": "Spor",
@@ -3283,6 +3283,16 @@
     "tr": "Yakında başlıyor",
     "fr": "Bientôt",
     "it": "Tra poco"
+  },
+  "Day after tomorrow": {
+    "tr": "Öbür gün",
+    "fr": "Après-demain",
+    "it": "Dopodomani"
+  },
+  "Date not set yet": {
+    "tr": "Tarihi henüz belli değil",
+    "fr": "Date à confirmer",
+    "it": "Data da definire"
   },
   "Coming up": {
     "tr": "Sırada",

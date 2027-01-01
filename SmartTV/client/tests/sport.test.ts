@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { channelIndex, eventRow, guideGroups, homeFirst, likelyChannels, matchesQuery, pairing, planEntries, readProgramme, sportChannel, sportEvents, sportOf, sportSections, teamsOf } from "../src/sport";
+import { channelIndex, eventRow, foremost, guideGroups, homeFirst, likelyChannels, matchesQuery, pairing, planEntries, readProgramme, sportChannel, sportEvents, sportOf, sideName, sportSections, teamsOf } from "../src/sport";
 import { readPlan } from "../src/sport-plan";
 import type { Epg, Item } from "../src/types";
 
@@ -61,7 +61,7 @@ test("a second leg and a later match stay separate", () => {
     show("Fußball: Inter - Milan", 3600), show("Fußball: Milan - Inter", 90_000), show("Fußball: Inter - Milan", -90_000)] }], now);
   assert.equal(events.length, 2);
   const sections = sportSections(events, now);
-  assert.deepEqual([sections.now.length, sections.soon.length, sections.later.length, sections.repeats.length], [0, 0, 1, 1]);
+  assert.deepEqual([sections.now.length, sections.soon.length, sections.days.length, sections.repeats.length], [0, 0, 1, 1]);
 });
 test("titles are read only when they are clear", () => {
   assert.equal(names("Fußball: Bundesliga, 15. Spieltag: FC Bayern München - Borussia Dortmund"), "FC Bayern München/Borussia Dortmund");
@@ -126,7 +126,7 @@ test("a later repeat does not hide the planned kick-off and an open time is neve
   assert.deepEqual([match.start, match.broadcasts.length, match.later.length], [now + 600, 0, 1]);
   const sections = sportSections(events, now);
   assert.equal(sections.now.length, 0);
-  assert.deepEqual([sections.later.length, sections.planned.length], [0, 2]);
+  assert.deepEqual([sections.soon.length, sections.days.length, sections.open.length], [1, 0, 1]);
 });
 test("British guides name the match in a sentence, summaries and old matches are told apart", () => {
   const row = (title: string, text: string) => readProgramme(show(title, 0, 120, text), "UK: SKY SPORTS FOOTBALL FHD")?.title;
@@ -172,9 +172,33 @@ test("a match on another day, an endless loop and a match shown before are repea
     { channel: channel("7", "Dado Sport 7"), rows: [at("Fußball: Rapid Wien - Austria Wien", -50_000), at("Fußball: Rapid Wien - Austria Wien", 5000)] },
   ], noon, plan);
   const sections = sportSections(events, noon), show = (list: typeof events) => list.map((event) => [event.title, event.kickoff! - noon, event.broadcasts.length]);
-  assert.deepEqual(show(sections.now.concat(sections.soon, sections.later)), [["Fiorentina – Lazio", 6600, 2], ["Leeds United – Everton", 7200, 2]]);
+  assert.deepEqual(show(sections.now.concat(sections.soon, ...sections.days.map((entry) => entry.events))), [["Fiorentina – Lazio", 6600, 2], ["Leeds United – Everton", 7200, 2]]);
   const repeats = sections.repeats.map((event) => event.title);
   assert.ok(repeats.includes("Atlético Madrid – Real Betis Sevilla") && repeats.includes("Rapid Wien – Austria Wien") && repeats.length >= 7, repeats.join(", "));
+});
+test("matches are sorted into calendar days, a full day keeps the big ones", () => {
+  const morning = new Date(2027, 0, 1, 10).getTime() / 1000, hours = (count: number) => morning + count * 3600;
+  const plan = [fixture("Real Madrid", "Getafe", 0, { start: hours(54) }), fixture("Lens", "Lille", 0, { start: hours(5) }), fixture("Galatasaray", "Konyaspor", 0, { start: hours(30), competition: "Süper Lig" }),
+    fixture("Como", "Lecce", 0, { start: hours(1) }), fixture("Trier", "Worms", 0, { start: hours(28), competition: "Oberliga" }), fixture("Parma", "Lazio", 0, { start: hours(400) })];
+  const sections = sportSections(sportEvents([], morning, plan), morning);
+  assert.equal(sections.soon[0].title, "Como – Lecce");
+  assert.deepEqual(sections.days.slice(0, 3).map((day) => [day.offset, day.events.length]), [[0, 1], [1, 2], [2, 1]]);
+  assert.deepEqual(foremost(sections.days[1].events, 1).map((event) => event.title), ["Galatasaray – Konyaspor"]);
+});
+test("a moved match is believed when channels of two countries agree, cup matches of the past are repeats", () => {
+  const plan = [fixture("Valencia", "Málaga", 86400, { competition: "La Liga" }), fixture("Konyaspor", "Samsunspor", -20 * 86400, { competition: "Türkiye Kupası" })];
+  const on = (names: string[], title: string, start: number) => names.map((name) => ({ channel: channel(name, name), rows: [show(title, start)] }));
+  const event = (names: string[]) => sportEvents(on(names, "LaLiga: Valencia - Malaga", 40_000), now, plan).find((entry) => /Valencia/.test(entry.title))!;
+  assert.deepEqual([event(["DE: DAZN 1", "TR: S SPORT", "ES: DAZN"]).kickoff, event(["DE: DAZN 1", "TR: S SPORT", "ES: DAZN"]).broadcasts.length], [Math.ceil((now + 40_000) / 300) * 300, 3]);
+  assert.deepEqual([event(["DE: DAZN 1", "DE: DAZN 2"]).start, event(["DE: DAZN 1", "DE: DAZN 2"]).broadcasts.length], [now + 86400, 0]);
+  const cup = sportEvents(on(["TR: A SPOR"], "Futbol: Konyaspor - Samsunspor (Türkiye Kupası)", 600), now, plan.slice(1));
+  assert.deepEqual(cup.map((entry) => entry.repeat), [true]);
+});
+test("national teams are the same side in every language", () => {
+  const [event] = sportEvents([{ channel: channel("1", "TR: TRT 1"), rows: [show("Futbol: Almanya - Hollanda", 0)] }, { channel: channel("2", "DE: RTL"), rows: [show("Fußball: Deutschland - Niederlande", 0)] }], now,
+    [fixture("Germany", "Netherlands", 600, { competition: "Nations League" })]);
+  assert.equal(event.broadcasts.length, 2);
+  assert.deepEqual(event.teams.map((side) => sideName(side, "de")), ["Deutschland", "Niederlande"]);
 });
 test("channels in the language of the app come first, channels for one match after them", () => {
   assert.deepEqual(homeFirst(["AR: BEIN 1", "DE: SERIE A - A - B (02.01 11:57)", "DE: DAZN 2", "UK: SKY"], (name) => name, "de"), ["DE: DAZN 2", "DE: SERIE A - A - B (02.01 11:57)", "AR: BEIN 1", "UK: SKY"]);

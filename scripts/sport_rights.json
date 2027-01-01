@@ -11,5 +11,16 @@
   "La Liga": {"DE": ["dazn 1", "dazn 2"], "TR": ["s sport", "s sport 2"], "AR": ["bein sports 1", "bein sports 3"]},
   "Serie A": {"DE": ["dazn 1", "dazn 2"], "UK": ["dazn 1"], "TR": ["s sport", "s sport 2"]},
   "Ligue 1": {"DE": ["dazn 1", "dazn 2"], "TR": ["bein sports 3", "bein sports 4"], "AR": ["bein sports 4"]},
+  "Süper Lig": {"TR": ["bein sports 1", "bein sports 2", "bein sports max 1"]},
+  "Türkiye Kupası": {"DE": ["sportdigital fussball"], "TR": ["a spor", "atv"]},
+  "Süper Kupa": {"TR": ["atv", "a spor"]},
+  "Copa del Rey": {"DE": ["dazn 1", "dazn 2"]},
+  "Coppa Italia": {"DE": ["dazn 1", "dazn 2"], "IT": ["italia 1", "canale 5"]},
+  "FA Cup": {"DE": ["dazn 1", "dazn 2"], "UK": ["tnt sports 1", "tnt sports 2", "bbc one"]},
+  "EFL Cup": {"DE": ["sky sport premier league", "sky sport top event"], "UK": ["sky sports main event", "sky sports football"]},
+  "Coupe de France": {"DE": ["sportdigital fussball"], "FR": ["bein sports 1", "france 3"]},
+  "Taça de Portugal": {"DE": ["sportdigital fussball"]},
+  "Primeira Liga": {"DE": ["sportdigital fussball"]},
+  "Saudi Pro League": {"DE": ["dazn 1", "sportdigital fussball"]},
   "NBA": {"TR": ["s sport", "s sport 2"], "AR": ["bein sport nba"]}
 }

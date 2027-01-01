@@ -3,7 +3,8 @@
     python scripts/sport_fixtures.py OUTPUT.json
 
 Runs on GitHub every few hours, so every source is asked once for everybody. Sources:
-OpenLigaDB (ODbL 1.0), openfootball (CC0), sporting-events.org (free with attribution).
+OpenLigaDB (ODbL 1.0), sporting-events.org (free with attribution), and for the leagues OpenLigaDB does not
+have Wikipedia (CC BY-SA 4.0) compared with openfootball (CC0) and sport_announced.json. See wiki_fixtures.py.
 sport_rights.json names the channels that usually carry a competition, by country (as of 12/2026,
 from public reports on the season's rights). It fills the gap where a provider has no TV guide.
 A source that fails keeps its previous entries when OUTPUT.json already exists.
@@ -14,21 +15,25 @@ import sys
 import time
 import urllib.request
 from datetime import datetime, timezone
+from functools import lru_cache
 from pathlib import Path
 from zoneinfo import ZoneInfo
+
+import wiki_fixtures as wiki
 
 # Channels repeat football for months. Only the whole season shows that a match belongs to another day.
 AHEAD = {"football": 330 * 86400}
 BEHIND = {"football": 330 * 86400}
 SOON, RECENT = 15 * 86400, 4 * 86400
 RIGHTS = Path(__file__).with_name("sport_rights.json")
+ANNOUNCED = Path(__file__).with_name("sport_announced.json")
 LIGA = {"bl1": "Bundesliga", "bl2": "2. Bundesliga", "bl3": "3. Liga", "dfb": "DFB-Pokal",
         "pl": "Premier League", "ere": "Eredivisie", "ucl": "Champions League", "uel2026": "Europa League", "uecl2026": "Conference League"}
-# Its dates are often only the weekend of the round, so OpenLigaDB is used wherever it has the league.
+# It knows every pairing, but its dates are often only the weekend of the round. Wikipedia has the exact ones.
 OPEN = {"en.2": ("Championship", "Europe/London"),
         "es.1": ("La Liga", "Europe/Madrid"), "it.1": ("Serie A", "Europe/Rome"),
         "fr.1": ("Ligue 1", "Europe/Paris"),
-        "pt.1": ("Primeira Liga", "Europe/Lisbon")}
+        "pt.1": ("Primeira Liga", "Europe/Lisbon"), "tr.1": ("Süper Lig", "Europe/Istanbul")}
 
 # openfootball writes registered names. Viewers and guides use the short ones.
 SHORT = {"Athletic Club": "Athletic Bilbao", "Club Atlético de Madrid": "Atlético Madrid",
@@ -115,17 +120,54 @@ def events(data, sport, competition=""):
             if row.get("time_utc") and row.get("status") == "scheduled"]
 
 
+def announced(name, zone):
+    return [{"start": stamp(when.replace(" ", "T"), zone), "home": home, "away": away, "competition": name}
+            for when, home, away in json.loads(ANNOUNCED.read_text(encoding="utf-8")).get(name, [])]
+
+
+def skeleton(name, key, zone, folder):
+    if name == "Süper Lig":
+        return football_txt(get(f"https://raw.githubusercontent.com/openfootball/europe/master/turkey/{folder}_tr1.txt", lambda answer: answer.read().decode("utf-8")), name, zone)
+    return open_football(get(f"https://raw.githubusercontent.com/openfootball/football.json/master/{folder}/{key}.json"), name, zone)
+
+
+def checked(name, key, zone, year, folder, clubs, now):
+    """A league from several sources. Every pairing of the season must be there, or the previous plan stays."""
+    try:
+        pairs = skeleton(name, key, zone, folder)
+    except Exception as error:
+        print(f"{name}: openfootball {error}", file=sys.stderr)
+        pairs = []
+    page = wiki.league_page(name, year)
+    rows, doubts, unknown = wiki.merge(name, sorted({row["home"] for row in pairs or page}), page, announced(name, zone), wiki.of_league(clubs(), name), pairs)
+    soon = [row for row in rows if now < row["start"] < now + 30 * 86400]
+    print(f"{name}: {len(rows)} matches, next 30 days {len(soon)}, with a time {sum('day' not in row for row in soon)}")
+    for home, away, starts in doubts:
+        if max(starts) > now:
+            print("  sources disagree:", home, "-", away, *(datetime.fromtimestamp(start, ZoneInfo(zone)).strftime("%d.%m. %H:%M") for start in starts))
+    if unknown:
+        print("  unknown names:", *sorted(unknown)[:10], sep="\n    ")
+    if len(rows) < 240:
+        raise ValueError(f"only {len(rows)} matches")
+    return [marked(row) for row in rows]
+
+
+def marked(row):
+    return {**game("wikipedia", "football", row["start"], row["home"], row["away"], row["competition"]), **({"day": True} if row.get("day") else {})}
+
+
 def sources(now):
     year = season(now)
     for key, name in LIGA.items():
         key = key.replace("2026", str(year))
         yield f"liga:{key}", lambda key=key, name=name: open_liga(get(f"https://api.openligadb.de/getmatchdata/{key}/{year}"), name)
     folder = f"{year}-{(year + 1) % 100:02}"
+    clubs = lru_cache(None)(lambda: wiki.clubs(year))
     for key, (name, zone) in OPEN.items():
-        yield f"open:{key}", lambda key=key, name=name, zone=zone: open_football(
-            get(f"https://raw.githubusercontent.com/openfootball/football.json/master/{folder}/{key}.json"), name, zone)
-    yield "open:tr.1", lambda: football_txt(
-        get(f"https://raw.githubusercontent.com/openfootball/europe/master/turkey/{folder}_tr1.txt", lambda answer: answer.read().decode("utf-8")), "Süper Lig", "Europe/Istanbul")
+        yield f"open:{key}", lambda key=key, name=name, zone=zone: checked(name, key, zone, year, folder, clubs, now)
+    for name in ("La Liga 2", "Serie B"):
+        yield f"wiki:{name}", lambda name=name: [marked(row) for row in wiki.second_division(name, year)]
+    yield "wiki:cups", lambda: [marked(row) for row in wiki.cups(wiki.tournaments(year), clubs())]
     yield "events:basketball", lambda: events(get("https://sporting-events.org/data/nba.json"), "basketball", "NBA")
     yield "events:mma", lambda: events(get("https://sporting-events.org/data/mma.json"), "mma")
 
@@ -138,10 +180,25 @@ def build(now, previous):
         except Exception as error:  # One broken source must not take the others down.
             failed.append(key)
             print(f"{key}: {type(error).__name__} {error}", file=sys.stderr)
-            parts[key] = previous.get(key, [])
+            parts[key] = [row for part, rows in previous.items() if part.split("#")[0] == key for row in rows]
         parts[key] = sorted((entry for entry in parts[key] if now - BEHIND.get(entry["sport"], RECENT) < entry["start"] < now + AHEAD.get(entry["sport"], SOON)),
                             key=lambda entry: entry["start"])
-    return parts, failed
+    return tidy(parts), failed
+
+
+def tidy(parts):
+    """Cups are also at OpenLigaDB. The same kick-off and a shared word in both names make it the same match.
+    The apps read at most 700 entries of a part, so long ones are cut."""
+    def marks(row):
+        return [set(wiki.words(row.get(side, ""))) - wiki.COMMON for side in ("home", "away")]
+    known = {}
+    for key, rows in parts.items():
+        if key.startswith("liga:"):
+            for row in rows:
+                known.setdefault((row["start"], row["competition"]), []).append(marks(row))
+    parts["wiki:cups"] = [row for row in parts.get("wiki:cups", []) if not any(
+        any(a & b for a, b in zip(marks(row), other)) for other in known.get((row["start"], row["competition"]), []))]
+    return {f"{key}#{at // 700 + 1}" if at else key: rows[at:at + 700] for key, rows in parts.items() for at in range(0, max(len(rows), 1), 700)}
 
 
 def main():
@@ -153,7 +210,7 @@ def main():
         raise SystemExit("No source answered")
     target.write_text(json.dumps({
         "version": 1, "generated": now,
-        "licence": "OpenLigaDB: ODbL 1.0, openligadb.de · openfootball: CC0 · sporting-events.org: attribution",
+        "licence": "OpenLigaDB: ODbL 1.0, openligadb.de · Wikipedia: CC BY-SA 4.0 · openfootball: CC0 · sporting-events.org: attribution",
         "rights": json.loads(RIGHTS.read_text(encoding="utf-8")), "parts": parts}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print({key: len(value) for key, value in parts.items()}, target.stat().st_size, "bytes")
 
