@@ -7,9 +7,28 @@ import { sizedArt, titleParts } from "./cinema-data";
 import { isBackKey, keepScreenAwake } from "./platform";
 import { googleTv, tvCommand, tvMediaUrl } from "./google-tv";
 import connectConfig from "../../../connect/public-config.json" with { type: "json" };
+import { safeImage } from "./api";
 import { fmt, t } from "./i18n";
 
 export type LoadInfo = (item: Item) => Promise<TitleInfo | null>;
+
+const portraits = new Map<string, { photo: string; credit: string } | null>();
+/** Most providers send names only. Dado Connect looks the names up in free picture sources. */
+async function castPhotos(cast: CastMember[]): Promise<CastMember[] | null> {
+  const open = cast.filter((person) => !person.photo && !portraits.has(person.name)).map((person) => person.name);
+  if (open.length) try {
+    const answer = await fetch(`${connectConfig.apiUrl}/people.json?${open.map((name) => `n=${encodeURIComponent(name)}`).join("&")}`, { credentials: "omit" });
+    if (!answer.ok) return null;
+    const people = (await answer.json()).people || {};
+    if (portraits.size > 3000) portraits.clear();
+    for (const name of open) {
+      const found = people[name], photo = safeImage(found?.photo);
+      portraits.set(name, photo ? { photo, credit: String(found.credit || "").slice(0, 100) } : null);
+    }
+  } catch { return null; }
+  const filled = cast.map((person) => person.photo ? person : { ...person, ...portraits.get(person.name) });
+  return filled.some((person, i) => person.photo !== cast[i].photo) ? filled : null;
+}
 
 /** undefined while the answer is still on its way. */
 export function useInfo(item: Item | null, load: LoadInfo, delay: number): TitleInfo | null | undefined {
@@ -19,7 +38,11 @@ export function useInfo(item: Item | null, load: LoadInfo, delay: number): Title
     if (!key || !item) return;
     let active = true;
     const timer = setTimeout(() => {
-      load(item).then((info) => { if (active) setResult({ key, info }); }).catch(() => { if (active) setResult({ key, info: null }); });
+      load(item).then((info) => {
+        if (!active) return;
+        setResult({ key, info });
+        if (info?.cast.some((person) => !person.photo)) void castPhotos(info.cast).then((cast) => { if (active && cast) setResult({ key, info: { ...info, cast } }); });
+      }).catch(() => { if (active) setResult({ key, info: null }); });
     }, delay);
     return () => { active = false; clearTimeout(timer); };
   }, [key]);
@@ -65,7 +88,8 @@ export function Portrait({ person }: { person: CastMember }) {
     <span class="film-initials" aria-hidden="true">{(initials[0] || "") + (initials.length > 1 ? initials[initials.length - 1] : "")}</span>
     {person.photo && <img src={tvMediaUrl(sizedArt(person.photo, 342))} alt="" loading="lazy" decoding="async"
       onError={(event) => { event.currentTarget.hidden = true; }} />}
-    <span class="film-person"><strong>{person.name}</strong>{person.role && <small>{person.role}</small>}</span>
+    <span class="film-person"><strong>{person.name}</strong>{person.role && <small>{person.role}</small>}
+      {person.credit && <small class="film-credit">{fmt(t("Foto: {credit}", "Photo: {credit}"), { credit: person.credit })}</small>}</span>
   </>;
 }
 
@@ -93,7 +117,9 @@ export function TrailerButton({ id }: { id: string }) {
     qr.make();
     return qr.createDataURL(8, 32);
   }, [view, id]);
-  const leave = () => { setView(""); trigger.current?.focus(); };
+  // TVs play the video on a plane below the page. Whatever the page paints there would cover it.
+  const clear = (on: boolean) => document.documentElement.classList.toggle("trailer-open", on);
+  const leave = () => { clear(false); setView(""); trigger.current?.focus(); };
   const toggle = () => frame.current?.contentWindow?.postMessage("dado-trailer:toggle", "*");
   useLayoutEffect(() => {
     if (!view) return;
@@ -124,6 +150,7 @@ export function TrailerButton({ id }: { id: string }) {
       return () => { clearTimeout(late); window.removeEventListener("dado-trailer", state); };
     }
     const release = keepScreenAwake();
+    clear(true);
     const late = setTimeout(() => setView("code"), TRAILER_WAIT_MS);
     const message = (event: MessageEvent) => {
       if (event.source !== frame.current?.contentWindow) return;
@@ -133,7 +160,7 @@ export function TrailerButton({ id }: { id: string }) {
       else if (event.data === "dado-trailer:ended") leave();
     };
     window.addEventListener("message", message);
-    return () => { clearTimeout(late); window.removeEventListener("message", message); release(); };
+    return () => { clearTimeout(late); window.removeEventListener("message", message); release(); clear(false); };
   }, [view]);
   const title = t("Trailer ansehen", "Watch trailer");
   return <>

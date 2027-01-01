@@ -3079,6 +3079,36 @@
     "fr": "En cours selon le calendrier des matchs",
     "it": "In corso secondo il calendario"
   },
+  "Based on broadcasting rights. Your provider's TV guide does not list the match on these channels.": {
+    "tr": "Yayın haklarına göre. Sağlayıcının yayın akışında bu maç bu kanallarda görünmüyor.",
+    "fr": "D’après les droits de diffusion. Le guide TV de votre fournisseur n’indique pas ce match sur ces chaînes.",
+    "it": "In base ai diritti di trasmissione. La guida TV del tuo fornitore non indica la partita su questi canali."
+  },
+  "In the match plan, not in your provider's TV guide": {
+    "tr": "Fikstürde var, sağlayıcının yayın akışında yok",
+    "fr": "Au calendrier, absent du guide TV de votre fournisseur",
+    "it": "Nel calendario, non nella guida TV del tuo fornitore"
+  },
+  "Maybe: {name}": {
+    "tr": "Belki: {name}",
+    "fr": "Peut-être : {name}",
+    "it": "Forse: {name}"
+  },
+  "Often show this competition": {
+    "tr": "Bu turnuvayı sık yayınlayanlar",
+    "fr": "Diffusent souvent cette compétition",
+    "it": "Trasmettono spesso questa competizione"
+  },
+  "Your provider's TV guide does not list this match on any channel.": {
+    "tr": "Sağlayıcının yayın akışında bu maç hiçbir kanalda görünmüyor.",
+    "fr": "Le guide TV de votre fournisseur n’indique ce match sur aucune chaîne.",
+    "it": "La guida TV del tuo fornitore non indica questa partita su nessun canale."
+  },
+  "Photo: {credit}": {
+    "tr": "Fotoğraf: {credit}",
+    "fr": "Photo : {credit}",
+    "it": "Foto: {credit}"
+  },
   "No channel for this match was found in your list.": {
     "tr": "Listende bu maç için kanal bulunamadı.",
     "fr": "Aucune chaîne de votre liste ne correspond à ce match.",

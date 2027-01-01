@@ -1674,10 +1674,13 @@ hr {
 .film-person strong, .film-person small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .film-person strong { font-size: 23px; line-height: 28px; font-weight: 600; }
 .film-person small { color: #c3cedb; font-size: 20px; line-height: 25px; }
+.film-person .film-credit { color: #93a1b2; font-size: 13px; line-height: 17px; }
 #app .film-card:focus { outline: none; box-shadow: 0 0 0 5px #fff; }
 .trailer-stage { position: absolute; z-index: 60; top: 0; right: 0; bottom: 0; left: 0; background: #000; outline: none; }
 /* The remote drives the player through the page around it, so the frame never takes the keys. */
 .trailer-stage iframe { width: 100%; height: 100%; border: 0; pointer-events: none; }
+.trailer-open, .trailer-open body, .trailer-open #app, .trailer-open .trailer-stage { background: transparent !important; }
+.trailer-open #app > :not(.trailer-stage), .trailer-open #app > :not(.trailer-stage) * { visibility: hidden !important; }
 .trailer-dialog { text-align: center; }
 .trailer-dialog img { display: block; width: 360px; height: 360px; margin: 20px auto; border-radius: 12px; }
 .title-copy { width: 65%; max-width: 960px; flex: 0 1 auto; overflow: hidden; margin-bottom: 22px; }

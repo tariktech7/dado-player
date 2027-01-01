@@ -1,0 +1,15 @@
+{
+  "Premier League": {"DE": ["sky sport premier league", "sky sport top event"], "UK": ["sky sports main event", "sky sports main events", "sky sports premier league", "tnt sports 1"], "TR": ["bein sports 1", "bein sports 2", "bein sports 3"], "AR": ["bein sports 1", "bein sports 2", "bein sports 3"]},
+  "Championship": {"DE": ["sky sport premier league", "sky sport top event"], "UK": ["sky sports football", "sky sports main event", "sky sports main events", "sky sports+"], "AR": ["bein sports 1", "bein sports 2"]},
+  "Bundesliga": {"DE": ["sky sport bundesliga", "sky sport bundesliga 1", "sky sport top event", "dazn 1", "dazn 2"], "TR": ["s sport", "s sport 2"]},
+  "2. Bundesliga": {"DE": ["sky sport bundesliga", "sky sport bundesliga 1", "sky sport bundesliga 2"]},
+  "3. Liga": {"DE": ["magenta sport", "magenta sport 1", "magenta sport 2"]},
+  "DFB-Pokal": {"DE": ["sky sport top event", "sky sport bundesliga", "das erste"]},
+  "Champions League": {"DE": ["dazn 1", "dazn 2"], "UK": ["tnt sports 1", "tnt sports 2"], "TR": ["trt 1", "tabii spor"], "AR": ["bein sports 1", "bein sports 2"]},
+  "Europa League": {"DE": ["rtl", "nitro"], "UK": ["tnt sports 1", "tnt sports 2"], "TR": ["trt spor", "tabii spor"]},
+  "Conference League": {"DE": ["rtl", "nitro"], "UK": ["tnt sports 1", "tnt sports 2"], "TR": ["trt spor", "tabii spor"]},
+  "La Liga": {"DE": ["dazn 1", "dazn 2"], "TR": ["s sport", "s sport 2"], "AR": ["bein sports 1", "bein sports 3"]},
+  "Serie A": {"DE": ["dazn 1", "dazn 2"], "UK": ["dazn 1"], "TR": ["s sport", "s sport 2"]},
+  "Ligue 1": {"DE": ["dazn 1", "dazn 2"], "TR": ["bein sports 3", "bein sports 4"], "AR": ["bein sports 4"]},
+  "NBA": {"TR": ["s sport", "s sport 2"], "AR": ["bein sport nba"]}
+}

@@ -37,6 +37,8 @@ export interface CastMember {
   name: string;
   role: string;
   photo: string;
+  /** Who took the picture and its licence, when it does not come from the provider. */
+  credit?: string;
 }
 export interface TitleInfo {
   year: string;

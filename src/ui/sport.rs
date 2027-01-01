@@ -1,10 +1,11 @@
 use super::mobile::{components, focus, tokens};
 use crate::{
     app::{App, View},
-    sport::{self, Event, Guide, Sport, Team},
+    sport::{self, Event, Guide, PlannedKind, Sport, Team},
     store,
     types::{AppLanguage, InterfaceLayout, ProfileKind},
 };
+const PLAN_ONLY: i64 = 3 * 86400;
 use chrono::{Local, TimeZone};
 use egui::{vec2, Id, RichText, Ui};
 
@@ -147,7 +148,11 @@ pub(crate) fn show(app: &mut App, ui: &mut Ui) {
     let now = chrono::Utc::now().timestamp();
     let clock = |ts| app.settings.clock_format.format(ts);
     let when = |e: &Event| {
-        if e.start <= now {
+        if e.planned == Some(PlannedKind::Day) {
+            t("{day}, Uhrzeit offen", "{day}, time not set").replace("{day}", &day(l, e.start))
+        } else if e.planned.is_some() && e.start <= now {
+            t("Läuft laut Spielplan", "On now according to the match plan").into()
+        } else if e.start <= now {
             t(
                 "Läuft laut TV-Plan · bis {time}",
                 "On now according to the TV guide · until {time}",
@@ -176,9 +181,9 @@ pub(crate) fn show(app: &mut App, ui: &mut Ui) {
     ));
     let own_back = app.settings.interface_layout == InterfaceLayout::Modern;
     let mut target = p.restore.take();
-    let mut team_cards = |ui: &mut Ui, list: Vec<&Team>| {
+    let mut team_cards = |ui: &mut Ui, list: Vec<&Team>, focus_first: bool| {
         ui.horizontal_wrapped(|ui| {
-            for team in list {
+            for (i, team) in list.into_iter().enumerate() {
                 let marked = followed(&team.id);
                 let label = if marked {
                     t("✓ Gemerkt", "✓ Following")
@@ -200,6 +205,9 @@ pub(crate) fn show(app: &mut App, ui: &mut Ui) {
                     .rounding(10.)
                     .min_size(vec2(120., 48.));
                 let response = ui.add(button);
+                if focus_first && i == 0 {
+                    focus::request_id(response.id);
+                }
                 if focus::clicked(ui, &response) {
                     toggle = Some(team.clone());
                 }
@@ -220,6 +228,10 @@ pub(crate) fn show(app: &mut App, ui: &mut Ui) {
                         [98., 44.],
                         egui::Button::new(t("‹ Zurück", "‹ Back")).rounding(10.),
                     );
+                    if p.first && e.broadcasts.is_empty() && e.later.is_empty() {
+                        focus::request_id(r.id);
+                        p.first = false;
+                    }
                     back = focus::clicked(ui, &r);
                 }
                 ui.heading(&e.title);
@@ -246,6 +258,13 @@ pub(crate) fn show(app: &mut App, ui: &mut Ui) {
 beginnt, steht nicht im Programmführer.",
                         "The time is for the broadcast. The guide does not say \
 when a single fight starts.",
+                    ));
+                }
+                if e.broadcasts.is_empty() {
+                    ui.heading(t("Sender in deiner Liste", "Channels in your list"));
+                    ui.label(t(
+                        "Zu diesem Spiel wurde in deiner Senderliste kein Sender gefunden.",
+                        "No channel for this match was found in your list.",
                     ));
                 }
                 for (later, list) in [(false, &e.broadcasts), (true, &e.later)] {
@@ -302,7 +321,12 @@ nicht immer.",
                 }
                 if !e.teams.is_empty() {
                     ui.heading(t("Teams", "Teams"));
-                    team_cards(ui, e.teams.iter().collect());
+                    let focus_first = p.first;
+                    if focus_first {
+                        target = None;
+                        p.first = false;
+                    }
+                    team_cards(ui, e.teams.iter().collect(), focus_first);
                 }
             } else {
                 ui.heading(t("Sport", "Sports"));
@@ -369,14 +393,15 @@ nicht immer.",
                                 sport: None,
                                 variant: String::new(),
                             }],
+                            false,
                         );
                     } else {
-                        team_cards(ui, found);
+                        team_cards(ui, found, false);
                     }
                 } else if p.tab.is_none() {
-                    team_cards(ui, p.teams.iter().collect());
+                    team_cards(ui, p.teams.iter().collect(), false);
                 }
-                let mut sections = [vec![], vec![], vec![]];
+                let mut sections = [vec![], vec![], vec![], vec![]];
                 for e in &g.games {
                     let text = || format!("{} {}", e.title, e.competition);
                     let visible = if !query.is_empty() {
@@ -390,7 +415,7 @@ nicht immer.",
                             }
                         })
                     } else {
-                        e.sport == p.tab
+                        e.sport == p.tab && (e.planned.is_none() || e.start < now + PLAN_ONLY)
                     };
                     if visible && e.end > now {
                         sections[sport::section(e, now)].push(e);
@@ -402,6 +427,10 @@ nicht immer.",
                     t("Jetzt", "Now"),
                     t("Beginnt bald", "Starting soon"),
                     t("Demnächst", "Coming up"),
+                    t(
+                        "Laut Spielplan, ohne Sender in deiner Liste",
+                        "In the match plan, without a channel in your list",
+                    ),
                 ]
                 .into_iter()
                 .zip(sections)
@@ -437,7 +466,9 @@ nicht immer.",
                                     comp.push_str(" · ");
                                     comp.push_str(&variant(l, &team.variant));
                                 }
-                                let count = if e.broadcasts.len() == 1 {
+                                let count = if e.broadcasts.is_empty() {
+                                    t("Kein Sender gefunden", "No channel found").into()
+                                } else if e.broadcasts.len() == 1 {
                                     channel(&e.broadcasts[0].channel).into()
                                 } else {
                                     t("{count} Sender", "{count} channels")
@@ -535,6 +566,12 @@ until {day}.",
                         .replace("{time}", &clock(g.at))
                         .replace("{day}", &format!("{}, {}", day(l, g.until), clock(g.until))),
                     );
+                }
+                if g.has_plan {
+                    ui.label(t(
+                        "Spielplan: OpenLigaDB, openfootball, sporting-events.org",
+                        "Match plan: OpenLigaDB, openfootball, sporting-events.org",
+                    ));
                 }
                 if g.loading && !empty {
                     ui.label(t(
@@ -656,4 +693,56 @@ fn sport_remote_and_return() {
     assert!(app.close_sport_match());
     frame(&mut app);
     assert_eq!(focus::focused_id(), Some(Id::new(("game", game))));
+}
+#[test]
+fn planned_match_without_channel_focuses_visible_button() {
+    let mut app = App::test_app();
+    app.load_demo();
+    app.view = View::Sport;
+    app.sport.tab = Some(Sport::Football);
+    let generation = app.catalog_generation();
+    app.sport.guide.sample(generation);
+    app.sport.opened = Some(Event {
+        id: "plan:football:1:Brighton".into(),
+        sport: Some(Sport::Football),
+        teams: vec![
+            Team {
+                id: "football::brighton".into(),
+                name: "Brighton".into(),
+                sport: Some(Sport::Football),
+                variant: String::new(),
+            },
+            Team {
+                id: "football::arsenal".into(),
+                name: "Arsenal".into(),
+                sport: Some(Sport::Football),
+                variant: String::new(),
+            },
+        ],
+        title: "Brighton – Arsenal".into(),
+        competition: "Premier League".into(),
+        start: chrono::Utc::now().timestamp() + 3600,
+        end: chrono::Utc::now().timestamp() + 10800,
+        planned: Some(PlannedKind::Day),
+        ..Default::default()
+    });
+    app.sport.first = true;
+    let ctx = egui::Context::default();
+    crate::fonts::install(&ctx);
+    let _ = ctx.run(
+        egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                vec2(768., 384.),
+            )),
+            ..Default::default()
+        },
+        |ctx| {
+            focus::begin(&[], 42, false, false, true);
+            egui::CentralPanel::default().show(ctx, |ui| show(&mut app, ui));
+            focus::end();
+        },
+    );
+    focus::assert_reachable();
+    assert!(focus::focused_id().is_some());
 }

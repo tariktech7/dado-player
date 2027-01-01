@@ -4,6 +4,8 @@
 
 Runs on GitHub every few hours, so every source is asked once for everybody. Sources:
 OpenLigaDB (ODbL 1.0), openfootball (CC0), sporting-events.org (free with attribution).
+sport_rights.json names the channels that usually carry a competition, by country (as of 12/2026,
+from public reports on the season's rights). It fills the gap where a provider has no TV guide.
 A source that fails keeps its previous entries when OUTPUT.json already exists.
 """
 import json
@@ -16,7 +18,10 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 AHEAD = 15 * 86400
-BEHIND = 6 * 3600
+# Channels repeat football for weeks. The plan tells the apps that the match is over.
+BEHIND = {"football": 30 * 86400}
+RECENT = 4 * 86400
+RIGHTS = Path(__file__).with_name("sport_rights.json")
 LIGA = {"bl1": "Bundesliga", "bl2": "2. Bundesliga", "bl3": "3. Liga", "dfb": "DFB-Pokal",
         "ucl": "Champions League", "uel2026": "Europa League", "uecl2026": "Conference League"}
 OPEN = {"en.1": ("Premier League", "Europe/London"), "en.2": ("Championship", "Europe/London"),
@@ -108,7 +113,7 @@ def build(now, previous):
             failed.append(key)
             print(f"{key}: {type(error).__name__} {error}", file=sys.stderr)
             parts[key] = previous.get(key, [])
-        parts[key] = sorted((entry for entry in parts[key] if now - BEHIND < entry["start"] < now + AHEAD),
+        parts[key] = sorted((entry for entry in parts[key] if now - BEHIND.get(entry["sport"], RECENT) < entry["start"] < now + AHEAD),
                             key=lambda entry: entry["start"])
     return parts, failed
 
@@ -123,7 +128,7 @@ def main():
     target.write_text(json.dumps({
         "version": 1, "generated": now,
         "licence": "OpenLigaDB: ODbL 1.0, openligadb.de · openfootball: CC0 · sporting-events.org: attribution",
-        "parts": parts}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        "rights": json.loads(RIGHTS.read_text(encoding="utf-8")), "parts": parts}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print({key: len(value) for key, value in parts.items()}, target.stat().st_size, "bytes")
 
 

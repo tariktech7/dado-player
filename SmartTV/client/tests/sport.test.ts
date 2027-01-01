@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { eventRow, guideGroups, matchesQuery, pairing, planEntries, readProgramme, sportChannel, sportEvents, sportOf, sportSections, teamsOf } from "../src/sport";
+import { channelIndex, eventRow, guideGroups, likelyChannels, matchesQuery, pairing, planEntries, readProgramme, sportChannel, sportEvents, sportOf, sportSections, teamsOf } from "../src/sport";
 import { readPlan } from "../src/sport-plan";
 import type { Epg, Item } from "../src/types";
 
@@ -127,6 +127,23 @@ test("a later repeat does not hide the planned kick-off and an open time is neve
   const sections = sportSections(events, now);
   assert.equal(sections.now.length, 0);
   assert.deepEqual([sections.later.length, sections.planned.length], [0, 2]);
+});
+test("British guides name the match in a sentence, summaries and old matches are told apart", () => {
+  const row = (title: string, text: string) => readProgramme(show(title, 0, 120, text), "UK: SKY SPORTS FOOTBALL FHD")?.title;
+  assert.equal(row("EFL Championship", "Burnley play host to Sheffield United at Turf Moor in the Sky Bet Championship."), "Burnley – Sheffield United");
+  assert.equal(row("Friday Night Football", "On Friday Night Football, Leeds United play host to Everton at Elland Road in the Premier League."), "Leeds United – Everton");
+  assert.equal(row("Premier League", "Four friends take on a difficult challenge in the Premier League."), undefined);
+  const events = sportEvents([{ channel: channel("1", "Dado Sport 1"), rows: [show("Premier League: Ipswich Town - Chelsea", 0), show("Premier League: Fulham - Arsenal", 0, 30)] }], now,
+    [fixture("Ipswich Town", "Chelsea", -12 * 86400)]);
+  assert.deepEqual(events.map((event) => [event.title, event.repeat]), [["Ipswich Town – Chelsea", true]]);
+});
+test("broadcasting rights only suggest channels whose guide says nothing else", () => {
+  const list = ["UK: SKY SPORTS MAIN EVENT FHD", "UK: TNT SPORTS 1 HD", "UK: TNT SPORTS 10 HD", "AT: TNT SPORTS 1", "DE: |WOW| SKY SPORT PREMIER LEAGUE", "UK: SKY SPORTS PREMIER LEAGUE"].map((name, i) => channel(String(i), name));
+  const rights = { "Premier League": { UK: ["sky sports main event", "sky sports premier league", "tnt sports 1"], DE: ["sky sport premier league"] } };
+  const [event] = sportEvents([], now, [fixture("Arsenal", "Fulham", 3600)]);
+  const rows = new Map([["0", [show("World Darts Championship", 0, 240)]], ["4", [show("Sendepause", 0, 240)]]]);
+  assert.deepEqual(likelyChannels(event, rights, channelIndex(list), rows).map((entry) => entry.id), ["5", "1", "4"]);
+  assert.deepEqual(likelyChannels({ ...event, repeat: true }, rights, channelIndex(list), rows), []);
 });
 test("a channel named after a match gets its time from the plan", () => {
   const channels = [channel("1", "EVENT 7: LEEDS VS EVERTON"), channel("2", "Leeds United TV"), channel("3", "Kino - Everton")];

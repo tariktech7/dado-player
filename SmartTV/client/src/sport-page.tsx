@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/ho
 import type { Provider } from "./api";
 import { fmt, languageLocale, t } from "./i18n";
 import { TVInput } from "./input";
-import { eventRow, guideGroups, matchesQuery, planEntries, readAhead, sameSide, sportChannel, sportEvents, sportSections, teamsOf, type Fixture, type GuideEntry, type Sport, type SportEvent, type Team } from "./sport";
+import { channelIndex, eventRow, guideGroups, likelyChannels, matchesQuery, planEntries, readAhead, sameSide, sportChannel, sportEvents, sportSections, teamsOf, type Fixture, type GuideEntry, type Sport, type SportEvent, type Team } from "./sport";
 import { usePlan } from "./sport-plan";
 import { itemKey, type Category, type Epg, type FollowedTeam, type Item } from "./types";
 
@@ -115,12 +115,13 @@ export function SportPage({ id, provider, channels, categories, teams, setTeams,
   const [tab, setTab] = useState<Tab>("football"), [openId, setOpenId] = useState(""), [now, setNow] = useState(() => Date.now() / 1000),
     [all, setAll] = useState(false);
   const root = useRef<HTMLDivElement>(null), returnTo = useRef(""), anchor = useRef<{ key: string; top: number } | null>(null);
-  const plan = usePlan(active), guide = useGuide(provider, channels, categories, active, plan);
+  const { fixtures: plan, rights } = usePlan(active), guide = useGuide(provider, channels, categories, active, plan);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now() / 1000), 30_000);
     return () => clearInterval(timer);
   }, []);
   const events = useMemo(() => sportEvents(guide.entries, now, plan), [guide.entries, now, plan]);
+  const index = useMemo(() => channelIndex(channels), [channels]), rows = useMemo(() => new Map(guide.entries.map((entry) => [entry.channel.id, entry.rows])), [guide.entries]);
   const known = useMemo(() => teamsOf(events), [events]);
   const search = query.trim();
   const follows = (event: SportEvent) => teams.some((team) => team.term ? matchesQuery(text(event), team.name) : event.teams.some((side) => sameSide(side.id, team.id)));
@@ -186,6 +187,7 @@ export function SportPage({ id, provider, channels, categories, teams, setTeams,
   };
   const asFollowed = ({ id, name, sport, variant }: Team): FollowedTeam => ({ id, name, sport, variant });
 
+  const likely = opened ? likelyChannels(opened, rights, index, rows) : [];
   if (opened) return <div ref={root} class="sport-page sport-detail" data-sport-event={opened.id}>
     <button class="menu-back" onClick={close}>{t("‹ Zurück", "‹ Back")}</button>
     <h1>{opened.title}</h1>
@@ -194,7 +196,7 @@ export function SportPage({ id, provider, channels, categories, teams, setTeams,
     {opened.sport === "mma" && <p class="sport-note">{t("Die Zeit gilt für die Sendung. Wann ein einzelner Kampf beginnt, steht nicht im Programmführer.",
       "The time is for the broadcast. The guide does not say when a single fight starts.")}</p>}
     <h2>{t("Sender in deiner Liste", "Channels in your list")}</h2>
-    {!opened.broadcasts.length && <p class="sport-note">{t("Zu diesem Spiel wurde in deiner Senderliste kein Sender gefunden.", "No channel for this match was found in your list.")}</p>}
+    {!opened.broadcasts.length && <p class="sport-note">{t("Im Programmführer deines Anbieters steht dieses Spiel bei keinem Sender.", "Your provider's TV guide does not list this match on any channel.")}</p>}
     <div class="sport-channels">
       {opened.broadcasts.map(({ channel, title, start, end }) => <button key={channel.id} data-focus-key={itemKey(channel)} onClick={() => play(channel)}>
         <strong>▶ {channel.name}</strong>
@@ -202,6 +204,10 @@ export function SportPage({ id, provider, channels, categories, teams, setTeams,
         {start > now && <span>{t("Sender jetzt öffnen", "Open channel now")}</span>}
       </button>)}
     </div>
+    {likely.length > 0 && <><h2>{t("Zeigen diesen Wettbewerb oft", "Often show this competition")}</h2>
+      <p class="sport-note">{t("Nach Übertragungsrechten. Im Programmführer deines Anbieters steht das Spiel bei diesen Sendern nicht.", "Based on broadcasting rights. Your provider's TV guide does not list the match on these channels.")}</p>
+      <div class="sport-channels sport-likely">{likely.map((channel) => <button key={channel.id} data-focus-key={itemKey(channel)} onClick={() => play(channel)}>
+        <strong>{channel.name}</strong></button>)}</div></>}
     {opened.later.length > 0 && <><h2>{t("Weitere Sendezeiten", "More times")}</h2>
       <p class="sport-note">{t("Oft Wiederholungen. Der Programmführer kennzeichnet sie nicht immer.", "Often repeats. The TV guide does not always mark them.")}</p>
       <div class="sport-channels sport-later">{opened.later.slice(0, CARDS).map(({ channel, start, end, repeat }) => <button key={`${channel.id}:${start}`}
@@ -214,6 +220,10 @@ export function SportPage({ id, provider, channels, categories, teams, setTeams,
   const tabs: [Tab, string][] = [["football", sportName("football")], ["basketball", sportName("basketball")], ["mma", sportName("mma")], ["teams", t("Meine Teams", "My teams")]];
   const found = search ? known.filter((team) => matchesQuery(team.name, search)).slice(0, 12) : [];
   const term: FollowedTeam = { id: `term:${search.toLowerCase()}`, name: search, term: true };
+  const maybe = (event: SportEvent) => {
+    const first = likelyChannels(event, rights, index, rows)[0];
+    return first ? fmt(t("Vielleicht: {name}", "Maybe: {name}"), { name: first.name }) : t("Kein Sender gefunden", "No channel found");
+  };
   const cards = (title: string, list: SportEvent[]) => list.length > 0 && <section class="sport-section" key={title} aria-label={title}>
     <h2>{title}</h2>
     <div class="sport-grid">{(all ? list : list.slice(0, CARDS)).map((event) => <button key={event.id} class="sport-card" data-focus-key={`sport:${event.id}`}
@@ -221,7 +231,7 @@ export function SportPage({ id, provider, channels, categories, teams, setTeams,
       <small>{when(event)}{event.repeat ? ` · ${t("Wiederholung", "Repeat")}` : ""}</small>
       <strong>{event.teams.length ? event.teams.map((team) => <span key={team.id}>{team.name}</span>) : event.title}</strong>
       <small>{[event.competition || sportName(event.sport), variantName(event.teams[0]?.variant || "")].filter(Boolean).join(" · ")}</small>
-      <small class="sport-count">{!event.broadcasts.length ? t("Kein Sender gefunden", "No channel found") : event.broadcasts.length === 1 ? event.broadcasts[0].channel.name : fmt(t("{count} Sender", "{count} channels"), { count: event.broadcasts.length })}</small>
+      <small class="sport-count">{!event.broadcasts.length ? maybe(event) : event.broadcasts.length === 1 ? event.broadcasts[0].channel.name : fmt(t("{count} Sender", "{count} channels"), { count: event.broadcasts.length })}</small>
     </button>)}</div>
     {!all && list.length > CARDS && <button onClick={() => setAll(true)}>{fmt(t("Alle {count} anzeigen", "Show all {count}"), { count: list.length })}</button>}
   </section>;
@@ -245,7 +255,7 @@ export function SportPage({ id, provider, channels, categories, teams, setTeams,
     {cards(t("Jetzt", "Now"), sections.now)}
     {cards(t("Beginnt bald", "Starting soon"), sections.soon)}
     {cards(t("Demnächst", "Coming up"), sections.later)}
-    {cards(t("Laut Spielplan, ohne Sender in deiner Liste", "In the match plan, without a channel in your list"), sections.planned)}
+    {cards(t("Laut Spielplan, nicht im TV-Plan deines Anbieters", "In the match plan, not in your provider's TV guide"), sections.planned)}
     {!visible.length && <p class="empty-view" role="status">{none}</p>}
     <footer class="sport-foot">
       {guide.at > 0 && guide.until > 0 && <span>{fmt(t("Quelle: Programmführer deines Anbieters, Stand {time}. Bekannt bis {day}.", "Source: your provider's TV guide, as of {time}. Known until {day}."),

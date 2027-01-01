@@ -192,6 +192,16 @@ test('trailer page may be framed by the TV apps and only frames the official pla
  const policy=page.headers.get('content-security-policy');assert.match(policy,/frame-src https:\/\/www\.youtube-nocookie\.com;/);assert.ok(!policy.includes('frame-ancestors'));
  assert.ok(!(await page.text()).includes('abcdefghijk'));assert.equal((await call('/trailer.js')).status,200);assert.equal((await call('/trailer.css')).status,200);
  assert.equal((await call('/')).headers.get('x-frame-options'),'DENY');});
+test('cast pictures come with their credit and only names are passed on',async t=>{const {call}=await setup(),seen=[];
+ let ok=true;t.mock.method(globalThis,'fetch',async url=>{seen.push(decodeURIComponent(url));if(!ok)return new Response('',{status:429});
+  return Response.json(url.includes('wikidata')?{results:{bindings:[['Small%20One.jpg','2'],['Known_One.jpg','40']].map(([file,count])=>({n:{value:'Jane Roe'},i:{value:'http://commons.wikimedia.org/wiki/Special:FilePath/'+file},c:{value:count}}))}}
+   :{query:{pages:[{title:'File:Known One.jpg',imageinfo:[{thumburl:'https://upload.wikimedia.org/k.jpg',extmetadata:{Artist:{value:'<a href="x">A &amp; B</a>'},LicenseShortName:{value:'CC BY 4.0'}}}]}]}});});
+ const answer=await call('/people.json?n=Jane%20Roe&n=No%22%20Body');assert.equal(answer.status,200);assert.equal(answer.headers.get('access-control-allow-origin'),'*');
+ assert.deepEqual(await answer.json(),{people:{'Jane Roe':{photo:'https://upload.wikimedia.org/k.jpg',credit:'A & B, CC BY 4.0'}}});
+ assert.ok(!seen[0].includes('No"')&&seen[1].includes('File:Known One.jpg'));
+ ok=false;assert.equal((await call('/people.json?n=Jane%20Roe')).status,503);
+ assert.deepEqual(await (await call('/people.json')).json(),{people:{}});
+});
 test('match plan is public, passes nothing on and fails quietly',async t=>{const {call}=await setup(),seen=[];
  let ok=true;t.mock.method(globalThis,'fetch',async(url,options)=>{seen.push([url,Object.keys(options)]);return ok?new Response('{"parts":{"a":[]}}'):new Response('',{status:500});});
  const answer=await call('/sport.json?x=1');assert.equal(answer.status,200);assert.equal(answer.headers.get('access-control-allow-origin'),'*');assert.deepEqual(await answer.json(),{parts:{a:[]}});

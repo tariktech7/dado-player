@@ -69,7 +69,7 @@ function Card({ item, row, index, active, context, open }: {
       {row.kind === "top" && <span class={index < 9 ? "cinema-rank" : "cinema-rank cinema-rank-ten"} aria-hidden="true">
         {String(index + 1).split("").map((digit) => <span>{digit}</span>)}
       </span>}
-      {row.kind === "cast" ? <Portrait person={{ name: item.name, role: item.description || "", photo: item.logo }} /> : row.kind === "chips" ? item.name : <span class="cinema-picture">
+      {row.kind === "cast" ? <Portrait person={{ name: item.name, role: item.description || "", photo: item.logo, credit: item.genre }} /> : row.kind === "chips" ? item.name : <span class="cinema-picture">
         <span class="cinema-fallback">{titleParts(subject.name).title}</span>
         {art && <img src={tvMediaUrl(sizedArt(art, 342))} alt="" decoding="async"
           onError={(event) => { event.currentTarget.hidden = true; }} />}
@@ -356,7 +356,7 @@ export function CinemaTitle({ item, episodes, episodeLoad, reloadEpisodes, histo
     if (shown.length) list.push({ id: `episodes-${season}`, title: seasons.length > 1 ? `${t("Folgen", "Episodes")} · ${t("Staffel", "Season")} ${season}` : t("Folgen", "Episodes"),
       kind: "wide", items: shown });
     if (info?.cast.length) list.push({ id: "cast", title: t("Cast", "Cast"), kind: "cast",
-      items: info.cast.map((person) => ({ id: `cast-${person.name}`, kind: "vod", name: person.name, category: "", logo: person.photo, url: "", description: person.role })) });
+      items: info.cast.map((person) => ({ id: `cast-${person.name}`, kind: "vod", name: person.name, category: "", logo: person.photo, url: "", description: person.role, genre: person.credit })) });
     if (related.length) list.push({ id: "related", title: t("Mehr davon", "More like this"), kind: "poster", items: related });
     return list;
   }, [episodes, seasons, season, related, info]);

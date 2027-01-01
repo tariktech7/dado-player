@@ -21,21 +21,25 @@ export interface SportEvent {
   later: Broadcast[];
   /** Known from the match plan only. With "day" the time is still open. */
   planned?: "time" | "day";
+  /** The competition as the plan names it, to look up who usually shows it. */
+  league?: string;
 }
 /** A match of the public plan. */
 export interface Fixture { sport: Sport; start: number; home?: string; away?: string; title?: string; competition?: string; day?: boolean }
+/** Competition → country → channels that usually carry it. */
+export type Rights = Record<string, Record<string, string[]>>;
 export interface GuideEntry { channel: Item; rows: Epg[] }
 
 const SPORTS: [Sport, RegExp][] = [
   ["basketball", /\b(basketball|basketbol|baskets?|koszykowka|pallacanestro|w?nba|euroleague|euroliga|fiba|bbl|liga endesa|portuguese lpb)\b/],
   ["mma", /\b(mma|ufc|bellator|pfl|oktagon|cage warriors|mixed martial arts|one championship)\b/],
-  ["football", /\b(\w*fussball|football|futbol|pilka nozna|mls|ekstraklasa|pro league|national league|liga (?:wloska|hiszpanska|francuska|portugalska|niemiecka|angielska|szkocka|europy|mistrzow)|calcio|soccer|bundesliga|dfb|champions league|europa league|conference league|premier league|super lig|la ?liga|serie a|ligue [12]|eredivisie|nations league|fa cup|copa del rey|coppa italia|coupe de france|carabao cup|championship|uefa|fifa|efl|sampiyonlar ligi|ligue des champions|[23]\. liga)\b/],
+  ["football", /\b(\w*fussball|football|futbol|pilka nozna|spfl|mls|ekstraklasa|pro league|national league|liga (?:wloska|hiszpanska|francuska|portugalska|niemiecka|angielska|szkocka|europy|mistrzow)|calcio|soccer|bundesliga|dfb|champions league|europa league|conference league|premier league|super lig|la ?liga|serie a|ligue [12]|eredivisie|nations league|fa cup|copa del rey|coppa italia|coupe de france|carabao cup|championship|uefa|fifa|efl|sampiyonlar ligi|ligue des champions|[23]\. liga)\b/],
 ];
 // Other sports share words such as "Bundesliga" and "Champions League".
 const OTHER = /\b(american football|nfl|ncaa football|super bowl|college football|handball|pilka reczna|volleyball|siatkowka|hokej|tenis|boks|zeglarstwo|horse racing|bjj|eishockey|ice hockey|hockey|nhl|del2?|penny del|tischtennis|table tennis|tennis|rugby|cricket|baseball|mlb|darts|snooker|futsal|beach ?soccer|esports?|e-sports?|esl|counter-?strike|fifa ?\d\d|ea sports fc|formel ?1|formula ?1|motogp|golf|radsport|boxen|boxing|wrestling|wwe|kickbox\w*)\b/;
 /** Cheap first look: most programmes name no sport at all. */
 const ANY = new RegExp(SPORTS.map(([, words]) => words.source).join("|"));
-const SHOW = /\b(highlights?|zusammenfassung|magazin|magazine|vorbericht\w*|countdown|analyse|analysis|talk|news|nachrichten|pressekonferenz|press conference|doku\w*|documentary|documentaire|best of|klassiker|classics?|ruckblick|ozet\w*|resume|sintesi|studio|preview|review|reportage|story|legenden|tore|goals|top ?\d+|stammtisch|doppelpass|sportschau|embedded|weigh-?in|wiegen|auslosung|draw|gundem\w*|haber\w*|approfondimento|speciale|podcast|vodcast|derleme|skroty|magazyn|netbusters|hall of fame|all in|die top|bjj|hinrunde|ruckrunde|mythos|ein leben lang|der arzt)\b/;
+const SHOW = /\b(highlights?|zusammenfassung|magazin|magazine|vorbericht\w*|countdown|analyse|analysis|talk|news|nachrichten|pressekonferenz|press conference|doku\w*|documentary|documentaire|best of|klassiker|classics?|ruckblick|ozet\w*|resume|sintesi|studio|preview|review|reportage|story|legenden|tore|goals|top ?\d+|stammtisch|doppelpass|sportschau|embedded|weigh-?in|mayday|wiegen|auslosung|draw|gundem\w*|haber\w*|approfondimento|speciale|podcast|vodcast|derleme|skroty|magazyn|netbusters|retro|greatest|hall of fame|all in|die top|bjj|hinrunde|ruckrunde|mythos|ein leben lang|der arzt)\b/;
 const REPEAT = /\b(wdh|wh|wiederholung|replay|repeat|re-?run|re-?live|tekrar\w*|rediffusion|rediff|replica|aufzeichnung)\b|\(w\)|\[w\]/;
 const COMPETITION = /\b(league|laliga|liga|mls|ekstraklasa|ligue|lig|ligi|ligi'nde|pokal|cup|copa|coppa|coupe|kupa\w*|serie [abc]|eredivisie|bundesliga|championship|nba|wnba|bbl|euroleague|uefa|fifa|qualifi\w*|quali|testspiel|freundschaftsspiel|friendly|playoffs?|finale?|halbfinale|viertelfinale|achtelfinale|semi-?finals?|quarter-?finals?|gruppe|group|runde|round|spieltag|matchday|giornata|journee|hafta\w*|saison|season|hinspiel|ruckspiel|leg|relegation|em|wm|euro|world cup)\b/;
 const GENERIC = /^(live|fussball|football|futbol|calcio|soccer|basketball|basketbol|re-?live|hd|uhd|4k|sport\w*|neu|new|mecz|regular season|canli|en direct|diretta|ab|um|heute|today|konferenz|conference|topspiel|einzelspiel|original|sky\b.*|dazn\b.*|ersatz|\d+|\d{1,2}[.:]\d{2}( uhr)?|\d{1,2}\.\d{1,2}\.?(\d{2,4})?|\d{4}\/\d{2,4}|tag \d+|teil \d+|folge \d+|part \d+)$/;
@@ -120,6 +124,13 @@ export function pairing(text: string): { home: string; away: string; rest: strin
   return dashes.length === 1 ? pair(dashes[0]) : null;
 }
 
+/** British guides write "Leeds United play host to Everton at Elland Road". */
+const SENTENCE = /^(?:[^,.]{0,60}, )?(?:the )?([^,.]{3,40}?) (?:plays? host to|hosts?|welcomes?|takes? on|faces?|entertains?|meets?|visits?|travels? to (?:[^,.]{3,40}? to (?:face|play|take on) )?)\s*(?:the )?([^,.]{3,40}?)(?= (?:at|in|on|for|from|as|to|with|when|this|who|by|looking|hoping)\b|[.,;(]|$)/i;
+function sentence(text: string): Pair | null {
+  const hit = SENTENCE.exec(text);
+  return hit && /^[A-ZÀ-Þ]/.test(hit[1]) && /^[A-ZÀ-Þ]/.test(hit[2]) && teamLike(hit[1]) && teamLike(hit[2]) ? { home: hit[1], away: hit[2], rest: "" } : null;
+}
+
 interface Found { sport: Sport; teams: Team[]; title: string; competition: string; repeat: boolean }
 type Pair = NonNullable<ReturnType<typeof pairing>>;
 /** A pairing whose sport the programme leaves open. Other channels may name it. */
@@ -142,7 +153,7 @@ function read(row: Epg, channel: string): Read {
   const told = OTHER.test(all) ? null : sportOf(lead), sport = named || told || usual;
   const repeat = REPEAT.test(value) || REPEAT.test(plain(lead));
   if (sport === "mma") return named ? { found: { sport, teams: [], title: title.replace(/^mma\s*[|:]\s*|\((en )?espa[nñ]ol\)\s*/gi, "").replace(/\s*[:-]?\s*(fight pass |early )?prelim\w*$/i, ""), competition: "", repeat }, open: null } : NOTHING;
-  const inTitle = pairing(title), pair = inTitle || (named || told ? pairing(lead) : null);
+  const inTitle = pairing(title), pair = inTitle || (named || told ? pairing(lead) || sentence(lead) : null);
   if (pair) {
     // Clubs ending in "spor" or carrying FC and FK play football when nothing else is said.
     const club = /(spor|\b(fc|cf|afc|fk))$|^(fc|fk|afc)\b/;
@@ -199,7 +210,7 @@ export function eventRow(name: string, category: string, now: number): Epg | nul
   return { title: event.title, description: "", start, end: start + LENGTH[event.sport] };
 }
 
-const REPLAY_SECONDS = 72 * 3600;
+const REPLAY_SECONDS = 72 * 3600, SUMMARY_SECONDS = 50 * 60, OLD_SECONDS = 31 * 86400;
 export const sameSide = (a: string, b: string) => a === b || (a.length > b.length ? part(a, b) : part(b, a));
 /** "newcastle" is the start of "newcastle united", "mavericks" the end of "dallas mavericks". */
 const part = (long: string, short: string) => {
@@ -288,6 +299,8 @@ export function sportEvents(guide: GuideEntry[], now: number, plan: Fixture[] = 
   for (const entry of guide) for (const row of entry.rows) {
     if (!(row.end > now) || !(row.end > row.start)) continue;
     const result = remembered(row, entry.channel.name);
+    // Nobody plays that fast: a summary under the name of the match.
+    if (row.end - row.start < SUMMARY_SECONDS && (result.found?.teams.length || result.open)) continue;
     if (result.found) {
       rows.push({ channel: entry.channel, row, found: result.found });
       for (const side of result.found.teams) {
@@ -345,15 +358,18 @@ export function sportEvents(guide: GuideEntry[], now: number, plan: Fixture[] = 
     if (!group.all.some((other) => other.channel.id === channel.id && other.start === row.start))
       group.all.push({ channel, start: row.start, end: row.end, title: row.title, description: row.description, repeat: found.repeat });
   }
-  for (const entry of planned(plan)) {
-    const { fixture, teams, words } = entry;
-    if (!(entry.end > now)) continue;
+  // Matches still to come first. What is left over may be a repeat of one that is over.
+  const entries = planned(plan);
+  for (const entry of entries.filter((other) => other.end > now).concat(entries.filter((other) => !(other.end > now) && !other.fixture.day))) {
+    const { fixture, teams, words } = entry, over = !(entry.end > now);
     const away = (group: Group) => Math.min(...group.all.map((other) => Math.abs(other.start - fixture.start)));
     const near = teams.length ? corners(teams[0]).concat(words[0].map((word) => `${fixture.sport}:${word}`)).reduce((list: Group[], word) => list.concat(byWord.get(word) || []), [])
       : byKey.get(cardKey(fixture.title || "")) || [];
     const exact = (other: Group) => !teams.length || sameTeams(other.found.teams, teams, away(other));
-    const group = near.filter((other) => !other.plan && away(other) < REPLAY_SECONDS && (exact(other) || akin(other.found.teams, entry)))
+    const group = near.filter((other) => !other.plan && away(other) < (over ? OLD_SECONDS : REPLAY_SECONDS) && (exact(other) || akin(other.found.teams, entry)))
       .sort((a, b) => Number(exact(b)) - Number(exact(a)) || away(a) - away(b))[0];
+    if (group && !fixture.day) for (const other of group.all) if (other.start > entry.end) other.repeat = true;
+    if (over) continue;
     if (!group) { groups.push({ found: fromPlan(entry), key: `plan:${fixture.sport}:${fixture.start}:${fixture.home || fixture.title}`, last: fixture.start, all: [], plan: entry }); continue; }
     group.plan = entry;
     if (!group.found.competition && fixture.competition) group.found = { ...group.found, competition: fixture.competition };
@@ -361,12 +377,12 @@ export function sportEvents(guide: GuideEntry[], now: number, plan: Fixture[] = 
   return groups.map(({ found, key, all, plan: entry }) => {
     // The guide holds only later repeats of a match that is still to come.
     if (entry && (!all.length || (!entry.fixture.day && all.every((other) => other.start > entry.end))))
-      return { ...found, repeat: false, id: key, start: entry.fixture.start, end: entry.end, broadcasts: [], later: all, planned: entry.fixture.day ? "day" as const : "time" as const };
+      return { ...found, repeat: false, id: key, start: entry.fixture.start, end: entry.end, broadcasts: [], later: all, league: entry.fixture.competition, planned: entry.fixture.day ? "day" as const : "time" as const };
     const first = all.find((other) => !other.repeat) || all[0];
     // Everything that overlaps the first airing belongs to it. The rest is listed as further times.
     const broadcasts = all.filter((other) => other.start < first.end && other.repeat === first.repeat && Math.min(other.end, first.end) - Math.max(other.start, first.start) >= Math.min(other.end - other.start, first.end - first.start) / 2);
     const unique = broadcasts.filter((other, index) => broadcasts.findIndex((entry) => entry.channel.id === other.channel.id) === index);
-    return { ...found, repeat: first.repeat, id: key, start: first.start, end: Math.max(...unique.map((other) => other.end)), broadcasts: unique, later: all.filter((other) => !broadcasts.includes(other)) };
+    return { ...found, repeat: first.repeat, id: key, start: first.start, end: Math.max(...unique.map((other) => other.end)), broadcasts: unique, later: all.filter((other) => !broadcasts.includes(other)), league: entry?.fixture.competition };
   }).sort((a, b) => a.start - b.start || a.title.localeCompare(b.title));
 }
 
@@ -381,6 +397,33 @@ export function sportSections(all: SportEvent[], now: number) {
     later: events.filter((event) => event.start > now + SOON_SECONDS),
     planned: all.filter((event) => !events.includes(event)),
   };
+}
+const COUNTRIES: Record<string, string> = { GB: "UK", EN: "UK", ENG: "UK", GER: "DE", TUR: "TR", ARA: "AR", BEIN: "AR" };
+/** "UK: SKY SPORTS PREMIER LEAGUE FHD" → country and bare name. */
+function channelName(name: string): [string, string] {
+  const country = /^\W*([A-Z]{2,4})\s*[:|]/.exec(name);
+  const bare = plain(name.slice(country ? country[0].length : 0).replace(/\|[^|]*\||[([][^)\]]*[)\]]/g, " "))
+    .replace(/[^a-z0-9+. ]/g, " ").replace(/\b(fhd|uhd|qhd|hd|sd|4k|hevc|h26[45]|raw|[56]0 ?fps|1080p?)\b/g, " ").replace(/\s+/g, " ").trim();
+  return [country ? COUNTRIES[country[1]] || country[1] : "", bare];
+}
+export function channelIndex(channels: Item[]): Map<string, Item[]> {
+  const index = new Map<string, Item[]>();
+  for (const channel of channels) {
+    const key = channelName(channel.name).join(":"), same = index.get(key);
+    if (same) same.push(channel); else index.set(key, [channel]);
+  }
+  return index;
+}
+const EMPTY = /\b(sendepause|coming soon|no event|kein (programm|event)|to be announced|tba|off air)\b/;
+/** Channels that usually carry the competition. Which of them shows this match nobody has confirmed. */
+export function likelyChannels(event: SportEvent, rights: Rights, index: Map<string, Item[]>, rows: Map<string, Epg[]>): Item[] {
+  const countries = !event.repeat && event.league && rights[event.league] || {}, list: Item[] = [];
+  // The guide of the channel names something else for that time.
+  const busy = (channel: Item) => event.planned !== "day" && (rows.get(channel.id) || []).some((row) => row.start <= event.start + 1800 && row.end > event.start + 1800 && !EMPTY.test(plain(row.title)));
+  for (const country of Object.keys(countries)) for (const name of countries[country]) for (const key of [`${country}:${name}`, `:${name}`])
+    for (const channel of (index.get(key) || []).slice(0, 3))
+      if (!list.includes(channel) && !busy(channel) && !event.broadcasts.some((other) => other.channel.id === channel.id)) list.push(channel);
+  return list;
 }
 /** Every side the guide names, for search and following. */
 export function teamsOf(events: SportEvent[]): Team[] {

@@ -35,6 +35,22 @@ pub(crate) struct Broadcast {
     pub title: String,
     pub repeat: bool,
 }
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum PlannedKind {
+    Time,
+    Day,
+}
+/// A match of the public plan.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Fixture {
+    pub sport: Sport,
+    pub start: i64,
+    pub home: Option<String>,
+    pub away: Option<String>,
+    pub title: Option<String>,
+    pub competition: Option<String>,
+    pub day: bool,
+}
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Event {
     pub id: String,
@@ -47,6 +63,7 @@ pub(crate) struct Event {
     pub end: i64,
     pub broadcasts: Vec<Broadcast>,
     pub later: Vec<Broadcast>,
+    pub planned: Option<PlannedKind>,
 }
 const BASKETBALL:&str="basketball|basketbol|baskets|basket|koszykowka|pallacanestro|wnba|nba|euroleague|euroliga|fiba|bbl|liga endesa|portuguese lpb";
 const MMA: &str = "mma|ufc|bellator|pfl|oktagon|cage warriors|mixed martial arts|one championship";
@@ -745,27 +762,255 @@ fn same_teams(a: &[Team], b: &[Team], apart: i64) -> bool {
                 && same_side(&a[0].id, &b[1].id)
                 && same_side(&a[1].id, &b[0].id)))
 }
+const COMMON: &str = "united|city|town|real|club|clube|sporting|racing|athletic|atletico|deportivo|borussia|olympique|county|rovers|wanderers|albion|angeles|york|state|saint|north|west|south|east|golden|trail|new|los|san|den|del|von|the";
+
+fn sport_length(sport: Sport) -> i64 {
+    match sport {
+        Football => 135 * 60,
+        Basketball => 150 * 60,
+        Mma => 300 * 60,
+    }
+}
+fn spoken(side: &Team) -> Vec<String> {
+    let name = bare(&side.id);
+    let words: Vec<String> = name
+        .split(' ')
+        .filter(|w| w.chars().count() > 3 && !COMMON.split('|').any(|c| c == *w))
+        .map(str::to_owned)
+        .collect();
+    if words.is_empty() {
+        vec![name.to_owned()]
+    } else {
+        words
+    }
+}
+fn spaced(text: &str) -> String {
+    let cleaned: String = plain(text)
+        .chars()
+        .map(|c| if c.is_alphanumeric() { c } else { ' ' })
+        .collect();
+    format!(" {} ", compact(&cleaned))
+}
+fn card_key(title: &str, sport: Sport) -> String {
+    let mut name = plain(title);
+    for org in ["ufc", "oktagon", "pfl", "bellator"] {
+        if let Some((_, tail)) = name.split_once(&format!("{org} ")) {
+            let n = words(tail).next().unwrap_or("");
+            if number(n) || tail.starts_with("fight night") {
+                name = format!("{org} {}", if number(n) { n } else { "fight night" });
+                break;
+            }
+        }
+    }
+    format!("{}#{name}", sport.key())
+}
 fn group_key(event: &Event) -> String {
-    let mut name = plain(&event.title);
     if !event.teams.is_empty() {
-        name = event
+        let name = event
             .teams
             .iter()
             .map(|t| t.id.as_str())
             .collect::<Vec<_>>()
             .join("|");
+        format!("{}#{name}", event.sport.unwrap().key())
     } else {
-        for org in ["ufc", "oktagon", "pfl", "bellator"] {
-            if let Some((_, tail)) = name.split_once(&format!("{org} ")) {
-                let n = words(tail).next().unwrap_or("");
-                if number(n) || tail.starts_with("fight night") {
-                    name = format!("{org} {}", if number(n) { n } else { "fight night" });
+        card_key(&event.title, event.sport.unwrap())
+    }
+}
+
+struct Planned<'a> {
+    fixture: &'a Fixture,
+    teams: Vec<Team>,
+    words: Vec<Vec<String>>,
+    end: i64,
+}
+fn planned<'a>(plan: &'a [Fixture]) -> Vec<Planned<'a>> {
+    plan.iter()
+        .map(|fixture| {
+            let comp = fixture.competition.as_deref().unwrap_or("");
+            let teams = match (fixture.home.as_deref(), fixture.away.as_deref()) {
+                (Some(h), Some(a)) if !h.is_empty() && !a.is_empty() => {
+                    vec![team(h, fixture.sport, comp), team(a, fixture.sport, comp)]
+                }
+                _ => Vec::new(),
+            };
+            let words = teams.iter().map(spoken).collect();
+            let end = fixture.start
+                + if fixture.day {
+                    12 * 3600
+                } else {
+                    sport_length(fixture.sport)
+                };
+            Planned {
+                fixture,
+                teams,
+                words,
+                end,
+            }
+        })
+        .collect()
+}
+fn from_plan(entry: &Planned<'_>) -> Event {
+    let title = if entry.teams.len() == 2 {
+        format!("{} – {}", entry.teams[0].name, entry.teams[1].name)
+    } else {
+        entry.fixture.title.clone().unwrap_or_default()
+    };
+    Event {
+        sport: Some(entry.fixture.sport),
+        teams: entry.teams.clone(),
+        title,
+        competition: entry.fixture.competition.clone().unwrap_or_default(),
+        repeat: false,
+        ..Default::default()
+    }
+}
+fn akin(a: &[Team], b: &Planned<'_>) -> bool {
+    a.len() == 2
+        && b.teams.len() == 2
+        && a.iter()
+            .zip(&b.teams)
+            .zip(&b.words)
+            .all(|((side, pteam), pwords)| {
+                side.variant == pteam.variant
+                    && side.sport == pteam.sport
+                    && spoken(side).iter().any(|w| pwords.contains(w))
+            })
+}
+fn named_in(text: &str, entry: &Planned<'_>) -> bool {
+    entry.words.len() == 2
+        && entry
+            .words
+            .iter()
+            .all(|words| words.iter().any(|w| text.contains(&format!(" {w} "))))
+}
+/// Channels named after a match, without a time of their own: the plan knows when it starts.
+fn plan_entries(channels: &[Station], plan: &[Fixture], now: i64) -> Vec<(Station, EpgEntry)> {
+    let entries = planned(plan);
+    let near: Vec<&Planned<'_>> = entries
+        .iter()
+        .filter(|e| !e.fixture.day && e.end > now && e.fixture.start < now + 36 * 3600)
+        .collect();
+    let mut by_word: HashMap<&str, Vec<&Planned<'_>>> = HashMap::new();
+    for entry in &near {
+        if let Some(words) = entry.words.first() {
+            for word in words {
+                by_word.entry(word.as_str()).or_default().push(*entry);
+            }
+        }
+    }
+    let mut found = Vec::new();
+    if by_word.is_empty() {
+        return found;
+    }
+    const SEPS: &[&str] = &[
+        " - ", " – ", " — ", " vs ", " v ", " vs. ", " v. ", " x ", " @ ", " gegen ", " contre ",
+        " contro ",
+    ];
+    for channel in channels {
+        let lower = channel.name.to_lowercase();
+        if !SEPS.iter().any(|sep| lower.contains(sep)) {
+            continue;
+        }
+        let text = spaced(&channel.name);
+        for word in text.split_whitespace() {
+            if let Some(list) = by_word.get(word) {
+                if let Some(entry) = list.iter().find(|other| named_in(&text, other)) {
+                    let home = entry.fixture.home.as_deref().unwrap_or("");
+                    let away = entry.fixture.away.as_deref().unwrap_or("");
+                    found.push((
+                        channel.clone(),
+                        EpgEntry {
+                            title: format!("{home} - {away}"),
+                            description: String::new(),
+                            start: entry.fixture.start,
+                            end: entry.end,
+                        },
+                    ));
                     break;
                 }
             }
         }
     }
-    format!("{}#{name}", event.sport.unwrap().key())
+    found
+}
+/// A programme that names both sides without the usual "A - B", around the planned kick-off.
+fn plan_hit(row: &EpgEntry, entries: &[Planned<'_>]) -> Option<usize> {
+    let length = row.end - row.start;
+    if !(80 * 60..=6 * 3600).contains(&length) {
+        return None;
+    }
+    let near: Vec<usize> = entries
+        .iter()
+        .enumerate()
+        .filter(|(_, e)| {
+            !e.words.is_empty()
+                && !e.fixture.day
+                && row.start > e.fixture.start - 100 * 60
+                && row.start < e.fixture.start + 30 * 60
+        })
+        .map(|(i, _)| i)
+        .collect();
+    if near.is_empty() {
+        return None;
+    }
+    let desc: String = row.description.chars().take(300).collect();
+    let text = spaced(&format!("{} {desc}", row.title));
+    let title = plain(&row.title);
+    if shows(&title) || repeat(&title) {
+        return None;
+    }
+    near.into_iter().find(|&i| named_in(&text, &entries[i]))
+}
+/// Keeps only complete entries. The file comes from public sources.
+pub(crate) fn read_plan(data: &serde_json::Value) -> Vec<Fixture> {
+    let text = |v: &serde_json::Value| v.as_str().map(|s| s.chars().take(80).collect::<String>());
+    let mut list = Vec::new();
+    let Some(parts) = data.get("parts").and_then(|v| v.as_object()) else {
+        return list;
+    };
+    for rows in parts.values() {
+        let Some(items) = rows.as_array() else {
+            continue;
+        };
+        for row in items.iter().take(400) {
+            let Some(obj) = row.as_object() else {
+                continue;
+            };
+            let sport = match obj.get("sport").and_then(|v| v.as_str()) {
+                Some("football") => Football,
+                Some("basketball") => Basketball,
+                Some("mma") => Mma,
+                _ => continue,
+            };
+            let Some(start) = obj
+                .get("start")
+                .and_then(|v| v.as_f64())
+                .filter(|n| n.is_finite())
+            else {
+                continue;
+            };
+            let home = obj.get("home").and_then(text);
+            let away = obj.get("away").and_then(text);
+            let title = obj.get("title").and_then(text);
+            let has_sides = home.as_deref().is_some_and(|s| !s.is_empty())
+                && away.as_deref().is_some_and(|s| !s.is_empty());
+            let has_title = title.as_deref().is_some_and(|s| !s.is_empty());
+            if !has_sides && !has_title {
+                continue;
+            }
+            list.push(Fixture {
+                sport,
+                start: start as i64,
+                home,
+                away,
+                title,
+                competition: obj.get("competition").and_then(text),
+                day: obj.get("day").and_then(|v| v.as_bool()) == Some(true),
+            });
+        }
+    }
+    list
 }
 
 #[derive(Clone, Debug)]
@@ -779,11 +1024,21 @@ struct Group {
     event: Event,
     last: i64,
     all: Vec<Broadcast>,
+    plan: Option<usize>,
 }
+#[cfg(test)]
 fn events<'a>(
     guide: impl IntoIterator<Item = (&'a Station, &'a [EpgEntry])>,
     now: i64,
 ) -> Vec<Event> {
+    events_with_plan(guide, now, &[])
+}
+fn events_with_plan<'a>(
+    guide: impl IntoIterator<Item = (&'a Station, &'a [EpgEntry])>,
+    now: i64,
+    plan: &[Fixture],
+) -> Vec<Event> {
+    let planned_list = planned(plan);
     let mut rows = Vec::new();
     let mut open = Vec::new();
     let mut learned = HashMap::new();
@@ -811,8 +1066,24 @@ fn events<'a>(
                     }
                     rows.push((channel.id, row, event.clone()));
                 }
-                Some(Read::Open(p)) => open.push((channel.id, row, p.clone())),
-                None => {}
+                Some(Read::Open(p)) => {
+                    if let Some(pidx) = (!planned_list.is_empty())
+                        .then(|| plan_hit(row, &planned_list))
+                        .flatten()
+                    {
+                        rows.push((channel.id, row, from_plan(&planned_list[pidx])));
+                    } else {
+                        open.push((channel.id, row, p.clone()));
+                    }
+                }
+                None => {
+                    if let Some(pidx) = (!planned_list.is_empty())
+                        .then(|| plan_hit(row, &planned_list))
+                        .flatten()
+                    {
+                        rows.push((channel.id, row, from_plan(&planned_list[pidx])));
+                    }
+                }
             }
         }
     }
@@ -881,6 +1152,7 @@ fn events<'a>(
                 last: r.start,
                 all: Vec::new(),
                 event: found.clone(),
+                plan: None,
             });
             i
         };
@@ -902,8 +1174,110 @@ fn events<'a>(
             });
         }
     }
+    for (pidx, entry) in planned_list.iter().enumerate() {
+        if entry.end <= now {
+            continue;
+        }
+        let fixture = entry.fixture;
+        let mut candidates = Vec::new();
+        let mut seen = HashSet::new();
+        if !entry.teams.is_empty() {
+            for w in corners(&entry.teams[0])
+                .into_iter()
+                .chain(entry.words[0].iter().map(String::as_str))
+            {
+                if let Some(list) = by_word.get(w) {
+                    for &idx in list {
+                        if seen.insert(idx) {
+                            candidates.push(idx);
+                        }
+                    }
+                }
+            }
+        } else if let Some(list) = by_key.get(&card_key(
+            fixture.title.as_deref().unwrap_or(""),
+            fixture.sport,
+        )) {
+            for &idx in list {
+                if seen.insert(idx) {
+                    candidates.push(idx);
+                }
+            }
+        }
+        let away = |idx: usize| {
+            groups[idx]
+                .all
+                .iter()
+                .map(|b| (b.start - fixture.start).abs())
+                .min()
+                .unwrap_or(i64::MAX)
+        };
+        let exact = |idx: usize| {
+            entry.teams.is_empty() || same_teams(&groups[idx].event.teams, &entry.teams, away(idx))
+        };
+        let matched = candidates
+            .into_iter()
+            .filter(|&idx| {
+                groups[idx].plan.is_none()
+                    && away(idx) < REPLAY
+                    && (exact(idx) || akin(&groups[idx].event.teams, entry))
+            })
+            .min_by_key(|&idx| (!exact(idx), away(idx)));
+        if let Some(idx) = matched {
+            let group = &mut groups[idx];
+            group.plan = Some(pidx);
+            if group.event.competition.is_empty() {
+                if let Some(comp) = &fixture.competition {
+                    group.event.competition = comp.clone();
+                }
+            }
+        } else {
+            let mut event = from_plan(entry);
+            event.id = format!(
+                "plan:{}:{}:{}",
+                fixture.sport.key(),
+                fixture.start,
+                fixture
+                    .home
+                    .as_deref()
+                    .or(fixture.title.as_deref())
+                    .unwrap_or("")
+            );
+            groups.push(Group {
+                event,
+                last: fixture.start,
+                all: Vec::new(),
+                plan: Some(pidx),
+            });
+        }
+    }
     let mut result = Vec::new();
-    for Group { mut event, all, .. } in groups {
+    for Group {
+        mut event,
+        all,
+        plan: pidx,
+        ..
+    } in groups
+    {
+        if let Some(pidx) = pidx {
+            let entry = &planned_list[pidx];
+            if all.is_empty()
+                || (!entry.fixture.day && all.iter().all(|other| other.start > entry.end))
+            {
+                event.repeat = false;
+                event.start = entry.fixture.start;
+                event.end = entry.end;
+                event.broadcasts = Vec::new();
+                event.later = all;
+                event.planned = Some(if entry.fixture.day {
+                    PlannedKind::Day
+                } else {
+                    PlannedKind::Time
+                });
+                result.push(event);
+                continue;
+            }
+        }
         let first = all.iter().find(|b| !b.repeat).unwrap_or(&all[0]).clone();
         event.start = first.start;
         event.end = first.end;
@@ -928,7 +1302,10 @@ fn events<'a>(
     result
 }
 pub(crate) fn section(e: &Event, now: i64) -> usize {
-    if e.start <= now {
+    // Matches only the plan knows cannot be watched from this list. They come last.
+    if e.broadcasts.is_empty() {
+        3
+    } else if e.start <= now {
         0
     } else if e.start <= now + 7200 {
         1
@@ -1329,18 +1706,308 @@ mod tests {
         let e = events(guide.iter().map(|(s, r)| (s, r.as_slice())), NOW);
         assert!(e.len() > 4900, "{}", e.len());
     }
+
+    fn fixture(home: &str, away: &str, offset: i64, day: bool, competition: &str) -> Fixture {
+        Fixture {
+            sport: Football,
+            start: NOW + offset,
+            home: Some(home.into()),
+            away: Some(away.into()),
+            title: None,
+            competition: Some(competition.into()),
+            day,
+        }
+    }
+    fn schedule_with_plan(rows: Vec<(&str, Vec<EpgEntry>)>, plan: &[Fixture]) -> Vec<Event> {
+        let stations: Vec<_> = rows
+            .iter()
+            .enumerate()
+            .map(|(i, (n, _))| station(i as u32 + 1, n, ""))
+            .collect();
+        events_with_plan(
+            stations.iter().zip(rows.iter().map(|(_, r)| r.as_slice())),
+            NOW,
+            plan,
+        )
+    }
+    #[test]
+    fn plan_names_hidden_programmes_and_adds_unannounced_matches() {
+        let plan = vec![
+            fixture("Leeds United", "Everton", 0, false, "Premier League"),
+            fixture(
+                "Brighton & Hove Albion",
+                "Manchester United",
+                86400,
+                false,
+                "Premier League",
+            ),
+            fixture("Real Madrid", "Getafe", 3600, true, "La Liga"),
+        ];
+        let e = schedule_with_plan(
+            vec![
+                (
+                    "Sky Sports Main Event",
+                    vec![row(
+                        "Friday Night Football",
+                        -1800,
+                        180,
+                        "Leeds United take on Everton at Elland Road.",
+                    )],
+                ),
+                (
+                    "Sky Sports News",
+                    vec![row(
+                        "Football Magazine Show",
+                        -1800,
+                        180,
+                        "Leeds United and Everton in the talk.",
+                    )],
+                ),
+                (
+                    "Dado Sport",
+                    vec![row("LaLiga: Real Madrid CF - Getafe", 7200, 120, "")],
+                ),
+            ],
+            &plan,
+        );
+        let by = |word: &str| {
+            e.iter()
+                .filter(|event| event.title.contains(word))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            by("Leeds")
+                .iter()
+                .map(|event| event
+                    .broadcasts
+                    .iter()
+                    .map(|b| b.channel)
+                    .collect::<Vec<_>>())
+                .collect::<Vec<_>>(),
+            vec![vec![1]]
+        );
+        assert_eq!(by("Leeds")[0].planned, None);
+        assert_eq!(
+            by("Brighton")
+                .iter()
+                .map(|event| (event.planned, event.broadcasts.len(), event.start))
+                .collect::<Vec<_>>(),
+            vec![(Some(PlannedKind::Time), 0, NOW + 86400)]
+        );
+        assert_eq!(
+            by("Getafe")
+                .iter()
+                .map(|event| (event.planned, event.broadcasts.len()))
+                .collect::<Vec<_>>(),
+            vec![(None, 1)]
+        );
+    }
+    #[test]
+    fn official_and_everyday_club_names_match_without_city_rivals() {
+        let plan = vec![
+            fixture(
+                "RC Celta de Vigo",
+                "RC Deportivo La Coruña",
+                0,
+                false,
+                "La Liga",
+            ),
+            fixture("Manchester City", "Arsenal", 0, false, "Premier League"),
+        ];
+        let e = schedule_with_plan(
+            vec![
+                (
+                    "Dado Sport 1",
+                    vec![row("La Liga: Celta Vigo - A Coruna", 0, 120, "")],
+                ),
+                (
+                    "Dado Sport 2",
+                    vec![row(
+                        "Premier League: Manchester United - Everton",
+                        0,
+                        120,
+                        "",
+                    )],
+                ),
+            ],
+            &plan,
+        );
+        assert_eq!(e.iter().filter(|ev| ev.title.contains("Vigo")).count(), 1);
+        let mut manchester: Vec<_> = e
+            .iter()
+            .filter(|ev| ev.title.contains("Manchester"))
+            .map(|ev| ev.broadcasts.len())
+            .collect();
+        manchester.sort();
+        assert_eq!(manchester, vec![0, 1]);
+    }
+    #[test]
+    fn later_repeat_keeps_planned_kickoff_and_day_is_never_now() {
+        let e = schedule_with_plan(
+            vec![(
+                "Dado Sport 1",
+                vec![row("Premier League: Chelsea - Fulham", 40_000, 120, "")],
+            )],
+            &[
+                fixture("Chelsea", "Fulham", 600, false, "Premier League"),
+                fixture("Lens", "Lille", -3600, true, "Ligue 1"),
+            ],
+        );
+        let chelsea = e.iter().find(|ev| ev.title.contains("Chelsea")).unwrap();
+        assert_eq!(
+            (chelsea.start, chelsea.broadcasts.len(), chelsea.later.len()),
+            (NOW + 600, 0, 1)
+        );
+        let secs: Vec<_> = e.iter().map(|ev| section(ev, NOW)).collect();
+        assert_eq!(secs, [3, 3]);
+    }
+    #[test]
+    fn channel_named_after_match_gets_time_from_plan() {
+        let channels = [
+            station(1, "EVENT 7: LEEDS VS EVERTON", ""),
+            station(2, "Leeds United TV", ""),
+            station(3, "Kino - Everton", ""),
+        ];
+        let plan = [fixture(
+            "Leeds United",
+            "Everton",
+            3600,
+            false,
+            "Premier League",
+        )];
+        let found = plan_entries(&channels, &plan, NOW);
+        assert_eq!(
+            found
+                .iter()
+                .map(|(ch, r)| (ch.id, r.start))
+                .collect::<Vec<_>>(),
+            vec![(1, NOW + 3600)]
+        );
+        assert!(plan_entries(
+            &channels,
+            &[fixture(
+                "Leeds United",
+                "Everton",
+                5 * 86400,
+                false,
+                "Premier League"
+            )],
+            NOW
+        )
+        .is_empty());
+    }
+    #[test]
+    fn plan_file_keeps_only_complete_entries_and_handles_invalid_data() {
+        assert!(read_plan(&serde_json::Value::Null).is_empty());
+        assert!(read_plan(&serde_json::json!({
+            "parts": {
+                "a": "x",
+                "b": [
+                    null,
+                    { "sport": "golf", "start": 1, "title": "x" },
+                    { "sport": "mma", "start": "1", "title": "x" },
+                    { "sport": "football", "start": 5, "home": "A" }
+                ]
+            }
+        }))
+        .is_empty());
+        let valid = read_plan(&serde_json::json!({
+            "parts": {
+                "a": [{ "sport": "mma", "start": 5, "title": "UFC 336" }]
+            }
+        }));
+        assert_eq!(valid.len(), 1);
+        assert_eq!(valid[0].title.as_deref(), Some("UFC 336"));
+        // Invalid plan must not break existing schedule recognition.
+        let e = schedule_with_plan(
+            vec![(
+                "Dado Sport 1",
+                vec![row(
+                    "Fußball: Premier League, Arsenal - Chelsea",
+                    -600,
+                    120,
+                    "",
+                )],
+            )],
+            &read_plan(&serde_json::json!({ "parts": "broken" })),
+        );
+        assert_eq!(e.len(), 1);
+        assert_eq!(e[0].broadcasts.len(), 1);
+    }
 }
 
 // One job per visible page. Dropping its receiver discards late results, and
 // aborting the job drops the JoinSet (including all pending HTTP requests).
 use crate::types::{Profile, ProfileKind};
 use std::{
-    sync::{mpsc, Arc, Mutex},
+    sync::{mpsc, Arc, Mutex, OnceLock},
     time::{Duration, Instant},
 };
 const STEP: usize = 180;
 const WORKERS: usize = 4;
 const TTL: Duration = Duration::from_secs(30 * 60);
+const PLAN_FRESH: Duration = Duration::from_secs(3 * 3600);
+const PLAN_RETRY: Duration = Duration::from_secs(10 * 60);
+const PLAN_TIMEOUT: Duration = Duration::from_secs(12);
+const PLAN_MAX_BYTES: usize = 2 * 1024 * 1024;
+#[derive(Default)]
+struct PlanCache {
+    fixtures: Arc<Vec<Fixture>>,
+    next_fetch: Option<Instant>,
+}
+fn plan_cache() -> &'static Mutex<PlanCache> {
+    static CACHE: OnceLock<Mutex<PlanCache>> = OnceLock::new();
+    CACHE.get_or_init(|| Mutex::new(PlanCache::default()))
+}
+fn cached_plan() -> Arc<Vec<Fixture>> {
+    plan_cache()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .fixtures
+        .clone()
+}
+fn reserve_plan_fetch() -> bool {
+    let mut cache = plan_cache().lock().unwrap_or_else(|e| e.into_inner());
+    let now = Instant::now();
+    if cache.next_fetch.is_some_and(|next| now < next) {
+        return false;
+    }
+    cache.next_fetch = Some(now + PLAN_RETRY);
+    true
+}
+async fn fetch_plan() -> Result<Vec<Fixture>, ()> {
+    let base =
+        serde_json::from_str::<serde_json::Value>(include_str!("../connect/public-config.json"))
+            .ok()
+            .and_then(|v| {
+                v["apiUrl"]
+                    .as_str()
+                    .map(|s| s.trim_end_matches('/').to_owned())
+            })
+            .filter(|s| !s.is_empty())
+            .ok_or(())?;
+    let client = reqwest::Client::builder()
+        .timeout(PLAN_TIMEOUT)
+        .build()
+        .map_err(|_| ())?;
+    let mut response = client
+        .get(format!("{base}/sport.json"))
+        .send()
+        .await
+        .map_err(|_| ())?;
+    if !response.status().is_success() {
+        return Err(());
+    }
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(|_| ())? {
+        if bytes.len() + chunk.len() > PLAN_MAX_BYTES {
+            return Err(());
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    let value: serde_json::Value = serde_json::from_slice(&bytes).map_err(|_| ())?;
+    Ok(read_plan(&value))
+}
 struct Cached {
     at: Instant,
     timestamp: i64,
@@ -1360,6 +2027,7 @@ pub(crate) struct Schedule {
     pub until: i64,
     pub loading: bool,
     pub error: bool,
+    pub has_plan: bool,
 }
 struct Job {
     task: tokio::task::JoinHandle<()>,
@@ -1450,6 +2118,16 @@ impl Guide {
         let cache = self.cache.clone();
         let task = app.rt.spawn(async move {
             let now = chrono::Utc::now().timestamp();
+            let mut plan = cached_plan();
+            let mut plan_task = reserve_plan_fetch().then(|| {
+                tokio::spawn(async move {
+                    if let Ok(list) = fetch_plan().await {
+                        let mut cache = plan_cache().lock().unwrap_or_else(|e| e.into_inner());
+                        cache.fixtures = Arc::new(list);
+                        cache.next_fetch = Some(Instant::now() + PLAN_FRESH);
+                    }
+                })
+            });
             let named: Vec<_> = stations
                 .iter()
                 .filter_map(|s| {
@@ -1458,6 +2136,13 @@ impl Guide {
                         .map(|r| (s, r))
                 })
                 .collect();
+            let dated_ids: HashSet<u32> = named.iter().map(|(s, _)| s.id).collect();
+            let undated: Vec<Station> = stations
+                .iter()
+                .filter(|s| !dated_ids.contains(&s.id))
+                .cloned()
+                .collect();
+            let mut announced = plan_entries(&undated, &plan, now);
             let sports: Vec<_> = stations
                 .iter()
                 .filter(|s| {
@@ -1477,13 +2162,14 @@ impl Guide {
                     .filter(|e| e.at.elapsed() < TTL)
                     .cloned()
             };
-            let publish = |loading, error| {
+            let publish = |loading, error, plan: &[Fixture], announced: &[(Station, EpgEntry)]| {
                 let mut out = Schedule {
                     total: groups.len(),
                     searched: wanted.len(),
                     named: named.len(),
                     loading,
                     error,
+                    has_plan: !plan.is_empty(),
                     ..Default::default()
                 };
                 let hits: Vec<_> = wanted
@@ -1494,6 +2180,10 @@ impl Guide {
                 for (s, r) in &named {
                     out.names.insert(s.id, s.name.clone());
                     guide.push((*s, std::slice::from_ref(r)));
+                }
+                for (s, r) in announced {
+                    out.names.insert(s.id, s.name.clone());
+                    guide.push((s, std::slice::from_ref(r)));
                 }
                 for (g, entry) in &hits {
                     if out.at == 0 || out.at > entry.timestamp {
@@ -1512,7 +2202,7 @@ impl Guide {
                         guide.push((s, entry.rows.as_slice()));
                     }
                 }
-                out.games = events(guide, chrono::Utc::now().timestamp());
+                out.games = events_with_plan(guide, chrono::Utc::now().timestamp(), plan);
                 let mut seen = HashSet::new();
                 out.teams = out
                     .games
@@ -1533,7 +2223,16 @@ impl Guide {
             let mut jobs = tokio::task::JoinSet::new();
             let mut failures = 0;
             let mut last = None;
+            let mut plan_done = false;
             loop {
+                if let Some(handle) = &plan_task {
+                    if handle.is_finished() {
+                        plan_task = None;
+                        plan = cached_plan();
+                        announced = plan_entries(&undated, &plan, now);
+                        plan_done = true;
+                    }
+                }
                 while jobs.len() < WORKERS {
                     let Some(station) = queue.next() else {
                         break;
@@ -1547,12 +2246,21 @@ impl Guide {
                     });
                 }
                 if jobs.is_empty() {
-                    publish(false, false);
+                    publish(plan_task.is_some(), false, &plan, &announced);
+                    if let Some(handle) = plan_task.take() {
+                        let _ = handle.await;
+                        plan = cached_plan();
+                        announced = plan_entries(&undated, &plan, now);
+                        publish(false, false, &plan, &announced);
+                    }
                     break;
                 }
-                if last.is_none_or(|time: Instant| time.elapsed() > Duration::from_millis(700)) {
-                    publish(true, false);
+                if plan_done
+                    || last.is_none_or(|time: Instant| time.elapsed() > Duration::from_millis(700))
+                {
+                    publish(true, false, &plan, &announced);
                     last = Some(Instant::now());
+                    plan_done = false;
                 }
                 if let Some(Ok((key, Ok(rows)))) = jobs.join_next().await {
                     failures = 0;
@@ -1569,7 +2277,7 @@ impl Guide {
                     failures += 1;
                     if failures >= WORKERS {
                         jobs.abort_all();
-                        publish(false, true);
+                        publish(false, true, &plan, &announced);
                         break;
                     }
                 }
@@ -1623,6 +2331,7 @@ impl Guide {
         later.end += 18000;
         extra.1.push(later);
         data.push(extra);
-        self.schedule.games = events(data.iter().map(|(s, r)| (s, r.as_slice())), now);
+        self.schedule.games =
+            events_with_plan(data.iter().map(|(s, r)| (s, r.as_slice())), now, &[]);
     }
 }

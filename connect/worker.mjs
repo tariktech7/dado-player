@@ -1,4 +1,5 @@
 import {trailerPage,trailerScript,trailerCss} from './trailer.mjs';
+import {castNames,people} from './people.mjs';
 import {page,script,css,privacy} from './web.mjs';
 import {logoSvg} from '../shared/brand.mjs';
 import {deviceSync} from './device-sync.mjs';
@@ -62,6 +63,11 @@ export function createHandler({clock=()=>Math.floor(Date.now()/1000)}={}){return
   if(!env.AUTH_PEPPER||!env.CRYPTO_KEY)fail('Dienst wird eingerichtet.',503);
   if(!crossOrigin&&request.method==='POST'&&request.headers.get('Origin')!==url.origin)fail('Ungültiger Ursprung.',403);
   const ip=request.headers.get('CF-Connecting-IP')||'local';
+  if(path==='/people.json'&&request.method==='GET'){
+   await limit(env,'people:'+ip,now,60,60);
+   const names=castNames(url.searchParams),found=names.length?await people(names).catch(()=>null):{};
+   return new Response(JSON.stringify({people:found||{}}),{status:found?200:503,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':found?'public, max-age=604800':'no-store','Access-Control-Allow-Origin':'*','X-Content-Type-Options':'nosniff'}});
+  }
   if(transfer&&request.method==='POST'){
    await limit(env,'update-transfer:'+transfer+':'+ip,now,transfer==='poll'?150:24,60);
    response=await transferUpdateToken(request,env.DB,transfer,now);
