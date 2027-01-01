@@ -1,13 +1,13 @@
 import { useEffect, useRef } from "preact/hooks";
 import { hostUrl } from "./api";
 import { syncRequest } from "./connect";
-import type { Catalog, Item, Profile, Saved } from "./types";
+import type { Catalog, FollowedTeam, Item, Profile, Saved } from "./types";
 import policy from "../../../shared/product-policy.json" with { type: "json" };
 
-type Value = boolean | { position: number; duration: number } | null;
-type Entry = { key: string; kind: "favorite" | "history"; at: number; value: Value };
+type Value = boolean | { position: number; duration: number } | Pick<FollowedTeam, "name" | "sport" | "variant"> | string[] | null;
+type Entry = { key: string; kind: "favorite" | "history" | "sport"; at: number; value: Value };
 type Entries = Record<string, Entry>;
-type Scope = { cursor: number; local: Entries; outgoing: Entries; deferred: Entries; tracksHistory: boolean };
+type Scope = { cursor: number; local: Entries; outgoing: Entries; deferred: Entries; tracksHistory: boolean; sport?: boolean };
 type Reply = { group: string; cursor: number; more: boolean; entries: Entry[] };
 type Intent = "open" | "page" | "checkpoint" | "handoff";
 type Result = { status?: number; reset?: number; inactive?: boolean };
@@ -48,6 +48,11 @@ async function snapshot(saved: Saved, profile: Profile): Promise<Entries> {
       value: { position:Math.floor(row.position), duration:Math.max(0, Math.floor(row.duration || 0)) },
     };
   }));
+  const sport = (key: string, value: Value) => { entries["sport/" + key] = { key, kind: "sport", at: 1, value }; };
+  for (const { id, name, sport: kind, variant } of saved.sportTeams?.[profile.id] || [])
+    sport("team:" + id, { name, ...(kind && { sport: kind }), ...(variant && { variant }) });
+  const leagues = saved.sportLeagues?.[profile.id];
+  if (leagues) sport("leagues", leagues);
   return entries;
 }
 
@@ -55,13 +60,15 @@ function capture(state: Scope, local: Entries) {
   for (const [id, entry] of Object.entries(local)) {
     const old = state.local[id];
     if (!old || JSON.stringify(old.value) !== JSON.stringify(entry.value))
-      state.outgoing[id] = { ...entry, at: old || state.cursor ? Date.now() : entry.at };
+      state.outgoing[id] = { ...entry, at: old || (state.cursor && (entry.kind !== "sport" || state.sport)) ? Date.now() : entry.at };
   }
   for (const [id, old] of Object.entries(state.local)) {
-    if (!local[id] && old.kind === "favorite")
+    if (!local[id] && old.kind !== "history")
       state.outgoing[id] = { ...old, at:Date.now(), value:false };
   }
   state.local = local;
+  // A device paired before teams and leagues were shared reads the group once from the start.
+  if (!state.sport) { state.sport = true; state.cursor = 0; }
 }
 
 type Context = {
@@ -111,9 +118,22 @@ async function apply(profile: Profile, ctx: Context, pending: Entries, state: Sc
     history.set(key || row.item.kind + "/" + row.item.id,row);
   }
   let changed = false;
+  let teams = ctx.saved.sportTeams?.[profile.id] || [], leagues = ctx.saved.sportLeagues?.[profile.id];
   for (const [id, entry] of Object.entries(pending)) {
     if ((state.outgoing[id]?.at || 0) >= entry.at) { delete pending[id]; continue; }
     if (entry.kind === "history" && !ctx.saved.settings.watchHistory) {
+      delete pending[id];
+      continue;
+    }
+    if (entry.kind === "sport") {
+      if (entry.key === "leagues") leagues = Array.isArray(entry.value) ? entry.value : undefined;
+      else {
+        const team = entry.key.slice("team:".length);
+        teams = teams.filter(one => one.id !== team);
+        if (entry.value) teams.push({ id: team, ...entry.value as Pick<FollowedTeam, "name" | "sport" | "variant">, ...(team.startsWith("term:") && { term: true }) });
+      }
+      if (entry.value) state.local[id] = entry; else delete state.local[id];
+      changed = true;
       delete pending[id];
       continue;
     }
@@ -125,14 +145,17 @@ async function apply(profile: Profile, ctx: Context, pending: Entries, state: Sc
       const item = items.get(entry.key);
       if (!item) continue;
       if (entry.kind === "favorite") favorites.set(entry.key,item);
-      else if (typeof entry.value === "object") history.set(entry.key,{item,at:entry.at,...entry.value});
+      else if (typeof entry.value === "object") history.set(entry.key,{item,at:entry.at,...entry.value as { position: number; duration: number }});
       state.local[id] = entry;
       changed = true;
     }
     delete pending[id];
   }
+  const { [profile.id]: _, ...otherLeagues } = ctx.saved.sportLeagues || {};
   if (changed && isCurrent()) ctx.save({
     ...ctx.saved,
+    sportTeams: {...ctx.saved.sportTeams,[profile.id]:teams},
+    sportLeagues: leagues ? {...otherLeagues,[profile.id]:leagues} : otherLeagues,
     favorites: {...ctx.saved.favorites,[profile.id]:[...favorites.values()]},
     history: {...ctx.saved.history,[profile.id]:[...history.values()].sort((a,b)=>b.at-a.at).slice(0,policy.historyLimit)},
   });
@@ -161,7 +184,7 @@ export function useDeviceSync(group: string | null, profile: Profile | null, con
       try {
         const fingerprint = await profileKey;
         const storage = syncPrefix + group + "/" + fingerprint;
-        const initial = (): Scope => ({cursor:0, local:{}, outgoing:{}, deferred:{}, tracksHistory:true});
+        const initial = (): Scope => ({cursor:0, local:{}, outgoing:{}, deferred:{}, tracksHistory:true, sport:true});
         const state: Scope = JSON.parse(localStorage.getItem(storage) || "null") || initial();
         const persist = () => localStorage.setItem(storage, JSON.stringify(state));
         if (state.tracksHistory !== current.current.saved.settings.watchHistory) {
@@ -175,14 +198,14 @@ export function useDeviceSync(group: string | null, profile: Profile | null, con
         const changes = Object.values(state.outgoing).sort((a,b)=>b.at-a.at).slice(0,changeLimit);
         if (intent !== "open" && !changes.length) return;
         if (intent === "open") lastOpen = Date.now();
-        let response = await syncRequest<Reply>("exchange",{group,profileKey:fingerprint,cursor:state.cursor,changes,intent});
+        let response = await syncRequest<Reply>("exchange",{group,profileKey:fingerprint,cursor:state.cursor,changes,intent,sport:true});
         if (!isCurrent() || response.group !== group) return;
         for (const entry of changes) if(state.outgoing[slot(entry)] === entry) delete state.outgoing[slot(entry)];
         for (let page=0;page<3;page++) {
           for (const entry of response.entries) state.deferred[slot(entry)] = entry;
           state.cursor = response.cursor;
           if (!response.more || page===2 || !isCurrent()) break;
-          response = await syncRequest<Reply>("exchange",{group,profileKey:fingerprint,cursor:state.cursor,changes:[],intent:"page"});
+          response = await syncRequest<Reply>("exchange",{group,profileKey:fingerprint,cursor:state.cursor,changes:[],intent:"page",sport:true});
         }
         if (!isCurrent()) return;
         capture(state,await snapshot(current.current.saved,activeProfile));

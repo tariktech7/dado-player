@@ -561,6 +561,24 @@ impl App {
                 entries.insert(entry.slot(), entry);
             }
         }
+        if let Some(profile) = &self.active_profile {
+            let id = profile.data_id();
+            let mut sport = |key: String, value| {
+                let entry = Entry {
+                    key,
+                    kind: "sport".into(),
+                    at: 1,
+                    value,
+                };
+                entries.insert(entry.slot(), entry);
+            };
+            for team in store::sport_teams(&id) {
+                sport(format!("team:{}", team.id), team.shared());
+            }
+            if let Some(leagues) = store::sport_leagues(&id) {
+                sport("leagues".into(), leagues.into());
+            }
+        }
         entries
     }
 
@@ -620,8 +638,13 @@ impl App {
                 Default::default()
             };
             let mut changed = false;
+            let mut sport = Vec::new();
             for entry in entries {
                 if self.device_sync.newer_local(&scope, &entry) {
+                    continue;
+                }
+                if entry.kind == "sport" {
+                    sport.push(entry);
                     continue;
                 }
                 let key = if m3u {
@@ -671,15 +694,18 @@ impl App {
                 self.history.sort_by_key(|row| std::cmp::Reverse(row.ts));
                 self.history.truncate(crate::release_info::HISTORY_LIMIT);
             }
-            if !changed
-                || store::save_profile_data(
-                    profile.data_id().as_ref(),
-                    &self.favorites,
-                    &self.progress,
-                    &self.durations,
-                    &self.history,
-                )
-                .is_ok()
+            let id = profile.data_id().into_owned();
+            let sport_saved = sport.is_empty() || self.sport.receive(&id, sport);
+            if sport_saved
+                && (!changed
+                    || store::save_profile_data(
+                        profile.data_id().as_ref(),
+                        &self.favorites,
+                        &self.progress,
+                        &self.durations,
+                        &self.history,
+                    )
+                    .is_ok())
             {
                 if changed {
                     self.saved_data_stamp = self.user_data_stamp();

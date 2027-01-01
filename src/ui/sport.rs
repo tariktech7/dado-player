@@ -28,6 +28,33 @@ pub(crate) struct Page {
     first: bool,
     failed: bool,
 }
+impl Page {
+    /// Take over teams and leagues from a paired device. False when they could not be saved.
+    pub(crate) fn receive(&mut self, pid: &str, entries: Vec<crate::device_sync::Entry>) -> bool {
+        let (mut teams, mut leagues) = (store::sport_teams(pid), store::sport_leagues(pid));
+        for entry in entries {
+            if entry.key == "leagues" {
+                leagues = serde_json::from_value(entry.value).ok();
+            } else if let Some(id) = entry.key.strip_prefix("team:") {
+                teams.retain(|team| team.id != id);
+                if let Some(name) = entry.value["name"].as_str() {
+                    teams.push(Team {
+                        id: id.into(),
+                        name: name.into(),
+                        sport: serde_json::from_value(entry.value["sport"].clone()).ok(),
+                        variant: entry.value["variant"].as_str().unwrap_or_default().into(),
+                    });
+                }
+            }
+        }
+        let saved = store::save_sport_teams(pid, &teams).is_ok()
+            && store::save_sport_leagues(pid, &leagues).is_ok();
+        if saved {
+            (self.teams, self.leagues, self.listing.key) = (teams, leagues, None);
+        }
+        saved
+    }
+}
 impl App {
     pub(crate) fn league_filter_open(&self) -> bool {
         self.view == View::Sport && self.sport.draft.is_some()
@@ -472,6 +499,7 @@ pub(crate) fn league_dialog(app: &mut App, ctx: &egui::Context) {
         app.sport.failed = store::save_sport_leagues(&profile.data_id(), &chosen).is_err();
         if !app.sport.failed {
             app.sport.leagues = chosen;
+            app.device_sync.favorites_changed(Some(ctx));
             app.sport.tab = Some(Sport::Football);
             app.sport.query.clear();
             app.sport.all = None;
@@ -1043,6 +1071,7 @@ until {day}.",
         if !p.failed {
             p.teams = teams;
             p.listing.key = None;
+            app.device_sync.favorites_changed(Some(ui.ctx()));
         }
     }
     if retry {
@@ -1144,6 +1173,34 @@ fn sports_dates_open_games_and_team_search() {
 #[cfg(test)]
 pub(crate) fn sample_filter(app: &mut App) {
     app.sport.draft = Some(all_leagues().into_iter().skip(2).collect());
+}
+#[test]
+fn teams_and_leagues_arrive_from_a_paired_device() {
+    let pid = "paired-sport-test";
+    let entry = |key: &str, value| crate::device_sync::Entry {
+        key: key.into(),
+        kind: "sport".into(),
+        at: 1,
+        value,
+    };
+    let side = serde_json::json!({"name":"Galatasaray","sport":"football"});
+    let mut page = Page::default();
+    assert!(page.receive(
+        pid,
+        vec![
+            entry("team:galatasaray", side.clone()),
+            entry("team:term:derby", serde_json::json!({"name":"Derby"})),
+            entry("leagues", serde_json::json!(["superlig"])),
+        ],
+    ));
+    let teams = store::sport_teams(pid);
+    assert_eq!(teams[0].shared(), side);
+    assert_eq!((teams[1].id.as_str(), teams[1].sport), ("term:derby", None));
+    assert_eq!(store::sport_leagues(pid).unwrap(), ["superlig"]);
+    let gone = ["team:galatasaray", "team:term:derby", "leagues"];
+    assert!(page.receive(pid, gone.map(|key| entry(key, false.into())).into()));
+    assert!(store::sport_teams(pid).is_empty() && page.teams.is_empty());
+    assert_eq!(store::sport_leagues(pid), None);
 }
 #[test]
 fn league_filter_is_operated_by_remote_and_saved() {

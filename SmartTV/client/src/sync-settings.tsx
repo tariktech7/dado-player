@@ -93,7 +93,7 @@ export function SyncSettings({ group, setGroup, language }: {
   }, [invite, status.waiting]);
 
   if (!started) return <div class="sync-settings">
-    <p>{t("Kopple deine Geräte einmal, um Favoriten und Wiedergabefortschritt abzugleichen.", "Pair your devices once to sync favorites and watch progress.")}</p>
+    <p>{t("Kopple deine Geräte einmal, um Favoriten, Wiedergabefortschritt, Teams und Ligen abzugleichen.", "Pair your devices once to sync favorites, watch progress, teams and leagues.")}</p>
     <button class="primary" onClick={() => { setStarted(true); void act("status"); }}>{t("Gerätesynchronisierung einrichten", "Set up device sync")}</button>
   </div>;
   const peerName = (peer: Peer) => peer.name || peer.platform;

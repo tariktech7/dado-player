@@ -663,6 +663,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
   const favoriteKeys = useMemo(() => new Set(favorites.map(itemKey)), [favorites]);
   const allowEpisodePreviews = (item: Item) => !full && !parental.open && !resume && !parental.locked(pid, item);
   const isFavorite = (i: Item) => favoriteKeys.has(itemKey(favoriteTarget(i)));
+  const shareSoon = () => void Promise.resolve().then(() => syncExchange.current("checkpoint"));
   const toggleFavorite = (i: Item) => {
     changed({
       ...savedRef.current,
@@ -671,7 +672,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
         [pid]: favorite(savedRef.current, pid, favoriteTarget(i)),
       },
     });
-    void Promise.resolve().then(() => syncExchange.current("checkpoint"));
+    shareSoon();
   };
   const untrackedPlayback = useRef(false);
   const record = () => {
@@ -3134,12 +3135,15 @@ function App({ initialSaved }: { initialSaved: Saved }) {
                   settingsView()
                 ) : view === "sport" ? (
                   <SportPage key={pid} id={pid} provider={providerRef.current} channels={openLive} categories={catalog.categories.live}
-                    teams={saved.sportTeams?.[pid] || EMPTY_TEAMS} setTeams={(teams) => changed({
-                      ...savedRef.current, sportTeams: { ...savedRef.current.sportTeams, [pid]: teams } })}
+                    teams={saved.sportTeams?.[pid] || EMPTY_TEAMS} setTeams={(teams) => {
+                      changed({ ...savedRef.current, sportTeams: { ...savedRef.current.sportTeams, [pid]: teams } });
+                      shareSoon();
+                    }}
                     leagues={saved.sportLeagues?.[pid]} setLeagues={(leagues) => {
                       const sportLeagues = { ...savedRef.current.sportLeagues };
                       if (leagues) sportLeagues[pid] = leagues; else delete sportLeagues[pid];
                       changed({ ...savedRef.current, sportLeagues });
+                      shareSoon();
                     }}
                     query={query} setQuery={setQuery} ownSearch={cinema} active={!full && !busy} back={sportBack}
                     clock={(at) => clock(at, saved.settings.clockFormat)} play={(channel) => {

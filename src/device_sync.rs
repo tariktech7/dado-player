@@ -48,6 +48,9 @@ struct Scope {
     seen: BTreeMap<String, Entry>,
     outgoing: BTreeMap<String, Entry>,
     history_allowed: bool,
+    /// Teams and leagues are shared since 1.0.10.
+    #[serde(default)]
+    sport: bool,
 }
 
 #[derive(Deserialize)]
@@ -226,7 +229,7 @@ impl DeviceSync {
                 if !scope.is_empty() && value["more"] == true {
                     for _ in 0..2 {
                         let page: Value = connect::post(&client,&token,&path,json!({
-                            "group":data["group"],"profileKey":scope,"cursor":value["cursor"],"changes":[],"intent":"page"
+                            "group":data["group"],"profileKey":scope,"cursor":value["cursor"],"changes":[],"intent":"page","sport":true
                         })).await?;
                         let entries = page["entries"].as_array().cloned().unwrap_or_default();
                         if let Some(prior) = value["entries"].as_array_mut() { prior.extend(entries); }
@@ -379,14 +382,16 @@ impl DeviceSync {
             let previous = state.seen.get(key);
             if previous.is_none_or(|old| old.value != entry.value) {
                 let mut entry = entry.clone();
-                if previous.is_some() || state.cursor != 0 {
+                if previous.is_some()
+                    || (state.cursor != 0 && (entry.kind != "sport" || state.sport))
+                {
                     entry.at = now;
                 }
                 state.outgoing.insert(key.clone(), entry);
             }
         }
         for (key, previous) in &state.seen {
-            if !local.contains_key(key) && previous.kind == "favorite" {
+            if !local.contains_key(key) && previous.kind != "history" {
                 state.outgoing.insert(
                     key.clone(),
                     Entry {
@@ -398,6 +403,10 @@ impl DeviceSync {
             }
         }
         state.seen = local;
+        // A device paired before teams and leagues were shared reads the group once from the start.
+        if !std::mem::replace(&mut state.sport, true) {
+            state.cursor = 0;
+        }
     }
 
     pub fn start_exchange(
@@ -425,7 +434,7 @@ impl DeviceSync {
         changes.sort_by_key(|entry| std::cmp::Reverse(entry.at));
         changes.truncate(48);
         if intent == "open" || !changes.is_empty() {
-            let body = json!({"group":group,"profileKey":scope,"cursor":state.cursor,"changes":changes,"intent":intent});
+            let body = json!({"group":group,"profileKey":scope,"cursor":state.cursor,"changes":changes,"intent":intent,"sport":true});
             let request = Request {
                 action: intent,
                 scope: scope.to_owned(),
@@ -480,8 +489,8 @@ impl DeviceSync {
         let mut next = None;
         if !(self.started || self.enabled()) {
             ui.label(t(
-                "Favoriten und Wiedergabefortschritt auf gekoppelten Geräten abgleichen.",
-                "Sync favorites and watch progress across paired devices.",
+                "Favoriten, Wiedergabefortschritt, Teams und Ligen auf gekoppelten Geräten abgleichen.",
+                "Sync favorites, watch progress, teams and leagues across paired devices.",
             ));
             if sync_button(
                 ui,
@@ -802,6 +811,35 @@ fn show_invite(ui: &mut egui::Ui, language: AppLanguage, code: &str, qr: &qrcode
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_device_paired_before_sport_was_shared_reads_the_group_again() {
+        let team = |name: &str| Entry {
+            key: "team:x".into(),
+            kind: "sport".into(),
+            at: 1,
+            value: json!({"name":name}),
+        };
+        let local = |name| BTreeMap::from([("sport/team:x".to_owned(), team(name))]);
+        let mut sync = DeviceSync::default();
+        sync.saved.scopes.insert(
+            "p".into(),
+            Scope {
+                cursor: 9,
+                ..Default::default()
+            },
+        );
+        sync.capture("p", local("X"), false);
+        // The older choice of the group wins over what this device had before.
+        assert_eq!(sync.saved.scopes["p"].cursor, 0);
+        assert_eq!(sync.saved.scopes["p"].outgoing["sport/team:x"].at, 1);
+        sync.saved.scopes.get_mut("p").unwrap().cursor = 12;
+        sync.capture("p", BTreeMap::new(), false);
+        let state = &sync.saved.scopes["p"];
+        assert_eq!(state.cursor, 12);
+        assert_eq!(state.outgoing["sport/team:x"].value, false);
+        assert!(state.outgoing["sport/team:x"].at > 1);
+    }
 
     #[test]
     fn phone_sync_controls_reflow_without_horizontal_clipping() {

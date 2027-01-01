@@ -2763,7 +2763,9 @@ test("device sync only requests data after opt-in and applies the latest progres
     if(action==='exchange') {
       exchanges.push(route.request().postDataJSON());
       return route.fulfill({headers,json:{group:'qa-group',cursor:1,more:false,entries:[
-        {key:'vod:1',kind:'history',at:Date.now(),value:{position:321,duration:2700}}
+        {key:'vod:1',kind:'history',at:Date.now(),value:{position:321,duration:2700}},
+        {key:'team:galatasaray',kind:'sport',at:Date.now(),value:{name:'Galatasaray',sport:'football'}},
+        {key:'leagues',kind:'sport',at:Date.now(),value:['superlig']}
       ]}});
     }
     return route.fulfill({headers,json:status});
@@ -2783,6 +2785,13 @@ test("device sync only requests data after opt-in and applies the latest progres
   await expect(page.getByText('Handy',{exact:true})).toBeVisible();
   await expect.poll(()=>exchanges).toEqual([expect.objectContaining({intent:'open',group:'qa-group'})]);
   await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('dado.tv.v1')||'{}').history?.qa?.[0]?.position)).toBe(321);
+  const saved=()=>page.evaluate(()=>{const all=JSON.parse(localStorage.getItem('dado.tv.v1')||'{}');return [all.sportTeams?.qa,all.sportLeagues?.qa];});
+  expect(await saved()).toEqual([[{id:'galatasaray',name:'Galatasaray',sport:'football'}],['superlig']]);
+  // Nothing that just arrived goes back, a new choice does.
+  await page.reload();
+  await expect.poll(()=>exchanges.length).toBe(2);
+  expect(exchanges[1]).toMatchObject({sport:true,changes:[]});
+  expect(await saved()).toEqual([[{id:'galatasaray',name:'Galatasaray',sport:'football'}],['superlig']]);
 });
 
 for (const target of menuTargets) for (const classic of [false, true]) test(`${target === 'lg' ? 'LG webOS ' : ''}all settings submenus stay centered in the ${classic ? "Classic" : "Modern"} layout`, async ({page}, testInfo) => {

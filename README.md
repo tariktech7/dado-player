@@ -20,24 +20,40 @@
   <a href="https://dadoplayer.netlify.app/"><b>Website</b></a>
 </p>
 
-Dado Player ist ein IPTV-Player für deine eigenen **M3U-Playlists** und **Xtream-Codes**. Live-TV, Filme, Serien und Sport liegen in einer Bibliothek, die sich mit Maus, Touch oder Fernbedienung bedienen lässt — auf Deutsch, Englisch, Türkisch, Französisch und Italienisch.
+Dado Player ist ein IPTV-Player für deine eigenen **M3U-Playlists** und **Xtream-Codes**. Live-TV, Filme, Serien und Sport liegen in einer Bibliothek, die sich mit Maus, Touch oder Fernbedienung bedienen lässt, auf Deutsch, Englisch, Türkisch, Französisch und Italienisch.
 
 > [!NOTE]
 > Dado Player enthält keine Sender, Filme oder Zugänge. Du brauchst eine eigene Quelle, die du nutzen darfst.
 
+## Drei Oberflächen
+
+In den Einstellungen wechselst du jederzeit zwischen drei Oberflächen.
+
+<h3>Klassisch</h3>
+<img src="docs/screenshots/klassisch.webp" width="100%" alt="Klassische Oberfläche mit großen Kacheln für Live-TV, Filme und Serien">
+Große Kacheln für Live-TV, Filme und Serien, gut lesbar vom Sofa aus. Standardansicht in Dunkel, Schwarz oder Hell.
+
+<h3>Modern</h3>
+<img src="docs/screenshots/startseite.webp" width="100%" alt="Moderne Oberfläche mit Seitenleiste, Nordlichter-Szenenbild und laufendem Programm der Favoriten">
+Seitenleiste, Weiterschauen mit großem Szenenbild und das laufende Programm deiner Favoriten auf einen Blick.
+
+<h3>Kino</h3>
+<img src="docs/screenshots/kino.webp" width="100%" alt="Oberfläche Kino mit großer Titelbühne und Weiterschauen-Reihe">
+Große Titelbühne mit waagerechten Reihen sowie den Listen „Gerade beliebt“ und „Top 10 auf IMDb“, passend zum Bestand deines Anbieters.
+
 ## Download
 
-Aktuelle TV-Pakete für Samsung Tizen, Google TV und LG webOS: [**1.0.9**](https://github.com/tariktech7/dado-player/releases/tag/v1.0.9).
+Aktuelle TV-Pakete für Samsung Tizen, Google TV und LG webOS: [**1.0.10**](https://github.com/tariktech7/dado-player/releases/tag/v1.0.10).
 
 | Gerät | Paket | Installation |
 | --- | --- | --- |
 | **Windows** | [Microsoft Store](https://apps.microsoft.com/detail/9MTC7Z11S75B) oder [Dado-Player.exe](https://github.com/tariktech7/dado-player/releases/latest/download/Dado-Player.exe) | Im Store installieren oder direkt starten |
 | **Android** ab 7.0 | [Google Play](https://play.google.com/store/apps/details?id=com.tarik.dadoplayer) oder [Dado-Player-arm64-debug.apk](https://github.com/tariktech7/dado-player/releases/latest/download/Dado-Player-arm64-debug.apk) | Im Play Store installieren oder APK öffnen |
-| **Google TV, Android TV, Fire TV** ab Android 5.1 | [Dado-Player-Google-TV.apk](https://github.com/tariktech7/dado-player/releases/download/v1.0.9/Dado-Player-Google-TV.apk) | APK auf dem Fernseher oder Stick installieren. [Anleitung](docs/BUILD.md#google-tv-und-android-tv) |
+| **Google TV, Android TV, Fire TV** ab Android 5.1 | [Dado-Player-Google-TV.apk](https://github.com/tariktech7/dado-player/releases/download/v1.0.10/Dado-Player-Google-TV.apk) | APK auf dem Fernseher oder Stick installieren. [Anleitung](docs/BUILD.md#google-tv-und-android-tv) |
 | **iPhone und iPad** ab iOS 15 | [AltStore-Quelle](https://raw.githubusercontent.com/tariktech7/dado-player/altstore/altstore.json) oder [IPA](https://github.com/tariktech7/dado-player/releases/latest/download/Dado-Player-unsigned.ipa) | In AltStore Classic unter **Sources → +** die Adresse der Quelle hinzufügen |
-| **Samsung** ab Tizen 6.5 | [WGT für Tizen](https://github.com/tariktech7/dado-player/releases/download/v1.0.9/Dado-Player-Tizen-1.0.9-unsigned.wgt) | Mit eigenem Samsung-Zertifikat signieren. [Anleitung](SmartTV/client/README.md#signierung-und-installation) |
-| **Samsung** ab Tizen 5.0 (2019) | [WGT für Tizen 5](https://github.com/tariktech7/dado-player/releases/download/v1.0.9/Dado-Player-Tizen5-1.0.9-unsigned.wgt) | Mit eigenem Samsung-Zertifikat signieren. [Anleitung](SmartTV/client/README.md#signierung-und-installation) |
-| **LG** ab webOS 5.0 | [Dado-Player-LG-TV.ipk](https://github.com/tariktech7/dado-player/releases/download/v1.0.9/Dado-Player-LG-TV.ipk) | Im Developer Mode installieren. [Anleitung](SmartTV/webos/README.md) |
+| **Samsung** ab Tizen 6.5 | [WGT für Tizen](https://github.com/tariktech7/dado-player/releases/download/v1.0.10/Dado-Player-Tizen-1.0.10-unsigned.wgt) | Mit eigenem Samsung-Zertifikat signieren. [Anleitung](SmartTV/client/README.md#signierung-und-installation) |
+| **Samsung** ab Tizen 5.0 (2019) | [WGT für Tizen 5](https://github.com/tariktech7/dado-player/releases/download/v1.0.10/Dado-Player-Tizen5-1.0.10-unsigned.wgt) | Mit eigenem Samsung-Zertifikat signieren. [Anleitung](SmartTV/client/README.md#signierung-und-installation) |
+| **LG** ab webOS 5.0 | [Dado-Player-LG-TV.ipk](https://github.com/tariktech7/dado-player/releases/download/v1.0.10/Dado-Player-LG-TV.ipk) | Im Developer Mode installieren. [Anleitung](SmartTV/webos/README.md) |
 
 Die neueste stabile Version steht immer unter [Latest Release](https://github.com/tariktech7/dado-player/releases/latest). Installierte Apps finden neue Versionen unter **Einstellungen → App-Updates**.
 
@@ -70,31 +86,11 @@ Dado Player für Windows ist kostenlos. Android und die TV-Apps lassen sich sieb
       Eigene Serienseite mit Szenenbild, Trailer, IMDb-Bewertung, Besetzung mit Fotos, Staffeln, Folgen-Vorschaubildern (oder großer Folgennummer), nächster Folge und Zufallswiedergabe.
     </td>
   </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <img src="docs/screenshots/klassisch.webp" alt="Klassische Oberfläche in Dunkel mit großen Kacheln für Live-TV, Filme und Serien">
-      <h3>Klassische Oberfläche</h3>
-      Große Kacheln mit Verlaufsfarben in <b>Dunkel</b> sowie dem neuen Farbschema <b>Schwarz</b> und <b>Hell</b>. Standardansicht.
-    </td>
-    <td width="50%" valign="top">
-      <img src="docs/screenshots/startseite.webp" alt="Moderne Startseite mit Fortsetzen und aktuellen Programmen der Favoriten">
-      <h3>Moderne Oberfläche</h3>
-      Seitenleiste, Weiterschauen mit echtem Szenenbild und das laufende Programm deiner Favoriten auf einen Blick.
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <img src="docs/screenshots/kino.webp" alt="Oberfläche Kino mit großer Titelbühne und Weiterschauen">
-      <h3>Oberfläche „Kino“</h3>
-      Dritte Oberfläche mit Titelbühne sowie den Reihen „Gerade beliebt“ und „Top 10 auf IMDb“, passend zu dem, was dein Anbieter hat.
-    </td>
-    <td width="50%" valign="top">
-      <img src="docs/screenshots/sport.webp" alt="Sport-Übersicht mit Jetzt, Demnächst-Countdown und Spieltagen">
-      <h3>Sport-Übersicht</h3>
-      „Jetzt“ für laufende Spiele, „Demnächst“ mit Countdown bis zum Anpfiff und weitere Spieltage mit Spielplan-Anstoßzeiten, Liga-Filter je Profil und nach Sprache sortierten Sendern.
-    </td>
-  </tr>
 </table>
+
+<h3>Sport-Übersicht</h3>
+<img src="docs/screenshots/sport.webp" width="100%" alt="Sport-Übersicht mit Jetzt, Demnächst-Countdown und Spieltagen">
+<p>„Jetzt“ zeigt laufende Spiele, „Demnächst“ die nächsten drei Stunden mit Countdown bis zum Anpfiff. Danach folgen weitere Spieltage mit Spielplan-Anstoßzeiten, Liga-Filter je Profil und nach Sprache sortierten Sendern.</p>
 
 Außerdem dabei:
 
