@@ -69,6 +69,7 @@ struct Listing {
     found: Vec<usize>,
     groups: Vec<(Section, Vec<usize>, usize)>,
 }
+#[allow(clippy::too_many_arguments)]
 fn listing(
     g: &sport::Schedule,
     l: AppLanguage,
