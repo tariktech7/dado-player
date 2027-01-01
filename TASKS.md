@@ -4,6 +4,12 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
+- [ ] **Enigma2 zeigt kein Update · 01.01.2027 · Claude:** Tarik: Auf der Box erscheint kein Update. Ursache: Seit 0.6.1 (27.12.) wurde kein Plugin veröffentlicht, die Update-Suche selbst ist in Ordnung. Stand: Plugin hat auf Tariks Wunsch dieselbe Nummer wie die anderen Apps (1.0.10). Nächster Schritt: Tarik oder sein Vater prüfen das Update auf der Box.
+  - [x] `release_version.py` setzt die Plugin-Version, `release_beta.py publish` veröffentlicht das Plugin bei stabilen Versionen mit (einzeln: `publish-enigma2`)
+  - [x] Sport: eigenes Symbol in der Leiste, jeder Abschnitt in eigenen Zeilen; 105 Tests grün, im echten Enigma2 am PC bedient
+  - [x] [enigma2-v1.0.10](https://github.com/tariktech7/dado-player/releases/tag/enigma2-v1.0.10) veröffentlicht
+  - [ ] Auf einer echten Box geprüft
+
 - [ ] **Gerätesync nimmt Sport mit · 01.01.2027 · Claude:** Tarik: „Meine Teams“ und der Liga-Filter sollen zwischen gekoppelten Geräten abgeglichen werden, am liebsten ohne neue Version. Bisher gingen nur Favoriten und Fortschritt mit. Stand: 1.0.10 ist auf GitHub und als TV-Update online, bei Microsoft und Google in Prüfung. Nächster Schritt: Amazon, sobald dort nichts mehr geprüft wird.
   - [x] Server überträgt Teams und Ligen, online seit 01.01.; Apps bis 1.0.9 bekommen sie nicht geschickt
   - [x] TV-Client und native App senden und übernehmen Teams und Ligen, Texte und Datenschutz angepasst, Tests grün

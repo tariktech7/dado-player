@@ -8,6 +8,7 @@
     python scripts/release_beta.py build-ios iPhone package (local, WSL with the Apple SDK, never wait for a GitHub Mac)
     python scripts/release_beta.py collect   wait for CI, then sign Android and Google TV
     python scripts/release_beta.py publish NOTES.md
+    python scripts/release_beta.py publish-enigma2 NOTES.md  the receiver plugin; publish does this for stable versions
     python scripts/release_beta.py build-tv  build, sign and index only the four TV packages
     python scripts/release_beta.py prepare-tv  build the local widgets, LG IPK and signed web updates
     python scripts/release_beta.py collect-tv  sign Google TV from CI and write the TV package index
@@ -31,7 +32,7 @@ from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 
-from release_version import release_title
+from release_version import public_version, release_title
 
 ROOT = Path(__file__).resolve().parents[1]
 CLIENT = ROOT / "SmartTV/client"
@@ -331,6 +332,23 @@ def publish(notes, *, tv_only=False):
     options = ["--tv-only"] if tv_only else []
     print(run("python", "-u", "scripts/publish_release.py", notes, "--packages", folder, *options))
     print(run("npm", "run", "publish:update", "--", folder / "Tizen-Updates", cwd=CLIENT)[-400:])
+    if release["channel"] == "stable" and not tv_only:
+        publish_enigma2(notes)
+
+
+def publish_enigma2(notes):
+    """Receivers look for their own release tag, so the plugin needs a release beside the shared one."""
+    release = read_release()
+    version = public_version(release)
+    if release["channel"] != "stable":
+        sys.exit("Das Enigma2-Plugin erscheint nur mit stabilen Versionen")
+    folder = stage()
+    run("python", "-m", "unittest", "discover", "-s", "tests", cwd=ROOT / "Enigma2")
+    run("python", "build_packages.py", "--format", "ipk", "--out", folder, cwd=ROOT / "Enigma2")
+    run("git", "push", "origin", "HEAD:main")
+    run("gh", "release", "create", f"enigma2-v{version}", folder / f"enigma2-plugin-extensions-dadoplayer_{version}-r0_all.ipk",
+        "--title", f"Enigma2-Plugin {version}", "--notes-file", notes, "--prerelease", "--latest=false",
+        "--target", run("git", "rev-parse", "HEAD", quiet=True))
 
 
 if __name__ == "__main__":
@@ -347,5 +365,7 @@ if __name__ == "__main__":
         bump(stable=True)
     elif len(sys.argv) == 3 and sys.argv[1] in {"publish", "publish-tv"}:
         publish(Path(sys.argv[2]).resolve(), tv_only=(sys.argv[1] == "publish-tv"))
+    elif len(sys.argv) == 3 and sys.argv[1] == "publish-enigma2":
+        publish_enigma2(Path(sys.argv[2]).resolve())
     else:
         sys.exit(__doc__)

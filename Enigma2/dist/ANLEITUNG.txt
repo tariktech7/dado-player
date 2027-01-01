@@ -1,7 +1,7 @@
-Dado Player für OpenATV 8.1 · Testversion 0.6.0
-==============================================
+Dado Player für OpenATV 8.1 · Testversion
+=========================================
 
-1. Kopiere enigma2-plugin-extensions-dadoplayer_0.6.0-r0_all.ipk
+1. Kopiere enigma2-plugin-extensions-dadoplayer_<Version>-r0_all.ipk
    auf einen FAT32-USB-Stick. Bei einem Update bleiben die Profile erhalten.
 2. Installiere das Paket über Menü > Einstellungen > Softwareverwaltung >
    Lokale Erweiterung installieren. Wähle die Datei und bestätige mit OK.
@@ -13,8 +13,11 @@ Dado Player für OpenATV 8.1 · Testversion 0.6.0
    M3U-Link in einer Zeile oder Server, Benutzername und Passwort in
    jeweils einer Zeile. Bewahre die Datei privat auf.
 
-Neu in 0.6.0
-------------
+Sport und Multiview
+-------------------
+Die Sportseite zeigt Spiele aus deinem Programmführer. Teams merkst du dir
+unter "Meine Teams".
+
 Multiview zeigt zwei Sender nebeneinander. Du findest es auf der Startseite,
 in Kino in der oberen Leiste. OK auf einem leeren Fenster öffnet die
 Senderauswahl. OK auf einem Sender holt den Ton dorthin, ein weiteres OK

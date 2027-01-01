@@ -9,13 +9,15 @@ from __future__ import print_function
 import argparse
 import io
 import os
+import re
 import tarfile
 import time
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 PLUGIN_ROOT = os.path.join(ROOT, "plugin")
 PACKAGE_NAME = "enigma2-plugin-extensions-dadoplayer"
-DEFAULT_VERSION = "0.6.1-r0"
+with io.open(os.path.join(PLUGIN_ROOT, "usr/lib/enigma2/python/Plugins/Extensions/DadoPlayer/__init__.py"), encoding="utf-8") as _source:
+    DEFAULT_VERSION = re.search(r'__version__ = "([^"]+)"', _source.read()).group(1) + "-r0"
 # The typeface of all Dado Players is kept once in the project.
 FONTS = os.path.join(os.path.dirname(ROOT), "assets", "fonts")
 FONT_FILES = "SourceSans3-Regular.ttf", "SourceSans3-Semibold.ttf", "SourceSans3-Bold.ttf", "LICENSE.md"

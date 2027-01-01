@@ -8,7 +8,7 @@ from __future__ import division, unicode_literals
 from .catalog_ui import AREAS, follow
 from .models import KIND_EPISODE, KIND_LIVE, KIND_SERIES, KIND_VOD, item_key
 from .presentation import NAV, SETTINGS, VERSION, clock, long_date, play_time
-from .scene import BOLD, CLEAR, REGULAR, SEMIBOLD, THEMES, Flow, Scene, mix
+from .scene import BOLD, CLEAR, REGULAR, SEMIBOLD, THEMES, Flow, Rows, Scene, mix
 
 
 def edge(offset, index, visible, total):
@@ -212,7 +212,7 @@ class Pages(object):
                 self.surface(("nav", index), box, 18, on, None)
             ink = "select_text" if selected else "text"
             name, tint = (ui.refresh_icon, ui.refresh_tint) if key == "refresh" else (
-                "live" if key == "sport" else key,
+                key,
                 "accent" if selected else "text",
             )
             s.icon((55 if wide else 60, y + 18, 32, 32), name, tint)
@@ -911,42 +911,44 @@ class Pages(object):
                 ui.sport_more,
             ))
 
-        all_cards = []
-        for title, shown, total in flat:
-            for ev in shown:
-                all_cards.append(ev)
+        cols = 3
+        all_cards, rows, headings = [], [], {}
+        for title, shown, _ in flat:
+            for start in range(0, len(shown), cols):
+                headings[len(rows)] = title, start == 0
+                rows.append(list(range(len(all_cards) + start, len(all_cards) + min(start + cols, len(shown)))))
+            all_cards += shown
 
         if all_cards:
-            cols, gap = 3, 16
+            gap = 16
             card_w = (width - gap * (cols - 1)) / float(cols)
             card_h = 152
             pitch = card_h + 14
             avail_h = foot_top - y - 16
-            vis_rows = max(1, int(avail_h // pitch))
-            idx, offset = self.cursor("cards", len(all_cards), vis_rows, cols, rule=follow)
+            vis_rows = max(1, int(avail_h // (pitch + 40)))
+            flow = Rows(rows, vis_rows * cols)
+            _, offset = self.cursor("cards", len(all_cards), vis_rows, rule=lambda offset, index, visible, _: follow(
+                offset, flow.row_of(index), visible, len(rows)))
+            s.flows["cards"] = flow
             s.exits["cards"] = {
                 "up": "teams" if team_buttons else "tabs",
                 "left": "nav" if self.modern else None,
                 "down": "foot" if footer_actions else None,
             }
-            # Display section heading for first visible card's group.
-            sec_title = flat[0][0]
-            count_acc = 0
-            start_card = offset * cols
-            for title, shown, _ in flat:
-                if start_card < count_acc + len(shown):
-                    sec_title = title
+            s.clip = s.bounds((left - 4, y - 4, width + 8, foot_top - y))
+            top, drawn = y, []
+            for number in range(offset, len(rows)):
+                title, first = headings[number]
+                head = 40 if first or number == offset else 0
+                if top + head + card_h > foot_top:
                     break
-                count_acc += len(shown)
-            s.text((left, y, width, 34), sec_title, 26, "text", BOLD)
-            grid_top = y + 40
-            s.clip = s.bounds((left - 4, grid_top - 4, width + 8, foot_top - grid_top))
-            for place in range(start_card, min(len(all_cards), (offset + vis_rows) * cols)):
+                if head:
+                    s.text((left, top, width, 34), title, 26, "text", BOLD)
+                drawn += [(place, column, top + head) for column, place in enumerate(rows[number])]
+                top += head + pitch
+            for place, column, cy in drawn:
                 ev = all_cards[place]
-                r, c = divmod(place - start_card, cols)
-                cx, cy = left + c * (card_w + gap), grid_top + r * pitch
-                if cy + card_h > foot_top:
-                    continue
+                cx = left + column * (card_w + gap)
                 box = (cx, cy, card_w, card_h)
                 on = self.surface(("cards", place), box, 18, "card", "line")
                 when = when_text(ev["start"], ev["end"])

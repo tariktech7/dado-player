@@ -403,6 +403,24 @@ class SportBrowserTests(PluginCase):
         self.assertEqual(screen.held, ("cards", 0))
         self.session.close(screen)
 
+    def test_running_matches_never_share_a_row_with_later_ones(self):
+        streams = [{"num": n, "stream_id": n, "name": "Dado Sport %d" % n, "category_id": "1", "epg_channel_id": "s%d" % n}
+                   for n in (1, 2, 3)]
+        self._sport_provider(streams, {
+            "1": [self._epg_row("Fußball: TSV Wald - FC Insel")],
+            "2": [self._epg_row("Fußball: FC Nordstadt - SV Hafen", 1800)],
+            "3": [self._epg_row("Fußball: Real Küste - Athletic Berg", 2400)],
+        })
+        screen = self._sign_in_sport(streams)
+        screen.go("sport")
+        self.settle()
+        flow = screen.scene.flows["cards"]
+        self.assertEqual(flow.rows, [[0], [1, 2]])
+        texts = self.texts(screen)
+        self.assertLess(texts.index("Jetzt"), texts.index("Beginnt bald"))
+        self.assertIsNone(flow.step(0, 1, 0))
+        self.assertEqual((flow.step(0, 0, 1), flow.step(2, 0, -1), flow.step(1, 1, 0), flow.step(2, 0, 1)), (1, 0, 2, None))
+
     def test_followed_teams_persist_per_profile(self):
         screen = self.sign_in()
         team = {"id": "football::bayern munchen", "name": "FC Bayern München", "sport": "football", "variant": ""}

@@ -195,6 +195,27 @@ class Flow(object):
         return None
 
 
+class Rows(Flow):
+    """Cards in rows of different length: every section begins a row of its own."""
+
+    def __init__(self, rows, page=1):
+        Flow.__init__(self, sum(map(len, rows)), 1, page)
+        self.rows = rows
+
+    def row_of(self, index):
+        return next(number for number, row in enumerate(self.rows) if index in row)
+
+    def step(self, index, dx, dy):
+        number = self.row_of(index)
+        row = self.rows[number]
+        if dx:
+            return index + dx if index + dx in row else None
+        if not 0 <= number + dy < len(self.rows):
+            return None
+        target = self.rows[number + dy]
+        return target[min(row.index(index), len(target) - 1)]
+
+
 class Scene(object):
     def __init__(self, scale=1.0, theme=None, clear=False):
         self.scale = scale

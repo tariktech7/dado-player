@@ -1,4 +1,4 @@
-# Dado Player für Enigma2 · 0.6.1
+# Dado Player für Enigma2
 
 Eigenständiges Plugin für OpenATV 8.1 und ähnliche Enigma2-Receiver. Aufbau, Bezeichnungen, Farben, Schrift
 und Bedienung folgen der TV-App in `SmartTV/client`. Es gibt dieselben drei Oberflächen: Modern, Klassisch
@@ -6,9 +6,9 @@ und Kino.
 
 ## Installieren und aktualisieren
 
-- OpenATV und OpenPLi verwenden `enigma2-plugin-extensions-dadoplayer_0.6.1-r0_all.ipk`.
+- OpenATV und OpenPLi verwenden `enigma2-plugin-extensions-dadoplayer_<Version>-r0_all.ipk`. Die Version ist dieselbe wie bei den anderen Apps.
 - Für DreamOS gibt es ein DEB. Die Installation auf DreamOS ist noch nicht getestet.
-- Installiere 0.6.1 über der vorhandenen Version und starte die Bedienoberfläche neu. Profile, Favoriten,
+- Installiere die neue Version über der vorhandenen Version und starte die Bedienoberfläche neu. Profile, Favoriten,
   Verlauf und Elternsperre bleiben in `/etc/enigma2/dado_player.json` erhalten.
 - Öffne Dado Player aus dem Hauptmenü, dem Pluginbrowser unter **Erweiterungen** oder der Erweiterungsliste der
   blauen Taste.
@@ -108,4 +108,4 @@ Der Bild-Cache auf der Box hält höchstens 24 MiB und 240 Dateien.
 - Tastenbelegung und Dialoglebenszyklus. [OpenATV-Keymap](https://github.com/openatv/enigma2/blob/master/data/keymap.xml) · [Screen](https://github.com/openatv/enigma2/blob/master/lib/python/Screens/Screen.py) · [Skin-Parser](https://github.com/openatv/enigma2/blob/master/lib/python/skin.py)
 
 Die Quellprüfung bezieht sich auf den öffentlich zugänglichen OpenATV-Stand. Oberfläche und Tasten sind im echten
-Enigma2 unter WSL geprüft. Dort gibt es kein Videobild. Bild, Vorschau, Multiview und Tempo auf einer Box stehen für 0.6.1 aus.
+Enigma2 unter WSL geprüft. Dort gibt es kein Videobild. Bild, Vorschau, Multiview und Tempo auf einer Box stehen noch aus.

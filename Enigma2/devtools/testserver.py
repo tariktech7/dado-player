@@ -13,6 +13,8 @@ CATS = {k: [{"category_id": str(i), "category_name": "%s %d" % (n, i), "parent_i
         for k, n in (("live", "Senderpaket"), ("vod", "Genre Ü"), ("series", "Serienwelt"))}
 LIVE = [{"num": i, "name": "Kanal %d HD" % i, "stream_type": "live", "stream_id": i, "stream_icon": HOST + "/img/l%d.png" % i,
          "epg_channel_id": "k%d" % i, "category_id": str(i % 15 + 1), "tv_archive": 0} for i in range(1, 8001)]
+GAMES = {2: "Fußball: FC Nordstadt - SV Hafen", 3: "Fußball: Real Küste - Athletic Berg", 4: "Basketball: Nordstadt Bears - Hafen Lions"}
+for i in GAMES: LIVE[i - 1]["name"] = "Arena Sport %d HD" % i
 VOD = [{"num": i, "name": "Der lange Film mit Umlauten äöü %d" % i if i % 5 == 0 else "Film %d" % i, "stream_id": 100000 + i, "stream_icon": HOST + "/img/v%d.jpg" % i,
         "rating": "7.4", "category_id": str(i % 15 + 1), "container_extension": "mp4", "added": str(1700000000 + i)} for i in range(1, 12001)]
 SERIES = [{"num": i, "name": "Serie %d" % i, "series_id": i, "cover": HOST + "/img/s%d.jpg" % i, "plot": "Eine erfundene Serie.",
@@ -48,6 +50,7 @@ class H(BaseHTTPRequestHandler):
         now = int(time.time()); t = lambda s: time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(s))
         epg = {"epg_listings": [{"id": str(i), "title": b64(n), "description": b64("Erfundene Beschreibung zur Sendung %s." % n), "start": t(s), "end": t(s + 3600),
                "start_timestamp": str(s), "stop_timestamp": str(s + 3600)} for i, (n, s) in enumerate((("Küstenwege", now - 1500), ("Der Wetterblick", now + 2100), ("Spätfilm", now + 5700)))]}
+        if int(q.get("stream_id") or 0) in GAMES: epg["epg_listings"][1]["title"] = b64(GAMES[int(q["stream_id"])]); epg["epg_listings"][0]["title"] = b64("Fußball: TSV Wald - FC Insel")
         info = lambda n: {"name": n, "plot": "Eine erfundene Beschreibung, die über mehrere Zeilen läuft und zeigt, wie lange Texte umbrechen. " * 3, "genre": "Drama", "releasedate": "2024-05-01", "duration": "01:42:00", "duration_secs": 6120, "rating": "7.4", "cast": "A. Muster, B. Beispiel", "director": "C. Test"}
         r = {None: {"user_info": {"username": "test", "auth": 1, "status": "Active", "exp_date": str(now + 9000000), "max_connections": "2", "allowed_output_formats": ["ts", "m3u8"]}, "server_info": {"url": "127.0.0.1", "port": "8098", "server_protocol": "http", "timestamp_now": now}},
              "get_live_categories": CATS["live"], "get_vod_categories": CATS["vod"], "get_series_categories": CATS["series"],

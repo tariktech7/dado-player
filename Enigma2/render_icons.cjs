@@ -22,7 +22,7 @@ const gear = d(settings[1], `transform="${settings[2]}"`) + '<circle cx="12" cy=
 // name: [shape, stroke width, sizes on the 1920 x 1080 stage]
 const glyphs = {
   home: [d(rail.home), 1.8, 32], live: [d(rail.live), 1.8, 32], vod: [d(rail.vod), 1.8, 32], series: [d(rail.series), 1.8, 32],
-  history: [d(rail.history), 1.8, 32], favorites: [d(rail.favorites), 1.8, 32],
+  history: [d(rail.history), 1.8, 32], favorites: [d(rail.favorites), 1.8, 32], sport: [d(rail.sport), 1.8, 32],
   search: ['<circle cx="10.5" cy="10.5" r="6.5"/>' + d('m15.2 15.2 4.8 4.8'), 1.8, 28, 30, 32],
   refresh: [d('M20 8a8 8 0 1 0-.8 9.1M20 3v5h-5'), 1.8, 28, 30, 32],
   success: [d('m5 12 4.5 4.5L19 7'), 1.8, 28, 30, 32],

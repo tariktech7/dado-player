@@ -88,6 +88,8 @@ def updates():
     gradle = ROOT / "android/app/build.gradle"
     text = re.sub(r'versionName "[^"]+"', f'versionName "{number}"', gradle.read_text(encoding="utf-8"))
     result[gradle] = re.sub(r"versionCode \d+", f'versionCode {release["androidBuild"]}', text)
+    plugin = ROOT / "Enigma2/plugin/usr/lib/enigma2/python/Plugins/Extensions/DadoPlayer/__init__.py"
+    result[plugin] = re.sub(r'__version__ = "[^"]+"', f'__version__ = "{number}"', plugin.read_text(encoding="utf-8"))
     plist = ROOT / "ios/Info.plist"
     text = plist.read_text(encoding="utf-8")
     for key, value in (("CFBundleShortVersionString", version), ("CFBundleVersion", str(release["iosBuild"]))):
