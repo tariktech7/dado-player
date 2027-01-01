@@ -117,6 +117,15 @@ export interface Saved {
   favorites: Record<string, Item[]>;
   history: Record<string, Watched[]>;
   removedProviders?: Record<string, string>;
+  sportTeams?: Record<string, FollowedTeam[]>;
+}
+/** A side found in the guide, or a search term the viewer saved because the guide names no such team yet. */
+export interface FollowedTeam {
+  id: string;
+  name: string;
+  sport?: "football" | "basketball" | "mma";
+  variant?: string;
+  term?: boolean;
 }
 export interface Track {
   language?: string;

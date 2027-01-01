@@ -22,5 +22,13 @@
     "icon-ink": "#541521",
     "icon-light": "#fff3f3",
     "icon-shade": "#efa8af"
+  },
+  "sport": {
+    "top": "#2A8A5B",
+    "bottom": "#124A33",
+    "accent": "#B4F0CF",
+    "icon-ink": "#0f3d29",
+    "icon-light": "#f0fff6",
+    "icon-shade": "#a5dbbe"
   }
 }

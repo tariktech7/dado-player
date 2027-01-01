@@ -4,14 +4,18 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
-- [ ] **Film- und Serienraster, neue Filmseite · 01.01.2027 · Claude:** [Designauftrag und Abnahme](docs/plans/VOD-FILM-DESIGN.md) prüfen: vier TV-Spalten, zwei volle Reihen plus ein Viertel; nur Filmdetails mit Szenenbild, Cast, Trailer und Laufzeit überarbeiten.
-  - Tariks Auftrag vom 01.01.: zuerst Raster und Filmhintergrund, danach Sport, gern im selben Update. Zweig `feature/filme-und-sport`. Das Referenzbild fehlt noch, Tarik schickt es im Chat.
-  - [ ] TV-Client (Claude): Raster, danach Filmseite
-  - [ ] Native App (GPT, Worktree `../dado-filme`, `feature/filme-nativ`): Raster, danach Filmseite
-  - [ ] Flatterhaften TV-Test „a late series error“ reparieren
-  - [ ] Enigma2 prüfen und Abweichungen festhalten
+- [ ] **Film- und Serienraster, neue Filmseite · 01.01.2027 · Claude, GPT · `feature/filme-und-sport`:** [Designauftrag und Abnahme](docs/plans/VOD-FILM-DESIGN.md), dazu Tariks Referenzfoto (privat, nicht im Repo). Trailer müssen direkt in Dado Player laufen, es darf sich keine YouTube-App öffnen (Tarik, 01.01.).
+  - [x] TV-Client: vier Spalten, zwei volle Reihen und ein Viertel; Filmseite mit Szenenbild, Sternen, Jahr, Laufzeit, Trailer und Cast in allen drei Stilen. Trailer mit echtem YouTube-Player im Browser geprüft, nicht auf einem Fernseher
+  - [ ] Trailerseite `/trailer` in `connect/` veröffentlichen (`python connect/scripts/deploy.py`, braucht Tariks Ja). Ohne sie zeigt die App den QR-Code
+  - [ ] Google TV/Fire TV: eigenes Trailerfenster `TrailerActivity`, Bau in der CI prüfen
+  - [ ] Native App (GPT, Worktree `../dado-filme`, `feature/filme-nativ`): Raster und Filmseite, danach Trailer in der App statt im Browser
+  - [x] TV-Test „a late series error“ repariert: Die Startseite kannte die Serie manchmal schon
+  - [x] Enigma2: gleiches Raster, Cover nie als Filmhintergrund, 86 Tests grün. Abweichung: kein Trailer, kein Cast; Bild auf einer Box nicht geprüft
 
-- [ ] **Sport im Hauptmenü · 31.12.2026 · Claude:** [Machbarkeit, Quellen und Abnahmeliste](docs/plans/SPORT-LIVE.md) lesen und selbst prüfen. Erster Schritt: Ein Spiel aus dem eigenen EPG auf zwei Sendern finden und den gewählten Sender im normalen Player öffnen.
+- [ ] **Sport im Hauptmenü · 31.12.2026 · Claude · `feature/filme-und-sport`:** [Machbarkeit, Quellen und Abnahmeliste](docs/plans/SPORT-LIVE.md).
+  - [x] TV-Client: Spiele aus dem eigenen Programmführer erkennen (Fußball, Basketball, MMA/UFC), mehrere Sender je Spiel, normaler Player, zurück zum Spiel, Teams je Profil, PIN-Sperre, fünf Sprachen. Keine fremden Sportdienste
+  - [ ] Native App und Enigma2: noch nicht begonnen
+  - [ ] Mit einem echten Programmführer prüfen; bisher nur mit erfundenen Daten
 
 ### Android: Fernbedienung, Maus und Touch überall, Schrift auf dem Beamer · 30.12.2026 · GPT (Umsetzung), Claude (Prüfung) · `feature/android-eingabe`, Worktree `../dado-eingabe`
 
@@ -24,7 +28,7 @@ Tariks Auftrag: In der Android-App aus Google Play (`com.tarik.dadoplayer`) muss
 - [x] 204 Rust-Tests und [Emulatorlauf](https://github.com/tariktech7/dado-player/actions/runs/52790481379) mit Fernbedienung, Maus und Touch in 1080p und 720p, 64 und 32 Bit, grün
 - [x] [1.0.7](https://github.com/tariktech7/dado-player/releases/tag/v1.0.7) am 30.12. auf GitHub und für beide TV-Profile veröffentlicht, Build 108 mit `release_play.py` bei Google Play zur Überprüfung eingereicht
 - [x] iPhone-Simulatortest war einmal rot („did not report advancing video“), für den [veröffentlichten Stand](https://github.com/tariktech7/dado-player/actions/runs/52795638124) grün
-- [ ] TV-Test „Kino: a late series error…“ (`SmartTV/client/tests/ui/app.spec.ts:7981`) scheitert oft: Er klickt nach dem Öffnen der Serie ins Menü, das dann schon ausgeblendet ist (lokal 2 von 4, CI 2 von 2). Der TV-Code ist seit dem letzten grünen Lauf unverändert. Nächster Schritt: Test ohne diesen Wettlauf schreiben
+- [x] TV-Test „Kino: a late series error…“ am 01.01. repariert (`feature/filme-und-sport`)
 - [x] Microsoft Store: 1.0.80 am 30.12. eingereicht (Übermittlung 13, „Vorverarbeiten“), 202 Tests grün, Fenster öffnet und schließt
 - [ ] Tarik prüft auf dem Beamer
 

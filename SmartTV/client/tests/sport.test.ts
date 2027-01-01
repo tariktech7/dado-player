@@ -1,0 +1,70 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { guideGroups, matchesQuery, pairing, readProgramme, sportChannel, sportEvents, sportOf, sportSections, teamsOf } from "../src/sport";
+import type { Epg, Item } from "../src/types";
+
+const now = 1_800_000_000;
+const channel = (id: string, name: string, epgId = id): Item => ({ id, kind: "live", name, category: "1", logo: "", url: "", epgId });
+const show = (title: string, start = -600, minutes = 120, description = ""): Epg => ({ title, description, start: now + start, end: now + start + minutes * 60 });
+const names = (title: string, description = "", on = "Sport 1") => {
+  const found = readProgramme(show(title, 0, 120, description), on);
+  return found && (found.teams.length ? found.teams.map((side) => side.name).join("/") : found.title);
+};
+
+test("one match on two channels is one card without namesakes, highlights or repeats", () => {
+  const events = sportEvents([
+    { channel: channel("1", "Dado Sport 1"), rows: [show("Fußball: Premier League, Manchester United - FC Arsenal")] },
+    { channel: channel("2", "Dado Sport 2"), rows: [show("Live: Man United vs. Arsenal FC (Premier League)", -900, 130)] },
+    { channel: channel("3", "Dado Sport 3"), rows: [show("Premier League Highlights: Manchester United - FC Arsenal")] },
+    { channel: channel("4", "Dado Sport 4"), rows: [show("Fußball: Manchester United - FC Arsenal (Wdh.)")] },
+    { channel: channel("5", "Dado Sport 5"), rows: [show("Frauenfußball: Manchester United Women - Arsenal Women, Women's Super League")] },
+    { channel: channel("6", "Manchester United TV"), rows: [show("Kochen mit Freunden")] },
+  ], now);
+  assert.equal(events.length, 3);
+  const match = events.find((event) => !event.repeat && !event.teams[0].variant)!;
+  assert.deepEqual(match.broadcasts.map((broadcast) => broadcast.channel.id), ["1", "2"]);
+  assert.equal(events.filter((event) => event.repeat).length, 1);
+  assert.equal(events.find((event) => event.teams[0].variant)!.teams[0].variant, "women");
+  assert.equal(teamsOf(events).filter((side) => matchesQuery(side.name, "manchester UNITED")).length, 2);
+});
+test("a second leg and a later match stay separate", () => {
+  const events = sportEvents([{ channel: channel("1", "Sport"), rows: [
+    show("Fußball: Inter - Milan", 3600), show("Fußball: Milan - Inter", 90_000), show("Fußball: Inter - Milan", -90_000)] }], now);
+  assert.equal(events.length, 2);
+  const sections = sportSections(events, now);
+  assert.deepEqual([sections.now.length, sections.soon.length, sections.later.length], [0, 1, 1]);
+});
+test("titles are read only when they are clear", () => {
+  assert.equal(names("Fußball: Bundesliga, 15. Spieltag: FC Bayern München - Borussia Dortmund"), "FC Bayern München/Borussia Dortmund");
+  assert.equal(names("Bundesliga - 1. FC Köln - FC Schalke 04"), "1. FC Köln/FC Schalke 04");
+  assert.equal(names("Süper Lig: Galatasaray - Fenerbahçe"), "Galatasaray/Fenerbahçe");
+  assert.equal(names("NBA: Los Angeles Lakers @ Boston Celtics"), "Los Angeles Lakers/Boston Celtics");
+  assert.equal(names("Live Fußball", "Real Madrid - FC Barcelona. La Liga, 17. Spieltag."), "Real Madrid/FC Barcelona");
+  assert.equal(names("UEFA Champions League: Paris Saint-Germain - Manchester City"), "Paris Saint-Germain/Manchester City");
+  assert.equal(names("UFC 310: Pantoja vs. Asakura"), "UFC 310: Pantoja vs. Asakura");
+  assert.equal(names("Bundesliga Konferenz"), "Bundesliga Konferenz");
+  for (const other of ["Handball-Bundesliga: THW Kiel - SC Magdeburg", "EHF Champions League Handball: Kiel - Barcelona", "NFL Football: Chiefs - Bills",
+    "Fußball: Die Analyse", "Bundesliga - Das Magazin", "Tatort: Mord - Totschlag", "UEFA Conference League", "Tennis: Zverev - Sinner", "Premier League Classics: Arsenal - Chelsea",
+    "Fußball: Ajax - Feyenoord - PSV", "Fußball", "Tagesschau", ""])
+    assert.equal(names(other), null, other);
+  assert.equal(readProgramme(show("Mord - Totschlag"), "ARD"), null);
+});
+test("separators, sports and channels", () => {
+  assert.deepEqual(pairing("Arsenal v Chelsea, Premier League"), { home: "Arsenal", away: "Chelsea", rest: "Premier League" });
+  assert.equal(pairing("Sport - News"), null);
+  assert.equal(sportOf("Basketball-Bundesliga"), "basketball");
+  assert.equal(sportOf("Handball-Bundesliga"), null);
+  for (const [name, yes] of [["DE: Sky Sport Bundesliga 1", true], ["beIN SPORTS 1 TR", true], ["DAZN 2", true], ["Eurosport 1", true], ["ProSieben", false], ["Transport TV", false]] as const)
+    assert.equal(sportChannel(name, ""), yes, name);
+});
+test("qualities of a channel share one guide request", () => {
+  assert.deepEqual(guideGroups([channel("1", "Sport HD", "s1"), channel("2", "Sport FHD", "s1"), channel("3", "Ohne", ""), channel("4", "Auch ohne", "")])
+    .map((group) => group.map((item) => item.id)), [["1", "2"], ["3"], ["4"]]);
+});
+test("a large guide is read quickly", () => {
+  const guide = Array.from({ length: 3000 }, (_, i) => ({ channel: channel(String(i), `Sport ${i}`), rows: Array.from({ length: 40 }, (_, n) =>
+    show(n % 4 ? `Sendung ${n}` : `Fußball: Team ${i % 500} - Gegner ${n}`, n * 3600, 60)) }));
+  const started = Date.now(), events = sportEvents(guide, now);
+  console.log(`120000 programmes → ${events.length} events in ${Date.now() - started} ms`);
+  assert.equal(events.length, 5000);
+});

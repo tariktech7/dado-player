@@ -450,7 +450,7 @@ export class Provider {
     }
     return this.loadXtreamCatalog(previous);
   }
-  async epg(item: Item): Promise<Epg[]> {
+  async epg(item: Item, limit = 8): Promise<Epg[]> {
     if (this.profile.kind === "M3u") {
       if (!this.profile.epgUrl || !item.epgId) return [];
       if (!this.xmltv)
@@ -464,7 +464,7 @@ export class Provider {
     }
     const u = new URL(this.endpoint("get_short_epg"));
     u.searchParams.set("stream_id", item.id);
-    u.searchParams.set("limit", "8");
+    u.searchParams.set("limit", String(limit));
     const data = await this.request(u.href);
     return (Array.isArray(data?.epg_listings) ? data.epg_listings : [])
       .filter((e: any) => e && typeof e === "object")

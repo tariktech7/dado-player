@@ -14,6 +14,7 @@ import {
 import {
   Catalog,
   Epg,
+  FollowedTeam,
   Item,
   Profile,
   Saved,
@@ -36,6 +37,7 @@ import releaseInfo from '../../../release.json' with { type: 'json' };
 import { Home, HomeRail } from "./home";
 import { Multiview, MultiviewIcon } from "./multiview";
 import { VirtualChannels } from "./virtual-channels";
+import { SportPage } from "./sport-page";
 import { FavoriteMark } from "./favorite-mark";
 import {licenseClient} from './licensing';
 import {AmazonCheckout, CheckoutQr, amazonPurchaseStatus} from './checkout';
@@ -112,6 +114,7 @@ const RAIL_SHAPES: Record<string, string> = {
   live: "M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM8 20.5h8",
   vod: "M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm4 4.8 5.4 3.2-5.4 3.2z",
   series: "M8 4h11a2 2 0 0 1 2 2v9M5 8h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z",
+  sport: "M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 1 0 0-17zM12 8.6l3.3 2.4-1.3 3.9h-4L8.7 11zM12 8.6V3.6M15.3 11l4.8-1.6M14 14.9l2.9 4M10 14.9l-2.9 4M8.7 11 3.9 9.4",
   history: "M4 12a8 8 0 1 0 2.4-5.7L4 8.6M4 4v4.6h4.6M12 8v4.4l3 1.8",
   favorites: "m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z",
 };
@@ -151,12 +154,15 @@ function SettingsTileIcon({section}: {section: string}) {
     : <RailIcon kind="settings" />;
 }
 
-function LibraryIcon({kind}: {kind: "live" | "vod" | "series"}) {
+function LibraryIcon({kind}: {kind: "live" | "vod" | "series" | "sport"}) {
   return <svg class="classic-media-icon" viewBox="0 0 48 48" aria-hidden="true" fill="none"
     stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
     {kind === "live" ? <>
       <rect x="4" y="10" width="40" height="26" rx="6" />
       <path d="M15 43h18m-9-7v7m-12-19h7l4-7 4 13 4-6h5" />
+    </> : kind === "sport" ? <>
+      <circle cx="24" cy="24" r="19" />
+      <path d="M24 16l8 5.8-3 9.4H19l-3-9.4zM24 16V5m8 5.8 10.4-3.4M29 31.2l6.4 8.6M19 31.2l-6.4 8.6M16 21.8 5.6 18.4" />
     </> : kind === "vod" ? <>
       <rect x="5" y="5" width="38" height="38" rx="8" />
       <path d="M11 13h5m-5 7h5m-5 8h5m-5 7h5m16-22h5m-5 7h5m-5 8h5m-5 7h5" />
@@ -174,6 +180,7 @@ const nav = [
   ["live", "▣", "Live TV", "Live TV"],
   ["vod", "▷", "Filme", "Movies"],
   ["series", "▤", "Serien", "Series"],
+  ["sport", "◉", "Sport", "Sports"],
   ["history", "↻", "Fortsetzen", "Continue watching"],
   ["favorites", "☆", "Favoriten", "Favorites"],
   ["search", "⌕", "Suche", "Search"],
@@ -181,6 +188,7 @@ const nav = [
 ] as const;
 type View = (typeof nav)[number][0];
 const EMPTY_ITEMS: Item[] = [];
+const EMPTY_TEAMS: FollowedTeam[] = [];
 const EMPTY_HISTORY: Saved["history"][string] = [];
 const emptyProfile = (): Profile => ({
   id: `p-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -687,7 +695,8 @@ function App({ initialSaved }: { initialSaved: Saved }) {
   const leavePlayer = (keepLivePreview = true, openLiveList = false) => {
     playerReturn.current = previewRef.current;
     returnFromRandom.current = untrackedPlayback.current;
-    if (keepLivePreview && (view === "live" || openLiveList) && previewRef.current?.kind === "live") {
+    // A match keeps its page: its channel list is one Back away from the match itself.
+    if (keepLivePreview && view !== "sport" && (view === "live" || openLiveList) && previewRef.current?.kind === "live") {
       if (openLiveList) {
         if (view !== "live" || !filteredLive.some((item) => item.id === previewRef.current?.id)) {
           setCategory("all");
@@ -1088,7 +1097,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
   const externalTitleOrigin = useRef<HTMLElement | null>(null);
   const externalTitleKey = externalTitle ? itemKey(externalTitle) : null;
   const cinemaTitle = cinema ? (view === "vod" || view === "series" ? selectedTitle : externalTitle) : null;
-  const cinemaPage = cinema && !["live", "settings", "history"].includes(view) && !(cinemaGrid && (view === "vod" || view === "series"));
+  const cinemaPage = cinema && !["live", "settings", "history", "sport"].includes(view) && !(cinemaGrid && (view === "vod" || view === "series"));
   const openCinema = (item: Item) => {
     if (view === "vod" || view === "series") setSelectedTitle(item);
     void openDetail(item);
@@ -1240,6 +1249,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
       series: ".category-list",
       settings: ".settings-sections",
       history: ".kind-tabs",
+      sport: ".kind-tabs",
       favorites: ".kind-tabs",
       search: ".header-search"
     }[view as Exclude<View, "home">];
@@ -1303,6 +1313,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
     playerRef.current?.stop();
     webosHome();
   };
+  const sportBack = useRef<(() => boolean) | null>(null);
   const back = () => {
     if (removeConfirmRef.current) {
       cancelRemoveProfile();
@@ -1342,6 +1353,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
     if (cinemaTitle) { closeCinemaTitle(); return; }
     if (externalTitle) { closeExternalTitle(); return; }
     if (view === "settings" && closeSettingsSection()) return;
+    if (view === "sport" && sportBack.current?.()) return;
     if (closeCatalogDetail()) return;
     if (cinema) {
       if (cinemaGrid && (view === "vod" || view === "series")) {
@@ -1848,6 +1860,8 @@ function App({ initialSaved }: { initialSaved: Saved }) {
     page: cinemaView, catalog, history: resumeRows, favorites, liveFavorites: favorites.filter((item) => item.kind === "live"),
     locked: (item) => parental.locked(pid, item),
   }) : [], [parental.policy, cinemaView, catalog, resumeRows, favorites, saved.settings.language]);
+  const openLive = useMemo(() => view === "sport" ? catalog.live.filter((item) => !parental.locked(pid, item)) : EMPTY_ITEMS,
+    [view === "sport", catalog.live, parental.policy, pid]);
   const cinemaFeature = useMemo(() => cinemaView ? featuredItem(cinemaView, catalog, (item) => parental.locked(pid, item)) : null, [parental.policy, cinemaView, catalog]);
   const cinemaList = useMemo<CinemaRow[]>(() => cinemaPage && view === "favorites" ? ([
     { id: "continue", title: t("Weiterschauen", "Continue watching"), kind: "poster", play: true,
@@ -2762,7 +2776,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
               <nav class="cinema-tabs">
                 <button class={`cinema-icon${view === "search" ? " selected" : ""}`} data-focus-key="search" aria-label={t("Suche", "Search")}
                   title={t("Suche", "Search")} onClick={() => go("search")}><RailIcon kind="search" /></button>
-                {([["home", t("Startseite", "Home")], ["series", t("Serien", "Series")], ["vod", t("Filme", "Movies")],
+                {([["home", t("Startseite", "Home")], ["series", t("Serien", "Series")], ["vod", t("Filme", "Movies")], ["sport", t("Sport", "Sports")],
                   ["live", t("Live TV", "Live TV")], ["favorites", t("Meine Liste", "My list")]] as const).map(([id, label]) =>
                   <button key={id} data-focus-key={id} class={view === id || (id === "favorites" && view === "history") ? "selected" : ""}
                     aria-current={view === id ? "page" : undefined} onClick={() => {
@@ -3014,7 +3028,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
                 }
                 class={
                   view === "vod" || view === "series" ? "catalog-main" :
-                    ["favorites", "history", "search"].includes(view) ? "personal-main" : ""
+                    ["favorites", "history", "search", "sport"].includes(view) ? "personal-main" : ""
                 }
               >
                 {cinemaPage && view === "search" ? (
@@ -3050,6 +3064,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
                           ["live", t("Live-TV", "Live TV")],
                           ["vod", t("Filme", "Movies")],
                           ["series", t("Serien", "Series")],
+                          ["sport", t("Sport", "Sports")],
                         ] as const).map(([id, label]) => <button key={id} data-focus-key={id} onClick={() => goShortcut(id)}>
                           <span class="classic-icon-plate"><LibraryIcon kind={id} /></span>
                           <span class="classic-tile-title">{label}</span>
@@ -3094,6 +3109,17 @@ function App({ initialSaved }: { initialSaved: Saved }) {
                   />
                 ) : view === "settings" ? (
                   settingsView()
+                ) : view === "sport" ? (
+                  <SportPage key={pid} id={pid} provider={providerRef.current} channels={openLive} categories={catalog.categories.live}
+                    teams={saved.sportTeams?.[pid] || EMPTY_TEAMS} setTeams={(teams) => changed({
+                      ...savedRef.current, sportTeams: { ...savedRef.current.sportTeams, [pid]: teams } })}
+                    query={query} setQuery={setQuery} ownSearch={cinema} active={!full && !busy} back={sportBack}
+                    clock={(at) => clock(at, saved.settings.clockFormat)} play={(channel) => {
+                      // Only what the current list still holds may play.
+                      const current = catalog.live.find((item) => item.id === channel.id && item.name === channel.name);
+                      if (current) void start(current, true);
+                      else setMessage(t("Dieser Sender ist nicht mehr in deiner Liste.", "This channel is no longer in your list."));
+                    }} />
                 ) : view === "history" ? (
                   <>
                     <h1>{t("Fortsetzen", "Continue watching")}</h1>

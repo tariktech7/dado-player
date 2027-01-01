@@ -2233,7 +2233,7 @@ hr {
 }
 .classic-primary {
   display: grid; align-self: center; width: 100%; height: 100%; max-height: var(--classic-dashboard-height);
-  grid-template-columns: minmax(0,var(--classic-dashboard-live-share)) repeat(2,minmax(0,var(--classic-dashboard-other-share)));
+  grid-template-columns: minmax(0,var(--classic-dashboard-live-share)) repeat(3,minmax(0,var(--classic-dashboard-other-share)));
   grid-template-rows: minmax(0, 1fr); grid-gap: var(--classic-dashboard-gap);
 }
 .classic-primary button {
@@ -2251,6 +2251,7 @@ hr {
 .classic-primary button[data-focus-key="live"] { --tile-top: var(--classic-live-top); --tile-bottom: var(--classic-live-bottom); --tile-accent: var(--classic-live-accent); --tile-ink: var(--classic-live-icon-ink); --tile-icon-light: var(--classic-live-icon-light); --tile-icon-shade: var(--classic-live-icon-shade); }
 .classic-primary button[data-focus-key="vod"] { --tile-top: var(--classic-vod-top); --tile-bottom: var(--classic-vod-bottom); --tile-accent: var(--classic-vod-accent); --tile-ink: var(--classic-vod-icon-ink); --tile-icon-light: var(--classic-vod-icon-light); --tile-icon-shade: var(--classic-vod-icon-shade); }
 .classic-primary button[data-focus-key="series"] { --tile-top: var(--classic-series-top); --tile-bottom: var(--classic-series-bottom); --tile-accent: var(--classic-series-accent); --tile-ink: var(--classic-series-icon-ink); --tile-icon-light: var(--classic-series-icon-light); --tile-icon-shade: var(--classic-series-icon-shade); }
+.classic-primary button[data-focus-key="sport"] { --tile-top: var(--classic-sport-top); --tile-bottom: var(--classic-sport-bottom); --tile-accent: var(--classic-sport-accent); --tile-ink: var(--classic-sport-icon-ink); --tile-icon-light: var(--classic-sport-icon-light); --tile-icon-shade: var(--classic-sport-icon-shade); }
 .classic-icon-plate {
   position: relative; flex: none;
   margin: calc(var(--classic-dashboard-icon-size) * .29) 0 calc(var(--classic-dashboard-icon-size) * .29 + 24px);
@@ -2878,3 +2879,29 @@ hr {
 .terms-gate ~ .scrim {
   z-index: 10010;
 }
+
+/* Sport */
+.sport-page { width: 100%; max-width: 1560px; margin: 0 auto; }
+.sport-page > h1 { text-align: center; }
+.sport-page > .kind-tabs { justify-content: center; }
+.sport-page .sport-search { width: 360px; }
+.sport-page h2 { margin: 28px 0 14px; font-size: 30px; }
+.sport-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-gap: 18px; }
+.sport-card { display: block; min-width: 0; height: 216px; padding: 18px 22px; border-radius: 18px; }
+.sport-card > *, .sport-card > strong > span, .sport-team > *, .sport-channels button > * { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.sport-card small, .sport-team small, .sport-channels small { color: var(--muted); font-size: 22px; line-height: 30px; }
+.sport-card strong { height: 80px; margin: 8px 0; font-size: 30px; line-height: 40px; white-space: normal; }
+.sport-card .sport-count { color: var(--text); font-weight: 600; }
+.sport-teams { display: flex; flex-wrap: wrap; margin: 0 -9px; }
+.sport-team { width: 372px; margin: 9px; padding: 14px 20px; border-radius: 16px; }
+.sport-team strong, .sport-channels strong { font-size: 27px; line-height: 36px; }
+.sport-team span, .sport-channels span { font-size: 22px; line-height: 32px; }
+.sport-channels button { display: block; width: 100%; margin-bottom: 14px; padding: 16px 24px; border-radius: 16px; }
+.sport-detail > .menu-back { margin-bottom: 18px; }
+/* The classic header already holds the way back. */
+.classic-shell:not(.cinema-shell) .sport-detail > .menu-back { display: none; }
+.sport-detail > h1 { text-align: left; }
+.sport-when { font-size: 28px; }
+.sport-note { color: var(--muted); font-size: 24px; }
+.sport-foot { margin: 30px 0 20px; color: var(--muted); font-size: 22px; text-align: center; }
+.sport-foot > * { display: block; margin: 0 auto 14px; }

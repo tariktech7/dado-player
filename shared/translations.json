@@ -3038,5 +3038,180 @@
     "tr": "Fragman burada başlamıyor mu? Kodu telefonunla tara.",
     "fr": "La bande-annonce ne démarre pas ici ? Scannez le code avec votre téléphone.",
     "it": "Il trailer non parte qui? Scansiona il codice con il telefono."
+  },
+  "Sports": {
+    "tr": "Spor",
+    "fr": "Sports",
+    "it": "Sport"
+  },
+  "Sport": {
+    "tr": "Spor dalı",
+    "fr": "Sport",
+    "it": "Sport"
+  },
+  "Football": {
+    "tr": "Futbol",
+    "fr": "Football",
+    "it": "Calcio"
+  },
+  "Basketball": {
+    "tr": "Basketbol",
+    "fr": "Basket-ball",
+    "it": "Pallacanestro"
+  },
+  "Women": {
+    "tr": "Kadınlar",
+    "fr": "Femmes",
+    "it": "Donne"
+  },
+  "Youth": {
+    "tr": "Genç",
+    "fr": "Jeunes",
+    "it": "Giovanili"
+  },
+  "Today": {
+    "tr": "Bugün",
+    "fr": "Aujourd’hui",
+    "it": "Oggi"
+  },
+  "Tomorrow": {
+    "tr": "Yarın",
+    "fr": "Demain",
+    "it": "Domani"
+  },
+  "On now according to the TV guide · until {time}": {
+    "tr": "Yayın akışına göre şu anda · {time} saatine kadar",
+    "fr": "En cours selon le programme TV · jusqu’à {time}",
+    "it": "In onda secondo la guida TV · fino alle {time}"
+  },
+  "Search term": {
+    "tr": "Arama terimi",
+    "fr": "Terme de recherche",
+    "it": "Termine di ricerca"
+  },
+  "✓ Following": {
+    "tr": "✓ Takip ediliyor",
+    "fr": "✓ Suivi",
+    "it": "✓ Segui già"
+  },
+  "+ Follow": {
+    "tr": "+ Takip et",
+    "fr": "+ Suivre",
+    "it": "+ Segui"
+  },
+  "Repeat according to the TV guide": {
+    "tr": "Yayın akışına göre tekrar",
+    "fr": "Rediffusion selon le programme TV",
+    "it": "Replica secondo la guida TV"
+  },
+  "The time is for the broadcast. The guide does not say when a single fight starts.": {
+    "tr": "Saat yayın içindir. Tek bir dövüşün ne zaman başlayacağı yayın akışında yazmaz.",
+    "fr": "L’heure est celle de l’émission. Le programme n’indique pas le début de chaque combat.",
+    "it": "L’orario vale per la trasmissione. La guida non indica quando inizia un singolo incontro."
+  },
+  "Channels in your list": {
+    "tr": "Listendeki kanallar",
+    "fr": "Chaînes de votre liste",
+    "it": "Canali nella tua lista"
+  },
+  "Open channel now": {
+    "tr": "Kanalı şimdi aç",
+    "fr": "Ouvrir la chaîne maintenant",
+    "it": "Apri ora il canale"
+  },
+  "Teams": {
+    "tr": "Takımlar",
+    "fr": "Équipes",
+    "it": "Squadre"
+  },
+  "My teams": {
+    "tr": "Takımlarım",
+    "fr": "Mes équipes",
+    "it": "Le mie squadre"
+  },
+  "Repeat": {
+    "tr": "Tekrar",
+    "fr": "Rediffusion",
+    "it": "Replica"
+  },
+  "{count} channels": {
+    "tr": "{count} kanal",
+    "fr": "{count} chaînes",
+    "it": "{count} canali"
+  },
+  "Show all {count}": {
+    "tr": "{count} öğenin tümünü göster",
+    "fr": "Afficher les {count}",
+    "it": "Mostra tutti i {count}"
+  },
+  "This playlist has no TV guide. Add an XMLTV address to the profile.": {
+    "tr": "Bu listenin yayın akışı yok. Profile bir XMLTV adresi ekle.",
+    "fr": "Cette playlist n’a pas de programme TV. Ajoutez une adresse XMLTV au profil.",
+    "it": "Questa playlist non ha una guida TV. Aggiungi un indirizzo XMLTV al profilo."
+  },
+  "No sports channels were found in your list.": {
+    "tr": "Listende spor kanalı bulunamadı.",
+    "fr": "Aucune chaîne de sport n’a été trouvée dans votre liste.",
+    "it": "Nella tua lista non ci sono canali sportivi."
+  },
+  "Your provider cannot be reached right now.": {
+    "tr": "Sağlayıcına şu anda ulaşılamıyor.",
+    "fr": "Votre fournisseur est injoignable pour le moment.",
+    "it": "Il tuo fornitore non è raggiungibile al momento."
+  },
+  "Searching the TV guide…": {
+    "tr": "Yayın akışı aranıyor…",
+    "fr": "Recherche dans le programme TV…",
+    "it": "Ricerca nella guida TV…"
+  },
+  "Your provider has no TV guide for these channels.": {
+    "tr": "Sağlayıcın bu kanallar için yayın akışı sunmuyor.",
+    "fr": "Votre fournisseur ne propose pas de programme TV pour ces chaînes.",
+    "it": "Il tuo fornitore non offre una guida TV per questi canali."
+  },
+  "Search for a team and follow it. Its next known matches will appear here.": {
+    "tr": "Bir takım ara ve takip et. Bilinen sonraki maçları burada görünür.",
+    "fr": "Cherchez une équipe et suivez-la. Ses prochains matchs connus apparaîtront ici.",
+    "it": "Cerca una squadra e seguila. Qui appariranno le sue prossime partite note."
+  },
+  "No matches in the known period.": {
+    "tr": "Bilinen dönemde maç yok.",
+    "fr": "Aucun match dans la période connue.",
+    "it": "Nessuna partita nel periodo noto."
+  },
+  "Search for a team": {
+    "tr": "Takım ara",
+    "fr": "Chercher une équipe",
+    "it": "Cerca una squadra"
+  },
+  "Starting soon": {
+    "tr": "Yakında başlıyor",
+    "fr": "Bientôt",
+    "it": "Tra poco"
+  },
+  "Coming up": {
+    "tr": "Sırada",
+    "fr": "À venir",
+    "it": "Prossimamente"
+  },
+  "Source: your provider's TV guide, as of {time}. Known until {day}.": {
+    "tr": "Kaynak: sağlayıcının yayın akışı, {time} itibarıyla. {day} tarihine kadar biliniyor.",
+    "fr": "Source : programme TV de votre fournisseur, à {time}. Connu jusqu’au {day}.",
+    "it": "Fonte: guida TV del tuo fornitore, aggiornata alle {time}. Nota fino a {day}."
+  },
+  "Searching more channels…": {
+    "tr": "Diğer kanallar aranıyor…",
+    "fr": "Recherche d’autres chaînes…",
+    "it": "Ricerca di altri canali…"
+  },
+  "Search more sports channels ({count} of {total})": {
+    "tr": "Daha fazla spor kanalı ara ({count} / {total})",
+    "fr": "Chercher d’autres chaînes de sport ({count} sur {total})",
+    "it": "Cerca altri canali sportivi ({count} di {total})"
+  },
+  "This channel is no longer in your list.": {
+    "tr": "Bu kanal artık listende yok.",
+    "fr": "Cette chaîne n’est plus dans votre liste.",
+    "it": "Questo canale non è più nella tua lista."
   }
 }
