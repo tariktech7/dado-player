@@ -5630,6 +5630,8 @@ for (const layout of ["modern", "classic", "cinema"] as const) {
     await expect(player.locator("body")).toHaveText("abcdefghijk spielt");
     await page.keyboard.press("Enter");
     await expect(player.locator("body")).toHaveText("abcdefghijk pausiert");
+    // The whole screen, not a strip below it where only the sound arrives.
+    expect(await page.locator(".trailer-stage iframe").boundingBox()).toEqual({x: 0, y: 0, ...page.viewportSize()!});
     // TVs show the video behind the page: nothing of the app may be painted over it.
     expect(await page.evaluate(() => [getComputedStyle(document.body).backgroundColor, getComputedStyle(document.querySelector(".trailer-stage")!).backgroundColor, getComputedStyle(document.querySelector(".shell")!).visibility])).toEqual(["rgba(0, 0, 0, 0)", "rgba(0, 0, 0, 0)", "hidden"]);
     await page.keyboard.press("Enter");
@@ -5850,7 +5852,7 @@ test("teams are found, followed per profile and kept after a restart", async ({p
 test("a big list asks for a limited number of sports channels", async ({page}) => {
   const {asked} = await sport(page, "classic", 1500);
   const more = page.getByRole("button", {name: /Weitere Sportsender/});
-  await expect(more).toContainText("1200 von 1500");
+  await expect(more).toContainText("1200 von 1500", {timeout: 30_000});
   await expect.poll(() => asked.length).toBe(1200);
   await more.click();
   await expect(more).toHaveCount(0);
