@@ -8,9 +8,11 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
   - [x] Trailer: Ton ohne Bild. Das Trailerfenster rutschte mit dem Fokus unter den Bildschirmrand (`[tabindex]:focus` setzte `position: relative`). Auf Tariks Tizen 9 nachgemessen: 1920 × 1080, Bild läuft. Fremde Seiten brauchen außerdem `allow-navigation` im installierten Paket, deshalb auf Tizen 5 und älteren Installationen das neue WGT nötig. Gesperrte Trailer (YouTube-Fehler 150) zeigen den QR-Code
   - [x] Falsche Trailer (Tarik, 01.01.): Der Anbieter verlinkt teils Interviews oder Werbung. Dado Connect liefert über `/trailer.json` den offiziellen Trailer von KinoCheck (Deutsch zuerst), sonst den Link des Anbieters nur, wenn der Videotitel ihn als Trailer ausweist. Stichprobe: 30 von 60 Filmen mit Trailer, alle 30 echt. Bedienelemente von YouTube aus, in den ersten Sekunden erscheinen Titel und Logo
   - [x] Quellen ohne YouTube geprüft: Apples Film-Vorschauen sind direkte Videodateien, die Bedingungen erlauben sie aber nur neben einem Kaufhinweis und nicht als eigenes Angebot. MovieGlu (MP4) und Internet Video Archive nur mit Vertrag, Preise auf Anfrage
-  - [x] Trailersprache (Tarik, 01.01.): richtet sich nach der Filmversion („(TR-)“ türkisch, „(DE-)“ deutsch), sonst Englisch, nie eine dritte Sprache. Stichprobe: 26 von 60 Filmen mit Trailer, alle in der passenden Sprache oder Englisch
-  - [ ] YouTube-Oberfläche: andere Player betten YouTube ein, ziehen den Stream heraus oder nutzen die inoffizielle IMDb-Schnittstelle (direkte MP4). IMDb verbietet das kommerziellen Apps ohne schriftliche Erlaubnis. Entscheidung Tarik offen
-  - [ ] Geprüfte Trailer in der nativen App und TV-Build 83 veröffentlichen
+  - [x] Trailer von IMDb im eigenen Player (Tariks Entscheidung, 01.01., Hinweis auf die Bedingungen gegeben: IMDb erlaubt öffentliche oder kommerzielle Nutzung nicht ohne Zustimmung). `/title.json` liefert MP4, Szenenbild, Bewertung und Darsteller mit Rolle und Foto; kein YouTube mehr. Stichprobe: 39 von 60 Filmen mit Trailer, englisch. Am Fernseher mit HTML-Player und AVPlay geprüft
+  - [x] Bilder von IMDb, wo der Anbieter keine hat; Beschreibungen bleiben vom Anbieter. Am Fernseher an drei Filmen geprüft
+  - [x] Spielplan und freie Darstellerfotos in der nativen App (GPT, von Claude geprüft)
+  - [ ] TV-Build 83 veröffentlichen: volle Oberflächentests laufen
+  - [ ] Liga-Filter, IMDb-Trailer und Bilder in der nativen App (GPT arbeitet daran), danach Release auf allen Plattformen
   - [x] Multiview vor Tizen 7: Fenster 1 über AVPlay, Fenster 2 über HTML-Video, bei Fehler zurück auf ein Bild. Diese Geräte haben einen Videodecoder, Tariks Anbieter erlaubt zudem nur eine Verbindung. Zwei Bilder sind dort nicht zugesichert
   - [x] Zurück aus einem Sender führt dorthin, wo man war, auch ins Sportmenü
   - [x] Darsteller-Fotos: Wikidata/Wikimedia Commons über Dado Connect mit Urheberangabe. Zu weniger bekannten Namen gibt es kein Foto
