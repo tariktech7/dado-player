@@ -809,7 +809,14 @@ pub struct Series {
     pub rating: String,
 }
 
-/// Facts and artwork of one title, for the stage of the "Kino" layout.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CastMember {
+    pub name: String,
+    pub role: String,
+    pub photo: Option<String>,
+}
+
+/// Provider facts and artwork, cached per title.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct TitleInfo {
     pub year: String,
@@ -818,6 +825,8 @@ pub struct TitleInfo {
     pub rating: String,
     pub plot: String,
     pub backdrop: String,
+    pub cast: std::sync::Arc<[CastMember]>,
+    pub trailer: Option<String>,
 }
 
 #[derive(Debug, Clone)]

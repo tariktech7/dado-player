@@ -601,6 +601,7 @@ fn cinema_fixture(ctx: &egui::Context) -> App {
     };
     for id in 1000..1060u32 {
         put(format!("card:vod:{id}"), scene(id, 160, 240));
+        put(format!("poster:false:{id}"), scene(id, 160, 240));
         put(format!("detail:vod:{id}"), scene(id, 320, 480));
         put(format!("backdrop:vod:{id}"), scene(id, 640, 360));
     }
@@ -620,6 +621,7 @@ fn cinema_fixture(ctx: &egui::Context) -> App {
         rating: "7.8".into(),
         plot: DESCRIPTION.into(),
         backdrop: "https://art.invalid/wide.jpg".into(),
+        ..Default::default()
     };
     for id in 1000..1060 {
         let mut info = info.clone();
@@ -661,6 +663,7 @@ fn cinema_evidence() {
             ("history", View::Continue, 0),
             ("movie-detail", View::Movies, 0),
             ("movie-detail-poster", View::Movies, 0),
+            ("movie-detail-cast", View::Movies, 0),
             ("series-detail", View::Series, 0),
             ("settings", View::Settings, 0),
             ("settings-general", View::Settings, 0),
@@ -680,6 +683,34 @@ fn cinema_evidence() {
                 "search" => app.search_q = "der".into(),
                 "movie-detail" => app.selected_movie = Some(1003),
                 "movie-detail-poster" => app.selected_movie = Some(1005),
+                "movie-detail-cast" => {
+                    app.selected_movie = Some(1003);
+                    let info = app.title_infos.get_mut(&(false, 1003)).unwrap();
+                    info.plot = [DESCRIPTION; 6].join(" ");
+                    info.trailer = Some("https://www.youtube.com/watch?v=AbC_ef-1234".into());
+                    info.cast = [
+                        "Mira Lehn",
+                        "Deniz Eren",
+                        "Léa Richard",
+                        "Luca Alti",
+                        "Ali Kaya",
+                        "Ina Berger",
+                        "Emre Öz",
+                        "Timo Reis",
+                        "Emma Nord",
+                        "Anna Bach",
+                        "Uwe Kunz",
+                        "Luc Martin",
+                    ]
+                    .iter()
+                    .enumerate()
+                    .map(|(i, name)| crate::types::CastMember {
+                        name: (*name).into(),
+                        role: ["Kim", "Tom", "Sophie", "Alex"][i % 4].into(),
+                        photo: None,
+                    })
+                    .collect();
+                }
                 "series-detail" => app.selected_series = Some(2001),
                 "settings-general" => {
                     app.settings_section = super::settings::section_index("general");

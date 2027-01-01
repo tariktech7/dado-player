@@ -1,4 +1,6 @@
 //! Shared virtual poster catalogue and fixed-height series details.
+mod movie;
+
 use crate::{
     app::App,
     types::{Episode, PlayItem, PlayKind},
@@ -55,15 +57,15 @@ fn show_title_page(app: &mut App, ui: &mut Ui, entry: Entry, series: bool) {
     let t = |de, en| language.text(de, en);
     let key = format!("{}:{}", if series { "series" } else { "vod" }, entry.id);
     let cinema = super::kino::enabled(app);
-    // "Kino" waits for the wide picture and stands the poster aside without one.
-    let info = cinema.then(|| app.title_info(series, entry.id)).flatten();
+    let stage = cinema || !series;
+    let info = stage.then(|| app.title_info(series, entry.id)).flatten();
     let wide = info.as_ref().map(super::kino::backdrop).unwrap_or_default();
-    let poster_aside = info.is_some() && wide.is_empty() && !entry.cover.is_empty();
-    let (image_key, picture) = if cinema {
+    let (image_key, picture) = if stage {
         (format!("backdrop:{key}"), wide)
     } else {
         (format!("detail:{key}"), entry.cover.clone())
     };
+    let mut poster_aside = !series || (cinema && info.is_some() && picture.is_empty());
     let base = if cinema {
         crate::theme::CINEMA_BG
     } else {
@@ -71,9 +73,13 @@ fn show_title_page(app: &mut App, ui: &mut Ui, entry: Entry, series: bool) {
     };
     ui.painter().rect_filled(bounds, 0.0, base);
     crate::theme::ambient(ui, bounds);
-    if !picture.is_empty() {
+    if !picture.is_empty() && (series || picture != entry.cover) {
         app.request_image(image_key.clone(), picture);
-        if let Some(texture) = app.image(&image_key) {
+        if let Some(texture) = app
+            .image(&image_key)
+            .filter(|image| series || image.size()[0] > image.size()[1])
+        {
+            poster_aside = false;
             let art = bounds;
             let size = texture.size_vec2();
             let ratio = (art.width() / art.height()) / (size.x / size.y);
@@ -103,14 +109,14 @@ fn show_title_page(app: &mut App, ui: &mut Ui, entry: Entry, series: bool) {
         ui.painter().add(egui::Shape::mesh(mesh));
     };
     let touch = super::desktop::handheld();
-    if cinema {
+    if stage {
         super::kino::title_shades(ui, bounds);
     }
     let shade_split = bounds.left() + bounds.width() * if touch { 0.69 } else { 0.58 };
     let fade_end = bounds.left() + bounds.width() * 0.92;
     let shade_start = Color32::from_black_alpha(228);
     let shade_mid = Color32::from_black_alpha(158);
-    if !cinema {
+    if !stage {
         shade(
             Rect::from_min_max(bounds.min, pos2(shade_split, bounds.bottom())),
             [shade_start, shade_mid, shade_mid, shade_start],
@@ -151,7 +157,11 @@ fn show_title_page(app: &mut App, ui: &mut Ui, entry: Entry, series: bool) {
     }
     let content = content;
     let mut top = ui.child_ui_with_id_source(content, Layout::top_down(Align::Min), "title-back");
-    focus::set_zone(1);
+    if series {
+        focus::set_zone(1);
+    } else {
+        focus::set_row(0);
+    }
     let back = super::desktop::back_button(&mut top, t("‹ Zurück", "‹ Back"));
     let back_clicked = if app.shared_remote_navigation() {
         focus::clicked_with_custom_ring(&top, &back)
@@ -175,16 +185,10 @@ fn show_title_page(app: &mut App, ui: &mut Ui, entry: Entry, series: bool) {
     let season_label_height = if touch { 17.0 } else { 22.0 };
     let rail_padding = 4.0;
     let font_size = (bounds.height() * 0.069).clamp(if touch { 18.0 } else { 24.0 }, 54.0);
-    let mut play_size = vec2(
-        super::desktop::handheld_size((280.0 * scale).max(144.0), 174.0),
-        super::desktop::handheld_size((96.0 * scale).max(52.0), 62.0),
+    let play_size = vec2(
+        (action_height * 3.2).min(content.width() * 0.36),
+        action_height,
     );
-    if series || cinema {
-        play_size = vec2(
-            (action_height * 3.2).min(content.width() * 0.36),
-            action_height,
-        );
-    }
     let season_height = season_label_height + gap * 0.5 + action_height + 2.0 * rail_padding;
     let fact_size = (bounds.height() * 0.027).clamp(13.0, 25.0);
     let title_height = if cinema {
@@ -202,12 +206,12 @@ fn show_title_page(app: &mut App, ui: &mut Ui, entry: Entry, series: bool) {
     let episode_height = (content.height() * 0.38)
         .min(320.0)
         .min(episode_budget.max(32.0));
+    let cast = info.as_ref().map_or(&[][..], |info| info.cast.as_ref());
+    let cast_height = movie::cast_height(content, !cast.is_empty());
     let controls_bottom = if series {
         content.bottom() - season_height - 2.0 * gap - episode_height - 2.0 * rail_padding
-    } else if cinema {
-        content.bottom() - content.height() * if touch { 0.04 } else { 0.1 }
     } else {
-        content.bottom()
+        content.bottom() - cast_height.max(content.height() * 0.08)
     };
     let controls = Rect::from_min_max(
         pos2(
@@ -223,19 +227,13 @@ fn show_title_page(app: &mut App, ui: &mut Ui, entry: Entry, series: bool) {
             (controls.top() - gap).max(back.rect.bottom() + gap),
         ),
     );
-    if poster_aside {
-        let bottom = if series {
-            controls.bottom()
+    if poster_aside && !entry.cover.is_empty() {
+        let area = Rect::from_min_max(content.min, pos2(content.right(), controls.bottom()));
+        if series {
+            super::kino::poster_aside(app, ui, &key, &entry.cover, area);
         } else {
-            content.bottom() - content.height() * 0.06
-        };
-        super::kino::poster_aside(
-            app,
-            ui,
-            &key,
-            &entry.cover,
-            Rect::from_min_max(content.min, pos2(content.right(), bottom)),
-        );
+            movie::poster(app, ui, &key, &entry.cover, area);
+        }
     }
     let (name, plot, facts) = match &info {
         Some(info) => (
@@ -247,14 +245,16 @@ fn show_title_page(app: &mut App, ui: &mut Ui, entry: Entry, series: bool) {
             },
             super::kino::title_facts(app, series, entry.id, &entry.name, info),
         ),
-        None if cinema => (
+        None if stage => (
             super::kino::clean_title(&entry.name),
             entry.plot.clone(),
             String::new(),
         ),
         None => (entry.name.clone(), entry.plot.clone(), String::new()),
     };
-    if cinema {
+    if !series {
+        movie::copy(app, ui, copy_bounds, [&name, &facts, &plot], action_height);
+    } else if cinema {
         let mut area = copy_bounds;
         area.set_width(content.width() * if touch { 0.62 } else { 0.52 });
         area.max.y -= gap * 0.5;
@@ -268,7 +268,7 @@ fn show_title_page(app: &mut App, ui: &mut Ui, entry: Entry, series: bool) {
                 fact_size,
                 (bounds.height() * 0.029).clamp(13.0, 27.0),
             ],
-            if series { 3 } else { 6 },
+            3,
         );
     } else if copy_bounds.is_positive() {
         let mut copy =
@@ -296,7 +296,7 @@ fn show_title_page(app: &mut App, ui: &mut Ui, entry: Entry, series: bool) {
                     tokens::reg(text_size),
                     Color32::WHITE,
                     width,
-                    lines.min(if series { 4 } else { 10 }),
+                    lines.min(4),
                 );
                 copy.label(plot);
             }
@@ -307,7 +307,11 @@ fn show_title_page(app: &mut App, ui: &mut Ui, entry: Entry, series: bool) {
         Layout::left_to_right(Align::Center),
         "title-actions",
     );
-    focus::set_zone(1);
+    if series {
+        focus::set_zone(1);
+    } else {
+        focus::set_row(2);
+    }
     let target = if series {
         app.request_series(entry.id);
         app.series_resume_target(entry.id)
@@ -315,7 +319,11 @@ fn show_title_page(app: &mut App, ui: &mut Ui, entry: Entry, series: bool) {
         None
     };
     let action_font = (action_height * 0.38).clamp(14.0, 24.0);
-    let caption = t("▶ Abspielen", "▶ Play");
+    let caption = if !series && app.resume_position(&key).is_some() {
+        format!("▶ {}", t("Fortsetzen", "Resume"))
+    } else {
+        t("▶ Abspielen", "▶ Play").to_owned()
+    };
     let tv = app.shared_remote_navigation();
     let retry = series && app.series_failed(entry.id);
     let mut random = false;
@@ -327,30 +335,26 @@ fn show_title_page(app: &mut App, ui: &mut Ui, entry: Entry, series: bool) {
                 ui.spacing_mut().interact_size.y = play_size.y;
                 ui.spacing_mut().button_padding.y = 0.0;
                 ui.spacing_mut().item_spacing.x = (14.0 * scale).max(8.0);
-                if cinema {
+                if stage {
                     super::kino::button_style(ui);
                 }
                 let play_text = RichText::new(if retry {
                     t("Folgen erneut laden", "Reload episodes")
                 } else {
-                    caption
+                    &caption
                 })
-                .size(if series || cinema {
-                    action_font
-                } else {
-                    super::desktop::handheld_type((38.0 * scale).max(20.0), 23.0)
-                })
+                .size(action_font)
                 .strong()
-                .color(if cinema { base } else { Color32::WHITE });
+                .color(if stage { base } else { Color32::WHITE });
                 let primary = egui::Button::new(play_text)
                     .wrap(false)
                     .min_size(play_size)
-                    .fill(if cinema {
+                    .fill(if stage {
                         Color32::WHITE
                     } else {
                         crate::theme::accent_fill(ui)
                     })
-                    .stroke(if cinema {
+                    .stroke(if stage {
                         egui::Stroke::NONE
                     } else {
                         egui::Stroke::new(1.5_f32, Color32::from_rgb(154, 201, 243))
@@ -376,6 +380,14 @@ fn show_title_page(app: &mut App, ui: &mut Ui, entry: Entry, series: bool) {
                         .min_size(vec2(0.0, play_size.y)),
                     );
                     random = hit(ui, &shuffle, tv);
+                }
+                if !series {
+                    if let Some(url) = info.as_ref().and_then(|i| i.trailer.as_deref()) {
+                        movie::trailer(app, ui, url, action_font);
+                    } else {
+                        // Keep the heart's ID when the trailer arrives after first paint.
+                        ui.skip_ahead_auto_ids(1);
+                    }
                 }
                 let marked = app.is_favorite(&key);
                 let heart = ui
@@ -462,13 +474,20 @@ fn show_title_page(app: &mut App, ui: &mut Ui, entry: Entry, series: bool) {
                 }
             }
         }
-    } else if play {
-        app.play_selected(PlayItem {
-            title: entry.name,
-            url: entry.url,
-            kind: PlayKind::Vod,
-            progress_key: key,
-        });
+    } else {
+        if !cast.is_empty() {
+            let area =
+                Rect::from_min_max(pos2(content.left(), controls.bottom() + gap), content.max);
+            movie::cast_row(app, ui, entry.id, area, cast);
+        }
+        if play {
+            app.play_selected(PlayItem {
+                title: entry.name,
+                url: entry.url,
+                kind: PlayKind::Vod,
+                progress_key: key,
+            });
+        }
     }
 }
 fn play_button(app: &mut App, ui: &mut Ui, button: egui::Button<'_>, tv: bool) -> bool {
@@ -998,6 +1017,47 @@ fn indices(app: &App, ui: &Ui, series: bool) -> Arc<Vec<usize>> {
     ui.data_mut(|d| d.insert_temp(key, (sig, rows.clone())));
     rows
 }
+struct PosterGrid {
+    cols: usize,
+    card: egui::Vec2,
+    stride: f32,
+}
+
+impl PosterGrid {
+    const GAP: f32 = 8.0;
+
+    fn measure(
+        area: egui::Vec2,
+        gap_y: f32,
+        landscape: bool,
+        min_width: f32,
+        max_art: f32,
+    ) -> Self {
+        let wide = landscape && area.x >= 480.0 && area.y >= 300.0;
+        let cols = if wide {
+            4
+        } else {
+            (((area.x + Self::GAP) / (min_width + Self::GAP)).floor() as usize).clamp(1, 3)
+        };
+        let width = ((area.x - Self::GAP * (cols - 1) as f32) / cols as f32).max(24.0);
+        let height = if wide {
+            (area.y - 2.0 * gap_y) / 2.25
+        } else {
+            (width * 1.4).min(max_art) + 38.0
+        };
+        Self {
+            cols,
+            card: vec2(width, height),
+            stride: height + gap_y,
+        }
+    }
+
+    fn reveal(&self, index: usize, height: f32, offset: f32) -> f32 {
+        let top = (index / self.cols) as f32 * self.stride;
+        offset.max(top + self.card.y - height).min(top)
+    }
+}
+
 fn posters(app: &mut App, ui: &mut Ui, series: bool, touch: bool) {
     let desktop = super::desktop::active(ui.ctx());
     let scale = super::desktop::scale(ui.ctx());
@@ -1120,7 +1180,6 @@ fn posters(app: &mut App, ui: &mut Ui, series: bool, touch: bool) {
     } else {
         app.vod_cat.clone()
     };
-    let gap = 8.0;
     let classic = super::classic::enabled(app);
     let handheld = super::desktop::handheld();
     let a = super::desktop::appearance();
@@ -1131,11 +1190,7 @@ fn posters(app: &mut App, ui: &mut Ui, series: bool, touch: bool) {
     } else {
         128.0
     };
-    let min_cols = if touch || handheld { 1 } else { 2 };
-    let cols = (((ui.available_width() + gap) / (min_width + gap)).floor() as usize)
-        .clamp(min_cols, if touch { 5 } else { usize::MAX });
-    let width = ((ui.available_width() - gap * (cols - 1) as f32) / cols as f32).max(24.0);
-    let art_h = (width * 1.4).min(if classic {
+    let max_art = if classic {
         (a.classic_poster_row_height * scale - 38.0).max(144.0)
     } else if desktop && !handheld {
         (a.classic_poster_row_height * scale - 38.0).max(154.0)
@@ -1143,8 +1198,20 @@ fn posters(app: &mut App, ui: &mut Ui, series: bool, touch: bool) {
         154.0
     } else {
         190.0
-    });
-    let row_h = art_h + 38.0;
+    };
+    let area = ui.available_size();
+    let screen = ui.ctx().screen_rect();
+    let grid = PosterGrid::measure(
+        area,
+        ui.spacing().item_spacing.y,
+        (desktop || tv) && screen.width() > screen.height(),
+        min_width,
+        max_art,
+    );
+    let cols = grid.cols;
+    let width = grid.card.x;
+    let row_h = grid.card.y;
+    let art_h = row_h - 38.0;
     let selected = if series {
         app.selected_series
     } else {
@@ -1164,20 +1231,30 @@ fn posters(app: &mut App, ui: &mut Ui, series: bool, touch: bool) {
             .and_then(|id| id.parse().ok())
     };
     let mut choose = None;
+    let source = ("posters", &cat, &app.catalog_queries[usize::from(series)]);
     let mut scroll = egui::ScrollArea::vertical()
-        .id_source(("posters", &cat, &app.catalog_queries[usize::from(series)]))
+        .id_source(source)
         .animated(false)
         .auto_shrink([false, false]);
-    if let Some(index) = returning_movie.and_then(|id| {
-        rows.iter()
-            .position(|&index| app.library.movies[index].id == id)
+    let restore = returning_movie.or(returning_to_poster);
+    if let Some(index) = restore.and_then(|id| {
+        rows.iter().position(|&i| {
+            if series {
+                app.library.series[i].id == id
+            } else {
+                app.library.movies[i].id == id
+            }
+        })
     }) {
-        let stride = row_h + ui.spacing().item_spacing.y;
-        let y = (index / cols) as f32 * stride;
-        scroll = scroll.vertical_scroll_offset((y - ui.available_height() * 0.5).max(0.0));
+        let id = ui.make_persistent_id(egui::Id::new(source));
+        let offset = egui::scroll_area::State::load(ui.ctx(), id)
+            .unwrap_or_default()
+            .offset
+            .y;
+        scroll = scroll.vertical_scroll_offset(grid.reveal(index, area.y, offset));
     }
     scroll.show_rows(ui, row_h, rows.len().div_ceil(cols), |ui, range| {
-        ui.spacing_mut().item_spacing.x = gap;
+        ui.spacing_mut().item_spacing.x = PosterGrid::GAP;
         for row in range {
             ui.horizontal_top(|ui| {
                 for column in 0..cols {
@@ -1191,9 +1268,7 @@ fn posters(app: &mut App, ui: &mut Ui, series: bool, touch: bool) {
                         let (rect, _) = ui.allocate_exact_size(vec2(width, row_h), Sense::hover());
                         let response =
                             ui.interact(rect, poster_scope.with(entry.id), Sense::click());
-                        if returning_movie == Some(entry.id)
-                            || returning_to_poster == Some(entry.id)
-                        {
+                        if restore == Some(entry.id) {
                             response.request_focus();
                             if tv {
                                 focus::request_id(response.id);
@@ -1279,7 +1354,7 @@ fn posters(app: &mut App, ui: &mut Ui, series: bool, touch: bool) {
                                 caption.width() - 4.0,
                             );
                         }
-                        if focus::clicked_in_list(ui, &response, tv) {
+                        if hit(ui, &response, tv) {
                             choose = Some(entry.id);
                         }
                     });
@@ -1681,6 +1756,13 @@ fn episode_rail(
     selected
 }
 
+pub(crate) fn movie_description_keys(ctx: &egui::Context, keys: &[crate::platform::RemoteKey]) {
+    use crate::platform::RemoteKey;
+    let direction =
+        i32::from(keys.contains(&RemoteKey::Up)) - i32::from(keys.contains(&RemoteKey::Down));
+    ctx.data_mut(|d| d.insert_temp(egui::Id::new("movie-description-scroll"), direction));
+}
+
 pub fn description_dialog(app: &mut App, ctx: &egui::Context) {
     let Some((title, text)) = app.description_open.as_ref() else {
         return;
@@ -1713,6 +1795,11 @@ pub fn description_dialog(app: &mut App, ctx: &egui::Context) {
                 .max_height(body_height)
                 .auto_shrink([false, true])
                 .show(ui, |ui| {
+                    if let Some(step) = ctx.data_mut(|d| {
+                        d.remove_temp::<i32>(egui::Id::new("movie-description-scroll"))
+                    }) {
+                        ui.scroll_with_delta(vec2(0.0, step as f32 * body_height * 0.75));
+                    }
                     ui.add(egui::Label::new(RichText::new(text).size(size)).wrap(true));
                 });
             ui.separator();
@@ -1740,6 +1827,312 @@ pub fn description_dialog(app: &mut App, ctx: &egui::Context) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{platform::RemoteKey, types::InterfaceLayout};
+
+    #[test]
+    fn movie_stage_uses_only_landscapes_and_keeps_the_poster_uncropped() {
+        let mut app = App::test_app();
+        app.library = crate::demo::library();
+        let id = app.library.movies[0].id;
+        app.library.movies[0].cover = "https://art.invalid/cover".into();
+        let ctx = egui::Context::default();
+        crate::fonts::install(&ctx);
+        let texture = |name: &str, size| {
+            ctx.load_texture(
+                name,
+                egui::ColorImage::new(size, Color32::WHITE),
+                Default::default(),
+            )
+        };
+        let poster = texture("poster", [50, 100]);
+        let landscape = texture("scene", [160, 90]);
+        app.images
+            .textures
+            .insert(format!("detail:vod:{id}"), poster.clone());
+        app.title_infos.insert(
+            (false, id),
+            crate::types::TitleInfo {
+                backdrop: "https://art.invalid/scene".into(),
+                ..Default::default()
+            },
+        );
+        let screen = Rect::from_min_size(egui::Pos2::ZERO, vec2(1280.0, 720.0));
+        for layout in [
+            InterfaceLayout::Modern,
+            InterfaceLayout::Classic,
+            InterfaceLayout::Cinema,
+        ] {
+            app.settings.interface_layout = layout;
+            for wide in [false, true] {
+                let art = if wide { &landscape } else { &poster };
+                app.images
+                    .textures
+                    .insert(format!("backdrop:vod:{id}"), art.clone());
+                let output = ctx.run(
+                    egui::RawInput {
+                        screen_rect: Some(screen),
+                        ..Default::default()
+                    },
+                    |ctx| {
+                        egui::CentralPanel::default()
+                            .show(ctx, |ui| show_detail_page(&mut app, ui, false, id));
+                    },
+                );
+                let mesh = output
+                    .shapes
+                    .iter()
+                    .find_map(|s| match &s.shape {
+                        egui::Shape::Mesh(mesh) if mesh.texture_id == art.id() => Some(mesh),
+                        _ => None,
+                    })
+                    .expect("movie artwork");
+                let rect = mesh.calc_bounds();
+                if wide {
+                    assert!(rect.width() > 1200.0);
+                } else {
+                    assert!(rect.width() < 320.0);
+                    assert!((rect.aspect_ratio() - 0.5).abs() < 0.01);
+                    assert!(mesh.vertices.iter().any(|v| v.uv == pos2(0.0, 0.0)));
+                    assert!(mesh.vertices.iter().any(|v| v.uv == pos2(1.0, 1.0)));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn movie_remote_reaches_read_more_actions_and_the_last_cast_member() {
+        use crate::types::{CastMember, TitleInfo};
+        let mut app = App::test_app();
+        app.library = crate::demo::library();
+        app.tv = true;
+        let id = app.library.movies[0].id;
+        app.library.movies[0].cover.clear();
+        app.library.movies[0].plot.clear();
+        app.selected_movie = Some(id);
+        app.view = crate::app::View::Movies;
+        app.title_infos.insert(
+            (false, id),
+            TitleInfo {
+                plot: "Mehr als ein kurzer Satz. ".repeat(100),
+                trailer: Some("https://www.youtube.com/watch?v=AbC_ef-1234".into()),
+                cast: (0..20)
+                    .map(|i| CastMember {
+                        name: format!("Person {i}"),
+                        role: "Test".into(),
+                        photo: None,
+                    })
+                    .collect(),
+                ..Default::default()
+            },
+        );
+        for layout in [
+            InterfaceLayout::Modern,
+            InterfaceLayout::Classic,
+            InterfaceLayout::Cinema,
+        ] {
+            app.settings.interface_layout = layout;
+            let ctx = egui::Context::default();
+            crate::fonts::install(&ctx);
+            crate::theme::apply(&ctx, true);
+            let screen = Rect::from_min_size(egui::Pos2::ZERO, vec2(1280.0, 720.0));
+            app.catalog_focus_play = true;
+            let frame = |app: &mut App, keys: &[RemoteKey]| {
+                let _ = ctx.run(
+                    egui::RawInput {
+                        screen_rect: Some(screen),
+                        ..Default::default()
+                    },
+                    |ctx| {
+                        focus::begin(keys, 456, false, false, true);
+                        egui::CentralPanel::default()
+                            .show(ctx, |ui| show_detail_page(app, ui, false, id));
+                        focus::end();
+                    },
+                );
+                focus::index().unwrap()
+            };
+            assert_eq!(frame(&mut app, &[]), 2);
+            focus::assert_reachable();
+            assert_eq!(frame(&mut app, &[RemoteKey::Right]), 3);
+            assert_eq!(frame(&mut app, &[RemoteKey::Right]), 4);
+            let heart = focus::focused_id();
+            let trailer = app
+                .title_infos
+                .get_mut(&(false, id))
+                .unwrap()
+                .trailer
+                .take();
+            assert_eq!(frame(&mut app, &[]), 3);
+            assert_eq!(heart, focus::focused_id());
+            app.title_infos.get_mut(&(false, id)).unwrap().trailer = trailer;
+            assert_eq!(frame(&mut app, &[]), 4);
+            let plot = std::mem::take(&mut app.title_infos.get_mut(&(false, id)).unwrap().plot);
+            assert_eq!(frame(&mut app, &[]), 3);
+            assert_eq!(focus::focused_id(), heart);
+            app.title_infos.get_mut(&(false, id)).unwrap().plot = plot;
+            assert_eq!(frame(&mut app, &[]), 4);
+            assert!(frame(&mut app, &[RemoteKey::Down]) >= 5);
+            for _ in 0..20 {
+                frame(&mut app, &[RemoteKey::Right]);
+            }
+            assert_eq!(frame(&mut app, &[]), 24);
+            assert!(screen.contains_rect(focus::focus_rect().unwrap()));
+            assert_eq!(frame(&mut app, &[RemoteKey::Up]), 4);
+            assert_eq!(frame(&mut app, &[RemoteKey::Up]), 1);
+            assert_eq!(frame(&mut app, &[RemoteKey::Up]), 0);
+            assert_eq!(frame(&mut app, &[RemoteKey::Down]), 1);
+            frame(&mut app, &[RemoteKey::Ok]);
+            assert!(app.description_open.take().is_some());
+        }
+    }
+
+    #[test]
+    fn poster_down_reveals_the_whole_next_card_in_each_layout() {
+        use crate::app::View;
+        let mut app = App::test_app();
+        app.load_demo();
+        app.active_profile.as_mut().unwrap().kind = crate::types::ProfileKind::M3u;
+        app.tv = true;
+        app.kino_grid = true;
+        app.vod_cat = "all".into();
+        app.series_cat = "all".into();
+        let movie = app.library.movies[0].clone();
+        let series = app.library.series[0].clone();
+        app.library.movies = (1..=40)
+            .map(|id| {
+                let mut item = movie.clone();
+                item.id = id;
+                item.cover.clear();
+                item
+            })
+            .collect();
+        app.library.series = (1..=40)
+            .map(|id| {
+                let mut item = series.clone();
+                item.id = id;
+                item.cover.clear();
+                item
+            })
+            .collect();
+        let mut serial = 0;
+        for layout in [
+            InterfaceLayout::Classic,
+            InterfaceLayout::Modern,
+            InterfaceLayout::Cinema,
+        ] {
+            app.settings.interface_layout = layout;
+            for (size, is_series) in [
+                (vec2(1280.0, 720.0), false),
+                (vec2(1280.0, 720.0), true),
+                (vec2(1920.0, 1080.0), false),
+                (vec2(1920.0, 1080.0), true),
+            ] {
+                for collapsed in [false, true] {
+                    app.view = if is_series {
+                        View::Series
+                    } else {
+                        View::Movies
+                    };
+                    app.nav_collapsed = collapsed;
+                    serial += 1;
+                    let ctx = egui::Context::default();
+                    crate::fonts::install(&ctx);
+                    crate::theme::apply(&ctx, true);
+                    let screen = Rect::from_min_size(egui::Pos2::ZERO, size);
+                    let frame = |app: &mut App, keys: &[RemoteKey]| {
+                        let time = ctx.input(|i| i.time) + 0.4;
+                        let _ = ctx.run(
+                            egui::RawInput {
+                                time: Some(time),
+                                screen_rect: Some(screen),
+                                ..Default::default()
+                            },
+                            |ctx| {
+                                focus::begin(
+                                    keys,
+                                    serial + u64::from(app.catalog_detail().is_some()) * 100,
+                                    false,
+                                    false,
+                                    true,
+                                );
+                                crate::ui::desktop::show(app, ctx);
+                                focus::end();
+                            },
+                        );
+                    };
+                    frame(&mut app, &[]);
+                    app.catalog_return_poster = Some((is_series, 2));
+                    frame(&mut app, &[]);
+                    let start = focus::focus_rect().unwrap();
+                    for _ in 0..5 {
+                        frame(&mut app, &[RemoteKey::Down]);
+                        frame(&mut app, &[]);
+                        let rect = focus::focus_rect().unwrap();
+                        assert!(screen.contains_rect(rect), "{layout:?} {rect:?}");
+                        assert!(
+                            (rect.left() - start.left()).abs() < 1.0,
+                            "{layout:?} {size:?} {collapsed} {start:?} {rect:?}"
+                        );
+                    }
+                    let last = focus::focus_rect().unwrap();
+                    frame(&mut app, &[RemoteKey::Ok]);
+                    assert_eq!(
+                        app.catalog_detail(),
+                        Some((is_series, 22)),
+                        "{layout:?} {size:?} {collapsed}"
+                    );
+                    frame(&mut app, &[]);
+                    assert!(app.close_catalog_detail());
+                    frame(&mut app, &[]);
+                    frame(&mut app, &[]);
+                    let restored = focus::focus_rect().unwrap();
+                    assert!(
+                        (restored.top() - last.top()).abs() < 1.0,
+                        "{layout:?} {last:?} {restored:?}"
+                    );
+                    for _ in 0..5 {
+                        frame(&mut app, &[RemoteKey::Up]);
+                        frame(&mut app, &[]);
+                    }
+                    let top = focus::focus_rect().unwrap();
+                    assert!(
+                        (top.top() - start.top()).abs() < 1.0,
+                        "{layout:?} {start:?} {top:?}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn poster_grid_fits_two_and_a_quarter_rows_and_restores_the_same_column() {
+        for screen in [vec2(1280.0, 720.0), vec2(1920.0, 1080.0)] {
+            for sidebar in [0.0, screen.x * 0.18] {
+                let area = screen - vec2(sidebar + screen.x * 0.28, screen.y * 0.20);
+                let grid = PosterGrid::measure(area, 7.0, true, 150.0, 210.0);
+                assert_eq!(grid.cols, 4);
+                assert!((4.0 * grid.card.x + 3.0 * PosterGrid::GAP - area.x).abs() < 0.01);
+                assert!((2.0 * grid.stride + 0.25 * grid.card.y - area.y).abs() < 0.01);
+                for count in [0usize, 1, 8, 9] {
+                    let visible = (0..count)
+                        .filter(|i| grid.reveal(*i, area.y, 0.0) == 0.0)
+                        .count();
+                    assert_eq!(visible, count.min(8));
+                }
+                let offset = grid.reveal(10, area.y, 0.0);
+                assert_eq!(grid.reveal(6, area.y, offset), offset);
+                assert!((2.0 * grid.stride + grid.card.y - offset - area.y).abs() < 0.01);
+            }
+        }
+        assert_eq!(
+            PosterGrid::measure(vec2(320.0, 700.0), 6.0, false, 128.0, 190.0).cols,
+            2
+        );
+        assert_eq!(
+            PosterGrid::measure(vec2(240.0, 400.0), 6.0, true, 128.0, 190.0).cols,
+            1
+        );
+    }
 
     #[test]
     fn description_text_cannot_push_the_close_button_offscreen() {
