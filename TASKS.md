@@ -6,6 +6,9 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 - [ ] **TV-Fehler nach 1.0.8 und Sport-Spielplan · 01.01.2027 · Claude, GPT, Antigravity:** Tarik hat auf Tizen 5 und Tizen 9 getestet. Stand: TV-Client fertig, Übertragung nach Rust läuft bei GPT. Nächster Schritt: prüfen, 1.0.9 veröffentlichen.
   - [x] Trailer: Ton ohne Bild. Das Trailerfenster rutschte mit dem Fokus unter den Bildschirmrand (`[tabindex]:focus` setzte `position: relative`). Auf Tariks Tizen 9 nachgemessen: 1920 × 1080, Bild läuft. Fremde Seiten brauchen außerdem `allow-navigation` im installierten Paket, deshalb auf Tizen 5 und älteren Installationen das neue WGT nötig. Gesperrte Trailer (YouTube-Fehler 150) zeigen den QR-Code
+  - [x] Falsche Trailer (Tarik, 01.01.): Der Anbieter verlinkt teils Interviews oder Werbung. Dado Connect liefert über `/trailer.json` den offiziellen Trailer von KinoCheck (Deutsch zuerst), sonst den Link des Anbieters nur, wenn der Videotitel ihn als Trailer ausweist. Stichprobe: 30 von 60 Filmen mit Trailer, alle 30 echt. Bedienelemente von YouTube aus, in den ersten Sekunden erscheinen Titel und Logo
+  - [x] Quellen ohne YouTube geprüft: Apples Film-Vorschauen sind direkte Videodateien, die Bedingungen erlauben sie aber nur neben einem Kaufhinweis und nicht als eigenes Angebot. MovieGlu (MP4) und Internet Video Archive nur mit Vertrag, Preise auf Anfrage
+  - [ ] Geprüfte Trailer in der nativen App und TV-Build 83 veröffentlichen
   - [x] Multiview vor Tizen 7: Fenster 1 über AVPlay, Fenster 2 über HTML-Video, bei Fehler zurück auf ein Bild. Diese Geräte haben einen Videodecoder, Tariks Anbieter erlaubt zudem nur eine Verbindung. Zwei Bilder sind dort nicht zugesichert
   - [x] Zurück aus einem Sender führt dorthin, wo man war, auch ins Sportmenü
   - [x] Darsteller-Fotos: Wikidata/Wikimedia Commons über Dado Connect mit Urheberangabe. Zu weniger bekannten Namen gibt es kein Foto

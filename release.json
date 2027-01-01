@@ -3,6 +3,6 @@
   "androidBuild": 110,
   "iosBuild": 101,
   "windowsBuild": 82,
-  "tizenBuild": 82,
+  "tizenBuild": 83,
   "channel": "stable"
 }
