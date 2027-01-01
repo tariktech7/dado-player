@@ -36,6 +36,8 @@
   "seriesText": "Nuova pagina serie con stagioni, episodi, trailer, immagini di scena e valutazioni IMDb.",
   "kino": "Cinema",
   "kinoText": "La terza interfaccia con grande palco e righe orizzontali, insieme a Moderna e Classica.",
+  "modern": "Moderna",
+  "modernText": "Barra laterale, continua a guardare con immagine di scena e il programma attuale dei tuoi preferiti.",
   "multi": "Multiview",
   "multiText": "Due o quattro canali insieme. L’audio segue la finestra scelta. Samsung mostra due finestre, LG riproduce il canale selezionato.",
   "classic": "Classica",
