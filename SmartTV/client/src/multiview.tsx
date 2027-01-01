@@ -228,6 +228,7 @@ export function Multiview({ channels, categories, settings, authorize, streamUrl
   const playback = useRef(new Map<number, { state: TileState; played: boolean }>());
   const [awake, setAwake] = useState(false);
   const [started, setStarted] = useState(0);
+  const interruptedAt = useRef(0);
   const tileState = (index: number, state: TileState | null) => {
     const entries = playback.current;
     const previous = entries.get(index);
@@ -236,8 +237,12 @@ export function Multiview({ channels, categories, settings, authorize, streamUrl
     if (!mounted.current) return;
     if (state === "ready" && previous?.state !== "ready") setStarted(count => count + 1);
     setAwake([...entries.values()].some(entry => entry.state === "ready" || entry.played));
-    // Both windows are open and one gave up: this TV probably has no room for two.
-    if (mixedSamsung && state === "failed" && entries.size > 1) {
+    // With a single decoder or provider connection the windows stop each other in turn.
+    const interrupted = mixedSamsung && state === "loading" && previous?.state === "ready" && entries.size > 1;
+    const alternating = interrupted && Date.now() - interruptedAt.current < 60_000;
+    if (interrupted) interruptedAt.current = Date.now();
+    if (alternating) try { localStorage.setItem(singleStorage, "1"); } catch { /* Tried again next time. */ }
+    if (alternating || (mixedSamsung && state === "failed" && entries.size > 1)) {
       clearTimeout(controlsTimer.current);
       setControls(false);
       setFull(null);
@@ -465,8 +470,8 @@ export function Multiview({ channels, categories, settings, authorize, streamUrl
     {notice && <div class="multiview-notice">
       <div class="multiview-dialog" role="alertdialog" aria-modal="true" aria-label={t("Hinweis zu Multiview", "About Multiview")}>
         <header><h2>{t("Hinweis zu Multiview", "About Multiview")}</h2></header>
-        <p>{secondFailed ? t("Zwei Bilder gleichzeitig liefen auf diesem Fernseher nicht. Multiview zeigt jetzt den ausgewählten Sender. Mit „Zwei Bilder“ oben kannst du es noch einmal versuchen.",
-          "Two pictures at once did not play on this TV. Multiview now shows the selected channel. Use “Two pictures” at the top to try again.") : singleSamsung ? t("Dieser Fernseher kann immer nur einen Sender gleichzeitig zeigen. Belege beide Fenster und wechsle mit OK, der andere Sender bleibt gespeichert.",
+        <p>{secondFailed ? t("Zwei Bilder gleichzeitig liefen nicht. Entweder schafft der Fernseher nur eines oder dein Anbieter erlaubt nur eine Verbindung. Multiview zeigt jetzt den ausgewählten Sender. Mit „Zwei Bilder“ oben kannst du es noch einmal versuchen.",
+          "Two pictures at once did not play. Either this TV can only show one, or your provider allows only one connection. Multiview now shows the selected channel. Use “Two pictures” at the top to try again.") : singleSamsung ? t("Dieser Fernseher kann immer nur einen Sender gleichzeitig zeigen. Belege beide Fenster und wechsle mit OK, der andere Sender bleibt gespeichert.",
           "This TV can only show one channel at a time. Fill both windows and switch with OK. The other channel stays assigned.") : t("Multiview spielt mehrere Sender gleichzeitig. Erlaubt dein Anbieter nur eine Verbindung, kann es immer wieder zu Stopps und Rucklern kommen.",
           "Multiview plays several channels at once. If your provider allows only one connection, playback can stop and stutter repeatedly.")}</p>
         <button onClick={closeNotice}>{t("Verstanden", "Got it")}</button>

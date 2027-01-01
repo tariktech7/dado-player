@@ -4326,6 +4326,21 @@ test("Samsung before Tizen 7 falls back to one picture when the second player fa
   await expect(tiles.nth(1).locator(".multiview-video-status")).toHaveCount(0);
 });
 
+test("Samsung before Tizen 7 stays with one picture when the windows stop each other", async ({ page }) => {
+  const { tiles } = await oldSamsung(page);
+  await expect(tiles.locator(".multiview-video-status")).toHaveCount(0);
+  const interrupt = () => tiles.nth(1).locator("video").evaluate(video => video.dispatchEvent(new Event("error")));
+  // One interruption may be the network.
+  await interrupt();
+  await expect(tiles.locator(".multiview-video-status")).toHaveCount(0);
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await interrupt();
+  await expect(page.getByRole("alertdialog")).toContainText("nur eine Verbindung");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".multiview object, .multiview video")).toHaveCount(1);
+  expect(await page.evaluate(() => localStorage.getItem("dado.tv.multiview-single"))).toBe("1");
+});
+
 test("Samsung before Tizen 7 can play one multiview window at a time with the Live TV player", async ({ page }, info) => {
   await page.addInitScript(() => {
     sessionStorage.setItem("show-multiview-notice", "1");

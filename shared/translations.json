@@ -3044,10 +3044,10 @@
     "fr": "YouTube n’autorise pas cette bande-annonce ici. Scannez le code, elle fonctionnera peut-être sur votre téléphone.",
     "it": "YouTube non consente questo trailer qui. Scansiona il codice, forse funziona sul telefono."
   },
-  "Two pictures at once did not play on this TV. Multiview now shows the selected channel. Use “Two pictures” at the top to try again.": {
-    "tr": "Bu televizyonda iki görüntü aynı anda oynatılamadı. Multiview şimdi seçili kanalı gösteriyor. Yukarıdaki “İki görüntü” ile yeniden deneyebilirsin.",
-    "fr": "Deux images simultanées n’ont pas fonctionné sur ce téléviseur. Multiview affiche maintenant la chaîne sélectionnée. Réessayez avec « Deux images » en haut.",
-    "it": "Due immagini insieme non hanno funzionato su questo TV. Multiview mostra ora il canale selezionato. Riprova con “Due immagini” in alto."
+  "Two pictures at once did not play. Either this TV can only show one, or your provider allows only one connection. Multiview now shows the selected channel. Use “Two pictures” at the top to try again.": {
+    "tr": "İki görüntü aynı anda oynatılamadı. Ya televizyon yalnızca bir görüntü gösterebiliyor ya da sağlayıcın yalnızca bir bağlantıya izin veriyor. Multiview şimdi seçili kanalı gösteriyor. Yukarıdaki “İki görüntü” ile yeniden deneyebilirsin.",
+    "fr": "Deux images simultanées n’ont pas fonctionné. Soit ce téléviseur n’en affiche qu’une, soit votre fournisseur n’autorise qu’une connexion. Multiview affiche maintenant la chaîne sélectionnée. Réessayez avec « Deux images » en haut.",
+    "it": "Due immagini insieme non hanno funzionato. O il TV ne mostra solo una, oppure il tuo provider consente una sola connessione. Multiview mostra ora il canale selezionato. Riprova con “Due immagini” in alto."
   },
   "Two pictures": {
     "tr": "İki görüntü",
