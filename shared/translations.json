@@ -3299,6 +3299,61 @@
     "fr": "Plus tard",
     "it": "Più avanti"
   },
+  "Choose leagues": {
+    "tr": "Ligleri seç",
+    "fr": "Choisir les championnats",
+    "it": "Scegli i campionati"
+  },
+  "Deselect all": {
+    "tr": "Tüm seçimleri kaldır",
+    "fr": "Tout désélectionner",
+    "it": "Deseleziona tutto"
+  },
+  "Select all": {
+    "tr": "Tümünü seç",
+    "fr": "Tout sélectionner",
+    "it": "Seleziona tutto"
+  },
+  "National teams, World Cup and Euro": {
+    "tr": "Milli maçlar, Dünya Kupası ve EURO",
+    "fr": "Sélections, Coupe du monde et Euro",
+    "it": "Nazionali, Mondiali ed Europei"
+  },
+  "Other competitions": {
+    "tr": "Diğer turnuvalar",
+    "fr": "Autres compétitions",
+    "it": "Altre competizioni"
+  },
+  "women and youth too": {
+    "tr": "kadınlar ve gençler dahil",
+    "fr": "femmes et jeunes inclus",
+    "it": "anche femminile e giovanili"
+  },
+  "{count} of {total} selected": {
+    "tr": "{total} içinden {count} seçili",
+    "fr": "{count} sur {total} sélectionnés",
+    "it": "{count} di {total} selezionati"
+  },
+  "The right arrow key always takes you to “Save”.": {
+    "tr": "Sağ ok tuşu sizi her zaman “Kaydet” düğmesine götürür.",
+    "fr": "La flèche droite mène toujours à « Enregistrer ».",
+    "it": "Il tasto freccia destra porta sempre a “Salva”."
+  },
+  "No matches are known for the leagues you chose. Change them with “Filter”.": {
+    "tr": "Seçtiğiniz ligler için bilinen maç yok. Seçimi “Filtre” ile değiştirebilirsiniz.",
+    "fr": "Aucun match connu pour les championnats choisis. Modifiez-les avec « Filtre ».",
+    "it": "Nessuna partita nota per i campionati scelti. Modifica la scelta con “Filtro”."
+  },
+  "Filter": {
+    "tr": "Filtre",
+    "fr": "Filtre",
+    "it": "Filtro"
+  },
+  "Save": {
+    "tr": "Kaydet",
+    "fr": "Enregistrer",
+    "it": "Salva"
+  },
   "Coming up": {
     "tr": "Sırada",
     "fr": "À venir",

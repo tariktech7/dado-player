@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { channelIndex, eventRow, foremost, guideGroups, homeFirst, likelyChannels, matchesQuery, pairing, planEntries, readProgramme, sportChannel, sportEvents, sportOf, sideName, sportSections, teamsOf } from "../src/sport";
 import { readPlan } from "../src/sport-plan";
+import { ALL_LEAGUES, leagueOf } from "../src/sport-leagues";
 import type { Epg, Item } from "../src/types";
 
 const now = 1_800_000_000;
@@ -199,6 +200,21 @@ test("national teams are the same side in every language", () => {
     [fixture("Germany", "Netherlands", 600, { competition: "Nations League" })]);
   assert.equal(event.broadcasts.length, 2);
   assert.deepEqual(event.teams.map((side) => sideName(side, "de")), ["Deutschland", "Niederlande"]);
+});
+test("the league filter reads the plan and guides of many languages", () => {
+  const league = (competition: string, home = "Alpha FC", away = "Beta FC", plan: Parameters<typeof leagueOf>[1] = []) => {
+    const [event] = sportEvents([{ channel: channel("1", "Sport"), rows: [show(`Fußball: ${home} - ${away}`, 0)] }], now);
+    return leagueOf({ ...event, competition }, plan);
+  };
+  for (const [name, id] of [["Spanish LaLiga 2026/2027 · Week 17", "laliga"], ["LaLiga Hypermotion", "laliga2"], ["La Liga 2", "laliga2"], ["2. Bundesliga", "bl2"], ["Piłka nożna · Bundesliga", "bundesliga"], ["Bundesliga Österreich", "austria"],
+    ["Liga włoska", "seriea"], ["Trendyol Süper Lig", "superlig"], ["PL", "pl"], ["Egyptian Premier League", "other"], ["AFC Champions League Two", "other"], ["Piłka nożna · Liga Konferencji UEFA", "uecl"], ["Taça da Liga", "primeira"],
+    ["Türkiye Kupası", "kupa"], ["Süper Kupa", "kupa"], ["PKO BP Ekstraklasa", "other"], ["Euro Qualifiers", "national"], ["Supercopa de España", "copa"], ["Scottish Premiership", "scotland"], ["3. Liga", "bl3"], ["", "other"]]) assert.equal(league(name), id, name);
+  assert.equal(league("", "Türkei", "Brasilien"), "national");
+  assert.equal(league("Bundesliga", "Bayern München Frauen", "Wolfsburg Frauen"), "other");
+  // A repeat whose guide names no league, once at home and once away.
+  const plan = [fixture("Galatasaray", "Alanyaspor", -90 * 86400, { competition: "Süper Lig" })];
+  assert.deepEqual([league("", "Galatasaray", "Alanyaspor", plan), league("", "Alanyaspor", "Galatasaray", plan)], ["superlig", "superlig"]);
+  assert.equal(new Set(ALL_LEAGUES).size, ALL_LEAGUES.length);
 });
 test("channels in the language of the app come first, channels for one match after them", () => {
   assert.deepEqual(homeFirst(["AR: BEIN 1", "DE: SERIE A - A - B (02.01 11:57)", "DE: DAZN 2", "UK: SKY"], (name) => name, "de"), ["DE: DAZN 2", "DE: SERIE A - A - B (02.01 11:57)", "AR: BEIN 1", "UK: SKY"]);

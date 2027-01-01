@@ -3112,6 +3112,11 @@ function App({ initialSaved }: { initialSaved: Saved }) {
                   <SportPage key={pid} id={pid} provider={providerRef.current} channels={openLive} categories={catalog.categories.live}
                     teams={saved.sportTeams?.[pid] || EMPTY_TEAMS} setTeams={(teams) => changed({
                       ...savedRef.current, sportTeams: { ...savedRef.current.sportTeams, [pid]: teams } })}
+                    leagues={saved.sportLeagues?.[pid]} setLeagues={(leagues) => {
+                      const sportLeagues = { ...savedRef.current.sportLeagues };
+                      if (leagues) sportLeagues[pid] = leagues; else delete sportLeagues[pid];
+                      changed({ ...savedRef.current, sportLeagues });
+                    }}
                     query={query} setQuery={setQuery} ownSearch={cinema} active={!full && !busy} back={sportBack}
                     clock={(at) => clock(at, saved.settings.clockFormat)} play={(channel) => {
                       // Only what the current list still holds may play.

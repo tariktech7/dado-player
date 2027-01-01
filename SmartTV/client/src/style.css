@@ -2904,6 +2904,18 @@ hr {
 /* The classic header already holds the way back. */
 .classic-shell:not(.cinema-shell) .sport-detail > .menu-back { display: none; }
 .sport-detail > h1 { text-align: left; }
+.league-dialog { width: 1240px; overflow: hidden; }
+.league-body { display: flex; margin-top: 20px; }
+.league-list { flex: 1; min-width: 0; max-height: 690px; padding: 8px; overflow: auto; }
+.league-list button { display: flex; align-items: center; width: 100%; min-height: 72px; margin-bottom: 12px; text-align: left; }
+.league-list button > * + * { margin-left: 20px; }
+.league-list small { margin-left: auto; color: var(--muted); font-size: 22px; }
+.league-list .league-all { justify-content: center; }
+.league-box { display: inline-block; flex: none; width: 36px; height: 36px; border: 2px solid var(--muted); border-radius: 8px; line-height: 32px; text-align: center; }
+.league-list [aria-checked="true"] .league-box { border-color: #6fc3ff; color: #6fc3ff; }
+.league-side { flex: none; width: 330px; margin-left: 36px; padding-top: 8px; }
+.league-side button { display: block; width: 100%; min-height: 72px; margin-bottom: 14px; text-align: center; }
+.league-side p { margin-top: 18px; font-size: 22px; line-height: 32px; }
 .sport-when { font-size: 28px; }
 .sport-note { color: var(--muted); font-size: 24px; }
 .sport-foot { margin: 30px 0 20px; color: var(--muted); font-size: 22px; text-align: center; }

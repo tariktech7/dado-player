@@ -5849,6 +5849,47 @@ test("teams are found, followed per profile and kept after a restart", async ({p
   await expect(page.locator(".sport-detail")).toContainText("Die Zeit gilt für die Sendung");
   await expect(page.locator(".sport-channels button")).toContainText("Sender jetzt öffnen");
 });
+for (const layout of ["modern", "classic", "cinema"] as const) test(`${layout}: leagues are chosen by remote, saved and kept after a restart`, async ({page}) => {
+  await sport(page, layout);
+  const open = page.locator('[data-focus-key="sport-filter"]'), dialog = page.locator(".league-dialog"), press = (key: string) => page.keyboard.press(key);
+  await expect(page.locator(".sport-card", {hasText: "Arsenal"})).toHaveCount(1);
+  await page.locator('[data-focus-key="sport-tab:teams"]').focus();
+  await press("ArrowRight");
+  await expect(open).toBeFocused();
+  await press("Enter");
+  await expect(dialog.locator('[aria-checked="true"]')).toHaveCount(31);
+  await expect(dialog.getByRole("button", {name: "Alle abwählen"})).toBeFocused();
+  await press("Enter");
+  await expect(dialog.locator('[aria-checked="true"]')).toHaveCount(0);
+  // Down to La Liga, then straight to "Save" and back to the same row.
+  for (const key of ["ArrowDown", "ArrowDown", "Enter", "ArrowRight"]) await press(key);
+  await expect(dialog.getByRole("button", {name: "Speichern"})).toBeFocused();
+  await press("ArrowLeft");
+  await expect(dialog.getByRole("checkbox", {name: /^✓?\s*La Liga\s*Spanien/})).toBeFocused();
+  for (let i = 0; i < 40; i++) await press("ArrowDown");
+  await expect(dialog.getByRole("checkbox", {name: /Weitere Wettbewerbe/})).toBeFocused();
+  await expect(dialog.getByRole("checkbox", {name: /Weitere Wettbewerbe/})).toBeInViewport();
+  await page.screenshot({path: test.info().outputPath(`sport-filter-${layout}.png`), animations: "disabled"});
+  await press("ArrowRight");
+  await press("Enter");
+  await expect(dialog).toHaveCount(0);
+  await expect(open).toBeFocused();
+  await expect(open).toHaveText("Filter · 1");
+  await expect(page.locator(".sport-card", {hasText: "Getafe"})).toHaveCount(1);
+  await expect(page.locator(".sport-card", {hasText: "Arsenal"})).toHaveCount(0);
+  await page.reload();
+  await page.locator('[data-focus-key="sport"]').first().click();
+  await expect(open).toHaveText("Filter · 1");
+  // Back leaves the choice as it was. All chosen means no filter.
+  await open.focus();
+  for (const key of ["Enter", "Enter"]) await press(key);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(open).toHaveText("Filter · 1");
+  for (const key of ["Enter", "Enter", "Enter", "ArrowRight", "Enter"]) await press(key);
+  await expect(open).toHaveText("Filter");
+  await expect(page.locator(".sport-card", {hasText: "Arsenal"})).toHaveCount(1);
+});
 test("a big list asks for a limited number of sports channels", async ({page}) => {
   const {asked} = await sport(page, "classic", 1500);
   const more = page.getByRole("button", {name: /Weitere Sportsender/});

@@ -120,6 +120,8 @@ export interface Saved {
   history: Record<string, Watched[]>;
   removedProviders?: Record<string, string>;
   sportTeams?: Record<string, FollowedTeam[]>;
+  /** The competitions to show, by profile. Without an entry all are shown. */
+  sportLeagues?: Record<string, string[]>;
 }
 /** A side found in the guide, or a search term the viewer saved because the guide names no such team yet. */
 export interface FollowedTeam {

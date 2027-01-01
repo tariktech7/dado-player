@@ -81,8 +81,11 @@ for (const code of Object.keys(nations)) {
 const LANGUAGES = ["en", "de", "tr", "fr", "it"];
 /** "Germany" becomes "Deutschland" in a German app. Clubs keep their name. */
 export function sideName(side: Team, language: string): string {
-  const names = side.sport === "football" ? LABELS.get(side.id.slice(side.id.lastIndexOf(":") + 1)) : undefined;
-  return names ? names[Math.max(0, LANGUAGES.indexOf(language))] : side.name;
+  return (side.sport === "football" && nationName(side.id.slice(side.id.lastIndexOf(":") + 1), language)) || side.name;
+}
+export function nationName(name: string, language: string): string {
+  const names = LABELS.get(plain(name));
+  return names ? names[Math.max(0, LANGUAGES.indexOf(language))] : "";
 }
 
 let lastChannel = "", lastSport: Sport | null = null;
@@ -354,6 +357,15 @@ function fixturesOf(plan: Fixture[], side: Team): Planned[] {
   const list = new Set<Planned>();
   for (const word of corners(side).concat(spoken(side).map((name) => `${side.sport}:${name}`))) for (const entry of words.get(word) || []) list.add(entry);
   return [...list];
+}
+/** The competition in which the plan holds this pairing, at home or away. */
+export function pairingLeague(teams: Team[], plan: Fixture[]): string {
+  if (teams.length !== 2) return "";
+  for (const pair of [teams, [teams[1], teams[0]]]) {
+    const entry = fixturesOf(plan, pair[0]).find((other) => other.fixture.competition && (sameTeams(pair, other.teams, Infinity) || akin(pair, other)));
+    if (entry) return entry.fixture.competition!;
+  }
+  return "";
 }
 const calendars = new WeakMap<Fixture[], Map<string, number[]>>();
 /** Europe plays on few evenings. On any other day its matches are repeats. */

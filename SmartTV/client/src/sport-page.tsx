@@ -1,8 +1,11 @@
+import { createPortal } from "preact/compat";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Provider } from "./api";
 import { fmt, languageLocale, t } from "./i18n";
 import { TVInput } from "./input";
+import { isBackKey, scrollFocused } from "./platform";
 import { LATER_DAYS, channelIndex, eventRow, foremost, guideGroups, homeFirst, importance, likelyChannels, matchesQuery, planEntries, readAhead, sameSide, sideName, sportChannel, sportEvents, sportSections, teamsOf, type Fixture, type GuideEntry, type Sport, type SportDay, type SportEvent, type Team } from "./sport";
+import { ALL_LEAGUES, LEAGUES, OTHER, leagueNation, leagueOf } from "./sport-leagues";
 import { usePlan } from "./sport-plan";
 import { itemKey, type Category, type Epg, type FollowedTeam, type Item } from "./types";
 
@@ -101,7 +104,58 @@ const heading = (event: SportEvent) => event.teams.length ? event.teams.map(labe
 const variantName = (variant: string) => variant.split("-").filter(Boolean)
   .map((part) => part === "women" ? t("Frauen", "Women") : part === "youth" ? t("Jugend", "Youth") : part.toUpperCase()).join(" · ");
 
-export function SportPage({ id, provider, channels, categories, teams, setTeams, query, setQuery, ownSearch, active, clock, play, back }: {
+/** Choose the competitions. From every row the right key leads straight to "Save". */
+function LeagueFilter({ chosen, save, close }: { chosen?: string[]; save: (leagues?: string[]) => void; close: () => void }) {
+  const [draft, setDraft] = useState(() => new Set(chosen ? ALL_LEAGUES.filter((league) => chosen.includes(league)) : ALL_LEAGUES));
+  const list = useRef<HTMLDivElement>(null), side = useRef<HTMLDivElement>(null), row = useRef<HTMLElement | null>(null);
+  const leave = useRef(close);
+  leave.current = close;
+  useLayoutEffect(() => {
+    list.current?.querySelector<HTMLElement>("button")?.focus();
+    const key = (event: KeyboardEvent) => {
+      if (!isBackKey(event) && !event.key.startsWith("Arrow")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (isBackKey(event)) { leave.current(); return; }
+      const current = document.activeElement as HTMLElement, inside = !!list.current?.contains(current);
+      let next: Element | null | undefined;
+      if (event.key === "ArrowRight") next = inside ? side.current?.querySelector("button") : null;
+      else if (event.key === "ArrowLeft") next = inside ? null : row.current;
+      else next = event.key === "ArrowDown" ? current.nextElementSibling : current.previousElementSibling;
+      if (!list.current?.contains(current) && !side.current?.contains(current)) next = row.current || list.current?.querySelector("button");
+      if (!next || next.tagName !== "BUTTON") return;
+      (next as HTMLElement).focus({ preventScroll: true });
+      scrollFocused(next as HTMLElement);
+    };
+    document.addEventListener("keydown", key, true);
+    return () => document.removeEventListener("keydown", key, true);
+  }, []);
+  const toggle = (league: string) => setDraft((old) => { const next = new Set(old); if (!next.delete(league)) next.add(league); return next; });
+  const title = t("Ligen auswählen", "Choose leagues"), language = languageLocale().slice(0, 2);
+  const entry = (league: string, name: string, detail: string) => <button key={league} type="button" role="checkbox" aria-checked={draft.has(league)} onClick={() => toggle(league)}>
+    <span class="league-box" aria-hidden="true">{draft.has(league) ? "✓" : ""}</span><span>{name}</span>{detail && <small>{detail}</small>}
+  </button>;
+  return createPortal(<div class="scrim" onClick={(event) => { if (event.target === event.currentTarget) close(); }}>
+    <section class="modal glass league-dialog" role="dialog" aria-modal="true" aria-label={title}>
+      <h2>{title}</h2>
+      <div class="league-body">
+        <div ref={list} class="league-list" onFocusCapture={(event) => { row.current = event.target as HTMLElement; }}>
+          <button type="button" class="league-all" onClick={() => setDraft(new Set(draft.size ? [] : ALL_LEAGUES))}>{draft.size ? t("Alle abwählen", "Deselect all") : t("Alle auswählen", "Select all")}</button>
+          {LEAGUES.map((league) => entry(league.id, league.name || t("Länderspiele, WM und EM", "National teams, World Cup and Euro"), leagueNation(league, language)))}
+          {entry(OTHER, t("Weitere Wettbewerbe", "Other competitions"), t("auch Frauen und Jugend", "women and youth too"))}
+        </div>
+        <div ref={side} class="league-side">
+          <button type="button" class="primary" onClick={() => save(draft.size === ALL_LEAGUES.length ? undefined : ALL_LEAGUES.filter((league) => draft.has(league)))}>{t("Speichern", "Save")}</button>
+          <button type="button" onClick={close}>{t("Abbrechen", "Cancel")}</button>
+          <p class="muted">{fmt(t("{count} von {total} ausgewählt", "{count} of {total} selected"), { count: draft.size, total: ALL_LEAGUES.length })}</p>
+          <p class="muted">{t("Mit der rechten Pfeiltaste kommst du jederzeit zu „Speichern“.", "The right arrow key always takes you to “Save”.")}</p>
+        </div>
+      </div>
+    </section>
+  </div>, document.getElementById("app")!);
+}
+
+export function SportPage({ id, provider, channels, categories, teams, setTeams, leagues, setLeagues, query, setQuery, ownSearch, active, clock, play, back }: {
   id: string;
   provider: Provider | null;
   /** Without locked channels, so that no match gives them away. */
@@ -109,6 +163,8 @@ export function SportPage({ id, provider, channels, categories, teams, setTeams,
   categories: Category[];
   teams: FollowedTeam[];
   setTeams: (teams: FollowedTeam[]) => void;
+  leagues?: string[];
+  setLeagues: (leagues?: string[]) => void;
   query: string;
   setQuery: (query: string) => void;
   ownSearch: boolean;
@@ -118,7 +174,7 @@ export function SportPage({ id, provider, channels, categories, teams, setTeams,
   back: { current: (() => boolean) | null };
 }) {
   const [tab, setTab] = useState<Tab>("football"), [openId, setOpenId] = useState(""), [now, setNow] = useState(() => Date.now() / 1000),
-    [all, setAll] = useState("");
+    [all, setAll] = useState(""), [filter, setFilter] = useState(false);
   const root = useRef<HTMLDivElement>(null), returnTo = useRef(""), anchor = useRef<{ key: string; top: number } | null>(null);
   const { fixtures: plan, rights } = usePlan(active), guide = useGuide(provider, channels, categories, active, plan);
   useEffect(() => {
@@ -130,8 +186,10 @@ export function SportPage({ id, provider, channels, categories, teams, setTeams,
   const known = useMemo(() => teamsOf(events), [events]);
   const search = query.trim();
   const follows = (event: SportEvent) => teams.some((team) => team.term ? matchesQuery(text(event), team.name) : event.teams.some((side) => sameSide(side.id, team.id)));
-  const visible = useMemo(() => events.filter((event) => search ? matchesQuery(text(event), search) : tab === "teams" ? follows(event) : event.sport === tab && (!event.planned || (event.planned === "time" && (importance(event) >= TOP ? event.start < now + PLAN_TOP : event.start > now && event.start < now + PLAN_ONLY)))),
-    [events, search, tab, teams]);
+  const inLeagues = (event: SportEvent) => !leagues || event.sport !== "football" || leagues.includes(leagueOf(event, plan));
+  const closeFilter = () => { setFilter(false); find("sport-filter")?.focus({ preventScroll: true }); };
+  const visible = useMemo(() => events.filter((event) => search ? matchesQuery(text(event), search) : tab === "teams" ? follows(event) : event.sport === tab && inLeagues(event) && (!event.planned || (event.planned === "time" && (importance(event) >= TOP || (leagues && tab === "football") ? event.start < now + PLAN_TOP : event.start > now && event.start < now + PLAN_ONLY)))),
+    [events, search, tab, teams, leagues]);
   const sections = sportSections(visible, now);
   const opened = events.find((event) => event.id === openId);
   const followed = (team: string) => teams.some((entry) => entry.id === team);
@@ -252,15 +310,21 @@ export function SportPage({ id, provider, channels, categories, teams, setTeams,
     : guide.state === "loading" ? t("Programmführer wird durchsucht …", "Searching the TV guide…")
     : !guide.filled ? t("Dein Anbieter liefert für diese Sender keinen Programmführer.", "Your provider has no TV guide for these channels.")
     : tab === "teams" && !search && !teams.length ? t("Suche ein Team und folge ihm. Seine nächsten bekannten Spiele stehen dann hier.", "Search for a team and follow it. Its next known matches will appear here.")
+    : tab === "football" && !search && leagues ? t("Für deine ausgewählten Ligen sind keine Spiele bekannt. Die Auswahl änderst du mit „Filter“.", "No matches are known for the leagues you chose. Change them with “Filter”.")
     : t("Keine Spiele im bekannten Zeitraum.", "No matches in the known period.");
   return <div ref={root} class="sport-page" data-sport-profile={id} onFocusCapture={remember}>
     <h1>{t("Sport", "Sports")}</h1>
     <div class="kind-tabs" role="tablist" aria-label={t("Sportart", "Sport")}>
       {tabs.map(([key, label]) => <button key={key} role="tab" data-focus-key={`sport-tab:${key}`} aria-selected={!search && tab === key} class={!search && tab === key ? "selected" : ""}
         onClick={() => { setTab(key); setAll(""); if (search) setQuery(""); }}>{label}</button>)}
+      <button data-focus-key="sport-filter" aria-haspopup="dialog" onClick={() => setFilter(true)}>{leagues ? `${t("Filter", "Filter")} · ${leagues.length}` : t("Filter", "Filter")}</button>
       {ownSearch && <TVInput class="sport-search" type="search" value={query} placeholder={t("Team suchen", "Search for a team")} aria-label={t("Team suchen", "Search for a team")}
         onInput={(event) => setQuery(event.currentTarget.value)} />}
     </div>
+    {filter && <LeagueFilter chosen={leagues} close={closeFilter} save={(chosen) => {
+      // The choice is about football, so that is what the viewer sees next.
+      setLeagues(chosen); setTab("football"); setAll(""); if (search) setQuery(""); closeFilter();
+    }} />}
     {search ? <div class="sport-teams">{found.map((team) => followButton(asFollowed(team)))}{!found.length && followButton(term)}</div>
       : tab === "teams" && teams.length > 0 && <div class="sport-teams">{teams.map(followButton)}</div>}
     {cards(t("Jetzt", "Now"), sections.now)}
