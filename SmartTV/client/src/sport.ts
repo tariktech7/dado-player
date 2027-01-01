@@ -1,5 +1,5 @@
-// Finds matches in the programme guide of the active profile. Nothing leaves the device
-// and nothing is added: what the guide does not say stays unknown.
+// Finds matches in the programme guide of the active profile and compares them with the public
+// match plan of Dado Connect. All comparing happens here: the channel list never leaves the device.
 import type { Epg, Item } from "./types";
 
 export type Sport = "football" | "basketball" | "mma";
@@ -19,7 +19,11 @@ export interface SportEvent {
   broadcasts: Broadcast[];
   /** The same match at other times, mostly repeats the guide does not mark. */
   later: Broadcast[];
+  /** Known from the match plan only. With "day" the time is still open. */
+  planned?: "time" | "day";
 }
+/** A match of the public plan. */
+export interface Fixture { sport: Sport; start: number; home?: string; away?: string; title?: string; competition?: string; day?: boolean }
 export interface GuideEntry { channel: Item; rows: Epg[] }
 
 const SPORTS: [Sport, RegExp][] = [
@@ -208,7 +212,75 @@ const corners = (side: Team) => { const words = side.id.slice(side.id.lastIndexO
 const sameTeams = (a: Team[], b: Team[], apart: number) => a.length === 2 && b.length === 2 &&
   ((sameSide(a[0].id, b[0].id) && sameSide(a[1].id, b[1].id)) || (apart < 12 * 3600 && sameSide(a[0].id, b[1].id) && sameSide(a[1].id, b[0].id)));
 
-export function sportEvents(guide: GuideEntry[], now: number): SportEvent[] {
+// Words many clubs share say nothing about who plays.
+const COMMON = /^(united|city|town|real|club|clube|sporting|racing|athletic|atletico|deportivo|borussia|olympique|county|rovers|wanderers|albion|angeles|york|state|saint|north|west|south|east|golden|trail|new|los|san|den|del|von|the)$/;
+const spoken = (side: Team) => {
+  const name = side.id.slice(side.id.lastIndexOf(":") + 1), words = name.split(" ").filter((word) => word.length > 3 && !COMMON.test(word));
+  return words.length ? words : [name];
+};
+const cardKey = (title: string, sport: Sport = "mma") => {
+  const card = /\b(ufc|oktagon|pfl|bellator) (\d+|fight night)\b/.exec(plain(title));
+  return `${sport}#${card ? card[0] : plain(title)}`;
+};
+/** "Celta Vigo" and "RC Celta de Vigo": official and everyday names share a word that stands for the club. */
+const akin = (a: Team[], b: Planned) => a.length === 2 && b.teams.length === 2 && a.every((side, i) => side.variant === b.teams[i].variant &&
+  side.sport === b.teams[i].sport && spoken(side).some((word) => b.words[i].indexOf(word) >= 0));
+const fromPlan = ({ fixture, teams }: Planned): Found => ({ sport: fixture.sport, teams, repeat: false, competition: fixture.competition || "",
+  title: teams.length ? `${teams[0].name} – ${teams[1].name}` : fixture.title || "" });
+interface Planned { fixture: Fixture; teams: Team[]; words: string[][]; end: number }
+const plans = new WeakMap<Fixture[], Planned[]>();
+function planned(plan: Fixture[]): Planned[] {
+  let list = plans.get(plan);
+  if (!list) {
+    list = plan.map((fixture) => {
+      const teams = fixture.home && fixture.away ? [fixture.home, fixture.away].map((name) => team(name, fixture.sport, fixture.competition || "")) : [];
+      return { fixture, teams, words: teams.map(spoken), end: fixture.start + (fixture.day ? 12 * 3600 : LENGTH[fixture.sport]) };
+    });
+    plans.set(plan, list);
+  }
+  return list;
+}
+const named = (text: string, entry: Planned) => entry.words.length === 2 && entry.words.every((words) => words.some((word) => text.includes(` ${word} `)));
+const spaced = (text: string) => ` ${plain(text).replace(/[^a-z0-9\u0370-\u1fff\u3040-\u9fff\uac00-\ud7af]+/g, " ")} `;
+
+/** Channels named after a match, without a time of their own: the plan knows when it starts. */
+export function planEntries(channels: Item[], plan: Fixture[], now: number): GuideEntry[] {
+  const near = planned(plan).filter((entry) => !entry.fixture.day && entry.end > now && entry.fixture.start < now + 36 * 3600);
+  const byWord = new Map<string, Planned[]>(), found: GuideEntry[] = [];
+  for (const entry of near) for (const word of entry.words[0] || []) byWord.set(word, (byWord.get(word) || []).concat(entry));
+  if (byWord.size) for (const channel of channels) {
+    if (!/ (-|–|vs?\.?|x|@|gegen|contre|contro) /i.test(channel.name)) continue;
+    const text = spaced(channel.name);
+    for (const word of text.trim().split(" ")) {
+      const entry = (byWord.get(word) || []).find((other) => named(text, other));
+      if (!entry) continue;
+      const { home, away, start } = entry.fixture;
+      found.push({ channel, rows: [{ title: `${home} - ${away}`, description: "", start, end: entry.end }] });
+      break;
+    }
+  }
+  return found;
+}
+
+const planHits = new WeakMap<Epg, { plan: Fixture[]; hit: Planned | null }>();
+/** A programme that names both sides without the usual "A - B", around the planned kick-off. */
+function planHit(row: Epg, plan: Fixture[]): Planned | null {
+  const old = planHits.get(row);
+  if (old?.plan === plan) return old.hit;
+  let hit: Planned | null = null;
+  const length = row.end - row.start;
+  if (length >= 80 * 60 && length <= 6 * 3600) {
+    const near = planned(plan).filter(({ fixture, words }) => words.length && !fixture.day && row.start > fixture.start - 100 * 60 && row.start < fixture.start + 30 * 60);
+    if (near.length) {
+      const text = spaced(`${row.title} ${row.description.slice(0, 300)}`), title = plain(row.title);
+      if (!SHOW.test(title) && !REPEAT.test(title)) hit = near.find((entry) => named(text, entry)) || null;
+    }
+  }
+  planHits.set(row, { plan, hit });
+  return hit;
+}
+
+export function sportEvents(guide: GuideEntry[], now: number, plan: Fixture[] = []): SportEvent[] {
   const rows: { channel: Item; row: Epg; found: Found }[] = [], open: { channel: Item; row: Epg; pair: Pair }[] = [], sides = new Map<string, Sport | null>();
   const bare = (side: Team) => side.id.slice(side.id.lastIndexOf(":") + 1);
   // "Newcastle" alone is enough later on, unless two sports use the word.
@@ -223,7 +295,11 @@ export function sportEvents(guide: GuideEntry[], now: number): SportEvent[] {
         learn(name, side.sport);
         if (first !== name && first.length > 4) learn(first, side.sport);
       }
-    } else if (result.open) open.push({ channel: entry.channel, row, pair: result.open });
+      continue;
+    }
+    const hit = plan.length ? planHit(row, plan) : null;
+    if (hit) rows.push({ channel: entry.channel, row, found: fromPlan(hit) });
+    else if (result.open) open.push({ channel: entry.channel, row, pair: result.open });
   }
   // "Lyon - Marseille" without a sport: another channel named it for both sides.
   for (const { channel, row, pair } of open) {
@@ -233,11 +309,10 @@ export function sportEvents(guide: GuideEntry[], now: number): SportEvent[] {
     if (found) rows.push({ channel, row, found });
   }
   rows.sort((a, b) => a.row.start - b.row.start);
-  interface Group { found: Found; key: string; last: number; all: Broadcast[] }
+  interface Group { found: Found; key: string; last: number; all: Broadcast[]; plan?: Planned }
   const groups: Group[] = [], byKey = new Map<string, Group[]>(), byWord = new Map<string, Group[]>();
   for (const { channel, row, found } of rows) {
-    const card = /\b(ufc|oktagon|pfl|bellator) (\d+|fight night)\b/.exec(plain(found.title));
-    const key = [found.sport, found.teams.length ? found.teams.map((side) => side.id).join("|") : card ? card[0] : plain(found.title)].join("#");
+    const key = found.teams.length ? `${found.sport}#${found.teams.map((side) => side.id).join("|")}` : cardKey(found.title, found.sport);
     const list = byKey.get(key) || [];
     byKey.set(key, list);
     // Channels repeat a match for days. A second leg comes later.
@@ -270,7 +345,23 @@ export function sportEvents(guide: GuideEntry[], now: number): SportEvent[] {
     if (!group.all.some((other) => other.channel.id === channel.id && other.start === row.start))
       group.all.push({ channel, start: row.start, end: row.end, title: row.title, description: row.description, repeat: found.repeat });
   }
-  return groups.map(({ found, key, all }) => {
+  for (const entry of planned(plan)) {
+    const { fixture, teams, words } = entry;
+    if (!(entry.end > now)) continue;
+    const away = (group: Group) => Math.min(...group.all.map((other) => Math.abs(other.start - fixture.start)));
+    const near = teams.length ? corners(teams[0]).concat(words[0].map((word) => `${fixture.sport}:${word}`)).reduce((list: Group[], word) => list.concat(byWord.get(word) || []), [])
+      : byKey.get(cardKey(fixture.title || "")) || [];
+    const exact = (other: Group) => !teams.length || sameTeams(other.found.teams, teams, away(other));
+    const group = near.filter((other) => !other.plan && away(other) < REPLAY_SECONDS && (exact(other) || akin(other.found.teams, entry)))
+      .sort((a, b) => Number(exact(b)) - Number(exact(a)) || away(a) - away(b))[0];
+    if (!group) { groups.push({ found: fromPlan(entry), key: `plan:${fixture.sport}:${fixture.start}:${fixture.home || fixture.title}`, last: fixture.start, all: [], plan: entry }); continue; }
+    group.plan = entry;
+    if (!group.found.competition && fixture.competition) group.found = { ...group.found, competition: fixture.competition };
+  }
+  return groups.map(({ found, key, all, plan: entry }) => {
+    // The guide holds only later repeats of a match that is still to come.
+    if (entry && (!all.length || (!entry.fixture.day && all.every((other) => other.start > entry.end))))
+      return { ...found, repeat: false, id: key, start: entry.fixture.start, end: entry.end, broadcasts: [], later: all, planned: entry.fixture.day ? "day" as const : "time" as const };
     const first = all.find((other) => !other.repeat) || all[0];
     // Everything that overlaps the first airing belongs to it. The rest is listed as further times.
     const broadcasts = all.filter((other) => other.start < first.end && other.repeat === first.repeat && Math.min(other.end, first.end) - Math.max(other.start, first.start) >= Math.min(other.end - other.start, first.end - first.start) / 2);
@@ -280,12 +371,13 @@ export function sportEvents(guide: GuideEntry[], now: number): SportEvent[] {
 }
 
 export const SOON_SECONDS = 2 * 3600;
-export function sportSections(events: SportEvent[], now: number) {
+export function sportSections(all: SportEvent[], now: number) {
+  const events = all.filter((event) => event.planned !== "day");
   return {
     // A match on many channels at once is rarely a repeat.
     now: events.filter((event) => event.start <= now && event.end > now).sort((a, b) => Number(a.repeat) - Number(b.repeat) || b.broadcasts.length - a.broadcasts.length),
     soon: events.filter((event) => event.start > now && event.start <= now + SOON_SECONDS),
-    later: events.filter((event) => event.start > now + SOON_SECONDS),
+    later: all.filter((event) => event.planned === "day" || event.start > now + SOON_SECONDS),
   };
 }
 /** Every side the guide names, for search and following. */

@@ -1,0 +1,33 @@
+name: Sport fixtures
+
+# One central request per source instead of one per TV. Dado Connect serves the result.
+on:
+  schedule:
+    - cron: "17 */3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sport-fixtures
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and publish the match plan
+        run: |
+          mkdir data
+          curl -sf "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/sport-data/fixtures.json" -o data/fixtures.json || rm -f data/fixtures.json
+          python3 scripts/sport_fixtures.py data/fixtures.json
+          cd data
+          git init -q -b sport-data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add fixtures.json
+          git commit -qm "Update the match plan"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" sport-data

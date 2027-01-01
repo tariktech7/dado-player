@@ -4,6 +4,16 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
+- [ ] **TV-Fehler nach 1.0.8 und Sport-Spielplan · 01.01.2027 · Claude, GPT:** Tarik hat auf Tizen 5 getestet.
+  - [x] Trailer „nicht verfügbar“: 3 von 21 Stichproben sperrt der Rechteinhaber auf jedem Gerät (YouTube-Fehler 150). Die App sagt das jetzt und zeigt den QR-Code; ein Trailer, der nie lief, schließt nicht mehr stumm. Im echten Chromium 63 laufen die freigegebenen Trailer
+  - [x] Multiview vor Tizen 7: Fenster 1 über AVPlay, Fenster 2 über HTML-Video, bei Fehler zurück auf ein Bild, Umschalter „Nur ein Bild / Zwei Bilder“. Samsung sichert das Paar nicht zu, nur Tariks Tizen-5-Gerät kann es bestätigen
+  - [x] Zurück aus einem Sender führt dorthin, wo man war: Ursache war der sichtbare Knopf der nativen App, er sprang immer in die Senderliste. Aus dem Sportmenü führt auch OK zurück zum Spiel
+  - [x] Sport im TV-Client: öffentlicher Spielplan (OpenLigaDB, openfootball, sporting-events.org), zentral alle drei Stunden auf GitHub gebaut, über Dado Connect verteilt, Namensabgleich nur auf dem Gerät. Mit dem echten Programmführer z. B. Leeds – Everton 14 statt 10 Sender
+  - [ ] Spielplan in der nativen App (GPT, `src/sport.rs`, `src/ui/sport.rs`)
+  - [ ] Auf Tariks Fernseher (Tizen 9) ausprobieren
+  - [ ] TV-Webupdate veröffentlichen
+  - [ ] Später: Spielplan im Enigma2-Plugin
+
 - [ ] **Film- und Serienraster, neue Filmseite · 01.01.2027 · Claude, GPT · `feature/filme-und-sport`:** [Designauftrag und Abnahme](docs/plans/VOD-FILM-DESIGN.md), dazu Tariks Referenzfoto (privat, nicht im Repo). Trailer müssen direkt in Dado Player laufen, es darf sich keine YouTube-App öffnen (Tarik, 01.01.).
   - [x] TV-Client: vier Spalten, zwei volle Reihen und ein Viertel; Filmseite mit Szenenbild, Sternen, Jahr, Laufzeit, Trailer und Cast in allen drei Stilen. Trailer mit echtem YouTube-Player im Browser geprüft, nicht auf einem Fernseher
   - [x] Trailerseite am 01.01. mit Tariks Ja auf Dado Connect veröffentlicht, spielt dort einen echten Trailer; alle übrigen Seiten unverändert. `deploy.py` veröffentlicht dabei immer auch `dado-admin` neu (nur der Code, der im Lizenzdienst schon läuft)

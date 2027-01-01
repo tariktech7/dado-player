@@ -91,6 +91,8 @@
   align-items: center;
   margin: 0 22px 10px;
 }
+#app .classic-header.multiview-header-modes { grid-template-columns: repeat(2, var(--multiview-control-width)) minmax(0, 1fr) repeat(2, var(--multiview-control-width)); }
+.multiview-header-modes h1 { grid-column: 3; }
 #app .multiview-header > * + * { margin-left: 0; }
 .multiview-header h1 { margin: 0; font-size: 27px; text-align: center; }
 #app .multiview-header .multiview-control {

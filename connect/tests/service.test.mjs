@@ -192,3 +192,9 @@ test('trailer page may be framed by the TV apps and only frames the official pla
  const policy=page.headers.get('content-security-policy');assert.match(policy,/frame-src https:\/\/www\.youtube-nocookie\.com;/);assert.ok(!policy.includes('frame-ancestors'));
  assert.ok(!(await page.text()).includes('abcdefghijk'));assert.equal((await call('/trailer.js')).status,200);assert.equal((await call('/trailer.css')).status,200);
  assert.equal((await call('/')).headers.get('x-frame-options'),'DENY');});
+test('match plan is public, passes nothing on and fails quietly',async t=>{const {call}=await setup(),seen=[];
+ let ok=true;t.mock.method(globalThis,'fetch',async(url,options)=>{seen.push([url,Object.keys(options)]);return ok?new Response('{"parts":{"a":[]}}'):new Response('',{status:500});});
+ const answer=await call('/sport.json?x=1');assert.equal(answer.status,200);assert.equal(answer.headers.get('access-control-allow-origin'),'*');assert.deepEqual(await answer.json(),{parts:{a:[]}});
+ assert.deepEqual(seen,[['https://raw.githubusercontent.com/tariktech7/dado-player/sport-data/fixtures.json',['cf']]]);
+ ok=false;const failed=await call('/sport.json');assert.equal(failed.status,503);assert.equal(failed.headers.get('cache-control'),'no-store');
+});

@@ -38,12 +38,18 @@ export function canUseSamsungTiles() {
   }
 }
 
+export type OldSamsungMode = "two" | "one";
+
 /**
- * Before Tizen 7 apps get a single video plane: IN_APP_MULTIVIEW does not exist
- * and two HTML videos take the decoder from each other, so neither keeps playing.
+ * Before Tizen 7 IN_APP_MULTIVIEW does not exist, and two HTML videos take the
+ * decoder from each other. The first window therefore uses AVPlay and the
+ * second one HTML video. Samsung promises nothing for this pair, so "one" plays
+ * only the selected window with the Live TV player.
  */
-export const samsungSingleStream = () => samsungMultiview() && !canUseSamsungTiles() &&
-  !!(window as any).webapis?.avplay;
+export function oldSamsungMode(): OldSamsungMode | null {
+  if (!samsungMultiview() || canUseSamsungTiles() || !(window as any).webapis?.avplay) return null;
+  return store()?.getPlayer ? "two" : "one";
+}
 
 type PositionUpdate = "normal" | "immediate" | "after-paint";
 
@@ -79,7 +85,9 @@ export function liveTarget(range: string | undefined, wanted: number): number {
 
 export type TileState = "loading" | "ready" | "failed";
 
-export function SamsungTile({ item, index, audible, visible, expanded, fullscreen, timeout, loading, unavailable, onState }: {
+export function SamsungTile({ item, index, audible, visible, expanded, fullscreen, mixed, timeout, loading, unavailable, onState }: {
+  /** The other window is an HTML video, so AVPlay does not hand over the sound by itself. */
+  mixed?: boolean;
   item: Item; index: number; audible: boolean; visible: boolean;
   expanded: boolean; fullscreen: boolean; timeout: number; loading: string; unavailable: string;
   onState?: (state: TileState | null) => void;
@@ -212,6 +220,9 @@ export function SamsungTile({ item, index, audible, visible, expanded, fullscree
       }
       if (!options.current.audible) {
         audioRequested = false;
+        if (mixed && openedAt) {
+          try { player?.disableAudioStream(); } catch { /* The stream is restarting and opens muted. */ }
+        }
         return;
       }
       if (!player || !openedAt || audioRequested) return;

@@ -671,7 +671,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         let (back, layer) = live_back(&ctx, back_bounds, s, language);
         if back {
             dismiss_menus(app, &ctx);
-            app.open_live_list();
+            app.back_from_player();
             return;
         }
         layers.push(layer);

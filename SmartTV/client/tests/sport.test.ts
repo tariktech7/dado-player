@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { eventRow, guideGroups, matchesQuery, pairing, readProgramme, sportChannel, sportEvents, sportOf, sportSections, teamsOf } from "../src/sport";
+import { eventRow, guideGroups, matchesQuery, pairing, planEntries, readProgramme, sportChannel, sportEvents, sportOf, sportSections, teamsOf } from "../src/sport";
+import { readPlan } from "../src/sport-plan";
 import type { Epg, Item } from "../src/types";
 
 const now = 1_800_000_000;
@@ -95,4 +96,46 @@ test("a large guide is read quickly", () => {
   const started = Date.now(), events = sportEvents(guide, now);
   console.log(`120000 programmes → ${events.length} events in ${Date.now() - started} ms`);
   assert.ok(events.length > 4900);
+});
+
+const fixture = (home: string, away: string, start = 0, more = {}) => ({ sport: "football" as const, home, away, start: now + start, competition: "Premier League", ...more });
+test("the match plan names a programme that hides its teams and adds matches nobody announces", () => {
+  const plan = [fixture("Leeds United", "Everton"), fixture("Brighton & Hove Albion", "Manchester United", 86400), fixture("Real Madrid", "Getafe", 3600, { day: true, competition: "La Liga" })];
+  const events = sportEvents([
+    { channel: channel("1", "Sky Sports Main Event"), rows: [show("Friday Night Football", -1800, 180, "Leeds United take on Everton at Elland Road.")] },
+    { channel: channel("2", "Sky Sports News"), rows: [show("Football Magazine Show", -1800, 180, "Leeds United and Everton in the talk.")] },
+    { channel: channel("3", "Dado Sport"), rows: [show("LaLiga: Real Madrid CF - Getafe", 7200)] },
+  ], now, plan);
+  const by = (word: string) => events.filter((event) => event.title.includes(word));
+  assert.deepEqual(by("Leeds").map((event) => event.broadcasts.map((broadcast) => broadcast.channel.id)), [["1"]]);
+  assert.equal(by("Leeds")[0].planned, undefined);
+  assert.deepEqual(by("Brighton").map((event) => [event.planned, event.broadcasts.length, event.start]), [["time", 0, now + 86400]]);
+  // The guide knows the time the plan leaves open. It stays one match.
+  assert.deepEqual(by("Getafe").map((event) => [event.planned, event.broadcasts.length]), [[undefined, 1]]);
+});
+test("official and everyday club names are one match, other clubs of a city are not", () => {
+  const guide = [{ channel: channel("1", "Dado Sport 1"), rows: [show("La Liga: Celta Vigo - A Coruna", 0)] }, { channel: channel("2", "Dado Sport 2"), rows: [show("Premier League: Manchester United - Everton", 0)] }];
+  const events = sportEvents(guide, now, [fixture("RC Celta de Vigo", "RC Deportivo La Coruña"), fixture("Manchester City", "Arsenal")]);
+  assert.equal(events.filter((event) => /Vigo/.test(event.title)).length, 1);
+  assert.deepEqual(events.filter((event) => /Manchester/.test(event.title)).map((event) => event.broadcasts.length).sort(), [0, 1]);
+});
+test("a later repeat does not hide the planned kick-off and an open time is never shown as running", () => {
+  const events = sportEvents([{ channel: channel("1", "Dado Sport 1"), rows: [show("Premier League: Chelsea - Fulham", 40_000)] }], now,
+    [fixture("Chelsea", "Fulham", 600), fixture("Lens", "Lille", -3600, { day: true })]);
+  const match = events.find((event) => /Chelsea/.test(event.title))!;
+  assert.deepEqual([match.start, match.broadcasts.length, match.later.length], [now + 600, 0, 1]);
+  const sections = sportSections(events, now);
+  assert.equal(sections.now.length, 0);
+  assert.equal(sections.later.length, 1);
+});
+test("a channel named after a match gets its time from the plan", () => {
+  const channels = [channel("1", "EVENT 7: LEEDS VS EVERTON"), channel("2", "Leeds United TV"), channel("3", "Kino - Everton")];
+  const found = planEntries(channels, [fixture("Leeds United", "Everton", 3600)], now);
+  assert.deepEqual(found.map((entry) => [entry.channel.id, entry.rows[0].start]), [["1", now + 3600]]);
+  assert.equal(planEntries(channels, [fixture("Leeds United", "Everton", 5 * 86400)], now).length, 0);
+});
+test("the plan file is only read where it is complete", () => {
+  assert.deepEqual(readPlan(null), []);
+  assert.deepEqual(readPlan({ parts: { a: "x", b: [null, { sport: "golf", start: 1, title: "x" }, { sport: "mma", start: "1", title: "x" }, { sport: "football", start: 5, home: "A" }] } }), []);
+  assert.equal(readPlan({ parts: { a: [{ sport: "mma", start: 5, title: "UFC 336" }] } })[0].title, "UFC 336");
 });

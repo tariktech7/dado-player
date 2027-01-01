@@ -3319,7 +3319,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
                 {aspectNotice.value === "fill" ? t("Automatisch", "Automatic")
                   : aspectNotice.value === "fit" ? t("Einpassen", "Fit") : t("Strecken", "Stretch")}
               </div>}
-              {preview.kind === "live" && <button class="live-back" onClick={() => leavePlayer(true, true)}>
+              {preview.kind === "live" && <button class="live-back" onClick={() => leavePlayer()}>
                 {t("← Zurück", "← Back")}
               </button>}
               {preview.kind !== "live" && <div class="player-top glass">

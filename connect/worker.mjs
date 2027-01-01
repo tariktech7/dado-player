@@ -51,6 +51,11 @@ export function createHandler({clock=()=>Math.floor(Date.now()/1000)}={}){return
    const [body,type]=path==='/trailer'?[trailerPage,'text/html']:path==='/trailer.js'?[trailerScript,'text/javascript']:[trailerCss,'text/css'];
    return new Response(body,{headers:{'Content-Type':type+'; charset=utf-8','Cache-Control':'public, max-age=3600','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; frame-src https://www.youtube-nocookie.com; base-uri 'none'; form-action 'none'",'Referrer-Policy':'strict-origin-when-cross-origin','X-Content-Type-Options':'nosniff'}});
   }
+  if(request.method==='GET'&&path==='/sport.json'){
+   // The match plan is built on GitHub every few hours. Nothing about the viewer is passed on.
+   const plan=await globalThis.fetch('https://raw.githubusercontent.com/tariktech7/dado-player/sport-data/fixtures.json',{cf:{cacheEverything:true,cacheTtl:1800}}).catch(()=>null);
+   return new Response(plan?.ok?plan.body:'{"parts":{}}',{status:plan?.ok?200:503,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':plan?.ok?'public, max-age=1800':'no-store','Access-Control-Allow-Origin':'*','X-Content-Type-Options':'nosniff'}});
+  }
   if(request.method==='GET'&&['/','/privacy','/portal.js','/style.css'].includes(path)){
    return new Response(path==='/'?page:path==='/privacy'?privacy:path==='/portal.js'?script:css,{headers:{'Content-Type':['/','/privacy'].includes(path)?'text/html; charset=utf-8':path==='/portal.js'?'text/javascript; charset=utf-8':'text/css; charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",'Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY'}});
   }

@@ -81,6 +81,7 @@ export function FilmCast({ cast }: { cast: CastMember[] }) {
     on Android TVs, whose packages forbid foreign pages. The code helps where neither works. */
 export function TrailerButton({ id }: { id: string }) {
   const [view, setView] = useState<"" | "video" | "code">("");
+  const [blocked, setBlocked] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null), close = useRef<HTMLButtonElement>(null),
     stage = useRef<HTMLDivElement>(null), frame = useRef<HTMLIFrameElement>(null);
   const image = useMemo(() => {
@@ -125,6 +126,7 @@ export function TrailerButton({ id }: { id: string }) {
     const message = (event: MessageEvent) => {
       if (event.source !== frame.current?.contentWindow) return;
       if (event.data === "dado-trailer:playing") clearTimeout(late);
+      else if (event.data === "dado-trailer:blocked") setBlocked(true);
       else if (event.data === "dado-trailer:error") setView("code");
       else if (event.data === "dado-trailer:ended") leave();
     };
@@ -141,7 +143,8 @@ export function TrailerButton({ id }: { id: string }) {
       <section class="modal glass trailer-dialog" role="dialog" aria-modal="true" aria-label={title}>
         <h2>{title}</h2>
         <img src={image} alt={t("QR-Code zum Trailer", "QR code for the trailer")} />
-        <p>{t("Der Trailer startet hier nicht? Scanne den Code mit dem Handy.",
+        <p>{blocked ? t("YouTube gibt diesen Trailer hier nicht frei. Scanne den Code, vielleicht läuft er auf dem Handy.",
+          "YouTube does not allow this trailer here. Scan the code, it may play on your phone.") : t("Der Trailer startet hier nicht? Scanne den Code mit dem Handy.",
           "The trailer does not start here? Scan the code with your phone.")}</p>
         <div class="modal-actions"><button ref={close} onClick={leave}>{t("Schließen", "Close")}</button></div>
       </section>

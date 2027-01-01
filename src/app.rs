@@ -4312,6 +4312,11 @@ impl App {
     }
 
     pub(crate) fn open_live_list(&mut self) {
+        // A match keeps its page, so its channels are where the viewer came from.
+        if self.previous_view == View::Sport {
+            self.back_from_player();
+            return;
+        }
         if let Some(item) = &self.current_play {
             if let Some(channel) = item
                 .progress_key
@@ -7560,6 +7565,20 @@ mod tests {
         );
         assert_eq!(app.desktop_return_item.as_deref(), Some(key.as_str()));
         assert_eq!(app.scroll_to, Some(channel));
+    }
+
+    #[test]
+    fn a_channel_opened_from_a_match_returns_to_the_sports_page() {
+        let mut app = App::test_app();
+        app.load_demo();
+        let key = format!("live:{}", app.library.channels[0].id);
+        for leave in [App::back_from_player, App::open_live_list] {
+            app.view = View::Sport;
+            app.play(app.resolve_play(&key).unwrap());
+            leave(&mut app);
+            assert!(app.view == View::Sport);
+            assert!(app.current_play.is_none() && app.preview.is_none());
+        }
     }
 
     #[cfg(windows)]

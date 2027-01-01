@@ -3034,10 +3034,55 @@
     "fr": "Code QR de la bande-annonce",
     "it": "Codice QR del trailer"
   },
+  "YouTube does not allow this trailer here. Scan the code, it may play on your phone.": {
+    "tr": "YouTube bu fragmana burada izin vermiyor. Kodu tara, belki telefonunda açılır.",
+    "fr": "YouTube n’autorise pas cette bande-annonce ici. Scannez le code, elle fonctionnera peut-être sur votre téléphone.",
+    "it": "YouTube non consente questo trailer qui. Scansiona il codice, forse funziona sul telefono."
+  },
+  "Two pictures at once did not play on this TV. Multiview now shows the selected channel. Use “Two pictures” at the top to try again.": {
+    "tr": "Bu televizyonda iki görüntü aynı anda oynatılamadı. Multiview şimdi seçili kanalı gösteriyor. Yukarıdaki “İki görüntü” ile yeniden deneyebilirsin.",
+    "fr": "Deux images simultanées n’ont pas fonctionné sur ce téléviseur. Multiview affiche maintenant la chaîne sélectionnée. Réessayez avec « Deux images » en haut.",
+    "it": "Due immagini insieme non hanno funzionato su questo TV. Multiview mostra ora il canale selezionato. Riprova con “Due immagini” in alto."
+  },
+  "Two pictures": {
+    "tr": "İki görüntü",
+    "fr": "Deux images",
+    "it": "Due immagini"
+  },
+  "One picture": {
+    "tr": "Tek görüntü",
+    "fr": "Une image",
+    "it": "Un’immagine"
+  },
   "The trailer does not start here? Scan the code with your phone.": {
     "tr": "Fragman burada başlamıyor mu? Kodu telefonunla tara.",
     "fr": "La bande-annonce ne démarre pas ici ? Scannez le code avec votre téléphone.",
     "it": "Il trailer non parte qui? Scansiona il codice con il telefono."
+  },
+  "Expected {day}, time not set": {
+    "tr": "Tahminen {day}, saat belli değil",
+    "fr": "Prévu {day}, heure à confirmer",
+    "it": "Previsto {day}, orario da definire"
+  },
+  "On now according to the match plan": {
+    "tr": "Maç programına göre şu an oynanıyor",
+    "fr": "En cours selon le calendrier des matchs",
+    "it": "In corso secondo il calendario"
+  },
+  "No channel for this match was found in your list.": {
+    "tr": "Listende bu maç için kanal bulunamadı.",
+    "fr": "Aucune chaîne de votre liste ne correspond à ce match.",
+    "it": "Nella tua lista non è stato trovato alcun canale per questa partita."
+  },
+  "No channel found": {
+    "tr": "Kanal bulunamadı",
+    "fr": "Aucune chaîne trouvée",
+    "it": "Nessun canale trovato"
+  },
+  "Match plan: OpenLigaDB, openfootball, sporting-events.org": {
+    "tr": "Maç programı: OpenLigaDB, openfootball, sporting-events.org",
+    "fr": "Calendrier : OpenLigaDB, openfootball, sporting-events.org",
+    "it": "Calendario: OpenLigaDB, openfootball, sporting-events.org"
   },
   "Sports": {
     "tr": "Spor",

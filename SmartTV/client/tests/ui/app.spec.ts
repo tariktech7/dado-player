@@ -4252,8 +4252,85 @@ test("stale AppCommon callbacks do not drive screensaver retries", async ({ page
   }
 });
 
-test("Samsung before Tizen 7 plays one multiview window at a time with the Live TV player", async ({ page }, info) => {
-  await page.addInitScript(() => sessionStorage.setItem("show-multiview-notice", "1"));
+/** An old Samsung TV: AVPlay for the first window, HTML video for the second one. */
+async function oldSamsung(page: Page) {
+  await fixture(page, true, true);
+  await page.addInitScript(() => {
+    const host = window as any;
+    host.tizen.systeminfo = { getCapability: () => "5.0" };
+    host.__main = { opens: [] as string[], closed: 0, audible: false, properties: [] as string[] };
+    host.webapis.avplaystore = { getPlayer: () => ({
+      open(url: string) { host.__main.opens.push(url); },
+      close() { host.__main.closed++; }, stop() {}, play() {}, setListener() {}, setDisplayMethod() {}, setDisplayRect() {},
+      setStreamingProperty(name: string) { host.__main.properties.push(name); },
+      enableAudioStream() { host.__main.audible = true; }, disableAudioStream() { host.__main.audible = false; },
+      prepareAsync(ready: () => void) { setTimeout(ready, 0); }, getCurrentTime: () => Date.now(),
+    }) };
+    host.webapis.avplay.getCurrentTime = () => Date.now();
+    Object.defineProperty(HTMLMediaElement.prototype, "currentTime", { configurable: true, get: () => Date.now() });
+    HTMLMediaElement.prototype.play = function () {
+      if (host.__noSecondDecoder) return Promise.reject(Error("No decoder left"));
+      this.dispatchEvent(new Event("playing"));
+      return Promise.resolve();
+    };
+    HTMLMediaElement.prototype.pause = function () {};
+    HTMLMediaElement.prototype.load = function () {};
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Multiview" }).click();
+  const tiles = page.locator("[data-mv-tile]");
+  for (const index of [0, 1]) {
+    await tiles.nth(index).click();
+    await page.getByRole("button", { name: "Alle Sender" }).click();
+    await page.locator("[data-mv-channel]").nth(index).click();
+  }
+  return { tiles, main: () => page.evaluate(() => (window as any).__main) };
+}
+
+test("Samsung before Tizen 7 plays two multiview windows with two separate players", async ({ page }, info) => {
+  const { tiles, main } = await oldSamsung(page);
+  await expect(tiles.locator(".multiview-video-status")).toHaveCount(0);
+  await expect(tiles.first().locator("object")).toHaveCount(1);
+  const second = tiles.nth(1).locator("video");
+  await expect(second).toHaveCount(1);
+  const muted = () => second.evaluate((video: HTMLVideoElement) => video.muted);
+  // Only the selected window is heard, in both directions, and nothing reopens.
+  await expect.poll(async () => [(await main()).audible, await muted()]).toEqual([false, false]);
+  await tiles.first().click();
+  await expect.poll(async () => [(await main()).audible, await muted()]).toEqual([true, true]);
+  await tiles.nth(1).click();
+  await expect.poll(async () => [(await main()).audible, await muted()]).toEqual([false, false]);
+  const state = await main();
+  expect(state.opens).toHaveLength(1);
+  expect(state.closed).toBe(0);
+  expect(state.properties).not.toContain("IN_APP_MULTIVIEW");
+  const tops = await page.locator(".multiview-header button").evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect().top));
+  expect(new Set(tops).size).toBe(1);
+  await page.screenshot({ path: info.outputPath("tizen5-two.png") });
+  // One picture is a choice that stays, two pictures come back on request.
+  await page.getByRole("button", { name: "Nur ein Bild" }).click();
+  await expect(page.locator(".multiview object, .multiview video")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Multiview" }).click();
+  await page.getByRole("button", { name: "Zwei Bilder" }).click();
+  await expect(page.getByRole("button", { name: "Nur ein Bild" })).toBeVisible();
+});
+
+test("Samsung before Tizen 7 falls back to one picture when the second player fails", async ({ page }) => {
+  await page.addInitScript(() => { (window as any).__noSecondDecoder = true; });
+  const { tiles } = await oldSamsung(page);
+  await expect(page.getByRole("alertdialog")).toContainText("Zwei Bilder gleichzeitig liefen");
+  await page.keyboard.press("Enter");
+  await expect(tiles.first().getByText("Zum Abspielen auswählen")).toBeVisible();
+  await expect(tiles.nth(1).locator("object")).toHaveCount(1);
+  await expect(tiles.nth(1).locator(".multiview-video-status")).toHaveCount(0);
+});
+
+test("Samsung before Tizen 7 can play one multiview window at a time with the Live TV player", async ({ page }, info) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem("show-multiview-notice", "1");
+    localStorage.setItem("dado.tv.multiview-single", "1");
+  });
   await fixture(page, true, true);
   await page.addInitScript(() => {
     const host = window as any;
@@ -5415,7 +5492,7 @@ async function trailerService(page: Page) {
     const state = (value, text) => { document.body.textContent = id + text; say({event: "onStateChange", info: value}); };
     let known = false;
     addEventListener("message", event => { const data = JSON.parse(event.data);
-      if (data.event === "listening" && !known) { known = true; if (id === "gesperrt_00") say({event: "onError", info: 150}); else state(1, " spielt"); }
+      if (data.event === "listening" && !known) { known = true; if (id === "gesperrt_00") say({event: "onError", info: 150}); else if (id === "nie_gespiel") state(0, ""); else state(1, " spielt"); }
       if (data.func === "pauseVideo") state(2, " pausiert");
       if (data.func === "playVideo") state(1, " spielt"); });
   </script></body>`}));
@@ -5583,11 +5660,19 @@ test("a trailer that may not play here offers the code for the phone", async ({p
   const trailer = page.getByRole("button", {name: "Trailer ansehen"});
   await trailer.click();
   await expect(page.locator(".trailer-dialog img")).toBeVisible();
+  await expect(page.locator(".trailer-dialog")).toContainText("YouTube gibt diesen Trailer hier nicht frei");
   await expect(page.locator(".trailer-stage")).toHaveCount(0);
   await expect(page.locator(".trailer-dialog").getByRole("button")).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.locator(".trailer-dialog")).toHaveCount(0);
   await expect(trailer).toBeFocused();
+});
+test("a trailer that ends without playing does not just close", async ({page}) => {
+  await films(page, 9, "modern", {...filmInfo, youtube_trailer: "nie_gespiel"});
+  await page.locator('.navigation [data-focus-key="vod"]').click();
+  await page.locator(".catalog-poster").first().click();
+  await page.getByRole("button", {name: "Trailer ansehen"}).click();
+  await expect(page.locator(".trailer-dialog")).toContainText("Der Trailer startet hier nicht?");
 });
 
 /** Sports channels with a small guide of their own. Everything in it is made up. */
@@ -5595,6 +5680,8 @@ async function sport(page: Page, layout: "modern" | "classic" | "cinema", count 
   await fixture(page, true, true);
   const asked: string[] = [], foreign: string[] = [];
   page.on("request", request => { if (!/127\.0\.0\.1|\.invalid|dado-|data:|blob:/.test(request.url())) foreign.push(request.url()); });
+  await page.route("https://dado-connect.dado-licensing.workers.dev/sport.json", route => route.fulfill({headers: {"Access-Control-Allow-Origin": "*"}, json: {parts: {test: [
+    {sport: "football", start: Math.floor(Date.now() / 1000) + 86400, home: "Brighton & Hove Albion", away: "Crystal Palace", competition: "Premier League"}]}}}));
   const now = Math.floor(Date.now() / 1000), list = (rows: [string, number, number, string?][]) => ({epg_listings: rows.map(([title, from, minutes, text]) => ({
     title: Buffer.from(title).toString("base64"), description: Buffer.from(text || "").toString("base64"),
     start_timestamp: String(now + from * 60), stop_timestamp: String(now + (from + minutes) * 60)}))});
@@ -5637,6 +5724,14 @@ for (const layout of ["modern", "classic", "cinema"] as const) test(`${layout}: 
   // A channel named after its match counts without a guide.
   await expect(page.locator(".sport-card", {hasText: "Getafe"})).toContainText("LALIGA");
   await expect(page.locator(".sport-section").nth(1).locator(".sport-card")).toHaveCount(2);
+  // A match only the public plan knows is shown as such and opens without a channel.
+  const planned = page.locator(".sport-card", {hasText: "Crystal Palace"});
+  await expect(planned).toContainText("Kein Sender gefunden");
+  await planned.click();
+  await expect(page.locator(".sport-detail")).toContainText("kein Sender gefunden");
+  await expect(page.locator(".sport-detail button:focus")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(planned).toBeFocused();
   await page.mouse.move(0, 0);
   await page.screenshot({path: test.info().outputPath(`sport-${layout}.png`), animations: "disabled"});
   // Channels that share a guide entry are asked once, news channels never.
@@ -5663,6 +5758,17 @@ for (const layout of ["modern", "classic", "cinema"] as const) test(`${layout}: 
   await page.keyboard.press("Escape");
   await expect(page.locator(".fullscreen")).toHaveCount(0);
   await expect(chosen).toBeFocused();
+  // OK and the button on the screen lead back to the match too, not to Live TV.
+  for (const leave of [() => page.keyboard.press("Enter"), () => page.locator(".live-back").click()]) {
+    await page.waitForTimeout(300);
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".fullscreen.live-player")).toBeVisible();
+    await page.waitForTimeout(300);
+    await page.mouse.move(400, 400);
+    await leave();
+    await expect(page.locator(".fullscreen")).toHaveCount(0);
+    await expect(chosen).toBeFocused();
+  }
   await page.keyboard.press("Escape");
   await expect(card).toBeFocused();
   expect(foreign).toEqual([]);

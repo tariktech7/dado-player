@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/ho
 import { flushSync } from "preact/compat";
 import { tvMediaUrl, watchGoogleTiles } from "./google-tv";
 import { GoogleTvTile } from "./multiview-google";
-import { canUseSamsungTiles, samsungMultiview, samsungSingleStream, SamsungTile, SinglePlayerTile, type TileState } from "./multiview-samsung";
+import { canUseSamsungTiles, oldSamsungMode, samsungMultiview, SamsungTile, SinglePlayerTile, type TileState } from "./multiview-samsung";
 import { focusables, isBackKey, keepScreenAwake, moveFocus, refreshScreenAwake, webosTv } from "./platform";
 import type { Category, Item, Settings } from "./types";
 import { VirtualChannels } from "./virtual-channels";
@@ -26,6 +26,7 @@ export function MultiviewIcon({ count = 4 }: { count?: Layout }) {
 
 const noticeStorage = "dado.tv.multiview-notice";
 const singleNoticeStorage = "dado.tv.multiview-single-notice";
+const singleStorage = "dado.tv.multiview-single";
 
 type ReportState = (state: TileState | null) => void;
 
@@ -137,17 +138,17 @@ function TileVideo({ item, audible, timeout, t, onState }: {
   </>;
 }
 
-function StreamTile({ item, index, audible, visible, expanded, fullscreen, nativeSamsung, singleSamsung, nativeGoogle, settings, timeout, t, onState }: {
+function StreamTile({ item, index, audible, visible, expanded, fullscreen, nativeSamsung, singleSamsung, mixedSamsung, nativeGoogle, settings, timeout, t, onState }: {
   item: Item; index: number; audible: boolean; visible: boolean; expanded: boolean;
-  fullscreen: boolean; nativeSamsung: boolean; singleSamsung: boolean; nativeGoogle: boolean; settings: Settings; timeout: number; t: Translate; onState: ReportState;
+  fullscreen: boolean; nativeSamsung: boolean; singleSamsung: boolean; mixedSamsung: boolean; nativeGoogle: boolean; settings: Settings; timeout: number; t: Translate; onState: ReportState;
 }) {
   if (singleSamsung) return <SinglePlayerTile item={item} settings={settings} visible={visible} expanded={expanded}
     loading={t("Lädt …", "Loading…")} unavailable={t("Stream nicht verfügbar", "Stream unavailable")} onState={onState} />;
   if (nativeGoogle) return <GoogleTvTile item={item} audible={audible} visible={visible} expanded={expanded}
     timeout={timeout} userAgent={settings.userAgent} loading={t("Lädt …", "Loading…")}
     unavailable={t("Stream nicht verfügbar", "Stream unavailable")} onState={onState} />;
-  return nativeSamsung
-    ? <SamsungTile item={item} index={index} audible={audible} visible={visible} expanded={expanded} fullscreen={fullscreen}
+  return nativeSamsung || (mixedSamsung && index === 0)
+    ? <SamsungTile mixed={mixedSamsung} item={item} index={index} audible={audible} visible={visible} expanded={expanded} fullscreen={fullscreen}
         timeout={timeout} loading={t("Lädt …", "Loading…")} unavailable={t("Stream nicht verfügbar", "Stream unavailable")}
         onState={onState} />
     : <TileVideo item={item} audible={audible} timeout={timeout} t={t} onState={onState} />;
@@ -165,7 +166,12 @@ export function Multiview({ channels, categories, settings, authorize, streamUrl
   const selecting = useRef(false);
   const timeout = settings.timeoutSeconds;
   const samsungLimit = samsungMultiview();
-  const [singleSamsung] = useState(samsungSingleStream);
+  const [oldSamsung] = useState(oldSamsungMode);
+  const [samsungMode, setSamsungMode] = useState(() => {
+    try { return oldSamsung && localStorage.getItem(singleStorage) ? "one" : oldSamsung; } catch { return oldSamsung; }
+  });
+  const singleSamsung = samsungMode === "one", mixedSamsung = samsungMode === "two";
+  const [secondFailed, setSecondFailed] = useState(false);
   const [layout, setLayout] = useState<Layout | null>(samsungLimit ? 2 : null);
   const [tiles, setTiles] = useState<(Assignment | null)[]>(() => samsungLimit ? [null, null] : []);
   const [audible, setAudible] = useState<number | null>(null);
@@ -178,6 +184,14 @@ export function Multiview({ channels, categories, settings, authorize, streamUrl
   const closeNotice = () => {
     try { localStorage.setItem(noticeKey, "1"); } catch { /* It only appears again next time. */ }
     setNotice(false);
+    setSecondFailed(false);
+  };
+  const toggleSamsungMode = () => {
+    const next = singleSamsung ? "two" : "one";
+    try {
+      if (next === "one") localStorage.setItem(singleStorage, "1"); else localStorage.removeItem(singleStorage);
+    } catch { /* The choice lasts until Multiview closes. */ }
+    setSamsungMode(next);
   };
   const [focusTile, setFocusTile] = useState(0);
   const [full, setFull] = useState<number | null>(null);
@@ -222,6 +236,16 @@ export function Multiview({ channels, categories, settings, authorize, streamUrl
     if (!mounted.current) return;
     if (state === "ready" && previous?.state !== "ready") setStarted(count => count + 1);
     setAwake([...entries.values()].some(entry => entry.state === "ready" || entry.played));
+    // Both windows are open and one gave up: this TV probably has no room for two.
+    if (mixedSamsung && state === "failed" && entries.size > 1) {
+      clearTimeout(controlsTimer.current);
+      setControls(false);
+      setFull(null);
+      setParked(false);
+      setSamsungMode("one");
+      setSecondFailed(true);
+      setNotice(true);
+    }
   };
   useEffect(() => awake ? keepScreenAwake() : undefined, [awake]);
   // A reopened AVPlay or video element must not leave the idle timer re-armed.
@@ -343,7 +367,7 @@ export function Multiview({ channels, categories, settings, authorize, streamUrl
     try {
       if (!await authorize(item) || !mounted.current) return;
       // These windows play the channel exactly as Live TV does.
-      const stream = singleSamsung || nativeGoogle ? item : { ...item, url: streamUrl(item) };
+      const stream = oldSamsung || nativeGoogle ? item : { ...item, url: streamUrl(item) };
       setTiles(previous => previous.map((entry, slot) =>
         slot === index ? { ...stream, revision: (entry?.revision ?? 0) + 1 } : entry));
       setAudible(index);
@@ -372,7 +396,7 @@ export function Multiview({ channels, categories, settings, authorize, streamUrl
           "LG webOS plays the selected channel. Other channels stay assigned to the grid.")}
       </p>}
     </div> : <>
-      <header hidden={full !== null && !controls} class={`classic-header multiview-header${full !== null ? " multiview-header-full" : ""}`}>
+      <header hidden={full !== null && !controls} class={`classic-header multiview-header${full !== null ? " multiview-header-full" : oldSamsung === "two" ? " multiview-header-modes" : ""}`}>
         <button class={`menu-back classic-back multiview-control${full !== null ? " multiview-fullscreen-back" : ""}`} onClick={back}>
           {t("‹ Zurück", "‹ Back")}
         </button>
@@ -381,6 +405,9 @@ export function Multiview({ channels, categories, settings, authorize, streamUrl
           <button class="menu-back multiview-control" disabled={!tiles[focusTile]} onClick={() => openPicker(focusTile)}>
             {t("Sender ändern", "Change channel")}
           </button>
+          {oldSamsung === "two" && <button class="menu-back multiview-control" onClick={toggleSamsungMode}>
+            {singleSamsung ? t("Zwei Bilder", "Two pictures") : t("Nur ein Bild", "One picture")}
+          </button>}
         </>}
       </header>
       <div ref={grid} tabIndex={full === null ? undefined : -1}
@@ -405,11 +432,11 @@ export function Multiview({ channels, categories, settings, authorize, streamUrl
               }
               else setAudible(index);
             }}>
-            <span class={singleSamsung ? "multiview-picture multiview-picture-plain" : "multiview-picture"}>
+            <span class={oldSamsung ? "multiview-picture multiview-picture-plain" : "multiview-picture"}>
               {item ? (!parked || visible) && (!singleStream || audible === index)
-                ? <StreamTile key={item.revision} item={item} index={index} audible={audible === index}
+                ? <StreamTile key={item.revision} item={mixedSamsung ? { ...item, url: streamUrl(item) } : item} index={index} audible={audible === index}
                     visible={visible && picker === null} expanded={full === index} fullscreen={full !== null}
-                    nativeSamsung={nativeSamsung} singleSamsung={singleSamsung} nativeGoogle={nativeGoogle} settings={settings} timeout={timeout} t={t}
+                    nativeSamsung={nativeSamsung} singleSamsung={singleSamsung} mixedSamsung={mixedSamsung} nativeGoogle={nativeGoogle} settings={settings} timeout={timeout} t={t}
                     onState={state => tileState(index, state)} />
                 : <span class="multiview-video-status">{t("Zum Abspielen auswählen", "Select to play")}</span>
                 : <span class="multiview-add" aria-hidden="true">+</span>}
@@ -438,7 +465,8 @@ export function Multiview({ channels, categories, settings, authorize, streamUrl
     {notice && <div class="multiview-notice">
       <div class="multiview-dialog" role="alertdialog" aria-modal="true" aria-label={t("Hinweis zu Multiview", "About Multiview")}>
         <header><h2>{t("Hinweis zu Multiview", "About Multiview")}</h2></header>
-        <p>{singleSamsung ? t("Dieser Fernseher kann immer nur einen Sender gleichzeitig zeigen. Belege beide Fenster und wechsle mit OK, der andere Sender bleibt gespeichert.",
+        <p>{secondFailed ? t("Zwei Bilder gleichzeitig liefen auf diesem Fernseher nicht. Multiview zeigt jetzt den ausgewählten Sender. Mit „Zwei Bilder“ oben kannst du es noch einmal versuchen.",
+          "Two pictures at once did not play on this TV. Multiview now shows the selected channel. Use “Two pictures” at the top to try again.") : singleSamsung ? t("Dieser Fernseher kann immer nur einen Sender gleichzeitig zeigen. Belege beide Fenster und wechsle mit OK, der andere Sender bleibt gespeichert.",
           "This TV can only show one channel at a time. Fill both windows and switch with OK. The other channel stays assigned.") : t("Multiview spielt mehrere Sender gleichzeitig. Erlaubt dein Anbieter nur eine Verbindung, kann es immer wieder zu Stopps und Rucklern kommen.",
           "Multiview plays several channels at once. If your provider allows only one connection, playback can stop and stutter repeatedly.")}</p>
         <button onClick={closeNotice}>{t("Verstanden", "Got it")}</button>
