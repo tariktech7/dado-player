@@ -5667,6 +5667,19 @@ test("a trailer that may not play here offers the code for the phone", async ({p
   await expect(page.locator(".trailer-dialog")).toHaveCount(0);
   await expect(trailer).toBeFocused();
 });
+test("an older Samsung package says at once why trailers do not play", async ({page}) => {
+  await films(page, 9, "modern", filmInfo);
+  await page.locator('[data-route="vod"]').click();
+  await page.locator(".media-card").first().click();
+  await page.evaluate(() => { (window as any).tizen = (window as any).tizen || {}; window.dadoTvBoot!.installed.build = 81; });
+  await page.getByRole("button", {name: "Trailer ansehen"}).click();
+  await expect(page.locator(".trailer-dialog")).toContainText("einmal neu installiert");
+  await expect(page.locator(".trailer-stage")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => { window.dadoTvBoot!.installed.build = 82; });
+  await page.getByRole("button", {name: "Trailer ansehen"}).click();
+  await expect(page.locator(".trailer-stage iframe")).toBeVisible();
+});
 test("a trailer that ends without playing does not just close", async ({page}) => {
   await films(page, 9, "modern", {...filmInfo, youtube_trailer: "nie_gespiel"});
   await page.locator('.navigation [data-focus-key="vod"]').click();

@@ -28,6 +28,8 @@ export function useInfo(item: Item | null, load: LoadInfo, delay: number): Title
 
 /** A trailer that has not started by then will not start on this TV. */
 const TRAILER_WAIT_MS = 30_000;
+/** Samsung shows a foreign page only if the installed package allows it. Packages before this build do not. */
+const packageBlocksTrailers = () => "tizen" in window && (window.dadoTvBoot?.installed.build ?? 0) < 82;
 const STAR = "M12 1.8l3.1 6.6 7.1.9-5.2 5 1.3 7.1L12 17.9l-6.3 3.5L7 14.3l-5.2-5 7.1-.9z";
 function Stars({ rating }: { rating: number }) {
   const half = Math.round(rating);
@@ -135,7 +137,7 @@ export function TrailerButton({ id }: { id: string }) {
   }, [view]);
   const title = t("Trailer ansehen", "Watch trailer");
   return <>
-    <button ref={trigger} class="film-trailer" onClick={() => setView("video")}>{title}</button>
+    <button ref={trigger} class="film-trailer" onClick={() => setView(packageBlocksTrailers() ? "code" : "video")}>{title}</button>
     {view === "video" && createPortal(<div ref={stage} class="trailer-stage" tabIndex={0} role="dialog" aria-modal="true" aria-label={title} onClick={toggle}>
       {!googleTv() && <iframe ref={frame} title={title} allow="autoplay; encrypted-media" tabIndex={-1} src={`${connectConfig.apiUrl}/trailer?v=${id}`} />}
     </div>, document.getElementById("app")!)}
@@ -143,7 +145,8 @@ export function TrailerButton({ id }: { id: string }) {
       <section class="modal glass trailer-dialog" role="dialog" aria-modal="true" aria-label={title}>
         <h2>{title}</h2>
         <img src={image} alt={t("QR-Code zum Trailer", "QR code for the trailer")} />
-        <p>{blocked ? t("YouTube gibt diesen Trailer hier nicht frei. Scanne den Code, vielleicht läuft er auf dem Handy.",
+        <p>{packageBlocksTrailers() ? t("Trailer laufen auf diesem Fernseher, sobald Dado Player einmal neu installiert ist. Bis dahin: Scanne den Code mit dem Handy.",
+          "Trailers play on this TV once Dado Player has been installed again. Until then, scan the code with your phone.") : blocked ? t("YouTube gibt diesen Trailer hier nicht frei. Scanne den Code, vielleicht läuft er auf dem Handy.",
           "YouTube does not allow this trailer here. Scan the code, it may play on your phone.") : t("Der Trailer startet hier nicht? Scanne den Code mit dem Handy.",
           "The trailer does not start here? Scan the code with your phone.")}</p>
         <div class="modal-actions"><button ref={close} onClick={leave}>{t("Schließen", "Close")}</button></div>

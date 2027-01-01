@@ -3034,6 +3034,11 @@
     "fr": "Code QR de la bande-annonce",
     "it": "Codice QR del trailer"
   },
+  "Trailers play on this TV once Dado Player has been installed again. Until then, scan the code with your phone.": {
+    "tr": "Fragmanlar bu televizyonda, Dado Player bir kez yeniden yüklendikten sonra oynar. O zamana kadar kodu telefonunla tara.",
+    "fr": "Les bandes-annonces seront lues sur ce téléviseur une fois Dado Player réinstallé. En attendant, scannez le code avec votre téléphone.",
+    "it": "I trailer partiranno su questo televisore dopo aver reinstallato Dado Player una volta. Fino ad allora scansiona il codice con il telefono."
+  },
   "YouTube does not allow this trailer here. Scan the code, it may play on your phone.": {
     "tr": "YouTube bu fragmana burada izin vermiyor. Kodu tara, belki telefonunda açılır.",
     "fr": "YouTube n’autorise pas cette bande-annonce ici. Scannez le code, elle fonctionnera peut-être sur votre téléphone.",

@@ -92,7 +92,9 @@ for (const name of [bootSource,'src/update-format.ts','tizen/update-key.json','t
   'dist/d7.svg','dist/d7-dark.svg','dist/test-video.mp4','dist/icon.png',
   ...['Regular', 'Semibold', 'Bold'].map(weight => `dist/fonts/SourceSans3-${weight}.ttf`)]) {
   const content = await readFile(name.startsWith('dist/') ? output(name.slice(5)) : name);
-  const stable = /\.(ts|json|xml)$/.test(name) ? content.toString('utf8').replace(/\r\n/g, '\n') : content;
+  // Packages before build 82 cannot show trailers. They still take every web update.
+  const stable = /\.(ts|json|xml)$/.test(name) ? content.toString('utf8').replace(/\r\n/g, '\n')
+    .replace(/ *<tizen:allow-navigation>.*<\/tizen:allow-navigation>\n/, '') : content;
   fingerprint.update(name).update(createHash('sha256').update(stable).digest());
 }
 const installed = { version: release.version, build: release.tizenBuild,
