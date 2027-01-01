@@ -5630,6 +5630,8 @@ for (const layout of ["modern", "classic", "cinema"] as const) {
     await expect(player.locator("body")).toHaveText("abcdefghijk spielt");
     await page.keyboard.press("Enter");
     await expect(player.locator("body")).toHaveText("abcdefghijk pausiert");
+    // TVs show the video behind the page: nothing of the app may be painted over it.
+    expect(await page.evaluate(() => [getComputedStyle(document.body).backgroundColor, getComputedStyle(document.querySelector(".trailer-stage")!).backgroundColor, getComputedStyle(document.querySelector(".shell")!).visibility])).toEqual(["rgba(0, 0, 0, 0)", "rgba(0, 0, 0, 0)", "hidden"]);
     await page.keyboard.press("Enter");
     await expect(player.locator("body")).toHaveText("abcdefghijk spielt");
     await page.keyboard.press("Escape");
@@ -5703,12 +5705,26 @@ test("a trailer that ends without playing does not just close", async ({page}) =
   await expect(page.locator(".trailer-dialog")).toContainText("Der Trailer startet hier nicht?");
 });
 
+for (const layout of ["modern", "cinema"] as const) test(`${layout}: cast names get free photos with their credit, the title is not sent`, async ({page}) => {
+  await films(page, 20, layout, {...filmInfo, actors: undefined, cast: "Jane Roe, Max Muster"});
+  const asked: string[] = [];
+  await page.route("https://dado-connect.dado-licensing.workers.dev/people.json*", route => { asked.push(new URL(route.request().url()).search);
+    return route.fulfill({headers: {"Access-Control-Allow-Origin": "*"}, json: {people: {"Jane Roe": {photo: "https://art.invalid/jane.svg", credit: "A. Fotograf, CC BY 4.0"}}}}); });
+  await page.locator('[data-focus-key="vod"]').first().click();
+  await page.locator(layout === "cinema" ? ".cinema-card" : ".catalog-poster").first().click();
+  const card = page.locator(layout === "cinema" ? ".cinema-cast" : ".film-card", {hasText: "Jane Roe"});
+  await expect(card).toContainText("Foto: A. Fotograf, CC BY 4.0");
+  await expect(card.locator("img")).toHaveAttribute("src", /jane/);
+  await expect(page.locator(layout === "cinema" ? ".cinema-cast" : ".film-card", {hasText: "Max Muster"}).locator("img")).toHaveCount(0);
+  expect(asked).toEqual(["?n=Jane%20Roe&n=Max%20Muster"]);
+});
+
 /** Sports channels with a small guide of their own. Everything in it is made up. */
 async function sport(page: Page, layout: "modern" | "classic" | "cinema", count = 6) {
   await fixture(page, true, true);
   const asked: string[] = [], foreign: string[] = [];
   page.on("request", request => { if (!/127\.0\.0\.1|\.invalid|dado-|data:|blob:/.test(request.url())) foreign.push(request.url()); });
-  await page.route("https://dado-connect.dado-licensing.workers.dev/sport.json", route => route.fulfill({headers: {"Access-Control-Allow-Origin": "*"}, json: {parts: {test: [
+  await page.route("https://dado-connect.dado-licensing.workers.dev/sport.json", route => route.fulfill({headers: {"Access-Control-Allow-Origin": "*"}, json: {rights: {"Premier League": {DE: ["dado sport 5", "dado sport 60"]}}, parts: {test: [
     {sport: "football", start: Math.floor(Date.now() / 1000) + 86400, home: "Brighton & Hove Albion", away: "Crystal Palace", competition: "Premier League"}]}}}));
   const now = Math.floor(Date.now() / 1000), list = (rows: [string, number, number, string?][]) => ({epg_listings: rows.map(([title, from, minutes, text]) => ({
     title: Buffer.from(title).toString("base64"), description: Buffer.from(text || "").toString("base64"),
@@ -5754,9 +5770,10 @@ for (const layout of ["modern", "classic", "cinema"] as const) test(`${layout}: 
   await expect(page.locator(".sport-section").nth(1).locator(".sport-card")).toHaveCount(2);
   // A match only the public plan knows is shown as such and opens without a channel.
   const planned = page.locator(".sport-card", {hasText: "Crystal Palace"});
-  await expect(planned).toContainText("Kein Sender gefunden");
+  await expect(planned).toContainText("Vielleicht: Dado Sport 5");
   await planned.click();
-  await expect(page.locator(".sport-detail")).toContainText("kein Sender gefunden");
+  await expect(page.locator(".sport-detail")).toContainText("bei keinem Sender");
+  await expect(page.locator(".sport-likely button")).toHaveText(["Dado Sport 5"]);
   await expect(page.locator(".sport-detail button:focus")).toHaveCount(1);
   await page.keyboard.press("Escape");
   await expect(planned).toBeFocused();

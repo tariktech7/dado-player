@@ -120,8 +120,11 @@ export function TrailerButton({ id }: { id: string }) {
   // TVs play the video on a plane below the page. Whatever the page paints there would cover it.
   const clear = (on: boolean) => document.documentElement.classList.toggle("trailer-open", on);
   const leave = () => { clear(false); setView(""); trigger.current?.focus(); };
+  useEffect(() => () => { clear(false); }, []);
   const toggle = () => frame.current?.contentWindow?.postMessage("dado-trailer:toggle", "*");
   useLayoutEffect(() => {
+    // Before the focus moves: hidden elements cannot take it.
+    clear(view === "video" && !googleTv());
     if (!view) return;
     (view === "video" ? stage.current : close.current)?.focus();
     const key = (event: KeyboardEvent) => {
@@ -150,7 +153,6 @@ export function TrailerButton({ id }: { id: string }) {
       return () => { clearTimeout(late); window.removeEventListener("dado-trailer", state); };
     }
     const release = keepScreenAwake();
-    clear(true);
     const late = setTimeout(() => setView("code"), TRAILER_WAIT_MS);
     const message = (event: MessageEvent) => {
       if (event.source !== frame.current?.contentWindow) return;
@@ -160,7 +162,7 @@ export function TrailerButton({ id }: { id: string }) {
       else if (event.data === "dado-trailer:ended") leave();
     };
     window.addEventListener("message", message);
-    return () => { clearTimeout(late); window.removeEventListener("message", message); release(); clear(false); };
+    return () => { clearTimeout(late); window.removeEventListener("message", message); release(); };
   }, [view]);
   const title = t("Trailer ansehen", "Watch trailer");
   return <>
