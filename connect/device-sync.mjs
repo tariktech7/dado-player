@@ -7,6 +7,8 @@ const pullLimit = 400;
 const changeLimit = 48;
 const hex = /^[a-f0-9]{64}$/;
 const itemKey = /^(?:(?:live|vod|series):\d{1,15}|ep:\d{1,15}:\d{1,15}|m3u:[a-f0-9]{64})$/;
+const teamKey = /^team:[^\u0000-\u001f\u007f]{1,120}$/;
+const text = (value, max) => typeof value === 'string' && value.length <= max && !/[\u0000-\u001f\u007f]/.test(value);
 const safeInteger = (value, min, max) => Number.isSafeInteger(value) && value >= min && value <= max;
 
 function randomIndex(bound) {
@@ -121,10 +123,24 @@ async function detach(env, id) {
   ]);
 }
 
+/** A followed team, the chosen leagues, or false once removed. */
+function sportValue(key, value) {
+  if (value === false && (key === 'leagues' || teamKey.test(key))) return false;
+  if (key === 'leagues' && Array.isArray(value) && value.length <= 100 && value.every(id => /^[a-z0-9-]{1,40}$/.test(id))) return value;
+  if (teamKey.test(key) && value && text(value.name,120) && value.name &&
+      (value.sport === undefined || ['football','basketball','mma'].includes(value.sport)) &&
+      (value.variant === undefined || text(value.variant,40)))
+    return {name:value.name, sport:value.sport, variant:value.variant || undefined};
+}
+
 function validateChange(change, now) {
-  if (!change || typeof change.key !== 'string' || !itemKey.test(change.key) ||
+  if (!change || typeof change.key !== 'string' || (change.kind !== 'sport' && !itemKey.test(change.key)) ||
       !safeInteger(change.at, 0, now * 1000 + 300_000))
     fail('Ungültiger Synchronisierungsdatensatz.');
+  if (change.kind === 'sport') {
+    const value = sportValue(change.key, change.value);
+    if (value !== undefined) return {key:change.key, kind:change.kind, at:change.at, value};
+  }
   if (change.kind === 'favorite' && typeof change.value === 'boolean')
     return {key:change.key, kind:change.kind, at:change.at, value:change.value};
   const value = change.value;
@@ -175,22 +191,24 @@ async function transfer(env, id, input, now) {
     }
   }
   if (changes.length) await env.DB.batch(await Promise.all(changes.map(async change => {
+    // The table only knows two kinds. Sport rows are stored as favorites and name their kind inside the encrypted part.
+    const sport = change.kind === 'sport', stored = sport ? 'favorite' : change.kind;
     const key = await keyed(context(group,profile,change.kind,change.key),env.AUTH_PEPPER);
-    const cipher = await encrypt({key:change.key,value:change.value}, env.CRYPTO_KEY, context(group,profile,change.kind,key));
+    const cipher = await encrypt({key:change.key,value:change.value,...(sport && {kind:change.kind})}, env.CRYPTO_KEY, context(group,profile,stored,key));
     return env.DB.prepare(
       'INSERT OR REPLACE INTO sync_items(group_id,profile_key,kind,item_key,changed_ms,cipher) SELECT ?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM sync_members WHERE device_id=? AND group_id=?) AND NOT EXISTS(SELECT 1 FROM sync_items WHERE group_id=? AND profile_key=? AND kind=? AND item_key=? AND changed_ms>=?) AND (EXISTS(SELECT 1 FROM sync_items WHERE group_id=? AND profile_key=? AND kind=? AND item_key=?) OR (SELECT COUNT(*) FROM sync_items WHERE group_id=?)<?)',
-    ).bind(group,profile,change.kind,key,change.at,cipher,id,group,
-      group,profile,change.kind,key,change.at,group,profile,change.kind,key,group,itemLimit);
+    ).bind(group,profile,stored,key,change.at,cipher,id,group,
+      group,profile,stored,key,change.at,group,profile,stored,key,group,itemLimit);
   })));
   const result = await env.DB.prepare(
     'SELECT seq,kind,item_key,changed_ms,cipher FROM sync_items WHERE group_id=? AND profile_key=? AND seq>? AND EXISTS(SELECT 1 FROM sync_members WHERE device_id=? AND group_id=?) ORDER BY seq LIMIT ?',
   ).bind(group,profile,input.cursor,id,group,pullLimit+1).all();
   if ((await membership(env,id))?.group_id !== group) fail('Gerät wurde getrennt.',409);
   const page = result.results.slice(0,pullLimit);
-  const entries = await Promise.all(page.map(async row => ({
-    ...await decrypt(row.cipher,env.CRYPTO_KEY,context(group,profile,row.kind,row.item_key)),
+  const entries = (await Promise.all(page.map(async row => ({
     kind:row.kind, at:row.changed_ms,
-  })));
+    ...await decrypt(row.cipher,env.CRYPTO_KEY,context(group,profile,row.kind,row.item_key)),
+  })))).filter(entry => entry.kind !== 'sport' || input.sport === true); // Apps up to 1.0.9 do not know sport.
   return json({group, cursor:page.at(-1)?.seq || input.cursor, more:result.results.length>pullLimit, entries, budget});
 }
 

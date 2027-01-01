@@ -4,6 +4,12 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
+- [ ] **Gerätesync nimmt Sport mit · 01.01.2027 · Claude:** Tarik: „Meine Teams“ und der Liga-Filter sollen zwischen gekoppelten Geräten abgeglichen werden, am liebsten ohne neue Version. Bisher gingen nur Favoriten und Fortschritt mit. Nächster Schritt: 1.0.10 bauen und veröffentlichen, Google Play bekommt direkt 1.0.10.
+  - [x] Server überträgt Teams und Ligen, online seit 01.01.; Apps bis 1.0.9 bekommen sie nicht geschickt
+  - [x] TV-Client und native App senden und übernehmen Teams und Ligen, Texte und Datenschutz angepasst, Tests grün
+  - [ ] 1.0.10 auf GitHub und als TV-Update
+  - [ ] 1.0.10 in Google Play, Microsoft Store und Amazon
+
 - [ ] **Webseite und GitHub auffrischen · 01.01.2027 · Antigravity, GPT, Prüfung Claude:** Tarik: Die Webseite soll zu den Stores verlinken (Android direkt in den Play Store), und alle GitHub-Seiten samt Profil, Beschreibungen und Bildern sind veraltet. Erst nach der Veröffentlichung von 1.0.9, umgesetzt von den anderen KIs. Nächster Schritt: Aufträge über `ki`.
   - [x] Webseite: Knöpfe und direkte Weiterleitung für Microsoft Store und Google Play, Texte auf 1.0.9, live seit 01.01. (umgesetzt von Antigravity, geprüft von Claude)
   - [ ] Webseite: Startseite zeigt nur den Store des erkannten Geräts, alle nur unter „Alle Geräte“ (Auftrag bei Antigravity eingereiht)

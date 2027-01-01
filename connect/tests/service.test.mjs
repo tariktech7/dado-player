@@ -128,6 +128,18 @@ test('device sync requires approval and merges records without provider credenti
  const b=await(await exchange(phone,[favorite],a.cursor)).json();
  assert.deepEqual(b.entries,[favorite]);
  assert.deepEqual((await(await exchange(tv,[{...favorite,at,value:false}],b.cursor)).json()).entries,[]);
+ const sync=(device,changes,cursor,sport=true)=>route(device,'exchange',{group,profileKey,cursor,changes,intent:'open',sport});
+ const team={key:'team:galatasaray',kind:'sport',at,value:{name:'Galatasaray',sport:'football'}},leagues={key:'leagues',kind:'sport',at,value:['superlig','ucl']};
+ const followed=await(await sync(tv,[team,leagues],b.cursor)).json();
+ assert.deepEqual(followed.entries,[team,leagues]);
+ assert.deepEqual((await(await sync(phone,[],b.cursor)).json()).entries,[team,leagues]);
+ const old=await(await sync(phone,[],b.cursor,false)).json();
+ assert.deepEqual([old.entries,old.cursor],[[],followed.cursor],'an older app never sees sport');
+ const unfollowed=[{...team,at:at+1,value:false},{...leagues,at:at+1,value:false}];
+ assert.deepEqual((await(await sync(phone,unfollowed,followed.cursor)).json()).entries,unfollowed);
+ for(const bad of [{...team,key:'team:'},{...team,value:true},{...team,value:{name:''}},{...leagues,value:['<b>']},{...leagues,key:'other'}])
+  assert.equal((await sync(tv,[bad],0)).status,400);
+ assert.ok(!JSON.stringify(s.env.DB.raw.prepare('SELECT * FROM sync_items').all()).includes('alatasaray'));
  const removal={...favorite,at:at+2,value:false};
  assert.deepEqual((await(await exchange(phone,[removal],b.cursor)).json()).entries,[removal]);
  assert.equal((await route(phone,'leave')).status,200);

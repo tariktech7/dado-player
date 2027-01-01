@@ -27,6 +27,19 @@ pub(crate) struct Team {
     pub sport: Option<Sport>,
     pub variant: String,
 }
+impl Team {
+    /// What paired devices share besides the id, without empty fields.
+    pub fn shared(&self) -> serde_json::Value {
+        let mut value = serde_json::json!({"name": self.name});
+        if let Some(sport) = self.sport {
+            value["sport"] = serde_json::json!(sport);
+        }
+        if !self.variant.is_empty() {
+            value["variant"] = self.variant.as_str().into();
+        }
+        value
+    }
+}
 #[derive(Clone, Debug)]
 pub(crate) struct Broadcast {
     pub channel: u32,

@@ -1539,10 +1539,10 @@
     "fr": "Associer l'appareil",
     "it": "Abbina dispositivo"
   },
-  "Pair your devices once to sync favorites and watch progress.": {
-    "tr": "Favorileri ve izleme ilerlemesini eşitlemek için cihazlarını bir kez eşleştir.",
-    "fr": "Associe tes appareils une fois pour synchroniser favoris et progression.",
-    "it": "Abbina i tuoi dispositivi una volta per sincronizzare preferiti e avanzamento."
+  "Pair your devices once to sync favorites, watch progress, teams and leagues.": {
+    "tr": "Favorileri, izleme ilerlemesini, takımları ve ligleri eşitlemek için cihazlarını bir kez eşleştir.",
+    "fr": "Associe tes appareils une fois pour synchroniser favoris, progression, équipes et championnats.",
+    "it": "Abbina i tuoi dispositivi una volta per sincronizzare preferiti, avanzamento, squadre e campionati."
   },
   "Paired devices": {
     "tr": "Eşleştirilmiş cihazlar",
@@ -2279,10 +2279,10 @@
     "fr": "Soutenir",
     "it": "Supporta"
   },
-  "Sync favorites and watch progress across paired devices.": {
-    "tr": "Favorileri ve izleme ilerlemesini eşleşen cihazlarda eşitle.",
-    "fr": "Synchronise favoris et progression sur les appareils associés.",
-    "it": "Sincronizza preferiti e avanzamento sui dispositivi abbinati."
+  "Sync favorites, watch progress, teams and leagues across paired devices.": {
+    "tr": "Favorileri, izleme ilerlemesini, takımları ve ligleri eşleşen cihazlarda eşitle.",
+    "fr": "Synchronise favoris, progression, équipes et championnats sur les appareils associés.",
+    "it": "Sincronizza preferiti, avanzamento, squadre e campionati sui dispositivi abbinati."
   },
   "TLS stays enabled. Reload the library to apply network changes.": {
     "tr": "TLS açık kalır. Ağ değişiklikleri kütüphane yenilenince uygulanır.",
