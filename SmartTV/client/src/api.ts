@@ -450,6 +450,19 @@ export class Provider {
     }
     return this.loadXtreamCatalog(previous);
   }
+  /**
+   * Everything the provider knows about a channel, with the last days. The short guide often stops
+   * after four programmes or is days old; the table may end earlier. Together they are complete.
+   */
+  async programme(item: Item): Promise<Epg[]> {
+    if (this.profile.kind === "M3u") return this.epg(item);
+    const now = Date.now() / 1000;
+    const table = await this.listings("get_simple_data_table", item, now - 4 * 86400).catch((): Epg[] => []);
+    const until = table.length ? table[table.length - 1].end : 0;
+    if (until > now + 86400) return table;
+    const short = await this.epg(item, 40).catch((error) => { if (!table.length) throw error; return []; });
+    return table.concat(short.filter((row) => row.start >= until));
+  }
   async epg(item: Item, limit = 8): Promise<Epg[]> {
     if (this.profile.kind === "M3u") {
       if (!this.profile.epgUrl || !item.epgId) return [];
@@ -462,12 +475,15 @@ export class Provider {
           });
       return (await this.xmltv).get(item.epgId) || [];
     }
-    const u = new URL(this.endpoint("get_short_epg"));
+    return this.listings("get_short_epg", item, 0, limit);
+  }
+  private async listings(action: string, item: Item, since: number, limit = 0): Promise<Epg[]> {
+    const u = new URL(this.endpoint(action));
     u.searchParams.set("stream_id", item.id);
-    u.searchParams.set("limit", String(limit));
+    if (limit) u.searchParams.set("limit", String(limit));
     const data = await this.request(u.href);
     return (Array.isArray(data?.epg_listings) ? data.epg_listings : [])
-      .filter((e: any) => e && typeof e === "object")
+      .filter((e: any) => e && typeof e === "object" && !(Number(e.stop_timestamp) < since))
       .map((e: any) => ({
         title: decode(e.title),
         description: decode(e.description),

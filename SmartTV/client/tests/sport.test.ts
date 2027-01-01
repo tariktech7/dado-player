@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { channelIndex, eventRow, guideGroups, likelyChannels, matchesQuery, pairing, planEntries, readProgramme, sportChannel, sportEvents, sportOf, sportSections, teamsOf } from "../src/sport";
+import { channelIndex, eventRow, guideGroups, homeFirst, likelyChannels, matchesQuery, pairing, planEntries, readProgramme, sportChannel, sportEvents, sportOf, sportSections, teamsOf } from "../src/sport";
 import { readPlan } from "../src/sport-plan";
 import type { Epg, Item } from "../src/types";
 
@@ -61,7 +61,7 @@ test("a second leg and a later match stay separate", () => {
     show("Fußball: Inter - Milan", 3600), show("Fußball: Milan - Inter", 90_000), show("Fußball: Inter - Milan", -90_000)] }], now);
   assert.equal(events.length, 2);
   const sections = sportSections(events, now);
-  assert.deepEqual([sections.now.length, sections.soon.length, sections.later.length], [0, 1, 1]);
+  assert.deepEqual([sections.now.length, sections.soon.length, sections.later.length, sections.repeats.length], [0, 0, 1, 1]);
 });
 test("titles are read only when they are clear", () => {
   assert.equal(names("Fußball: Bundesliga, 15. Spieltag: FC Bayern München - Borussia Dortmund"), "FC Bayern München/Borussia Dortmund");
@@ -155,4 +155,27 @@ test("the plan file is only read where it is complete", () => {
   assert.deepEqual(readPlan(null), []);
   assert.deepEqual(readPlan({ parts: { a: "x", b: [null, { sport: "golf", start: 1, title: "x" }, { sport: "mma", start: "1", title: "x" }, { sport: "football", start: 5, home: "A" }] } }), []);
   assert.equal(readPlan({ parts: { a: [{ sport: "mma", start: 5, title: "UFC 336" }] } })[0].title, "UFC 336");
+});
+test("a match on another day, an endless loop and a match shown before are repeats, the planned time is live", () => {
+  const noon = 1_799_996_400 - 1_799_996_400 % 86400 + 43200, at = (title: string, start: number, minutes = 120): Epg => ({ title, description: "", start: noon + start, end: noon + start + minutes * 60 });
+  const plan = [{ sport: "football" as const, start: noon + 7200, home: "Leeds United", away: "Everton", competition: "Premier League" },
+    { sport: "football" as const, start: noon - 30 * 86400, home: "Atlético Madrid", away: "Real Betis", competition: "La Liga", day: true },
+    { sport: "football" as const, start: noon + 7200, home: "Fiorentina", away: "Lazio", competition: "Serie A", day: true }];
+  const loop = ["Alaves", "Betis", "Cadiz", "Denia", "Elche", "Ferrol", "Girona", "Huesca", "Lugo"].map((name, i) => at(`Football: ${name} FC - Visitors ${name}`, i * 6600 - 20_000, 105));
+  const events = sportEvents([
+    { channel: channel("1", "DE: Dado Sport 1"), rows: [at("Fußball: Leeds United - FC Everton", 6600), at("Fußball: Leeds United - FC Everton", 30_000)] },
+    { channel: channel("2", "TR: Dado Sport 2"), rows: [at("Football: Leeds - Everton", -80_000), at("Football: Leeds - Everton", 7200)] },
+    { channel: channel("3", "DE: Dado Sport 3"), rows: [at("LaLiga: Atlético Madrid - Real Betis Sevilla", 3600)] },
+    { channel: channel("4", "DE: Dado Sport 4"), rows: [at("Serie A: AC Florenz - Lazio Rom", 6600)] },
+    { channel: channel("5", "IT: Dado Sport 5"), rows: [at("Serie A: ACF Fiorentina - SS Lazio", 6000)] },
+    { channel: channel("6", "Dado Sport 6"), rows: loop },
+    { channel: channel("7", "Dado Sport 7"), rows: [at("Fußball: Rapid Wien - Austria Wien", -50_000), at("Fußball: Rapid Wien - Austria Wien", 5000)] },
+  ], noon, plan);
+  const sections = sportSections(events, noon), show = (list: typeof events) => list.map((event) => [event.title, event.kickoff! - noon, event.broadcasts.length]);
+  assert.deepEqual(show(sections.now.concat(sections.soon, sections.later)), [["Fiorentina – Lazio", 6600, 2], ["Leeds United – Everton", 7200, 2]]);
+  const repeats = sections.repeats.map((event) => event.title);
+  assert.ok(repeats.includes("Atlético Madrid – Real Betis Sevilla") && repeats.includes("Rapid Wien – Austria Wien") && repeats.length >= 7, repeats.join(", "));
+});
+test("channels in the language of the app come first, channels for one match after them", () => {
+  assert.deepEqual(homeFirst(["AR: BEIN 1", "DE: SERIE A - A - B (02.01 11:57)", "DE: DAZN 2", "UK: SKY"], (name) => name, "de"), ["DE: DAZN 2", "DE: SERIE A - A - B (02.01 11:57)", "AR: BEIN 1", "UK: SKY"]);
 });

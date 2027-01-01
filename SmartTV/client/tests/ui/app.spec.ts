@@ -5746,7 +5746,7 @@ async function sport(page: Page, layout: "modern" | "classic" | "cinema", count 
       ...Array.from({length: count}, (_, i) => ({stream_id: i + 1, name: `Dado Sport ${i + 1}${i === 1 ? " FHD" : ""}`, category_id: "1", epg_channel_id: i < 2 ? "dado.sport.1" : `dado.sport.${i + 1}`})),
       {stream_id: 9002, name: `DE: LALIGA - REAL MADRID - GETAFE (${kickoff})`, category_id: "2", epg_channel_id: ""},
       {stream_id: 9001, name: "Manchester United Nachrichten", category_id: "2", epg_channel_id: "news"}]);
-    if (action === "get_short_epg") { const id = url.searchParams.get("stream_id")!; asked.push(id); return json(guide[id] || {epg_listings: []}); }
+    if (action === "get_simple_data_table") { const id = url.searchParams.get("stream_id")!; asked.push(id); return json(guide[id] || {epg_listings: []}); }
     return route.fallback();
   });
   await page.addInitScript(layout => {
@@ -5779,8 +5779,9 @@ for (const layout of ["modern", "classic", "cinema"] as const) test(`${layout}: 
   await expect(planned).toBeFocused();
   await page.mouse.move(0, 0);
   await page.screenshot({path: test.info().outputPath(`sport-${layout}.png`), animations: "disabled"});
-  // Channels that share a guide entry are asked once, news channels never.
-  await expect.poll(() => [...asked].sort()).toEqual(["1", "3", "4", "5", "6"]);
+  // Channels that share a guide entry are asked once. General channels show matches too and come last.
+  await expect.poll(() => [...asked].sort()).toEqual(["1", "3", "4", "5", "6", "9001"]);
+  expect(asked[asked.length - 1]).toBe("9001");
   // By remote from the tabs to the match.
   await page.locator('[data-focus-key="sport-tab:football"]').focus();
   await page.keyboard.press("ArrowDown");
@@ -5847,17 +5848,17 @@ test("teams are found, followed per profile and kept after a restart", async ({p
   await expect(page.locator(".sport-channels button")).toContainText("Sender jetzt öffnen");
 });
 test("a big list asks for a limited number of sports channels", async ({page}) => {
-  const {asked} = await sport(page, "classic", 400);
+  const {asked} = await sport(page, "classic", 1500);
   const more = page.getByRole("button", {name: /Weitere Sportsender/});
-  await expect(more).toContainText("180 von 399");
-  await expect.poll(() => asked.length).toBe(180);
+  await expect(more).toContainText("1200 von 1500");
+  await expect.poll(() => asked.length).toBe(1200);
   await more.click();
-  await expect(more).toContainText("360 von 399");
-  await expect.poll(() => asked.length).toBe(360);
+  await expect(more).toHaveCount(0);
+  await expect.poll(() => asked.length).toBe(1500);
   await page.keyboard.press("Escape");
   await page.locator('[data-focus-key="sport"]').first().click();
   await expect(page.locator(".sport-card").first()).toBeVisible();
-  await expect.poll(() => asked.length).toBe(360);
+  await expect.poll(() => asked.length).toBe(1500);
 });
 test("a locked channel is not given away by its match", async ({page}) => {
   const channel = (id: string) => ({kind: "live", id, name: "", category: "1", logo: "", url: ""}) as const;

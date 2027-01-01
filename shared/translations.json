@@ -3064,6 +3064,16 @@
     "fr": "La bande-annonce ne démarre pas ici ? Scannez le code avec votre téléphone.",
     "it": "Il trailer non parte qui? Scansiona il codice con il telefono."
   },
+  "Around {day}, exact date not set": {
+    "tr": "{day} civarı, kesin tarih belli değil",
+    "fr": "Vers le {day}, date exacte à confirmer",
+    "it": "Intorno al {day}, data esatta da definire"
+  },
+  "Repeats": {
+    "tr": "Tekrarlar",
+    "fr": "Rediffusions",
+    "it": "Repliche"
+  },
   "{day}, time not set": {
     "tr": "{day}, saat belli değil",
     "fr": "{day}, heure à confirmer",

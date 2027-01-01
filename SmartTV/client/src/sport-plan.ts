@@ -11,7 +11,7 @@ let plan: Plan = { fixtures: [], rights: {} }, next = 0, running: Promise<void> 
 export function readPlan(data: any): Fixture[] {
   const list: Fixture[] = [], text = (value: unknown) => typeof value === "string" ? value.slice(0, 80) : undefined;
   const parts = data && typeof data.parts === "object" && data.parts ? data.parts : {};
-  for (const key of Object.keys(parts)) for (const row of Array.isArray(parts[key]) ? parts[key].slice(0, 600) : []) {
+  for (const key of Object.keys(parts)) for (const row of Array.isArray(parts[key]) ? parts[key].slice(0, 700) : []) {
     if (!row || SPORTS.indexOf(row.sport) < 0 || !Number.isFinite(row.start) || !((row.home && row.away) || row.title)) continue;
     list.push({ sport: row.sport, start: row.start, home: text(row.home), away: text(row.away), title: text(row.title), competition: text(row.competition), day: row.day === true });
   }

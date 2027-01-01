@@ -17,16 +17,17 @@ from datetime import datetime, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-AHEAD = 15 * 86400
-# Channels repeat football for weeks. The plan tells the apps that the match is over.
-BEHIND = {"football": 30 * 86400}
-RECENT = 4 * 86400
+# Channels repeat football for months. Only the whole season shows that a match belongs to another day.
+AHEAD = {"football": 330 * 86400}
+BEHIND = {"football": 330 * 86400}
+SOON, RECENT = 15 * 86400, 4 * 86400
 RIGHTS = Path(__file__).with_name("sport_rights.json")
 LIGA = {"bl1": "Bundesliga", "bl2": "2. Bundesliga", "bl3": "3. Liga", "dfb": "DFB-Pokal",
-        "ucl": "Champions League", "uel2026": "Europa League", "uecl2026": "Conference League"}
-OPEN = {"en.1": ("Premier League", "Europe/London"), "en.2": ("Championship", "Europe/London"),
+        "pl": "Premier League", "ere": "Eredivisie", "ucl": "Champions League", "uel2026": "Europa League", "uecl2026": "Conference League"}
+# Its dates are often only the weekend of the round, so OpenLigaDB is used wherever it has the league.
+OPEN = {"en.2": ("Championship", "Europe/London"),
         "es.1": ("La Liga", "Europe/Madrid"), "it.1": ("Serie A", "Europe/Rome"),
-        "fr.1": ("Ligue 1", "Europe/Paris"), "nl.1": ("Eredivisie", "Europe/Amsterdam"),
+        "fr.1": ("Ligue 1", "Europe/Paris"),
         "pt.1": ("Primeira Liga", "Europe/Lisbon")}
 
 # openfootball writes registered names. Viewers and guides use the short ones.
@@ -40,20 +41,22 @@ SHORT = {"Athletic Club": "Athletic Bilbao", "Club Atlético de Madrid": "Atlét
          "Stade Rennais FC 1901": "Rennes", "Stade Brestois 29": "Brest", "Lille OSC": "Lille",
          "AS Monaco FC": "AS Monaco", "ES Troyes AC": "Troyes", "AS Roma": "AS Roma", "FC Porto": "FC Porto",
          "FC Barcelona": "FC Barcelona", "Sporting Clube de Portugal": "Sporting CP",
-         "Sporting Clube de Braga": "Braga", "Sport Lisboa e Benfica": "Benfica"}
+         "Sporting Clube de Braga": "Braga", "Sport Lisboa e Benfica": "Benfica",
+         "Atiker Konyaspor": "Konyaspor", "Aytemiz Alanyaspor": "Alanyaspor", "Çaykur Rizespor": "Rizespor", "BB Erzurumspor": "Erzurumspor",
+         "Kasimpasa": "Kasımpaşa", "Gençlerbirligi": "Gençlerbirliği", "İstanbul Başakşehir": "Başakşehir", "Amed": "Amedspor", "Çorum": "Çorumspor"}
 
 
 def short(name):
     if name in SHORT:
         return SHORT[name]
-    bare = re.sub(r"\b(AFC|FC|CF|CFC|BC|SSC|SS|ACF|US|UD|CD|CA|Calcio|1[89]\d\d)\b|'\d\d\b", " ", name)
+    bare = re.sub(r"\bF\.C\.|\b(AFC|FC|CF|CFC|BC|SSC|SS|ACF|US|UD|CD|CA|Calcio|1[89]\d\d)\b|'\d\d\b", " ", name)
     return " ".join(bare.split()) or name
 
 
-def get(url):
+def get(url, read=json.load):
     request = urllib.request.Request(url, headers={"User-Agent": "sport-fixtures/1", "Accept": "application/json"})
     with urllib.request.urlopen(request, timeout=40) as response:
-        return json.load(response)
+        return read(response)
 
 
 def season(now):
@@ -73,15 +76,36 @@ def game(source, sport, start, home="", away="", competition="", title=""):
 
 
 def open_liga(data, name):
-    return [game("openligadb", "football", stamp(row["matchDateTimeUTC"]), row["team1"]["teamName"],
-                 row["team2"]["teamName"], name) for row in data if row.get("matchDateTimeUTC")]
+    return [game("openligadb", "football", stamp(row["matchDateTimeUTC"]),
+                 *(short(row[side]["teamName"]) if name == "Premier League" else row[side]["teamName"] for side in ("team1", "team2")), name) for row in data if row.get("matchDateTimeUTC")]
 
 
 def open_football(data, name, zone):
     # Without a time the date is provisional too. "day" tells the apps to say so.
+    # Saturday at three is what England writes until television has chosen its matches.
+    def open_time(row):
+        return not row.get("time") or zone == "Europe/London" and row["time"] == "15:00" and datetime.fromisoformat(row["date"]).weekday() == 5
     return [{**game("openfootball", "football", stamp(f"{row['date']}T{(row.get('time') or '12:00')[:5]}", zone),
-                    short(row["team1"]), short(row["team2"]), name), **({} if row.get("time") else {"day": True})}
+                    short(row["team1"]), short(row["team2"]), name), **({"day": True} if open_time(row) else {})}
             for row in data["matches"]]
+
+
+def football_txt(text, name, zone):
+    """Football.TXT: a date line, then matches with an optional time that holds for the next lines too."""
+    rows, date, clock, year = [], None, None, None
+    for line in text.splitlines():
+        if found := re.match(r"\s*[A-Z][a-z]{2} ([A-Z][a-z]{2}) (\d+)(?: (\d{4}))?\s*$", line):
+            month = datetime.strptime(found[1], "%b").month
+            if found[3]:
+                year = int(found[3])
+            elif date and month < date[1]:
+                year += 1
+            date, clock = (year, month, int(found[2])), None
+        elif found := re.match(r"\s+(?:(\d\d?):(\d\d)\s+)?(\S.*?)\s+(?:v|\d+-\d+(?: \(\d+-\d+\))?)\s{2,}(\S.*?)\s*$", line):
+            if date:
+                clock = f"{int(found[1]):02}:{found[2]}" if found[1] else clock
+                rows.append({"date": "%d-%02d-%02d" % date, "time": clock, "team1": found[3], "team2": found[4]})
+    return open_football({"matches": rows}, name, zone)
 
 
 def events(data, sport, competition=""):
@@ -100,6 +124,8 @@ def sources(now):
     for key, (name, zone) in OPEN.items():
         yield f"open:{key}", lambda key=key, name=name, zone=zone: open_football(
             get(f"https://raw.githubusercontent.com/openfootball/football.json/master/{folder}/{key}.json"), name, zone)
+    yield "open:tr.1", lambda: football_txt(
+        get(f"https://raw.githubusercontent.com/openfootball/europe/master/turkey/{folder}_tr1.txt", lambda answer: answer.read().decode("utf-8")), "Süper Lig", "Europe/Istanbul")
     yield "events:basketball", lambda: events(get("https://sporting-events.org/data/nba.json"), "basketball", "NBA")
     yield "events:mma", lambda: events(get("https://sporting-events.org/data/mma.json"), "mma")
 
@@ -113,7 +139,7 @@ def build(now, previous):
             failed.append(key)
             print(f"{key}: {type(error).__name__} {error}", file=sys.stderr)
             parts[key] = previous.get(key, [])
-        parts[key] = sorted((entry for entry in parts[key] if now - BEHIND.get(entry["sport"], RECENT) < entry["start"] < now + AHEAD),
+        parts[key] = sorted((entry for entry in parts[key] if now - BEHIND.get(entry["sport"], RECENT) < entry["start"] < now + AHEAD.get(entry["sport"], SOON)),
                             key=lambda entry: entry["start"])
     return parts, failed
 
