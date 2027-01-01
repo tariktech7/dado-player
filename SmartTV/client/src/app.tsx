@@ -154,15 +154,12 @@ function SettingsTileIcon({section}: {section: string}) {
     : <RailIcon kind="settings" />;
 }
 
-function LibraryIcon({kind}: {kind: "live" | "vod" | "series" | "sport"}) {
+function LibraryIcon({kind}: {kind: "live" | "vod" | "series"}) {
   return <svg class="classic-media-icon" viewBox="0 0 48 48" aria-hidden="true" fill="none"
     stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
     {kind === "live" ? <>
       <rect x="4" y="10" width="40" height="26" rx="6" />
       <path d="M15 43h18m-9-7v7m-12-19h7l4-7 4 13 4-6h5" />
-    </> : kind === "sport" ? <>
-      <circle cx="24" cy="24" r="19" />
-      <path d="M24 16l8 5.8-3 9.4H19l-3-9.4zM24 16V5m8 5.8 10.4-3.4M29 31.2l6.4 8.6M19 31.2l-6.4 8.6M16 21.8 5.6 18.4" />
     </> : kind === "vod" ? <>
       <rect x="5" y="5" width="38" height="38" rx="8" />
       <path d="M11 13h5m-5 7h5m-5 8h5m-5 7h5m16-22h5m-5 7h5m-5 8h5m-5 7h5" />
@@ -180,9 +177,9 @@ const nav = [
   ["live", "▣", "Live TV", "Live TV"],
   ["vod", "▷", "Filme", "Movies"],
   ["series", "▤", "Serien", "Series"],
-  ["sport", "◉", "Sport", "Sports"],
   ["history", "↻", "Fortsetzen", "Continue watching"],
   ["favorites", "☆", "Favoriten", "Favorites"],
+  ["sport", "◉", "Sport", "Sports"],
   ["search", "⌕", "Suche", "Search"],
   ["settings", "⚙", "Einstellungen", "Settings"],
 ] as const;
@@ -2776,8 +2773,8 @@ function App({ initialSaved }: { initialSaved: Saved }) {
               <nav class="cinema-tabs">
                 <button class={`cinema-icon${view === "search" ? " selected" : ""}`} data-focus-key="search" aria-label={t("Suche", "Search")}
                   title={t("Suche", "Search")} onClick={() => go("search")}><RailIcon kind="search" /></button>
-                {([["home", t("Startseite", "Home")], ["series", t("Serien", "Series")], ["vod", t("Filme", "Movies")], ["sport", t("Sport", "Sports")],
-                  ["live", t("Live TV", "Live TV")], ["favorites", t("Meine Liste", "My list")]] as const).map(([id, label]) =>
+                {([["home", t("Startseite", "Home")], ["series", t("Serien", "Series")], ["vod", t("Filme", "Movies")],
+                  ["live", t("Live TV", "Live TV")], ["favorites", t("Meine Liste", "My list")], ["sport", t("Sport", "Sports")]] as const).map(([id, label]) =>
                   <button key={id} data-focus-key={id} class={view === id || (id === "favorites" && view === "history") ? "selected" : ""}
                     aria-current={view === id ? "page" : undefined} onClick={() => {
                       if (view !== id) go(id);
@@ -3064,7 +3061,6 @@ function App({ initialSaved }: { initialSaved: Saved }) {
                           ["live", t("Live-TV", "Live TV")],
                           ["vod", t("Filme", "Movies")],
                           ["series", t("Serien", "Series")],
-                          ["sport", t("Sport", "Sports")],
                         ] as const).map(([id, label]) => <button key={id} data-focus-key={id} onClick={() => goShortcut(id)}>
                           <span class="classic-icon-plate"><LibraryIcon kind={id} /></span>
                           <span class="classic-tile-title">{label}</span>
@@ -3078,6 +3074,9 @@ function App({ initialSaved }: { initialSaved: Saved }) {
                         <button data-focus-key="favorites" onClick={() => goShortcut("favorites")}>
                           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m12 2 3 6.6 7 .9-5.2 5 1.3 7.1-6.1-3.5-6.1 3.5 1.3-7.1L2 9.5l7-.9z" /></svg>
                           {t("Favoriten", "Favorites")}
+                        </button>
+                        <button data-focus-key="sport" onClick={() => goShortcut("sport")}>
+                          <RailIcon kind="sport" />{t("Sport", "Sports")}
                         </button>
                         <button data-focus-key="multiview" onClick={() => { stop(); setMultiview(true); }}>
                           <MultiviewIcon />Multiview

@@ -2233,7 +2233,7 @@ hr {
 }
 .classic-primary {
   display: grid; align-self: center; width: 100%; height: 100%; max-height: var(--classic-dashboard-height);
-  grid-template-columns: minmax(0,var(--classic-dashboard-live-share)) repeat(3,minmax(0,var(--classic-dashboard-other-share)));
+  grid-template-columns: minmax(0,var(--classic-dashboard-live-share)) repeat(2,minmax(0,var(--classic-dashboard-other-share)));
   grid-template-rows: minmax(0, 1fr); grid-gap: var(--classic-dashboard-gap);
 }
 .classic-primary button {
@@ -2251,7 +2251,6 @@ hr {
 .classic-primary button[data-focus-key="live"] { --tile-top: var(--classic-live-top); --tile-bottom: var(--classic-live-bottom); --tile-accent: var(--classic-live-accent); --tile-ink: var(--classic-live-icon-ink); --tile-icon-light: var(--classic-live-icon-light); --tile-icon-shade: var(--classic-live-icon-shade); }
 .classic-primary button[data-focus-key="vod"] { --tile-top: var(--classic-vod-top); --tile-bottom: var(--classic-vod-bottom); --tile-accent: var(--classic-vod-accent); --tile-ink: var(--classic-vod-icon-ink); --tile-icon-light: var(--classic-vod-icon-light); --tile-icon-shade: var(--classic-vod-icon-shade); }
 .classic-primary button[data-focus-key="series"] { --tile-top: var(--classic-series-top); --tile-bottom: var(--classic-series-bottom); --tile-accent: var(--classic-series-accent); --tile-ink: var(--classic-series-icon-ink); --tile-icon-light: var(--classic-series-icon-light); --tile-icon-shade: var(--classic-series-icon-shade); }
-.classic-primary button[data-focus-key="sport"] { --tile-top: var(--classic-sport-top); --tile-bottom: var(--classic-sport-bottom); --tile-accent: var(--classic-sport-accent); --tile-ink: var(--classic-sport-icon-ink); --tile-icon-light: var(--classic-sport-icon-light); --tile-icon-shade: var(--classic-sport-icon-shade); }
 .classic-icon-plate {
   position: relative; flex: none;
   margin: calc(var(--classic-dashboard-icon-size) * .29) 0 calc(var(--classic-dashboard-icon-size) * .29 + 24px);

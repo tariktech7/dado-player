@@ -6,7 +6,7 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 - [ ] **Film- und Serienraster, neue Filmseite · 01.01.2027 · Claude, GPT · `feature/filme-und-sport`:** [Designauftrag und Abnahme](docs/plans/VOD-FILM-DESIGN.md), dazu Tariks Referenzfoto (privat, nicht im Repo). Trailer müssen direkt in Dado Player laufen, es darf sich keine YouTube-App öffnen (Tarik, 01.01.).
   - [x] TV-Client: vier Spalten, zwei volle Reihen und ein Viertel; Filmseite mit Szenenbild, Sternen, Jahr, Laufzeit, Trailer und Cast in allen drei Stilen. Trailer mit echtem YouTube-Player im Browser geprüft, nicht auf einem Fernseher
-  - [ ] Trailerseite `/trailer` in `connect/` veröffentlichen (`python connect/scripts/deploy.py`, braucht Tariks Ja). Ohne sie zeigt die App den QR-Code
+  - [x] Trailerseite am 01.01. mit Tariks Ja auf Dado Connect veröffentlicht, spielt dort einen echten Trailer; alle übrigen Seiten unverändert. `deploy.py` veröffentlicht dabei immer auch `dado-admin` neu (nur der Code, der im Lizenzdienst schon läuft)
   - [ ] Google TV/Fire TV: eigenes Trailerfenster `TrailerActivity`, Bau in der CI prüfen
   - [ ] Native App (GPT, Worktree `../dado-filme`, `feature/filme-nativ`): Raster und Filmseite, danach Trailer in der App statt im Browser
   - [x] TV-Test „a late series error“ repariert: Die Startseite kannte die Serie manchmal schon
@@ -14,6 +14,7 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 - [ ] **Sport im Hauptmenü · 31.12.2026 · Claude · `feature/filme-und-sport`:** [Machbarkeit, Quellen und Abnahmeliste](docs/plans/SPORT-LIVE.md).
   - [x] TV-Client: Spiele aus dem eigenen Programmführer erkennen (Fußball, Basketball, MMA/UFC), mehrere Sender je Spiel, normaler Player, zurück zum Spiel, Teams je Profil, PIN-Sperre, fünf Sprachen. Keine fremden Sportdienste
+  - [x] Tariks Wunsch vom 01.01.: in Klassisch ist Sport ein kleiner Knopf in der unteren Reihe, keine große Kachel. In Modern und Kino steht er hinter den Favoriten
   - [ ] Native App und Enigma2: noch nicht begonnen
   - [ ] Mit einem echten Programmführer prüfen; bisher nur mit erfundenen Daten
 

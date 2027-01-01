@@ -456,8 +456,8 @@ test('Classic persists, keeps its navigation usable and shares the playback layo
   await fixture(page, true, true, 'permanent', true);
   await page.goto('/');
   await expect(page.locator('.classic-dashboard')).toBeVisible();
-  await expect(page.locator('.classic-primary button')).toHaveText(['Live-TV', 'Filme', 'Serien', 'Sport']);
-  await expect(page.locator('.classic-actions button svg')).toHaveCount(5);
+  await expect(page.locator('.classic-primary button')).toHaveText(['Live-TV', 'Filme', 'Serien']);
+  await expect(page.locator('.classic-actions button svg')).toHaveCount(6);
   await expect(page.getByRole('list', {name: 'Farbtasten'})).toHaveCount(0);
   await page.screenshot({path: test.info().outputPath('classic-dashboard.png')});
   await page.locator('.classic-primary [data-focus-key="vod"]').click();
@@ -531,7 +531,6 @@ test('Classic remote separates horizontal rails and vertical menu rows', async (
   const live = page.locator('.classic-primary [data-focus-key="live"]');
   const movies = page.locator('.classic-primary [data-focus-key="vod"]');
   const series = page.locator('.classic-primary [data-focus-key="series"]');
-  const sport = page.locator('.classic-primary [data-focus-key="sport"]');
   await live.focus();
   await page.keyboard.press('ArrowLeft');
   await expect(live).toBeFocused();
@@ -540,14 +539,10 @@ test('Classic remote separates horizontal rails and vertical menu rows', async (
   await page.keyboard.press('ArrowRight');
   await expect(series).toBeFocused();
   await page.keyboard.press('ArrowRight');
-  await expect(sport).toBeFocused();
-  await page.keyboard.press('ArrowRight');
-  await expect(sport).toBeFocused();
+  await expect(series).toBeFocused();
   await page.keyboard.press('ArrowDown');
   await expect(page.locator('.classic-actions button:focus')).toHaveCount(1);
   await page.keyboard.press('ArrowUp');
-  await expect(sport).toBeFocused();
-  await page.keyboard.press('ArrowLeft');
   await expect(series).toBeFocused();
   await page.keyboard.press('Enter');
   const header = page.locator('.classic-header');
@@ -577,7 +572,7 @@ test('Classic tiles keep their spacing, scale and visible focus on HD and 4K dis
     if (width === 1280) await page.goto('/');
     await expect.poll(() => page.locator('#app').evaluate(el => el.getBoundingClientRect().width)).toBeCloseTo(width, 0);
     const tiles = page.locator('.classic-primary button');
-    await expect(tiles).toHaveCount(4);
+    await expect(tiles).toHaveCount(3);
     await expect(tiles.first()).toBeFocused();
     const sizes = await tiles.evaluateAll(nodes => nodes.map(node => {
       const card = node.getBoundingClientRect();
@@ -2655,12 +2650,12 @@ test("classic dashboard moves a single focus ring without transitioning the tile
   await tiles.first().focus();
   const positions = () => tiles.evaluateAll(elements => elements.map(tile => tile.getBoundingClientRect().y));
   const before = await positions();
-  for (const [key, index] of [['ArrowRight', 1], ['ArrowRight', 2], ['ArrowRight', 3], ['ArrowRight', 3], ['ArrowLeft', 2], ['ArrowLeft', 1], ['ArrowLeft', 0]] as const) {
+  for (const [key, index] of [['ArrowRight', 1], ['ArrowRight', 2], ['ArrowRight', 2], ['ArrowLeft', 1], ['ArrowLeft', 0]] as const) {
     await page.keyboard.press(key);
     await expect(tiles.nth(index)).toBeFocused();
     expect(await positions()).toEqual(before);
     expect(await tiles.evaluateAll(elements => elements.map(tile => getComputedStyle(tile, '::after').content !== 'none')))
-      .toEqual([0, 1, 2, 3].map(tile => tile === index));
+      .toEqual([0, 1, 2].map(tile => tile === index));
   }
 });
 
