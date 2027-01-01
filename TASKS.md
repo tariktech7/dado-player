@@ -6,6 +6,7 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 - [ ] **Serienseite wie die Filmseite · 01.01.2027 · Claude:** Tarik: Aussehen passt, aber der Hintergrund ist noch das vergrößerte Plakat. Stand: TV-Client, native App und Server fertig. Nächster Schritt: 1.0.9 damit veröffentlichen, danach die Stores.
   - [x] Standbilder aus Folgen: mpv warf das fertige Bild weg, bevor die App es abholte (vorher 1 von 6, jetzt 6 von 6 echten Folgen). Fast schwarze Bilder zählen nicht mehr, gesucht wird bei 8, 16, 60 und 180 Sekunden
+  - [x] Tariks Korrekturen (01.01.): Titel, Knöpfe und Schauspieler stehen am Fernseher unten auf den Staffeln, gleicher Abstand über und unter den Schauspielern. Samsung gibt Videobilder nicht an Apps heraus, ohne IMDb-Bild steht dort die Folgennummer. Auf dem Gerät geprüft
   - [x] Echtes Szenenbild als Hintergrund, nie das vergrößerte Plakat. Serien haben beim Anbieter keine TMDB-Nummer, deshalb sucht Dado Connect nach Titel, Jahr und Schauspielern (Stichprobe: 33 von 40 gefunden, 31 mit Szenenbild, 26 mit Trailer). 4K-Bilder scheiterten in der nativen App an der Speichergrenze
   - [x] Trailer neben Abspielen, zufälliger Folge und Mehr lesen
   - [x] IMDb-Bewertung, Jahr und weitere Angaben

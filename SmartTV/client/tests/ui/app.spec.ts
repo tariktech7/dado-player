@@ -5720,9 +5720,24 @@ for (const layout of ["modern", "classic", "cinema"] as const) test(`${layout}: 
     const box = async (selector: string) => (await series.locator(selector).first().boundingBox())!;
     const order = [await box(".title-copy"), await box(".series-actions"), await box(".film-cast"), await box(".season-buttons"), await box(".episode-list")];
     for (let i = 1; i < order.length; i++) expect(order[i].y).toBeGreaterThanOrEqual(order[i - 1].y + order[i - 1].height - 1);
+    // The cast stands midway between the buttons and the word above the seasons (capitals, not their line).
+    const button = await box(".series-play"), card = await box(".film-card"), heading = await series.locator(".series-episodes > h3").evaluate(h3 => {
+      const box = h3.getBoundingClientRect(), size = parseFloat(getComputedStyle(h3).fontSize);
+      return box.top + (box.height - size * .7) / 2;
+    });
+    const above = card.y - button.y - button.height, below = heading - card.y - card.height;
+    expect(Math.abs(above - below)).toBeLessThan(4);
   }
   await page.waitForTimeout(300);
   await page.screenshot({path: test.info().outputPath(`serie-${layout}.png`), animations: "disabled"});
+  // Without a text, everything above the seasons stays where it is and only the title comes down.
+  const places = () => series.evaluate(root => [".series-play", ".film-card", ".season-buttons"].map(name => Math.round(root.querySelector(name)!.getBoundingClientRect().top)));
+  const before = await places(), title = (await series.locator("h2").boundingBox())!.y;
+  await series.locator(".title-copy p").evaluate(p => { (p as HTMLElement).style.display = "none"; });
+  expect(await places()).toEqual(before);
+  expect((await series.locator("h2").boundingBox())!.y).toBeGreaterThan(title + 60);
+  await page.screenshot({path: test.info().outputPath(`serie-${layout}-ohne-text.png`), animations: "disabled"});
+  await series.locator(".title-copy p").evaluate(p => { (p as HTMLElement).style.display = ""; });
   await page.keyboard.press("ArrowRight");
   await expect(trailer).toBeFocused();
   await page.keyboard.press("ArrowRight");
@@ -5971,6 +5986,7 @@ test("a locked channel is not given away by its match", async ({page}) => {
 });
 test("a playlist finds its matches in one XMLTV file and says when it has none", async ({page}) => {
   await fixture(page, true, true);
+  await page.route("https://dado-connect.dado-licensing.workers.dev/sport.json", route => route.fulfill({headers: {"Access-Control-Allow-Origin": "*"}, json: {}}));
   const stamp = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString().replace(/[-:T]/g, "").slice(0, 14) + " +0000";
   let guides = 0;
   await page.route("https://playlist.invalid/**", route => {

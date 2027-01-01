@@ -1702,13 +1702,18 @@ hr {
 /* Series page: the film page with seasons and episodes, so everything above them is flatter. */
 .series-detail .catalog-detail-header { margin-bottom: 10px; }
 /* The row scrolls sideways and would cut the focus ring. */
-.film-detail .series-actions { margin: -12px 0 6px -12px; padding: 12px var(--detail-inset) 12px 12px; }
+.film-detail .series-actions { margin: -12px 0 0 -12px; padding: 12px var(--detail-inset) 12px 12px; }
 #app .film-detail .series-actions .favorite-toggle { width: 80px; height: 80px; min-height: 80px; border-radius: 18px; }
-.series-detail .title-copy { margin-bottom: 20px; }
+/* Title, buttons and cast stand on the seasons, however much text there is. */
+.series-detail .title-copy { margin-top: auto; margin-bottom: 20px; }
+.series-detail .series-controls, .series-detail .series-episodes { flex: none; }
+/* Keeps the place of seasons, episodes and cast until they arrive. */
+.series-pending { height: 411px; padding-top: 25px; }
+.film-cast-space { height: 108px; }
 .series-detail .title-copy h2 { font-size: 60px; -webkit-line-clamp: 1; }
 .series-detail .film-facts { margin: 14px 0; }
 .series-detail .film-poster { width: 270px; height: 405px; top: 72px; }
-.series-detail .film-cast { margin-top: 0; }
+.series-detail .film-cast { margin-top: 10px; }
 .series-detail .film-cast h3 { display: none; }
 .series-detail .film-people { margin: 0 0 0 -8px; }
 .series-detail .film-card { display: flex; align-items: center; width: auto; max-width: 380px; height: 92px; margin-right: 16px; padding-right: 22px; border-radius: 46px; background: rgba(36, 54, 75, .78); }
@@ -1804,7 +1809,7 @@ hr {
 .movie-detail .favorite-toggle svg { display: block; width: 32px; height: 32px; }
 .movie-detail button.favorite-toggle[aria-pressed="true"] { color: #ff879d; }
 .series-episodes h3 { margin: 0 0 7px; font-size: 27px; }
-.series-episodes > h3 { margin-top: auto; }
+.series-episodes > h3 { margin-top: 15px; }
 .series-episodes .series-rail {
   position: relative;
   display: flex;
@@ -1848,8 +1853,9 @@ hr {
   height: 236px;
   overflow: hidden;
   border-radius: 8px;
-  background: #0c1b2c;
+  background: linear-gradient(135deg, #24405e, #0c1b2c);
 }
+.episode-number { color: rgba(214, 228, 245, .5); font-size: 96px; line-height: 1; font-weight: 700; }
 .episode-art img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }
 .episode-art progress { position: absolute; left: 4%; right: 4%; bottom: 5px; width: 92%; height: 5px; }
 .episode-list button strong { font-size: 23px; padding: 2px 7px; text-align: left; }

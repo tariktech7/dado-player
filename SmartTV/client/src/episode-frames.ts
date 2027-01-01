@@ -4,6 +4,10 @@ import { Item } from "./types";
 import policy from "../../../shared/product-policy.json" with { type: "json" };
 import { googleTv, tvFrameUrl } from "./google-tv";
 
+// Samsung shows video on a layer of its own, a canvas only ever gets black.
+// Two such episodes settle it, so the provider's only connection stays free.
+let blackVideos = 0;
+
 function readFrame(url: string, done: (image: string) => void): () => void {
   if (googleTv()) {
     const controller = new AbortController();
@@ -39,10 +43,14 @@ function readFrame(url: string, done: (image: string) => void): () => void {
     if (image !== undefined) done(image);
   };
   let positioned = false;
+  let brightest = 0;
   let candidates: number[] = [];
   const seekNext = () => {
     const position = candidates.shift();
-    if (position === undefined) return finish("");
+    if (position === undefined) {
+      if (!brightest) blackVideos++;
+      return finish("");
+    }
     positioned = false;
     try {
       video.currentTime = position;
@@ -67,7 +75,9 @@ function readFrame(url: string, done: (image: string) => void): () => void {
       // A logo or an age rating on a black screen is no picture of the episode.
       let lit = 0;
       for (let offset = 0; offset < pixels.length; offset += 148) {
-        if (Math.max(pixels[offset], pixels[offset + 1], pixels[offset + 2]) > 28) lit++;
+        const light = Math.max(pixels[offset], pixels[offset + 1], pixels[offset + 2]);
+        brightest = Math.max(brightest, light);
+        if (light > 28) lit++;
       }
       if (lit * 148 * 10 >= pixels.length) return finish(canvas.toDataURL("image/jpeg", 0.75));
       seekNext();
@@ -167,7 +177,7 @@ export function useEpisodeFrames(
     }
 
     function pump() {
-      if (active || !current()) return;
+      if (active || !current() || blackVideos >= 2) return;
       const next = [...visible].find(index => {
         const episode = rows[index];
         if (!episode?.url) return false;

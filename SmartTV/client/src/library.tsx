@@ -131,7 +131,7 @@ export function EpisodePicker({episodes, history, play, playDirect, t, actions, 
               <button key={e.id} data-episode-index={index} data-focus-key={itemKey(e)} aria-current={active ? "true" : undefined}
                 onClick={() => { frames.stop(); play(e, saved?.position || 0); }}>
                 <span class="episode-art" aria-hidden="true">
-                  <span>▷</span>
+                  <span class="episode-number">{e.episode ?? 1}</span>
                   {image && <img key={image} src={tvMediaUrl(image)} alt="" loading="lazy" decoding="async"
                     onLoad={event => {
                       const img = event.currentTarget;
@@ -145,9 +145,9 @@ export function EpisodePicker({episodes, history, play, playDirect, t, actions, 
             );
           })}
         </div>
-      </> : episodeLoad !== "failed" && <p role="status">{episodeLoad === "ready"
+      </> : <div class="series-pending">{episodeLoad !== "failed" && <p role="status">{episodeLoad === "ready"
         ? t("Keine Folgen verfügbar.", "No episodes available.")
-        : t("Folgen werden geladen …", "Loading episodes…")}</p>}
+        : t("Folgen werden geladen …", "Loading episodes…")}</p>}</div>}
     </div>
   );
 }
@@ -616,7 +616,7 @@ function SeriesPage({item, loadInfo, profileId, t, panel, close, episodes, histo
         <EpisodePicker episodes={episodes} history={history} play={play} playDirect={playDirect} t={t} previews={previews} seriesCover={item.logo} profileId={profileId}
           episodeLoad={episodeLoad} reloadEpisodes={reloadEpisodes} info={info}
           trailer={info?.trailer && <TrailerButton item={item} url={info.trailer} play={playDirect} />}
-          people={<FilmCast cast={info?.cast || []} />}
+          people={info?.cast?.length || (info && !info.waiting) ? <FilmCast cast={info?.cast || []} /> : <div class="film-cast-space" />}
           actions={<>{plot && <Description t={t} text={plot} action={t("Mehr lesen", "Read more")} />}{favorite}</>} />
       </div>
     </aside>
