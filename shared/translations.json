@@ -3213,5 +3213,15 @@
     "tr": "Bu kanal artık listende yok.",
     "fr": "Cette chaîne n’est plus dans votre liste.",
     "it": "Questo canale non è più nella tua lista."
+  },
+  "More times": {
+    "tr": "Diğer yayın saatleri",
+    "fr": "Autres diffusions",
+    "it": "Altri orari"
+  },
+  "Often repeats. The TV guide does not always mark them.": {
+    "tr": "Çoğu tekrar yayındır. Yayın rehberi bunu her zaman belirtmez.",
+    "fr": "Souvent des rediffusions. Le guide TV ne les signale pas toujours.",
+    "it": "Spesso repliche. La guida TV non le segnala sempre."
   }
 }

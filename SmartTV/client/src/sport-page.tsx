@@ -2,10 +2,10 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/ho
 import type { Provider } from "./api";
 import { fmt, languageLocale, t } from "./i18n";
 import { TVInput } from "./input";
-import { guideGroups, matchesQuery, readAhead, sportChannel, sportEvents, sportSections, teamsOf, type GuideEntry, type Sport, type SportEvent, type Team } from "./sport";
+import { eventRow, guideGroups, matchesQuery, readAhead, sameSide, sportChannel, sportEvents, sportSections, teamsOf, type GuideEntry, type Sport, type SportEvent, type Team } from "./sport";
 import { itemKey, type Category, type Epg, type FollowedTeam, type Item } from "./types";
 
-const GUIDE_MS = 30 * 60_000, LOADERS = 4, CHANNELS_AT_ONCE = 60, ROWS_PER_CHANNEL = 40, CARDS = 30;
+const GUIDE_MS = 30 * 60_000, LOADERS = 4, CHANNELS_AT_ONCE = 180, ROWS_PER_CHANNEL = 40, CARDS = 30;
 interface Stored { rows: Epg[]; at: number }
 /** Lives as long as the signed-in profile, so coming back asks nobody again. */
 const guides = new WeakMap<Provider, Map<string, Stored>>();
@@ -15,8 +15,20 @@ function useGuide(provider: Provider | null, channels: Item[], categories: Categ
   const m3u = provider?.profile.kind === "M3u";
   const groups = useMemo(() => {
     const names = new Map(categories.map((category) => [category.id, category.name]));
-    return guideGroups(channels.filter((channel) => m3u ? channel.epgId : sportChannel(channel.name, names.get(channel.category) || "")));
+    const sports = channels.filter((channel) => m3u ? channel.epgId : sportChannel(channel.name, names.get(channel.category) || ""));
+    // Channels without a guide entry answer nothing where others have one.
+    const listed = sports.filter((channel) => channel.epgId);
+    return guideGroups(listed.length ? listed : sports);
   }, [channels, categories, m3u]);
+  // Channels named after a match need no request at all.
+  const named = useMemo(() => {
+    const names = new Map(categories.map((category) => [category.id, category.name])), now = Date.now() / 1000;
+    return channels.reduce((list: GuideEntry[], channel) => {
+      const row = eventRow(channel.name, names.get(channel.category) || "", now);
+      if (row && row.end > now) list.push({ channel, rows: [row] });
+      return list;
+    }, []);
+  }, [channels, categories]);
   const [limit, setLimit] = useState(CHANNELS_AT_ONCE), [attempt, setAttempt] = useState(0), [version, setVersion] = useState(0),
     [state, setState] = useState<"loading" | "ready" | "error">("loading");
   // The guide of a playlist is one file. Other providers answer channel by channel.
@@ -56,7 +68,7 @@ function useGuide(provider: Provider | null, channels: Item[], categories: Categ
     return () => { stopped = true; };
   }, [provider, groups, wanted, active, attempt]);
   const guide = useMemo(() => {
-    const stored = provider && guides.get(provider), entries: GuideEntry[] = [];
+    const stored = provider && guides.get(provider), entries: GuideEntry[] = named.slice();
     let at = 0, until = 0, filled = 0;
     for (const group of groups) {
       const found = stored?.get(guideKey(group));
@@ -67,8 +79,8 @@ function useGuide(provider: Provider | null, channels: Item[], categories: Categ
       for (const channel of group) entries.push({ channel, rows: found.rows });
     }
     return { entries, at, until, filled };
-  }, [provider, groups, version]);
-  return { ...guide, state: available ? state : "missing" as const, channels: groups.length, searched: wanted,
+  }, [provider, groups, named, version]);
+  return { ...guide, state: available ? state : "missing" as const, named: named.length, channels: groups.length, searched: wanted,
     more: () => setLimit((old) => old + CHANNELS_AT_ONCE), retry: () => setAttempt((old) => old + 1) };
 }
 
@@ -104,7 +116,7 @@ export function SportPage({ id, provider, channels, categories, teams, setTeams,
   const events = useMemo(() => sportEvents(guide.entries, now), [guide.entries, now]);
   const known = useMemo(() => teamsOf(events), [events]);
   const search = query.trim();
-  const follows = (event: SportEvent) => teams.some((team) => team.term ? matchesQuery(text(event), team.name) : event.teams.some((side) => side.id === team.id));
+  const follows = (event: SportEvent) => teams.some((team) => team.term ? matchesQuery(text(event), team.name) : event.teams.some((side) => sameSide(side.id, team.id)));
   const visible = useMemo(() => events.filter((event) => search ? matchesQuery(text(event), search) : tab === "teams" ? follows(event) : event.sport === tab),
     [events, search, tab, teams]);
   const sections = sportSections(visible, now);
@@ -180,6 +192,12 @@ export function SportPage({ id, provider, channels, categories, teams, setTeams,
         {start > now && <span>{t("Sender jetzt öffnen", "Open channel now")}</span>}
       </button>)}
     </div>
+    {opened.later.length > 0 && <><h2>{t("Weitere Sendezeiten", "More times")}</h2>
+      <p class="sport-note">{t("Oft Wiederholungen. Der Programmführer kennzeichnet sie nicht immer.", "Often repeats. The TV guide does not always mark them.")}</p>
+      <div class="sport-channels sport-later">{opened.later.slice(0, CARDS).map(({ channel, start, end, repeat }) => <button key={`${channel.id}:${start}`}
+        data-focus-key={`${itemKey(channel)}:${start}`} onClick={() => play(channel)}>
+        <strong>{channel.name}</strong><small>{day(start)}, {clock(start)} – {clock(end)}{repeat ? ` · ${t("Wiederholung", "Repeat")}` : ""}</small>
+      </button>)}</div></>}
     {opened.teams.length > 0 && <><h2>{t("Teams", "Teams")}</h2><div class="sport-teams">{opened.teams.map((team) => followButton(asFollowed(team)))}</div></>}
   </div>;
 
@@ -198,7 +216,7 @@ export function SportPage({ id, provider, channels, categories, teams, setTeams,
     {!all && list.length > CARDS && <button onClick={() => setAll(true)}>{fmt(t("Alle {count} anzeigen", "Show all {count}"), { count: list.length })}</button>}
   </section>;
   const none = guide.state === "missing" ? t("Zu dieser Playlist fehlt ein Programmführer. Trage im Profil eine XMLTV-Adresse ein.", "This playlist has no TV guide. Add an XMLTV address to the profile.")
-    : !guide.channels ? t("In deiner Senderliste wurden keine Sportsender gefunden.", "No sports channels were found in your list.")
+    : !guide.channels && !guide.named ? t("In deiner Senderliste wurden keine Sportsender gefunden.", "No sports channels were found in your list.")
     : guide.state === "error" && !guide.filled ? t("Dein Anbieter ist gerade nicht erreichbar.", "Your provider cannot be reached right now.")
     : guide.state === "loading" ? t("Programmführer wird durchsucht …", "Searching the TV guide…")
     : !guide.filled ? t("Dein Anbieter liefert für diese Sender keinen Programmführer.", "Your provider has no TV guide for these channels.")

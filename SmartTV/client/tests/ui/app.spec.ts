@@ -5598,6 +5598,8 @@ async function sport(page: Page, layout: "modern" | "classic" | "cinema", count 
   const now = Math.floor(Date.now() / 1000), list = (rows: [string, number, number, string?][]) => ({epg_listings: rows.map(([title, from, minutes, text]) => ({
     title: Buffer.from(title).toString("base64"), description: Buffer.from(text || "").toString("base64"),
     start_timestamp: String(now + from * 60), stop_timestamp: String(now + (from + minutes) * 60)}))});
+  const at = new Date((now + 200 * 60) * 1000), two = (value: number) => String(value).padStart(2, "0");
+  const kickoff = `${two(at.getDate())}.${two(at.getMonth() + 1)}.${at.getFullYear()} ${two(at.getHours())}:${two(at.getMinutes())}`;
   const guide: Record<string, object> = {
     1: list([["Fußball: Premier League, Manchester United - FC Arsenal", -20, 130], ["Basketball: NBA, Lakers vs. Celtics", 300, 150]]),
     3: list([["Man United vs. Arsenal FC (Premier League)", -30, 140], ["Frauenfußball: Manchester United Frauen - Chelsea Frauen", 60, 120]]),
@@ -5611,6 +5613,7 @@ async function sport(page: Page, layout: "modern" | "classic" | "cinema", count 
     if (action === "get_live_categories") return json([{category_id: "1", category_name: "Sport"}, {category_id: "2", category_name: "Nachrichten"}]);
     if (action === "get_live_streams") return json([
       ...Array.from({length: count}, (_, i) => ({stream_id: i + 1, name: `Dado Sport ${i + 1}${i === 1 ? " FHD" : ""}`, category_id: "1", epg_channel_id: i < 2 ? "dado.sport.1" : `dado.sport.${i + 1}`})),
+      {stream_id: 9002, name: `DE: LALIGA - REAL MADRID - GETAFE (${kickoff})`, category_id: "2", epg_channel_id: ""},
       {stream_id: 9001, name: "Manchester United Nachrichten", category_id: "2", epg_channel_id: "news"}]);
     if (action === "get_short_epg") { const id = url.searchParams.get("stream_id")!; asked.push(id); return json(guide[id] || {epg_listings: []}); }
     return route.fallback();
@@ -5627,11 +5630,12 @@ async function sport(page: Page, layout: "modern" | "classic" | "cinema", count 
 }
 for (const layout of ["modern", "classic", "cinema"] as const) test(`${layout}: one match on several own channels opens in the player and comes back`, async ({page}) => {
   const {asked, foreign} = await sport(page, layout);
-  const card = page.locator(".sport-card", {hasText: "Arsenal"}).filter({hasNotText: "Wiederholung"});
+  const card = page.locator(".sport-card", {hasText: "Arsenal"});
   await expect(card).toHaveCount(1);
   await expect(card).toContainText("3 Sender");
   await expect(card).toContainText("Läuft laut TV-Plan");
-  await expect(page.locator(".sport-card", {hasText: "Wiederholung"})).toHaveCount(1);
+  // A channel named after its match counts without a guide.
+  await expect(page.locator(".sport-card", {hasText: "Getafe"})).toContainText("LALIGA");
   await expect(page.locator(".sport-section").nth(1).locator(".sport-card")).toHaveCount(2);
   await page.mouse.move(0, 0);
   await page.screenshot({path: test.info().outputPath(`sport-${layout}.png`), animations: "disabled"});
@@ -5643,8 +5647,10 @@ for (const layout of ["modern", "classic", "cinema"] as const) test(`${layout}: 
   await expect(page.locator(".sport-card:focus")).toHaveCount(1);
   await card.focus();
   await page.keyboard.press("Enter");
-  const channels = page.locator(".sport-channels button");
+  const channels = page.locator(".sport-channels:not(.sport-later) button");
   await expect(channels).toHaveCount(3);
+  await expect(page.locator(".sport-later button")).toHaveCount(1);
+  await expect(page.locator(".sport-later")).toContainText("Wiederholung");
   await expect(channels.first()).toBeFocused();
   await page.screenshot({path: test.info().outputPath(`sport-spiel-${layout}.png`), animations: "disabled"});
   await page.keyboard.press("ArrowDown");
@@ -5672,7 +5678,7 @@ test("teams are found, followed per profile and kept after a restart", async ({p
   await men.click();
   await expect(men).toHaveAttribute("aria-pressed", "true");
   await page.locator('[data-focus-key="sport-tab:teams"]').click();
-  await expect(page.locator(".sport-card")).toHaveCount(2);
+  await expect(page.locator(".sport-card")).toHaveCount(1);
   await expect(page.locator(".sport-card", {hasText: "Chelsea"})).toHaveCount(0);
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("dado.tv.v1")!).sportTeams);
   expect(Object.keys(stored)).toEqual([profile.id]);
@@ -5690,17 +5696,17 @@ test("teams are found, followed per profile and kept after a restart", async ({p
   await expect(page.locator(".sport-channels button")).toContainText("Sender jetzt öffnen");
 });
 test("a big list asks for a limited number of sports channels", async ({page}) => {
-  const {asked} = await sport(page, "classic", 200);
+  const {asked} = await sport(page, "classic", 400);
   const more = page.getByRole("button", {name: /Weitere Sportsender/});
-  await expect(more).toContainText("60 von 199");
-  await expect.poll(() => asked.length).toBe(60);
+  await expect(more).toContainText("180 von 399");
+  await expect.poll(() => asked.length).toBe(180);
   await more.click();
-  await expect(more).toContainText("120 von 199");
-  await expect.poll(() => asked.length).toBe(120);
+  await expect(more).toContainText("360 von 399");
+  await expect.poll(() => asked.length).toBe(360);
   await page.keyboard.press("Escape");
   await page.locator('[data-focus-key="sport"]').first().click();
   await expect(page.locator(".sport-card").first()).toBeVisible();
-  await expect.poll(() => asked.length).toBe(120);
+  await expect.poll(() => asked.length).toBe(360);
 });
 test("a locked channel is not given away by its match", async ({page}) => {
   const channel = (id: string) => ({kind: "live", id, name: "", category: "1", logo: "", url: ""}) as const;

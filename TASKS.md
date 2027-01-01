@@ -15,7 +15,11 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 - [ ] **Sport im Hauptmenü · 31.12.2026 · Claude · `feature/filme-und-sport`:** [Machbarkeit, Quellen und Abnahmeliste](docs/plans/SPORT-LIVE.md).
   - [x] TV-Client: Spiele aus dem eigenen Programmführer erkennen (Fußball, Basketball, MMA/UFC), mehrere Sender je Spiel, normaler Player, zurück zum Spiel, Teams je Profil, PIN-Sperre, fünf Sprachen. Keine fremden Sportdienste
   - [x] Tariks Wunsch vom 01.01.: in Klassisch ist Sport ein kleiner Knopf in der unteren Reihe, keine große Kachel. In Modern und Kino steht er hinter den Favoriten
-  - [ ] Native App und Enigma2: noch nicht begonnen
+  - [x] 01.01.: Erkennung am echten Programmführer geprüft und neu geschrieben (vorher 0, jetzt rund 270 Spiele). Spiele aus Sendernamen mit Uhrzeit, Wiederholungen auf einer Karte, polnische, türkische und englische Programmtexte
+  - [ ] Native App (Windows, Android-Handy, iPhone, Linux): GPT im Ordner `../dado-filme`, Zweig `feature/sport-nativ`
+  - [ ] Enigma2: Antigravity im Ordner `../dado-enigma`, Zweig `feature/sport-enigma2`
+  - [ ] Trailer der nativen App im eigenen Fenster statt im Browser, Porträts und Sterne wie auf Tariks Foto (Claude)
+  - [ ] Tariks Auftrag vom 01.01.: nach bestandener Prüfung veröffentlichen, auch in die Stores
   - [ ] Mit einem echten Programmführer prüfen; bisher nur mit erfundenen Daten
 
 ### Android: Fernbedienung, Maus und Touch überall, Schrift auf dem Beamer · 30.12.2026 · GPT (Umsetzung), Claude (Prüfung) · `feature/android-eingabe`, Worktree `../dado-eingabe`

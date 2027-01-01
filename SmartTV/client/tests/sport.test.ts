@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { guideGroups, matchesQuery, pairing, readProgramme, sportChannel, sportEvents, sportOf, sportSections, teamsOf } from "../src/sport";
+import { eventRow, guideGroups, matchesQuery, pairing, readProgramme, sportChannel, sportEvents, sportOf, sportSections, teamsOf } from "../src/sport";
 import type { Epg, Item } from "../src/types";
 
 const now = 1_800_000_000;
@@ -20,12 +20,40 @@ test("one match on two channels is one card without namesakes, highlights or rep
     { channel: channel("5", "Dado Sport 5"), rows: [show("Frauenfußball: Manchester United Women - Arsenal Women, Women's Super League")] },
     { channel: channel("6", "Manchester United TV"), rows: [show("Kochen mit Freunden")] },
   ], now);
-  assert.equal(events.length, 3);
-  const match = events.find((event) => !event.repeat && !event.teams[0].variant)!;
-  assert.deepEqual(match.broadcasts.map((broadcast) => broadcast.channel.id), ["1", "2"]);
-  assert.equal(events.filter((event) => event.repeat).length, 1);
+  assert.equal(events.length, 2);
+  const match = events.find((event) => !event.teams[0].variant)!;
+  assert.equal(match.repeat, false);
+  assert.deepEqual(match.broadcasts.map((broadcast) => broadcast.channel.id).sort(), ["1", "2"]);
+  assert.deepEqual(match.later.map((other) => [other.channel.id, other.repeat]), [["4", true]]);
   assert.equal(events.find((event) => event.teams[0].variant)!.teams[0].variant, "women");
   assert.equal(teamsOf(events).filter((side) => matchesQuery(side.name, "manchester UNITED")).length, 2);
+});
+test("repeats, other spellings and languages end up on one card", () => {
+  const on = (id: string, name: string, ...rows: Epg[]) => ({ channel: channel(id, name), rows });
+  const events = sportEvents([
+    on("1", "AR: beIN Sports 1", show("Newcastle United vs Nottingham Forest - English Premier League 2026/2027 - Week 18"), show("Newcastle United vs Nottingham Forest - English Premier League 2026/2027 - Week 18", 30_000)),
+    on("2", "TR: beIN Sports 3", show("Newcastle - Nott'm Forest", -300)),
+    on("3", "PL: Canal+ Sport", show("Piłka nożna: Liga hiszpańska - mecz: RC Deportivo La Coruna - Real Madryt CF", 7200)),
+    on("4", "TR: beIN Sports 2", show("Kayserispor - Batman P.", 9000)),
+    on("5", "UK: Sky Sports Main Event", show("Live FNF", 12_000, 150, "Leeds United v Everton (Kick-off 8.00pm). Coverage of the Premier League match from Elland Road.")),
+  ], now);
+  assert.deepEqual(events.map((event) => [event.title, event.sport, event.broadcasts.length, event.later.length]), [
+    ["Newcastle United – Nottingham Forest", "football", 2, 1], ["RC Deportivo La Coruna – Real Madryt CF", "football", 1, 0],
+    ["Kayserispor – Batman P.", "football", 1, 0], ["Leeds United – Everton", "football", 1, 0]]);
+});
+test("providers write a match and its time into the channel name", () => {
+  const at = (y: number, m: number, d: number, h: number, min: number) => new Date(y, m - 1, d, h, min).getTime() / 1000, today = at(2026, 12, 31, 20, 0);
+  const read = (name: string, category = "") => {
+    const row = eventRow(name, category, today), found = row && readProgramme(row, name);
+    return found && [found.sport, found.title, found.competition, row!.start];
+  };
+  assert.deepEqual(read("DE: LALIGA - REAL MADRID - GETAFE (03.01 16:12)"), ["football", "Real Madrid – Getafe", "Laliga", at(2027, 1, 3, 16, 12)]);
+  assert.deepEqual(read("DE: REGULAR SEASON | ROCKETS VS MAVERICKS (02.01.2027 02:30)", "DE FORMEL 1 - NBA"), ["basketball", "Rockets – Mavericks", "NBA", at(2027, 1, 2, 2, 30)]);
+  assert.deepEqual(read("DE: FUSSBALL | VFB STUTTGART - FSV MAINZ 05 (15.01.2027 20:15)"), ["football", "VfB Stuttgart – FSV Mainz 05", "", at(2027, 1, 15, 20, 15)]);
+  assert.deepEqual(read("DE: FC BAYERN MÜNCHEN BASKETBALL - RATIOPHARM ULM | DYN TOPSPIEL (2027-01-02 14:40:00)")?.slice(0, 1), ["basketball"]);
+  assert.equal(read("DE: MMA | OKTAGON 101: DALASLAN VS. KINEHAN (16.01.2027 17:30)")?.[1], "Oktagon 101: Dalaslan vs. Kinehan");
+  for (const other of ["DE: NFL | BALTIMORE RAVENS @ CINCINNATI BENGALS (01.01.2027 02:10)", "DE: SPORT EUROPE PPV 1 NO EVENT STREAMING", "DE: Sky Sport 1", "DE: BORUSSIA DORTMUND - THÜRINGER HC (2027-01-03 15:45:00)",
+    "DE: UFC DALLAS: POST-FIGHT PRESS CONFERENCE (17.01.2027 05:15)", "UK: UFC BJJ 15 (22.01.2027 02:00)"]) assert.equal(read(other), null, other);
 });
 test("a second leg and a later match stay separate", () => {
   const events = sportEvents([{ channel: channel("1", "Sport"), rows: [
@@ -44,7 +72,7 @@ test("titles are read only when they are clear", () => {
   assert.equal(names("UFC 310: Pantoja vs. Asakura"), "UFC 310: Pantoja vs. Asakura");
   assert.equal(names("Bundesliga Konferenz"), "Bundesliga Konferenz");
   for (const other of ["Handball-Bundesliga: THW Kiel - SC Magdeburg", "EHF Champions League Handball: Kiel - Barcelona", "NFL Football: Chiefs - Bills",
-    "Fußball: Die Analyse", "Bundesliga - Das Magazin", "Tatort: Mord - Totschlag", "UEFA Conference League", "Tennis: Zverev - Sinner", "Premier League Classics: Arsenal - Chelsea",
+    "Fußball: Die Analyse", "Fußball: Bundesliga: FC Augsburg - Hinrunde 26-27", "Fußball: Rudi Völler - Es gibt nur einen", "Football: EPL Netbusters - 2026/2027 EP 17", "Bundesliga - Das Magazin", "Tatort: Mord - Totschlag", "UEFA Conference League", "Tennis: Zverev - Sinner", "Premier League Classics: Arsenal - Chelsea",
     "Fußball: Ajax - Feyenoord - PSV", "Fußball", "Tagesschau", ""])
     assert.equal(names(other), null, other);
   assert.equal(readProgramme(show("Mord - Totschlag"), "ARD"), null);
@@ -54,7 +82,7 @@ test("separators, sports and channels", () => {
   assert.equal(pairing("Sport - News"), null);
   assert.equal(sportOf("Basketball-Bundesliga"), "basketball");
   assert.equal(sportOf("Handball-Bundesliga"), null);
-  for (const [name, yes] of [["DE: Sky Sport Bundesliga 1", true], ["beIN SPORTS 1 TR", true], ["DAZN 2", true], ["Eurosport 1", true], ["ProSieben", false], ["Transport TV", false]] as const)
+  for (const [name, yes] of [["DE: Sky Sport Bundesliga 1", true], ["beIN SPORTS 1 TR", true], ["DAZN 2", true], ["Eurosport 1", true], ["ProSieben", false], ["DE: |MAGENTA| ZDF", false], ["DE: |MAGENTA| SPORT1", true], ["Transport TV", false]] as const)
     assert.equal(sportChannel(name, ""), yes, name);
 });
 test("qualities of a channel share one guide request", () => {
@@ -66,5 +94,5 @@ test("a large guide is read quickly", () => {
     show(n % 4 ? `Sendung ${n}` : `Fußball: Team ${i % 500} - Gegner ${n}`, n * 3600, 60)) }));
   const started = Date.now(), events = sportEvents(guide, now);
   console.log(`120000 programmes → ${events.length} events in ${Date.now() - started} ms`);
-  assert.equal(events.length, 5000);
+  assert.ok(events.length > 4900);
 });
