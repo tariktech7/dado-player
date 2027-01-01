@@ -53,7 +53,7 @@ export function createHandler({clock=()=>Math.floor(Date.now()/1000)}={}){return
   }
   if(request.method==='GET'&&path==='/sport.json'){
    // The match plan is built on GitHub every few hours. Nothing about the viewer is passed on.
-   const plan=await globalThis.fetch('https://raw.githubusercontent.com/tariktech7/dado-player/sport-data/fixtures.json',{cf:{cacheEverything:true,cacheTtl:1800}}).catch(()=>null);
+   const plan=await globalThis.fetch('https://raw.githubusercontent.com/tariktech7/dado-player/sport-data/fixtures.json',{cf:{cacheEverything:true,cacheTtlByStatus:{'200-299':1800,'300-599':0}}}).catch(()=>null);
    return new Response(plan?.ok?plan.body:'{"parts":{}}',{status:plan?.ok?200:503,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':plan?.ok?'public, max-age=1800':'no-store','Access-Control-Allow-Origin':'*','X-Content-Type-Options':'nosniff'}});
   }
   if(request.method==='GET'&&['/','/privacy','/portal.js','/style.css'].includes(path)){
