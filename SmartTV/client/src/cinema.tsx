@@ -396,7 +396,7 @@ export function CinemaTitle({ item, episodes, episodeLoad, reloadEpisodes, histo
             {series && target && <small>{target.item.name}</small>}
           </button>
           {resuming && <button onClick={() => watched && play(watched.item, 0)}>{t("Von vorne", "From the start")}</button>}
-          {info?.trailer && <TrailerButton id={info.trailer} />}
+          {info?.trailer && <TrailerButton item={item} url={info.trailer} play={play} />}
           <button aria-pressed={marked} onClick={() => toggle(item)}>{marked ? "✓" : "+"} {t("Meine Liste", "My list")}</button>
           {series && episodes.length > 1 && <button onClick={() => play(episodes[Math.floor(Math.random() * episodes.length)], 0, true)}>
             {t("Zufällige Folge", "Random episode")}</button>}

@@ -13,6 +13,8 @@ export interface Category {
   id: string;
   name: string;
 }
+/** Start of the ID of an item that is only the trailer of a film. */
+export const TRAILER = "trailer:";
 export interface Item {
   id: string;
   kind: Kind;
@@ -48,7 +50,7 @@ export interface TitleInfo {
   plot: string;
   backdrop: string;
   cast: CastMember[];
-  /** ID of a YouTube video, or empty. */
+  /** Address of the video file, or empty. Comes from Dado Connect, never from the provider. */
   trailer: string;
   /** Number of the title in the public film database, or empty. */
   tmdb: string;

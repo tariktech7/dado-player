@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { cinemaRows, facts, featuredItem, recentItems, searchCatalog, sizedArt, titleParts, topRated } from "../src/cinema-data";
-import { versionLanguage } from "../src/film";
 import { titleInfo } from "../src/api";
 import type { Catalog, Item } from "../src/types";
 
@@ -94,17 +93,10 @@ test("title facts survive the different answers of the panels", () => {
   assert.deepEqual(titleInfo({ cast: [], actors: [{ name: "Ada", character: "Cellistin", profile_path: "https://art.invalid/a.jpg" }, { name: "Bo", image: "/b.jpg" }] }).cast,
     [{ name: "Ada", role: "Cellistin", photo: "https://art.invalid/a.jpg" }, { name: "Bo", role: "", photo: "" }]);
   assert.equal(titleInfo({ cast: Array.from({ length: 60 }, (_, i) => `Person ${i}`) }).cast.length, 20);
-  for (const good of ["abcdefghijk", "https://www.youtube.com/watch?v=abcdefghijk", "https://www.youtube.com/watch?t=3&v=abcdefghijk", "https://youtu.be/abcdefghijk?si=x", "https://youtube.com/embed/abcdefghijk"])
-    assert.equal(titleInfo({ youtube_trailer: good }).trailer, "abcdefghijk", good);
-  for (const bad of ["", "N/A", "abcdefghijkl", "http://youtu.be/abcdefghijk", "https://youtube.com.evil.invalid/watch?v=abcdefghijk", "https://example.invalid/watch?v=abcdefghijk", "https://youtu.be/abcdefghijklm"])
-    assert.equal(titleInfo({ youtube_trailer: bad }).trailer, "", bad);
+  assert.equal(titleInfo({ youtube_trailer: "abcdefghijk", tmdb_id: 872585 }).trailer, "");
+  for (const [raw, number] of [[872585, "872585"], ["872585", "872585"], ["0", ""], ["12 OR 1", ""], ["", ""]]) assert.equal(titleInfo({ tmdb_id: raw }).tmdb, number);
   for (const empty of [undefined, null, [], "", {}, { backdrop_path: [], rating: "N/A", duration: "" }])
     assert.deepEqual(titleInfo(empty), { year: "", genre: "", minutes: 0, rating: 0, plot: "", backdrop: "", cast: [], trailer: "", tmdb: "" });
   assert.deepEqual(facts(film(1, { name: "Film (2020) 4K", rating: 66 })), ["2020", "4K"]);
   assert.equal(sizedArt("https://art.invalid/p/original/a.jpg", 342), "https://art.invalid/p/original/a.jpg");
-});
-test("the trailer follows the version of the film", () => {
-  for (const [name, language] of [["(TR-) Oppenheimer - 2023", "tr"], ["DE - Film (2024)", "de"], ["|EN| Film", "en"], ["[FR] Film", "fr"], ["UK: Film", "en"], ["AT - Film", "de"]])
-    assert.equal(versionLanguage(name), language, name);
-  for (const name of ["Film", "IT", "UP (2009)", "X-Men", "WALL-E"]) assert.equal(versionLanguage(name), versionLanguage(""), name);
 });

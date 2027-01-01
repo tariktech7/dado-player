@@ -10,7 +10,6 @@ import {deviceCode,fingerprint,signLicense} from '../../../../licensing/shared/p
 import {withPin,emptyPolicy,lockKey} from '../../src/parental';
 import {accessStorage, signingContext, updateStorage} from '../../src/update-format';
 // @ts-ignore Plain module of the connect service.
-import { trailerCss, trailerPage, trailerScript } from "../../../../connect/trailer.mjs";
 const profile = {
   id: "qa",
   name: "TV Demo",
@@ -1098,7 +1097,7 @@ async function fixture(page: Page, seed = true, native = false, licenseKind: 'pe
             state = "IDLE";
             log.push(["open", url]);
           },
-          setListener() {},
+          setListener: (listener: any) => { (window as any).__avListener = listener; },
           setBufferingParam() {},
           setStreamingProperty() {},
           prepareAsync: (ok: any) =>
@@ -5495,29 +5494,13 @@ test('buttons are centred on every page of every style', async ({page}) => {
 
 const wideArt = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#274a63"/><stop offset="1" stop-color="#8a4b2c"/></linearGradient></defs><path fill="url(#g)" d="M0 0h1280v720H0z"/><circle cx="930" cy="250" r="110" fill="#e9b48a"/><path d="M730 720c0-230 400-230 400 0z" fill="#1d2733"/></svg>`;
 const person = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300"><path fill="#6d83a8" d="M0 0h200v300H0z"/><circle cx="100" cy="110" r="52" fill="#efc19b"/><path d="M10 300c0-170 180-170 180 0z" fill="#222c3d"/></svg>`;
-/** The real trailer page of the service around a stand-in for the YouTube player. */
-async function trailerService(page: Page) {
-  await page.route("https://dado-connect.dado-licensing.workers.dev/trailer*", route => {
-    const url = new URL(route.request().url()), path = url.pathname, linked = url.searchParams.get("v");
-    if (path === "/trailer.json") return route.fulfill({headers: {"Access-Control-Allow-Origin": "*"}, json: {id: linked === "falsches_vi" ? "" : url.searchParams.get("t") === "42" ? "offiziell_1" : linked}});
-    return route.fulfill(path === "/trailer" ? {contentType: "text/html", body: trailerPage}
-      : path === "/trailer.js" ? {contentType: "text/javascript", body: trailerScript} : {contentType: "text/css", body: trailerCss});
-  });
-  await page.route("https://www.youtube-nocookie.com/embed/**", route => route.fulfill({contentType: "text/html", body: `<body><script>
-    const id = location.pathname.split("/").pop(), say = data => parent.postMessage(JSON.stringify(data), "*");
-    const state = (value, text) => { document.body.textContent = id + text; say({event: "onStateChange", info: value}); };
-    let known = false;
-    addEventListener("message", event => { const data = JSON.parse(event.data);
-      if (data.event === "listening" && !known) { known = true; if (id === "gesperrt_00") say({event: "onError", info: 150}); else if (id === "nie_gespiel") state(0, ""); else state(1, " spielt"); }
-      if (data.func === "pauseVideo") state(2, " pausiert");
-      if (data.func === "playVideo") state(1, " spielt"); });
-  </script></body>`}));
-}
+const trailerFile = "https://imdb-video.media-imdb.com/vi1/film-1080p.mp4?Expires=1";
 async function films(page: Page, count: number, layout: "modern" | "classic" | "cinema", info: object) {
   await fixture(page, true, true);
   await page.route("https://art.invalid/**", route => route.fulfill({contentType: "image/svg+xml",
     body: route.request().url().includes("wide") ? wideArt : person}));
-  await trailerService(page);
+  await page.route("https://dado-connect.dado-licensing.workers.dev/trailer.json*", route => route.fulfill({headers: {"Access-Control-Allow-Origin": "*"},
+    json: {url: new URL(route.request().url()).searchParams.get("t") === "42" ? trailerFile : ""}}));
   await page.route("https://provider.invalid/player_api.php*", async route => {
     const url = new URL(route.request().url()), action = url.searchParams.get("action");
     const json = (data: unknown) => route.fulfill({headers: {"Access-Control-Allow-Origin": "*"}, json: data});
@@ -5536,7 +5519,7 @@ async function films(page: Page, count: number, layout: "modern" | "classic" | "
 }
 const filmInfo = {
   plot: "Der begnadete Cellist Alex Serian kehrt nach 20 Jahren auf Tournee in seine Heimatstadt Los Angeles zurück. Die Musik, die stets der beständige, alles verzehrende Strom seines Lebens war, trägt Alex nun in ein Abenteuer, das ihn für immer verändern wird. ".repeat(3),
-  genre: "Musik, Drama", releasedate: "2026-03-01", duration_secs: 7440, rating: "7.2", youtube_trailer: "abcdefghijk", backdrop_path: ["https://art.invalid/wide.svg"],
+  genre: "Musik, Drama", releasedate: "2026-03-01", duration_secs: 7440, rating: "7.2", youtube_trailer: "abcdefghijk", tmdb_id: 42, backdrop_path: ["https://art.invalid/wide.svg"],
   actors: Array.from({length: 12}, (_, i) => ({name: `Vorname Nachname ${i + 1}`, character: `Rolle ${i + 1}`, profile_path: i % 4 === 3 ? "" : `https://art.invalid/p${i}.svg`})),
 };
 for (const layout of ["modern", "classic"] as const) for (const kind of ["vod", "series"] as const) {
@@ -5626,19 +5609,13 @@ for (const layout of ["modern", "classic", "cinema"] as const) {
     await page.keyboard.press("ArrowRight");
     await expect(trailer).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(page.locator(".trailer-stage iframe")).toBeVisible();
-    const player = page.frameLocator(".trailer-stage iframe").frameLocator("iframe");
-    await expect(player.locator("body")).toHaveText("abcdefghijk spielt");
-    await page.keyboard.press("Enter");
-    await expect(player.locator("body")).toHaveText("abcdefghijk pausiert");
-    // The whole screen, not a strip below it where only the sound arrives.
-    expect(await page.locator(".trailer-stage iframe").boundingBox()).toEqual({x: 0, y: 0, ...page.viewportSize()!});
-    // TVs show the video behind the page: nothing of the app may be painted over it.
-    expect(await page.evaluate(() => [getComputedStyle(document.body).backgroundColor, getComputedStyle(document.querySelector(".trailer-stage")!).backgroundColor, getComputedStyle(document.querySelector(".shell")!).visibility])).toEqual(["rgba(0, 0, 0, 0)", "rgba(0, 0, 0, 0)", "hidden"]);
-    await page.keyboard.press("Enter");
-    await expect(player.locator("body")).toHaveText("abcdefghijk spielt");
+    const player = page.locator(".vod-player");
+    await expect(player.locator(".player-top")).toContainText("TRAILER");
+    await expect(player.getByRole("button", {name: "Favorit"})).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => (window as any).__avLog.filter((entry: any[]) => entry[0] === "open").pop()?.[1])).toBe(trailerFile);
+    await expect.poll(() => page.evaluate(() => (window as any).webapis.avplay.getState())).toBe("PLAYING");
     await page.keyboard.press("Escape");
-    await expect(page.locator(".trailer-stage")).toHaveCount(0);
+    await expect(player).toHaveCount(0);
     await expect(trailer).toBeFocused();
     await expect(film).toBeVisible();
     await page.keyboard.press("ArrowRight");
@@ -5652,7 +5629,7 @@ for (const layout of ["modern", "classic", "cinema"] as const) {
     await expect(film.locator(".film-card").last()).toBeInViewport({ratio: 1});
     await page.keyboard.press("ArrowUp");
     await expect(film.locator(".movie-actions button:focus")).toHaveCount(1);
-    expect(await page.evaluate(() => localStorage.getItem("dado.tv.v1")!.includes("abcdefghijk"))).toBe(false);
+    expect(await page.evaluate(() => /abcdefghijk|media-imdb|trailer:/.test(localStorage.getItem("dado.tv.v1")!))).toBe(false);
     await page.keyboard.press("Escape");
     await expect(card).toBeFocused();
     await expect(card).toBeInViewport({ratio: 1});
@@ -5673,31 +5650,25 @@ test("a film without details keeps its poster and offers no empty sections", asy
   await expect(film.locator(".film-facts")).not.toContainText("Min.");
   await page.screenshot({path: test.info().outputPath("film-ohne-daten.png"), animations: "disabled"});
 });
-test("a trailer that may not play here offers the code for the phone", async ({page}) => {
-  await films(page, 9, "modern", {...filmInfo, youtube_trailer: "gesperrt_00"});
-  await page.locator('.navigation [data-focus-key="vod"]').click();
-  await page.locator(".catalog-poster").first().click();
-  const trailer = page.getByRole("button", {name: "Trailer ansehen"});
-  await trailer.click();
-  await expect(page.locator(".trailer-dialog img")).toBeVisible();
-  await expect(page.locator(".trailer-dialog")).toContainText("YouTube gibt diesen Trailer hier nicht frei");
-  await expect(page.locator(".trailer-stage")).toHaveCount(0);
-  await expect(page.locator(".trailer-dialog").getByRole("button")).toBeFocused();
-  await page.keyboard.press("Escape");
-  await expect(page.locator(".trailer-dialog")).toHaveCount(0);
-  await expect(trailer).toBeFocused();
-});
-test("the official trailer replaces what the provider links, a wrong video is not offered", async ({page}) => {
-  await films(page, 9, "modern", {...filmInfo, tmdb_id: 42});
+for (const layout of ["modern", "cinema"] as const) test(`${layout}: the trailer closes at its end and returns to the film`, async ({page}) => {
+  await films(page, 20, layout, filmInfo);
   const asked = page.waitForRequest(/trailer\.json/);
-  await page.locator('.navigation [data-focus-key="vod"]').click();
-  await page.locator(".catalog-poster").first().click();
-  expect(new URL((await asked).url()).searchParams.get("l")).toBe("de");
-  await page.getByRole("button", {name: "Trailer ansehen"}).click();
-  await expect(page.frameLocator(".trailer-stage iframe").frameLocator("iframe").locator("body")).toHaveText("offiziell_1 spielt");
+  await page.locator('[data-focus-key="vod"]').first().click();
+  await page.locator(layout === "cinema" ? ".cinema-card" : ".catalog-poster").first().click();
+  // Neither the video named by the provider nor the title is passed on.
+  expect(new URL((await asked).url()).search).toBe("?k=vod&t=42");
+  const trailer = page.getByRole("button", {name: "Trailer ansehen"});
+  await trailer.focus();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => page.evaluate(() => (window as any).webapis.avplay.getState())).toBe("PLAYING");
+  await expect(page.locator(".vod-player")).toBeVisible();
+  await page.evaluate(() => (window as any).__avListener.onstreamcompleted());
+  await expect(page.locator(".vod-player")).toHaveCount(0);
+  await expect(trailer).toBeFocused();
+  expect(await page.evaluate(() => /media-imdb|trailer:/.test(localStorage.getItem("dado.tv.v1")!))).toBe(false);
 });
-test("a provider's wrong video is no trailer", async ({page}) => {
-  await films(page, 9, "modern", {...filmInfo, youtube_trailer: "falsches_vi"});
+test("without an official trailer there is no button", async ({page}) => {
+  await films(page, 9, "modern", {...filmInfo, tmdb_id: 7});
   const asked = page.waitForResponse(/trailer\.json/);
   await page.locator('.navigation [data-focus-key="vod"]').click();
   await page.locator(".catalog-poster").first().click();
@@ -5705,26 +5676,6 @@ test("a provider's wrong video is no trailer", async ({page}) => {
   await page.waitForTimeout(300);
   await expect(page.getByRole("button", {name: "▶ Abspielen"})).toBeVisible();
   await expect(page.getByRole("button", {name: "Trailer ansehen"})).toHaveCount(0);
-});
-test("an older Samsung package says at once why trailers do not play", async ({page}) => {
-  await films(page, 9, "modern", filmInfo);
-  await page.locator('.navigation [data-focus-key="vod"]').click();
-  await page.locator(".catalog-poster").first().click();
-  await page.evaluate(() => { (window as any).tizen = (window as any).tizen || {}; window.dadoTvBoot!.installed.build = 81; });
-  await page.getByRole("button", {name: "Trailer ansehen"}).click();
-  await expect(page.locator(".trailer-dialog")).toContainText("einmal neu installiert");
-  await expect(page.locator(".trailer-stage")).toHaveCount(0);
-  await page.keyboard.press("Escape");
-  await page.evaluate(() => { window.dadoTvBoot!.installed.build = 82; });
-  await page.getByRole("button", {name: "Trailer ansehen"}).click();
-  await expect(page.locator(".trailer-stage iframe")).toBeVisible();
-});
-test("a trailer that ends without playing does not just close", async ({page}) => {
-  await films(page, 9, "modern", {...filmInfo, youtube_trailer: "nie_gespiel"});
-  await page.locator('.navigation [data-focus-key="vod"]').click();
-  await page.locator(".catalog-poster").first().click();
-  await page.getByRole("button", {name: "Trailer ansehen"}).click();
-  await expect(page.locator(".trailer-dialog")).toContainText("Der Trailer startet hier nicht?");
 });
 
 for (const layout of ["modern", "cinema"] as const) test(`${layout}: cast names get free photos with their credit, the title is not sent`, async ({page}) => {

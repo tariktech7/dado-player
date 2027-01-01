@@ -192,24 +192,25 @@ test('trailer page may be framed by the TV apps and only frames the official pla
  const policy=page.headers.get('content-security-policy');assert.match(policy,/frame-src https:\/\/www\.youtube-nocookie\.com;/);assert.ok(!policy.includes('frame-ancestors'));
  assert.ok(!(await page.text()).includes('abcdefghijk'));assert.equal((await call('/trailer.js')).status,200);assert.equal((await call('/trailer.css')).status,200);
  assert.equal((await call('/')).headers.get('x-frame-options'),'DENY');});
-test('only a real trailer is offered, in the language of the film or in English',async t=>{const {call}=await setup(),seen=[];
- let down=false;const titles={linked_clip:'Song Sung Blue | Oscars Luncheon',linked_tras:'Filmin Resmi Fragmanı',linked_teas:'Official Teaser Trailer',linked_germ:'FILM Trailer German Deutsch',linked_orig:'Film | Official Trailer'};
- t.mock.method(globalThis,'fetch',async url=>{seen.push(url);if(down)return new Response('',{status:503});
-  if(url.includes('oembed')){const title=titles[decodeURIComponent(url).slice(-11)];return title?Response.json({title}):new Response('Not Found',{status:404});}
-  const german=url.endsWith('language=de');return Response.json(url.includes('tmdb_id=77')?{trailer:german?{youtube_video_id:'german_tra1',categories:['Trailer']}:{youtube_video_id:'english_tr1',categories:['Trailer']}}
-   :url.includes('tmdb_id=78')&&!german?{trailer:{youtube_video_id:'english_tr2',categories:['Trailer']}}:{trailer:null});});
- const id=async query=>(await (await call('/trailer.json?'+query)).json()).id;
- assert.equal(await id('t=77&v=linked_tras&l=de'),'german_tra1');
- assert.equal(await id('t=77&v=linked_tras&l=tr'),'linked_tras');
- assert.equal(await id('t=77&v=linked_tras&l=en'),'english_tr1');
- assert.equal(await id('t=77&v=linked_germ&l=tr'),'english_tr1');
- assert.equal(await id('v=linked_germ&l=tr'),'');assert.equal(await id('v=linked_germ&l=de'),'linked_germ');assert.equal(await id('v=linked_orig&l=tr'),'linked_orig');
- assert.equal(await id('t=78&v=linked_clip&l=de'),'english_tr2');
- assert.equal(await id('v=linked_teas&l=de'),'');assert.equal(await id('v=removed_vid&l=de'),'');
- seen.length=0;assert.equal(await id('t=1%26x&v=https&l=de'),'');assert.deepEqual(seen,[]);
- assert.equal(await id('t=5&k=series&l=de'),'');assert.ok(seen[0].startsWith('https://api.kinocheck.com/shows?tmdb_id=5&'));
- assert.equal((await call('/trailer.json?t=5')).headers.get('cache-control'),'public, max-age=86400');
- down=true;assert.equal((await call('/trailer.json?t=6')).headers.get('cache-control'),'no-store');
+test('the official trailer comes as a video file, never a teaser or advert',async t=>{const {call}=await setup(),seen=[];
+ const video=(name,seconds=120,type='Trailer',host='imdb-video.media-imdb.com')=>({name:{value:name},contentType:{displayName:{value:type}},runtime:{value:seconds},playbackURLs:[
+  ...['480p','2160p','1080p'].map(size=>({url:`https://${host}/${encodeURIComponent(name)}-${size}.mp4`,displayName:{value:size},videoMimeType:'MP4'})),{url:`https://${host}/a.m3u8`,displayName:{value:'AUTO'},videoMimeType:'M3U8'}]});
+ let status=200,title,imdb='tt1234567';
+ t.mock.method(globalThis,'fetch',async(url,options)=>{seen.push([url,options]);if(status!==200)return new Response('',{status});
+  return Response.json(url.includes('wikidata')?{results:{bindings:imdb?[{i:{value:imdb}}]:[]}}:{data:{title}});});
+ const ask=async query=>(await call('/trailer.json?'+query)),url=async query=>(await (await ask(query)).json()).url;
+ const videos=(latest,...rest)=>{title={latestTrailer:latest,primaryVideos:{edges:rest.map(node=>({node}))}};};
+ videos(video('Get Tickets',30),video('Official Teaser'),video('Behind',90,'Clip'),video('Official Trailer 2'),video('Official Trailer'));
+ assert.equal(await url('k=vod&t=77'),'https://imdb-video.media-imdb.com/Official%20Trailer-1080p.mp4');
+ assert.ok(decodeURIComponent(seen[0][0]).includes('P4947 "77"'));assert.equal(JSON.parse(seen[1][1].body).variables.id,'tt1234567');
+ videos(video('Brave'),video('No. 3'));assert.equal(await url('k=series&t=78'),'https://imdb-video.media-imdb.com/Brave-1080p.mp4');
+ assert.ok(decodeURIComponent(seen[2][0]).includes('P4983 "78"'));
+ videos(video('Official Teaser'));assert.equal(await url('t=79'),'');
+ videos(video('Trailer',120,'Trailer','evil.invalid'));assert.equal(await url('t=80'),'');
+ title=null;assert.equal(await url('t=81'),'');assert.equal((await ask('t=81')).headers.get('cache-control'),'public, max-age=21600');
+ imdb='';seen.length=0;assert.equal(await url('t=82'),'');assert.equal(seen.length,1);
+ seen.length=0;assert.equal(await url('t=1%22%20x'),'');assert.equal(await url(''),'');assert.deepEqual(seen,[]);
+ status=503;assert.equal((await ask('t=83')).headers.get('cache-control'),'no-store');
 });
 test('cast pictures come with their credit and only names are passed on',async t=>{const {call}=await setup(),seen=[];
  let ok=true;t.mock.method(globalThis,'fetch',async url=>{seen.push(decodeURIComponent(url));if(!ok)return new Response('',{status:429});

@@ -566,7 +566,7 @@ export function TitleDetail({item, loadInfo, profileId, t, panel, close, episode
     </svg>
   </button>;
   if (item.kind === "vod") return <FilmPage key={itemKey(item)} item={item} loadInfo={loadInfo} t={t} panel={panel} close={close}
-    favorite={favorite} play={() => play(item, position)} />;
+    favorite={favorite} play={() => play(item, position)} playDirect={playDirect} />;
   return (
       <aside ref={panel} class="catalog-details movie-detail series-detail" data-focus-zone="details">
         {item.logo && <img key={itemKey(item)} alt="" class="movie-art" src={tvMediaUrl(item.logo)}
@@ -588,7 +588,7 @@ export function TitleDetail({item, loadInfo, profileId, t, panel, close, episode
   );
 }
 
-function FilmPage({item, loadInfo, t, panel, close, favorite, play}: {
+function FilmPage({item, loadInfo, t, panel, close, favorite, play, playDirect}: {
   item: Item;
   loadInfo: LoadInfo;
   t: (de: string, en: string) => string;
@@ -596,6 +596,7 @@ function FilmPage({item, loadInfo, t, panel, close, favorite, play}: {
   close: () => void;
   favorite: ComponentChildren;
   play: () => void;
+  playDirect: (item: Item, position: number, untracked?: boolean) => void;
 }) {
   const info = useInfo(item, loadInfo, 0);
   const [broken, setBroken] = useState(false), [long, setLong] = useState(false);
@@ -621,7 +622,7 @@ function FilmPage({item, loadInfo, t, panel, close, favorite, play}: {
       </div>
       <div class="movie-actions">
         <button class="primary movie-play" onClick={play}>{t("▶ Abspielen", "▶ Play")}</button>
-        {info?.trailer && <TrailerButton id={info.trailer} />}
+        {info?.trailer && <TrailerButton item={item} url={info.trailer} play={playDirect} />}
         {long && <Description t={t} text={plot} action={t("Mehr lesen", "Read more")} />}
         {favorite}
       </div>

@@ -22,6 +22,7 @@ import {
   emptyCatalog,
   itemKey,
   resumeHistory,
+  TRAILER,
 } from "./types";
 import { load, save, favorite, remember } from "./store";
 import { Provider, hostUrl, httpUrl, liveExtension, playlistLockPairs, remapXtreamItems } from "./api";
@@ -1756,6 +1757,8 @@ function App({ initialSaved }: { initialSaved: Saved }) {
   }, [full]);
   const p = playerRef.current,
     status = p?.status;
+  const trailer = !!preview?.id.startsWith(TRAILER);
+  useEffect(() => { if (trailer && status?.state === "ended") leavePlayer(); }, [trailer, status?.state]);
   useLayoutEffect(() => {
     if (view !== "home" || !session || busy || full || externalTitle) return;
     const active = document.activeElement;
@@ -3331,14 +3334,14 @@ function App({ initialSaved }: { initialSaved: Saved }) {
                 <button onClick={() => leavePlayer()}>{t("← Zurück", "← Back")}</button>
                 <span>
                   <small>
-                    {preview.kind === "episode" ? t("SERIE", "SERIES") : t("FILM", "MOVIE")}
+                    {trailer ? "TRAILER" : preview.kind === "episode" ? t("SERIE", "SERIES") : t("FILM", "MOVIE")}
                   </small>
                   <strong>{preview.name}</strong>
                 </span>
-                <button aria-label={t("Favorit", "Favorite")} aria-pressed={isFavorite(preview)}
+                {!trailer && <button aria-label={t("Favorit", "Favorite")} aria-pressed={isFavorite(preview)}
                   onClick={() => toggleFavorite(preview)}>
                   <FavoriteMark marked={isFavorite(preview)} />
-                </button>
+                </button>}
               </div>}
               <div class="player-feedback">
                 <PlayerFeedback status={status} t={t} />

@@ -9,7 +9,7 @@ function tell(state){state='dado-trailer:'+state;if(parent!==window)parent.postM
 if(!id){tell('error');return;}
 var origin='https://www.youtube-nocookie.com',frame=document.createElement('iframe'),state=-1,heard=false,played=false;
 frame.title='Trailer';frame.allow='autoplay; encrypted-media';
-frame.src=origin+'/embed/'+id+'?autoplay=1&controls=0&disablekb=1&fs=0&iv_load_policy=3&enablejsapi=1&rel=0&playsinline=1&origin='+encodeURIComponent(location.origin);
+frame.src=origin+'/embed/'+id+'?autoplay=1&enablejsapi=1&rel=0&playsinline=1&origin='+encodeURIComponent(location.origin);
 function send(data){data.id=1;data.channel='widget';frame.contentWindow.postMessage(JSON.stringify(data),origin);}
 var greet=setInterval(function(){if(heard)clearInterval(greet);else send({event:'listening'});},250);
 addEventListener('message',function(event){
@@ -27,37 +27,34 @@ if(state===1){played=true;tell('playing');}else if(state===0)tell(played?'ended'
 document.body.appendChild(frame);
 })();`;
 
-const DAY=86400,VIDEO=/^[\w-]{11}$/;
-// Providers often link the wrong video: interviews, advertising, clips. The title of the video tells.
-const IS=/(^|[^a-z])(trailers?|tráiler|fragman[ıi]?|bande[\s-]annonce|zwiastun)([^a-z]|$)/i,NOT=/teaser|reaction|review|recap|interview|behind the scenes|making of|breakdown|explained|fan[\s-]?made|concept|parod/i;
-// Words in a video title that name its language. Without one the trailer is taken as the original or English.
-const SPOKEN={de:/deutsch|trailer german|german trailer/i,tr:/fragman|türkçe/i,fr:/bande[\s-]annonce|français|(^|[^a-z])vf([^a-z]|$)/i,es:/tráiler|español|castellano|latino/i,it:/italiano/i,
- pt:/dublado|legendado|português/i,pl:/zwiastun|polski/i,nl:/nederlands/i,ru:/[а-я]{4}/i,ar:/[\u0600-\u06ff]{3}/,hi:/hindi|[\u0900-\u097f]{2}/i};
-const spoken=title=>Object.keys(SPOKEN).find(key=>SPOKEN[key].test(title))||'';
-async function load(url,seconds){
- const answer=await globalThis.fetch(url,{headers:{Accept:'application/json','User-Agent':'DadoConnect/1.0'},signal:AbortSignal.timeout(6000),cf:{cacheEverything:true,cacheTtlByStatus:{'200-299':seconds,'400-404':DAY,'429':0,'500-599':0}}});
- // Gone, private or not released for other apps.
- if([400,401,403,404].includes(answer.status))return null;
- if(!answer.ok)throw Error('Trailer source '+answer.status);
- return answer.json();
+const DAY=86400,GOOD=/official|theatrical|final|main/i,POOR=/tickets|red band|tv spot|\d$/i,NOT=/teaser|clip|featurette|interview/i;
+/** TMDB number to IMDb number. Both are public facts in Wikidata. */
+async function imdbTitle(film,kind){
+ const query=`SELECT ?i WHERE { ?f wdt:${kind==='series'?'P4983':'P4947'} "${film}"; wdt:P345 ?i. } LIMIT 1`;
+ const answer=await globalThis.fetch('https://query.wikidata.org/sparql?format=json&query='+encodeURIComponent(query),{headers:{'User-Agent':'DadoConnect/1.0 (https://dado-connect.dado-licensing.workers.dev)',Accept:'application/json'},
+  signal:AbortSignal.timeout(9000),cf:{cacheEverything:true,cacheTtlByStatus:{'200-299':7*DAY,'300-599':0}}});
+ if(!answer.ok)throw Error('Title source '+answer.status);
+ const id=(await answer.json()).results.bindings[0]?.i.value;
+ return /^tt\d{5,12}$/.test(id||'')?id:'';
 }
-export const trailerQuery=params=>({film:/^\d{1,9}$/.test(params.get('t')||'')?params.get('t'):'',kind:params.get('k')==='series'?'shows':'movies',
- video:VIDEO.test(params.get('v')||'')?params.get('v'):'',language:/^[a-z]{2}$/.test(params.get('l')||'')?params.get('l'):'en'});
-/** The trailer in the language of this version of the film, otherwise the English one. Never one in a third language. */
-export async function findTrailer({film,kind,video,language}){
- let failed=false;
- const listed=async wanted=>{
-  const found=film?(await load(`https://api.kinocheck.com/${kind}?tmdb_id=${film}&language=${wanted}`,7*DAY))?.trailer:null;
-  return found&&VIDEO.test(found.youtube_video_id)&&(found.categories||[]).includes('Trailer')?found.youtube_video_id:'';
- };
- const linked=async own=>{
-  const title=video?(await load('https://www.youtube.com/oembed?format=json&url='+encodeURIComponent('https://www.youtube.com/watch?v='+video),7*DAY))?.title||'':'';
-  const tongue=spoken(title);
-  return IS.test(title)&&!NOT.test(title)&&tongue===(own?language:'')?video:'';
- };
- for(const source of [...(language==='de'?[()=>listed('de')]:[]),...(language==='en'?[]:[()=>linked(true)]),()=>listed('en'),()=>linked(false)]){
-  const id=await source().catch(()=>{failed=true;return '';});
-  if(id)return {id,failed};
- }
- return {id:'',failed};
+const VIDEO='name{value} contentType{displayName{value}} runtime{value} playbackURLs{url displayName{value} videoMimeType}';
+const QUERY=`query T($id:ID!){title(id:$id){latestTrailer{${VIDEO}} primaryVideos(first:10){edges{node{${VIDEO}}}}}}`;
+/** The address is signed and lasts for a day. */
+function playable(video){
+ const files=(video.playbackURLs||[]).filter(({url,videoMimeType})=>videoMimeType==='MP4'&&/^https:\/\/[\w.-]+\.media-imdb\.com\//.test(url)).map(({url,displayName})=>({url,height:parseInt(displayName?.value)||360})).filter(({height})=>height<=1080);
+ return files.sort((a,b)=>b.height-a.height)[0]?.url||'';
+}
+export const trailerQuery=params=>({film:/^[1-9]\d{0,8}$/.test(params.get('t')||'')?params.get('t'):'',kind:params.get('k')==='series'?'series':'vod'});
+export async function findTrailer({film,kind}){
+ const id=film&&await imdbTitle(film,kind);
+ if(!id)return '';
+ const answer=await globalThis.fetch('https://api.graphql.imdb.com/',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json','User-Agent':'DadoConnect/1.0','x-imdb-client-name':'dado-player'},
+  body:JSON.stringify({query:QUERY,variables:{id}}),signal:AbortSignal.timeout(9000)});
+ if(!answer.ok)throw Error('Trailer source '+answer.status);
+ const {data}=await answer.json();
+ if(!data)throw Error('Trailer source answered without data');
+ const rate=({name})=>(GOOD.test(name?.value)?1:0)-(POOR.test(name?.value)?2:0);
+ return [data.title?.latestTrailer,...(data.title?.primaryVideos?.edges||[]).map(({node})=>node)]
+  .filter(video=>video?.contentType?.displayName?.value==='Trailer'&&!NOT.test(video.name?.value)&&video.runtime?.value>=45&&video.runtime.value<=360&&playable(video))
+  .sort((a,b)=>rate(b)-rate(a)).map(playable)[0]||'';
 }

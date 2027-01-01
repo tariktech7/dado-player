@@ -1,14 +1,11 @@
 // Facts, cast and trailer of one film. Shared by the film page of all styles.
-import { createPortal } from "preact/compat";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import qrcode from "qrcode-generator";
-import { CastMember, Item, TitleInfo, itemKey } from "./types";
+import { useEffect, useState } from "preact/hooks";
+import { CastMember, Item, TRAILER, TitleInfo, itemKey } from "./types";
 import { sizedArt, titleParts } from "./cinema-data";
-import { isBackKey, keepScreenAwake } from "./platform";
-import { googleTv, tvCommand, tvMediaUrl } from "./google-tv";
+import { tvMediaUrl } from "./google-tv";
 import connectConfig from "../../../connect/public-config.json" with { type: "json" };
-import { safeImage, trailerId } from "./api";
-import { fmt, languageLocale, t } from "./i18n";
+import { safeImage } from "./api";
+import { fmt, t } from "./i18n";
 
 export type LoadInfo = (item: Item) => Promise<TitleInfo | null>;
 
@@ -30,20 +27,12 @@ async function castPhotos(cast: CastMember[]): Promise<CastMember[] | null> {
   return filled.some((person, i) => person.photo !== cast[i].photo) ? filled : null;
 }
 
-const SPEECH: Record<string, string> = { AT: "de", CH: "de", GER: "de", TUR: "tr", UK: "en", US: "en", GB: "en", ENG: "en", FRA: "fr", ITA: "it", ESP: "es", LAT: "es", BR: "pt", AL: "sq", SE: "sv", DK: "da", GR: "el", CZ: "cs" };
-/** "(TR-) Film" is the Turkish version. Without such a mark the language of the app counts. */
-export function versionLanguage(name: string): string {
-  const mark = /^\s*[|[(]?\s*([A-Z]{2,3})\s*(?:-?\s*[|\])]|\s?[-–:]\s)/.exec(name)?.[1];
-  const language = mark && (SPEECH[mark] || (mark.length === 2 ? mark.toLowerCase() : ""));
-  return language || languageLocale().slice(0, 2);
-}
-
-/** Providers often link something else than the trailer. Dado Connect looks for the official one. */
-async function officialTrailer({ kind, name }: Item, { tmdb, trailer }: TitleInfo): Promise<string> {
-  if (!tmdb && !trailer) return "";
+/** Only real trailers, as a video file for the player of the app. */
+async function officialTrailer(kind: string, tmdb: string): Promise<string> {
+  if (!tmdb) return "";
   try {
-    const answer = await fetch(`${connectConfig.apiUrl}/trailer.json?k=${kind}&t=${tmdb}&v=${trailer}&l=${versionLanguage(name)}`, { credentials: "omit" });
-    return answer.ok ? trailerId((await answer.json()).id) : "";
+    const answer = await fetch(`${connectConfig.apiUrl}/trailer.json?k=${kind}&t=${tmdb}`, { credentials: "omit" });
+    return answer.ok ? safeImage((await answer.json()).url) : "";
   } catch { return ""; }
 }
 
@@ -62,7 +51,7 @@ export function useInfo(item: Item | null, load: LoadInfo, delay: number): Title
         const add = (more: Partial<TitleInfo>) => { if (active && known) { known = { ...known, ...more }; setResult({ key, info: known }); } };
         setResult({ key, info: known });
         if (!info) return;
-        void officialTrailer(item, info).then((trailer) => { if (trailer) add({ trailer }); });
+        void officialTrailer(item.kind, info.tmdb).then((trailer) => { if (trailer) add({ trailer }); });
         if (info.cast.some((person) => !person.photo)) void castPhotos(info.cast).then((cast) => { if (cast) add({ cast }); });
       }).catch(() => { if (active) setResult({ key, info: null }); });
     }, delay);
@@ -71,10 +60,6 @@ export function useInfo(item: Item | null, load: LoadInfo, delay: number): Title
   return !key ? null : result?.key === key ? result.info : undefined;
 }
 
-/** A trailer that has not started by then will not start on this TV. */
-const TRAILER_WAIT_MS = 30_000;
-/** Samsung shows a foreign page only if the installed package allows it. Packages before this build do not. */
-const packageBlocksTrailers = () => "tizen" in window && (window.dadoTvBoot?.installed.build ?? 0) < 82;
 const STAR = "M12 1.8l3.1 6.6 7.1.9-5.2 5 1.3 7.1L12 17.9l-6.3 3.5L7 14.3l-5.2-5 7.1-.9z";
 function Stars({ rating }: { rating: number }) {
   const half = Math.round(rating);
@@ -125,83 +110,8 @@ export function FilmCast({ cast }: { cast: CastMember[] }) {
   </section>;
 }
 
-/** The official video, always inside the app: in a frame on Samsung and LG, in a window of its own
-    on Android TVs, whose packages forbid foreign pages. The code helps where neither works. */
-export function TrailerButton({ id }: { id: string }) {
-  const [view, setView] = useState<"" | "video" | "code">("");
-  const [blocked, setBlocked] = useState(false);
-  const trigger = useRef<HTMLButtonElement>(null), close = useRef<HTMLButtonElement>(null),
-    stage = useRef<HTMLDivElement>(null), frame = useRef<HTMLIFrameElement>(null);
-  const image = useMemo(() => {
-    if (view !== "code") return "";
-    const qr = qrcode(0, "M");
-    qr.addData(`https://www.youtube.com/watch?v=${id}`);
-    qr.make();
-    return qr.createDataURL(8, 32);
-  }, [view, id]);
-  // TVs play the video on a plane below the page. Whatever the page paints there would cover it.
-  const clear = (on: boolean) => document.documentElement.classList.toggle("trailer-open", on);
-  const leave = () => { clear(false); setView(""); trigger.current?.focus(); };
-  useEffect(() => () => { clear(false); }, []);
-  const toggle = () => frame.current?.contentWindow?.postMessage("dado-trailer:toggle", "*");
-  useLayoutEffect(() => {
-    // Before the focus moves: hidden elements cannot take it.
-    clear(view === "video" && !googleTv());
-    if (!view) return;
-    (view === "video" ? stage.current : close.current)?.focus();
-    const key = (event: KeyboardEvent) => {
-      if (isBackKey(event)) leave();
-      else if (view === "video") { if (event.key === "Enter" && !event.repeat) toggle(); }
-      else return;
-      event.preventDefault();
-      event.stopPropagation();
-    };
-    document.addEventListener("keydown", key, true);
-    return () => document.removeEventListener("keydown", key, true);
-  }, [view]);
-  useEffect(() => {
-    if (view !== "video") return;
-    if (googleTv()) {
-      // Older packages do not know the command and stay silent.
-      const late = setTimeout(() => setView("code"), 1000);
-      const state = (event: Event) => {
-        const detail = (event as CustomEvent<string>).detail;
-        clearTimeout(late);
-        if (detail === "error") setView("code");
-        else if (detail === "ended") leave();
-      };
-      window.addEventListener("dado-trailer", state);
-      tvCommand("trailer", { id });
-      return () => { clearTimeout(late); window.removeEventListener("dado-trailer", state); };
-    }
-    const release = keepScreenAwake();
-    const late = setTimeout(() => setView("code"), TRAILER_WAIT_MS);
-    const message = (event: MessageEvent) => {
-      if (event.source !== frame.current?.contentWindow) return;
-      if (event.data === "dado-trailer:playing") clearTimeout(late);
-      else if (event.data === "dado-trailer:blocked") setBlocked(true);
-      else if (event.data === "dado-trailer:error") setView("code");
-      else if (event.data === "dado-trailer:ended") leave();
-    };
-    window.addEventListener("message", message);
-    return () => { clearTimeout(late); window.removeEventListener("message", message); release(); };
-  }, [view]);
-  const title = t("Trailer ansehen", "Watch trailer");
-  return <>
-    <button ref={trigger} class="film-trailer" onClick={() => setView(packageBlocksTrailers() ? "code" : "video")}>{title}</button>
-    {view === "video" && createPortal(<div ref={stage} class="trailer-stage" tabIndex={0} role="dialog" aria-modal="true" aria-label={title} onClick={toggle}>
-      {!googleTv() && <iframe ref={frame} title={title} allow="autoplay; encrypted-media" tabIndex={-1} src={`${connectConfig.apiUrl}/trailer?v=${id}`} />}
-    </div>, document.getElementById("app")!)}
-    {view === "code" && createPortal(<div class="scrim">
-      <section class="modal glass trailer-dialog" role="dialog" aria-modal="true" aria-label={title}>
-        <h2>{title}</h2>
-        <img src={image} alt={t("QR-Code zum Trailer", "QR code for the trailer")} />
-        <p>{packageBlocksTrailers() ? t("Trailer laufen auf diesem Fernseher, sobald Dado Player einmal neu installiert ist. Bis dahin: Scanne den Code mit dem Handy.",
-          "Trailers play on this TV once Dado Player has been installed again. Until then, scan the code with your phone.") : blocked ? t("YouTube gibt diesen Trailer hier nicht frei. Scanne den Code, vielleicht läuft er auf dem Handy.",
-          "YouTube does not allow this trailer here. Scan the code, it may play on your phone.") : t("Der Trailer startet hier nicht? Scanne den Code mit dem Handy.",
-          "The trailer does not start here? Scan the code with your phone.")}</p>
-        <div class="modal-actions"><button ref={close} onClick={leave}>{t("Schließen", "Close")}</button></div>
-      </section>
-    </div>, document.getElementById("app")!)}
-  </>;
+/** Plays like any film, but leaves no trace in the history. */
+export function TrailerButton({ item, url, play }: { item: Item; url: string; play: (item: Item, position: number, untracked: boolean) => void }) {
+  return <button class="film-trailer" onClick={() => play({ id: TRAILER + item.id, kind: "vod", name: titleParts(item.name).title, category: item.category, logo: item.logo, url }, 0, true)}>
+    {t("Trailer ansehen", "Watch trailer")}</button>;
 }

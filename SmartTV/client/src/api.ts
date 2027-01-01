@@ -564,12 +564,6 @@ function castMembers(raw: unknown): CastMember[] {
   }
   return [...people.values()];
 }
-/** Only a plain video ID or an address on YouTube counts as a trailer. */
-export function trailerId(raw: unknown): string {
-  const value = String(raw || "").trim();
-  return (/^([\w-]{11})$/.exec(value) ||
-    /^https:\/\/(?:(?:www\.|m\.)?youtube\.com\/(?:watch\?(?:[^#]*&)?v=|embed\/|shorts\/)|youtu\.be\/)([\w-]{11})(?![\w-])/.exec(value))?.[1] || "";
-}
 /** Panels name the same fact differently and mix texts, numbers and lists. */
 export function titleInfo(raw: any): TitleInfo {
   const info = raw && typeof raw === "object" ? raw : {};
@@ -583,7 +577,7 @@ export function titleInfo(raw: any): TitleInfo {
     plot: String(info.plot || info.description || "").trim(),
     backdrop: sizedArt(backdrops.map(safeImage).find(Boolean) || "", 1280),
     cast: [info.cast, info.actors].map(castMembers).find((list) => list.length) || [],
-    trailer: trailerId(info.youtube_trailer) || trailerId(info.trailer),
+    trailer: "",
     tmdb: /^[1-9]\d{0,8}$/.exec(String(info.tmdb_id || info.tmdb || ""))?.[0] || "",
   };
 }

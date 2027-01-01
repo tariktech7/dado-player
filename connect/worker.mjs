@@ -70,8 +70,9 @@ export function createHandler({clock=()=>Math.floor(Date.now()/1000)}={}){return
   }
   if(path==='/trailer.json'&&request.method==='GET'){
    await limit(env,'trailer:'+ip,now,90,60);
-   const {id,failed}=await findTrailer(trailerQuery(url.searchParams));
-   return new Response(JSON.stringify({id}),{headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':failed?'no-store':'public, max-age=86400','Access-Control-Allow-Origin':'*','X-Content-Type-Options':'nosniff'}});
+   // The address in the answer lasts for a day.
+   const found=await findTrailer(trailerQuery(url.searchParams)).then(url=>({url})).catch(()=>null);
+   return new Response(JSON.stringify(found||{url:''}),{headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':found?'public, max-age=21600':'no-store','Access-Control-Allow-Origin':'*','X-Content-Type-Options':'nosniff'}});
   }
   if(transfer&&request.method==='POST'){
    await limit(env,'update-transfer:'+transfer+':'+ip,now,transfer==='poll'?150:24,60);
