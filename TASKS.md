@@ -14,7 +14,9 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
   - [x] Genaue Termine für alle großen Wettbewerbe (Tarik, 01.01.): `scripts/wiki_fixtures.py` liest Anstoßzeiten aus Wikipedia-Saisonseiten (La Liga, Serie A, Ligue 1, Primeira, Süper Lig, Championship, Serie B, Saudi, Österreich, Schweiz, Belgien, Griechenland, Schottland), dazu Europapokale, nationale Pokale, Nations League, EM-Qualifikation, WM und Kontinentalturniere. Gegen eine unabhängige Quelle waren 54 von 55 Terminen gleich
   - [x] `scripts/sport_announced.json`: von den Ligen angekündigte Termine aus Presseberichten (Süper Lig 17 bis 19, Ligue 1 16 bis 18, Primeira 17 und 18). Ohne Pflege liefern danach nur Wikipedia und der Programmführer Uhrzeiten
   - [x] Sportseite nach Datum: Jetzt, Beginnt bald, Heute, Morgen, Übermorgen, dann Wochentag mit Datum, Später, Wiederholungen. Nationalteams in der App-Sprache (`shared/nations.json`), verlegte Spiele am Programmführer erkannt. Auf Tariks Tizen 9 mit echtem Programmführer geprüft
+  - [x] Filter für Ligen (Tarik, 01.01.): Knopf neben „Meine Teams“, Pop-up mit 30 Wettbewerben plus „Weitere“, oben „Alle abwählen“, Pfeil rechts führt zu „Speichern“, Auswahl je Profil. Auf Tariks Tizen 9 geprüft
   - [x] FotMob und LiveOnSat erlauben kein automatisches Auslesen und werden nicht benutzt
+  - [ ] Filter in der nativen App (GPT, nach der Übertragung der Sportseite)
   - [ ] Native App auf denselben Stand bringen (GPT, `src/sport.rs`, `src/ui/sport.rs`)
   - [ ] TV-Webupdate veröffentlichen
   - [ ] Übrige Plattformen und Stores
