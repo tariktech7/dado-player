@@ -20,10 +20,26 @@
   <a href="https://dadoplayer.netlify.app/"><b>Website</b></a>
 </p>
 
-Dado Player ist ein IPTV-Player für deine eigenen **M3U-Playlists** und **Xtream-Codes**. Live-TV, Filme und Serien liegen in einer Bibliothek, die sich mit Maus, Touch oder Fernbedienung bedienen lässt.
+Dado Player ist ein IPTV-Player für deine eigenen **M3U-Playlists** und **Xtream-Codes**. Live-TV, Filme, Serien und Sport liegen in einer Bibliothek, die sich mit Maus, Touch oder Fernbedienung bedienen lässt, auf Deutsch, Englisch, Türkisch, Französisch und Italienisch.
 
 > [!NOTE]
 > Dado Player enthält keine Sender, Filme oder Zugänge. Du brauchst eine eigene Quelle, die du nutzen darfst.
+
+## Drei Oberflächen
+
+In den Einstellungen wechselst du jederzeit zwischen drei Oberflächen.
+
+<h3>Klassisch</h3>
+<img src="docs/screenshots/klassisch.webp" width="100%" alt="Klassische Oberfläche mit großen Kacheln für Live-TV, Filme und Serien">
+Große Kacheln für Live-TV, Filme und Serien, gut lesbar vom Sofa aus. Standardansicht in Dunkel, Schwarz oder Hell.
+
+<h3>Modern</h3>
+<img src="docs/screenshots/startseite.webp" width="100%" alt="Moderne Oberfläche mit Seitenleiste, Nordlichter-Szenenbild und laufendem Programm der Favoriten">
+Seitenleiste, Weiterschauen mit großem Szenenbild und das laufende Programm deiner Favoriten auf einen Blick.
+
+<h3>Kino</h3>
+<img src="docs/screenshots/kino.webp" width="100%" alt="Oberfläche Kino mit großer Titelbühne und Weiterschauen-Reihe">
+Große Titelbühne mit waagerechten Reihen sowie den Listen „Gerade beliebt“ und „Top 10 auf IMDb“, passend zum Bestand deines Anbieters.
 
 ## Download
 
@@ -31,8 +47,8 @@ Aktuelle TV-Pakete für Samsung Tizen, Google TV und LG webOS: [**1.0.10**](http
 
 | Gerät | Paket | Installation |
 | --- | --- | --- |
-| **Windows** | [Dado-Player.exe](https://github.com/tariktech7/dado-player/releases/latest/download/Dado-Player.exe) | Herunterladen und direkt starten |
-| **Android** ab 7.0 | [Dado-Player-arm64-debug.apk](https://github.com/tariktech7/dado-player/releases/latest/download/Dado-Player-arm64-debug.apk) | APK auf dem Handy oder Tablet öffnen |
+| **Windows** | [Microsoft Store](https://apps.microsoft.com/detail/9MTC7Z11S75B) oder [Dado-Player.exe](https://github.com/tariktech7/dado-player/releases/latest/download/Dado-Player.exe) | Im Store installieren oder direkt starten |
+| **Android** ab 7.0 | [Google Play](https://play.google.com/store/apps/details?id=com.tarik.dadoplayer) oder [Dado-Player-arm64-debug.apk](https://github.com/tariktech7/dado-player/releases/latest/download/Dado-Player-arm64-debug.apk) | Im Play Store installieren oder APK öffnen |
 | **Google TV, Android TV, Fire TV** ab Android 5.1 | [Dado-Player-Google-TV.apk](https://github.com/tariktech7/dado-player/releases/download/v1.0.10/Dado-Player-Google-TV.apk) | APK auf dem Fernseher oder Stick installieren. [Anleitung](docs/BUILD.md#google-tv-und-android-tv) |
 | **iPhone und iPad** ab iOS 15 | [AltStore-Quelle](https://raw.githubusercontent.com/tariktech7/dado-player/altstore/altstore.json) oder [IPA](https://github.com/tariktech7/dado-player/releases/latest/download/Dado-Player-unsigned.ipa) | In AltStore Classic unter **Sources → +** die Adresse der Quelle hinzufügen |
 | **Samsung** ab Tizen 6.5 | [WGT für Tizen](https://github.com/tariktech7/dado-player/releases/download/v1.0.10/Dado-Player-Tizen-1.0.10-unsigned.wgt) | Mit eigenem Samsung-Zertifikat signieren. [Anleitung](SmartTV/client/README.md#signierung-und-installation) |
@@ -55,44 +71,37 @@ Dado Player für Windows ist kostenlos. Android und die TV-Apps lassen sich sieb
     <td width="50%" valign="top">
       <img src="docs/screenshots/multiview.webp" alt="Multiview mit vier gleichzeitig laufenden Sendern">
       <h3>Multiview</h3>
-      Zwei oder vier Sender gleichzeitig, der Ton folgt dem ausgewählten Fenster. Samsung zeigt zwei Fenster, LG spielt jeweils den gewählten Sender.
+      Zwei oder vier Sender gleichzeitig, der Ton folgt dem ausgewählten Fenster. Samsung zeigt zwei Fenster (bis Baujahr 2021 geräteabhängig), LG spielt jeweils den gewählten Sender.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
       <img src="docs/screenshots/filme.webp" alt="Filmkatalog mit Postern und Kategorien">
       <h3>Filme</h3>
-      Poster-Katalog mit Suche, Sortierung und Favoriten. Angefangene Filme laufen dort weiter, wo du aufgehört hast.
+      Poster-Katalog mit Suche, Sortierung, Favoriten und neuer Detailseite mit Szenenbild (bis 4K), Trailer im eigenen Player (bis 1080p, Englisch von IMDb), Bewertung und Besetzung.
     </td>
     <td width="50%" valign="top">
-      <img src="docs/screenshots/serie.webp" alt="Serienseite mit Staffeln und Folgen">
+      <img src="docs/screenshots/serie.webp" alt="Neue Serienseite mit Bewertung, Trailer-Knopf, Besetzung, Staffeln und Folgen">
       <h3>Serien</h3>
-      Staffeln und Folgen auf einer eigenen Seite, mit nächster Folge und Zufallswiedergabe.
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <img src="docs/screenshots/klassisch.webp" alt="Klassische Oberfläche mit großen Kacheln">
-      <h3>Klassische Oberfläche</h3>
-      Große Kacheln, die vom Sofa aus gut lesbar sind. Das ist die Standardansicht.
-    </td>
-    <td width="50%" valign="top">
-      <img src="docs/screenshots/startseite.webp" alt="Moderne Startseite mit Fortsetzen und aktuellen Programmen der Favoriten">
-      <h3>Moderne Oberfläche</h3>
-      Seitenleiste, Weiterschauen und das laufende Programm deiner Favoriten auf einen Blick.
+      Eigene Serienseite mit Szenenbild, Trailer, IMDb-Bewertung, Besetzung mit Fotos, Staffeln, Folgen-Vorschaubildern (oder großer Folgennummer), nächster Folge und Zufallswiedergabe.
     </td>
   </tr>
 </table>
 
+<h3>Sport-Übersicht</h3>
+<img src="docs/screenshots/sport.webp" width="100%" alt="Sport-Übersicht mit Jetzt, Demnächst-Countdown und Spieltagen">
+<p>„Jetzt“ zeigt laufende Spiele, „Demnächst“ die nächsten drei Stunden mit Countdown bis zum Anpfiff. Danach folgen weitere Spieltage mit Spielplan-Anstoßzeiten, Liga-Filter je Profil und nach Sprache sortierten Sendern.</p>
+
 Außerdem dabei:
 
-- **Gerätesync:** Favoriten und Wiedergabefortschritt per QR-Code oder Kurzcode zwischen deinen Geräten abgleichen. Die Funktion ist freiwillig, Zugangsdaten werden dabei nicht übertragen.
+- **Gerätesync:** Favoriten, Wiedergabefortschritt, deine Teams und gewählte Ligen per QR-Code oder Kurzcode zwischen deinen Geräten abgleichen. Die Funktion ist freiwillig, Zugangsdaten werden dabei nicht übertragen.
 - **Elternsperre:** Einzelne Sender, Filme und Serien mit einer PIN schützen. [Mehr dazu](docs/PARENTAL-CONTROLS.md)
-- **Profile:** Mehrere Anbieter mit getrennten Favoriten und eigenem Verlauf.
+- **Profile:** Mehrere Anbieter mit getrennten Favoriten, eigenem Verlauf und eigenen Liga-Filtern.
 - **Ton und Untertitel:** Bevorzugte Sprachen festlegen und Spuren während der Wiedergabe wechseln.
+- **Fünf Sprachen:** Deutsch, English, Türkçe, Français und Italiano.
 - **Dado Connect:** Anbieterprofile im Browser eingeben und ans Gerät schicken. [Mehr dazu](connect/README.md)
 
-<sub>Die Bilder zeigen die TV-Oberfläche mit erfundenen Sendern, Titeln und Postern.</sub>
+<sub>Die Bilder zeigen Dado Player (Windows- und TV-Oberfläche) mit erfundenen Sendern, Titeln, Spielen und Postern.</sub>
 
 ## Loslegen
 
@@ -129,6 +138,8 @@ flowchart LR
 
 Wie du die Pakete selbst baust, steht in der [Bauanleitung](docs/BUILD.md). Alle weiteren Dokumente findest du in der [Übersicht](docs/README.md).
 
-## Bibliotheken
+## Bibliotheken und Datenschutz
 
 Die Wiedergabe nutzt unter anderem mpv, FFmpeg und VLC. Versionen, Quellen und Lizenztexte stehen unter [Bibliotheken in den Downloads](docs/THIRD-PARTY-DOWNLOADS.md).
+
+Beim Öffnen eines Films oder einer Serie fragt Dado Player über Dado Connect mit der TMDB-Nummer (sonst mit Titel, Jahr und Darstellern) nach fehlenden IMDb-Angaben, Bewertungen, Vorschaubildern und Trailern. Bilder und Trailer werden direkt von dort geladen. Die Ranglisten in „Kino“ werden ohne Angaben über dich abgerufen.
