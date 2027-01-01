@@ -94,7 +94,7 @@ Dado Player für Windows ist kostenlos. Android und die TV-Apps lassen sich sieb
 
 Außerdem dabei:
 
-- **Gerätesync:** Favoriten und Wiedergabefortschritt per QR-Code oder Kurzcode zwischen deinen Geräten abgleichen. Die Funktion ist freiwillig, Zugangsdaten werden dabei nicht übertragen.
+- **Gerätesync:** Favoriten, Wiedergabefortschritt, deine Teams und gewählte Ligen per QR-Code oder Kurzcode zwischen deinen Geräten abgleichen. Die Funktion ist freiwillig, Zugangsdaten werden dabei nicht übertragen.
 - **Elternsperre:** Einzelne Sender, Filme und Serien mit einer PIN schützen. [Mehr dazu](docs/PARENTAL-CONTROLS.md)
 - **Profile:** Mehrere Anbieter mit getrennten Favoriten, eigenem Verlauf und eigenen Liga-Filtern.
 - **Ton und Untertitel:** Bevorzugte Sprachen festlegen und Spuren während der Wiedergabe wechseln.
