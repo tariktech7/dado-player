@@ -84,7 +84,7 @@ test("search finds words with accents from the plain key grid", () => {
 test("title facts survive the different answers of the panels", () => {
   const full = titleInfo({ releasedate: "2024-05-01", genre: "Drama / Thriller, Krimi", duration_secs: 6120, rating: "7.84", plot: " Text ",
     backdrop_path: ["https://image.tmdb.org/t/p/original/a.jpg"] });
-  assert.deepEqual(full, { year: "2024", genre: "Drama, Thriller", minutes: 102, rating: 7.84, plot: "Text", backdrop: "https://image.tmdb.org/t/p/w1280/a.jpg", cast: [], trailer: "" });
+  assert.deepEqual(full, { year: "2024", genre: "Drama, Thriller", minutes: 102, rating: 7.84, plot: "Text", backdrop: "https://image.tmdb.org/t/p/w1280/a.jpg", cast: [], trailer: "", tmdb: "" });
   assert.equal(titleInfo({ duration: "01:42:30" }).minutes, 102);
   assert.equal(titleInfo({ episode_run_time: "45" }).minutes, 45);
   assert.equal(titleInfo({ backdrop_path: "https://art.invalid/b.jpg" }).backdrop, "https://art.invalid/b.jpg");
@@ -98,7 +98,7 @@ test("title facts survive the different answers of the panels", () => {
   for (const bad of ["", "N/A", "abcdefghijkl", "http://youtu.be/abcdefghijk", "https://youtube.com.evil.invalid/watch?v=abcdefghijk", "https://example.invalid/watch?v=abcdefghijk", "https://youtu.be/abcdefghijklm"])
     assert.equal(titleInfo({ youtube_trailer: bad }).trailer, "", bad);
   for (const empty of [undefined, null, [], "", {}, { backdrop_path: [], rating: "N/A", duration: "" }])
-    assert.deepEqual(titleInfo(empty), { year: "", genre: "", minutes: 0, rating: 0, plot: "", backdrop: "", cast: [], trailer: "" });
+    assert.deepEqual(titleInfo(empty), { year: "", genre: "", minutes: 0, rating: 0, plot: "", backdrop: "", cast: [], trailer: "", tmdb: "" });
   assert.deepEqual(facts(film(1, { name: "Film (2020) 4K", rating: 66 })), ["2020", "4K"]);
   assert.equal(sizedArt("https://art.invalid/p/original/a.jpg", 342), "https://art.invalid/p/original/a.jpg");
 });

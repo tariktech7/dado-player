@@ -9,7 +9,7 @@ function tell(state){state='dado-trailer:'+state;if(parent!==window)parent.postM
 if(!id){tell('error');return;}
 var origin='https://www.youtube-nocookie.com',frame=document.createElement('iframe'),state=-1,heard=false,played=false;
 frame.title='Trailer';frame.allow='autoplay; encrypted-media';
-frame.src=origin+'/embed/'+id+'?autoplay=1&enablejsapi=1&rel=0&playsinline=1&origin='+encodeURIComponent(location.origin);
+frame.src=origin+'/embed/'+id+'?autoplay=1&controls=0&disablekb=1&fs=0&iv_load_policy=3&enablejsapi=1&rel=0&playsinline=1&origin='+encodeURIComponent(location.origin);
 function send(data){data.id=1;data.channel='widget';frame.contentWindow.postMessage(JSON.stringify(data),origin);}
 var greet=setInterval(function(){if(heard)clearInterval(greet);else send({event:'listening'});},250);
 addEventListener('message',function(event){
@@ -26,3 +26,33 @@ if(state===1){played=true;tell('playing');}else if(state===0)tell(played?'ended'
 });
 document.body.appendChild(frame);
 })();`;
+
+const DAY=86400,VIDEO=/^[\w-]{11}$/;
+// Providers often link the wrong video: interviews, advertising, clips. The title of the video tells.
+const IS=/(^|[^a-z])(trailers?|fragman[ıi]?|bande[\s-]annonce)([^a-z]|$)/i,NOT=/teaser|reaction|review|recap|interview|behind the scenes|making of|breakdown|explained|fan[\s-]?made|concept|parod/i;
+async function load(url,seconds){
+ const answer=await globalThis.fetch(url,{headers:{Accept:'application/json','User-Agent':'DadoConnect/1.0'},signal:AbortSignal.timeout(6000),cf:{cacheEverything:true,cacheTtlByStatus:{'200-299':seconds,'400-404':DAY,'429':0,'500-599':0}}});
+ // Gone, private or not released for other apps.
+ if([400,401,403,404].includes(answer.status))return null;
+ if(!answer.ok)throw Error('Trailer source '+answer.status);
+ return answer.json();
+}
+export const trailerQuery=params=>({film:/^\d{1,9}$/.test(params.get('t')||'')?params.get('t'):'',kind:params.get('k')==='series'?'shows':'movies',
+ video:VIDEO.test(params.get('v')||'')?params.get('v'):'',language:/^[a-z]{2}$/.test(params.get('l')||'')?params.get('l'):'en'});
+/** The official trailer: German first for German viewers, otherwise what the provider links, if it really is one. */
+export async function findTrailer({film,kind,video,language}){
+ let failed=false;
+ const listed=async wanted=>{
+  const found=film?(await load(`https://api.kinocheck.com/${kind}?tmdb_id=${film}&language=${wanted}`,7*DAY))?.trailer:null;
+  return found&&VIDEO.test(found.youtube_video_id)&&(found.categories||[]).includes('Trailer')?found.youtube_video_id:'';
+ };
+ const linked=async()=>{
+  const title=video?(await load('https://www.youtube.com/oembed?format=json&url='+encodeURIComponent('https://www.youtube.com/watch?v='+video),7*DAY))?.title||'':'';
+  return IS.test(title)&&!NOT.test(title)?video:'';
+ };
+ for(const source of language==='de'?[()=>listed('de'),linked,()=>listed('en')]:[linked,()=>listed('en'),()=>listed('de')]){
+  const id=await source().catch(()=>{failed=true;return '';});
+  if(id)return {id,failed};
+ }
+ return {id:'',failed};
+}

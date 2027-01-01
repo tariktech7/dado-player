@@ -50,6 +50,8 @@ export interface TitleInfo {
   cast: CastMember[];
   /** ID of a YouTube video, or empty. */
   trailer: string;
+  /** Number of the title in the public film database, or empty. */
+  tmdb: string;
 }
 export interface Epg {
   title: string;

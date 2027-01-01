@@ -5498,7 +5498,8 @@ const person = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300"><p
 /** The real trailer page of the service around a stand-in for the YouTube player. */
 async function trailerService(page: Page) {
   await page.route("https://dado-connect.dado-licensing.workers.dev/trailer*", route => {
-    const path = new URL(route.request().url()).pathname;
+    const url = new URL(route.request().url()), path = url.pathname, linked = url.searchParams.get("v");
+    if (path === "/trailer.json") return route.fulfill({headers: {"Access-Control-Allow-Origin": "*"}, json: {id: linked === "falsches_vi" ? "" : url.searchParams.get("t") === "42" ? "offiziell_1" : linked}});
     return route.fulfill(path === "/trailer" ? {contentType: "text/html", body: trailerPage}
       : path === "/trailer.js" ? {contentType: "text/javascript", body: trailerScript} : {contentType: "text/css", body: trailerCss});
   });
@@ -5685,6 +5686,23 @@ test("a trailer that may not play here offers the code for the phone", async ({p
   await page.keyboard.press("Escape");
   await expect(page.locator(".trailer-dialog")).toHaveCount(0);
   await expect(trailer).toBeFocused();
+});
+test("the official trailer replaces what the provider links, a wrong video is not offered", async ({page}) => {
+  await films(page, 9, "modern", {...filmInfo, tmdb_id: 42});
+  await page.locator('.navigation [data-focus-key="vod"]').click();
+  await page.locator(".catalog-poster").first().click();
+  await page.getByRole("button", {name: "Trailer ansehen"}).click();
+  await expect(page.frameLocator(".trailer-stage iframe").frameLocator("iframe").locator("body")).toHaveText("offiziell_1 spielt");
+});
+test("a provider's wrong video is no trailer", async ({page}) => {
+  await films(page, 9, "modern", {...filmInfo, youtube_trailer: "falsches_vi"});
+  const asked = page.waitForResponse(/trailer\.json/);
+  await page.locator('.navigation [data-focus-key="vod"]').click();
+  await page.locator(".catalog-poster").first().click();
+  await asked;
+  await page.waitForTimeout(300);
+  await expect(page.getByRole("button", {name: "▶ Abspielen"})).toBeVisible();
+  await expect(page.getByRole("button", {name: "Trailer ansehen"})).toHaveCount(0);
 });
 test("an older Samsung package says at once why trailers do not play", async ({page}) => {
   await films(page, 9, "modern", filmInfo);

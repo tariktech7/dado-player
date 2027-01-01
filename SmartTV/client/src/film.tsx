@@ -7,8 +7,8 @@ import { sizedArt, titleParts } from "./cinema-data";
 import { isBackKey, keepScreenAwake } from "./platform";
 import { googleTv, tvCommand, tvMediaUrl } from "./google-tv";
 import connectConfig from "../../../connect/public-config.json" with { type: "json" };
-import { safeImage } from "./api";
-import { fmt, t } from "./i18n";
+import { safeImage, trailerId } from "./api";
+import { fmt, languageLocale, t } from "./i18n";
 
 export type LoadInfo = (item: Item) => Promise<TitleInfo | null>;
 
@@ -30,6 +30,15 @@ async function castPhotos(cast: CastMember[]): Promise<CastMember[] | null> {
   return filled.some((person, i) => person.photo !== cast[i].photo) ? filled : null;
 }
 
+/** Providers often link something else than the trailer. Dado Connect looks for the official one. */
+async function officialTrailer(kind: string, { tmdb, trailer }: TitleInfo): Promise<string> {
+  if (!tmdb && !trailer) return "";
+  try {
+    const answer = await fetch(`${connectConfig.apiUrl}/trailer.json?k=${kind}&t=${tmdb}&v=${trailer}&l=${languageLocale().slice(0, 2)}`, { credentials: "omit" });
+    return answer.ok ? trailerId((await answer.json()).id) : "";
+  } catch { return ""; }
+}
+
 /** undefined while the answer is still on its way. */
 export function useInfo(item: Item | null, load: LoadInfo, delay: number): TitleInfo | null | undefined {
   const [result, setResult] = useState<{ key: string; info: TitleInfo | null } | null>(null);
@@ -40,8 +49,13 @@ export function useInfo(item: Item | null, load: LoadInfo, delay: number): Title
     const timer = setTimeout(() => {
       load(item).then((info) => {
         if (!active) return;
-        setResult({ key, info });
-        if (info?.cast.some((person) => !person.photo)) void castPhotos(info.cast).then((cast) => { if (active && cast) setResult({ key, info: { ...info, cast } }); });
+        // The trailer and the photos arrive later, in any order.
+        let known = info && { ...info, trailer: "" };
+        const add = (more: Partial<TitleInfo>) => { if (active && known) { known = { ...known, ...more }; setResult({ key, info: known }); } };
+        setResult({ key, info: known });
+        if (!info) return;
+        void officialTrailer(item.kind, info).then((trailer) => { if (trailer) add({ trailer }); });
+        if (info.cast.some((person) => !person.photo)) void castPhotos(info.cast).then((cast) => { if (cast) add({ cast }); });
       }).catch(() => { if (active) setResult({ key, info: null }); });
     }, delay);
     return () => { active = false; clearTimeout(timer); };

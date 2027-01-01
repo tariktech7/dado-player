@@ -1,4 +1,4 @@
-import {trailerPage,trailerScript,trailerCss} from './trailer.mjs';
+import {trailerPage,trailerScript,trailerCss,trailerQuery,findTrailer} from './trailer.mjs';
 import {castNames,people} from './people.mjs';
 import {page,script,css,privacy} from './web.mjs';
 import {logoSvg} from '../shared/brand.mjs';
@@ -67,6 +67,11 @@ export function createHandler({clock=()=>Math.floor(Date.now()/1000)}={}){return
    await limit(env,'people:'+ip,now,60,60);
    const names=castNames(url.searchParams),found=names.length?await people(names).catch(()=>null):{};
    return new Response(JSON.stringify({people:found||{}}),{status:found?200:503,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':found?'public, max-age=604800':'no-store','Access-Control-Allow-Origin':'*','X-Content-Type-Options':'nosniff'}});
+  }
+  if(path==='/trailer.json'&&request.method==='GET'){
+   await limit(env,'trailer:'+ip,now,90,60);
+   const {id,failed}=await findTrailer(trailerQuery(url.searchParams));
+   return new Response(JSON.stringify({id}),{headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':failed?'no-store':'public, max-age=86400','Access-Control-Allow-Origin':'*','X-Content-Type-Options':'nosniff'}});
   }
   if(transfer&&request.method==='POST'){
    await limit(env,'update-transfer:'+transfer+':'+ip,now,transfer==='poll'?150:24,60);

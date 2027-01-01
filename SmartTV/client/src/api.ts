@@ -584,6 +584,7 @@ export function titleInfo(raw: any): TitleInfo {
     backdrop: sizedArt(backdrops.map(safeImage).find(Boolean) || "", 1280),
     cast: [info.cast, info.actors].map(castMembers).find((list) => list.length) || [],
     trailer: trailerId(info.youtube_trailer) || trailerId(info.trailer),
+    tmdb: /^[1-9]\d{0,8}$/.exec(String(info.tmdb_id || info.tmdb || ""))?.[0] || "",
   };
 }
 export function safeImage(value: unknown): string {
