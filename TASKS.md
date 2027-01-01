@@ -18,7 +18,7 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
   - [x] FotMob und LiveOnSat erlauben kein automatisches Auslesen und werden nicht benutzt
   - [ ] Filter in der nativen App (GPT, nach der Übertragung der Sportseite)
   - [ ] Native App auf denselben Stand bringen (GPT, `src/sport.rs`, `src/ui/sport.rs`)
-  - [ ] TV-Webupdate veröffentlichen
+  - [x] TV-Webupdate 1.0.9 (Build 82) für beide Profile veröffentlicht und öffentlich geprüft
   - [ ] Übrige Plattformen und Stores
   - [ ] Später: Spielplan im Enigma2-Plugin
 
