@@ -5669,8 +5669,8 @@ test("a trailer that may not play here offers the code for the phone", async ({p
 });
 test("an older Samsung package says at once why trailers do not play", async ({page}) => {
   await films(page, 9, "modern", filmInfo);
-  await page.locator('[data-route="vod"]').click();
-  await page.locator(".media-card").first().click();
+  await page.locator('.navigation [data-focus-key="vod"]').click();
+  await page.locator(".catalog-poster").first().click();
   await page.evaluate(() => { (window as any).tizen = (window as any).tizen || {}; window.dadoTvBoot!.installed.build = 81; });
   await page.getByRole("button", {name: "Trailer ansehen"}).click();
   await expect(page.locator(".trailer-dialog")).toContainText("einmal neu installiert");
