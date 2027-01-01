@@ -746,7 +746,7 @@ impl Multiview {
                             ui.painter().rect(
                                 rect,
                                 12.0,
-                                Color32::from_rgb(25, 46, 70),
+                                crate::theme::raised(ui),
                                 Stroke::new(
                                     if self.layout_choice == choice {
                                         3.0

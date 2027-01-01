@@ -76,10 +76,10 @@ pub enum AppEvent {
     Epg(u64, u32, Result<Vec<EpgEntry>, String>),
     SeriesInfo(u64, u32, Result<Vec<Episode>, String>),
     TitleInfo(u64, bool, u32, Box<TitleInfo>),
+    Charts(Result<[client::Charts; 2], ()>),
     EpisodePictures(u64, (u32, u32), client::EpisodePictures),
     CastPhotos(u64, Vec<String>, Result<client::People, ()>),
     Image(u64, String, Result<egui::ColorImage, String>),
-    EpisodeFrame(u64, String, Option<egui::ColorImage>),
 }
 
 /// Wake the reactive UI when network/decode work finishes, including after the
@@ -102,6 +102,8 @@ impl EventSender {
 #[derive(Default)]
 pub struct ImageState {
     pub textures: HashMap<String, egui::TextureHandle>,
+    /// Each poster in a handful of pixels, see [`poster_glow`].
+    pub glows: HashMap<String, egui::TextureHandle>,
     /// Decoded RGBA bytes tracked for a strict aggregate texture-cache budget.
     pub texture_bytes: HashMap<String, usize>,
     pub total_texture_bytes: usize,
@@ -112,12 +114,39 @@ pub struct ImageState {
     pub order: std::collections::VecDeque<String>,
 }
 
+/// Stretched over a wide tile these few pixels are a soft light in the poster's own colours.
+fn poster_glow(image: &egui::ColorImage) -> egui::ColorImage {
+    const SIZE: [usize; 2] = [8, 6];
+    let [width, height] = image.size;
+    let used = (width * SIZE[1] / SIZE[0]).clamp(1, height.max(1));
+    let top = (height - used.min(height)) / 3;
+    let mut pixels = Vec::with_capacity(SIZE[0] * SIZE[1]);
+    for row in 0..SIZE[1] {
+        for column in 0..SIZE[0] {
+            let (mut sum, mut count) = ([0_u32; 3], 0);
+            for y in (top + row * used / SIZE[1])..(top + (row + 1) * used / SIZE[1]) {
+                for x in (column * width / SIZE[0])..((column + 1) * width / SIZE[0]) {
+                    let pixel = image.pixels[y * width + x];
+                    for (sum, value) in sum.iter_mut().zip([pixel.r(), pixel.g(), pixel.b()]) {
+                        *sum += u32::from(value);
+                    }
+                    count += 1;
+                }
+            }
+            let [r, g, b] = sum.map(|sum| (sum / count.max(1)) as u8);
+            pixels.push(egui::Color32::from_rgb(r, g, b));
+        }
+    }
+    egui::ColorImage { size: SIZE, pixels }
+}
+
 impl ImageState {
     fn evict_oldest(&mut self) -> bool {
         let Some(key) = self.order.pop_front() else {
             return false;
         };
         self.textures.remove(&key);
+        self.glows.remove(&key);
         if let Some(bytes) = self.texture_bytes.remove(&key) {
             self.total_texture_bytes = self.total_texture_bytes.saturating_sub(bytes);
         }
@@ -236,7 +265,7 @@ pub struct App {
     pub pending_delete: Option<String>,
     login_profile_focus_pending: bool,
     pub busy: bool,
-    startup_login: bool,
+    pub(crate) startup_login: bool,
     /// Monotonic login request ID; stale completions after logout/new login are ignored.
     login_generation: u64,
     pub catalog_refreshing: bool,
@@ -292,7 +321,6 @@ pub struct App {
     pub settings_return_tile: Option<usize>,
 
     pub images: ImageState,
-    episode_frame_request: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
     pub connect: crate::connect::DeviceClient,
     pub(crate) device_sync: crate::device_sync::DeviceSync,
     pub epg: HashMap<u32, Vec<EpgEntry>>,
@@ -320,6 +348,9 @@ pub struct App {
     /// "Kino": page a title was opened from.
     pub(crate) kino_return: Option<View>,
     pub(crate) title_infos: HashMap<(bool, u32), TitleInfo>,
+    /// Films and series on IMDb, and when they were asked for.
+    pub(crate) charts: Option<[client::Charts; 2]>,
+    pub(crate) charts_at: i64,
     /// By series and season. `None` while the answer is on its way.
     episode_pictures: HashMap<(u32, u32), Option<std::sync::Arc<client::EpisodePictures>>>,
     title_requested: HashSet<(bool, u32)>,
@@ -704,6 +735,7 @@ impl App {
         self.connect.expanded()
     }
     pub fn new(rt: Runtime) -> Self {
+        store::remove_episode_previews();
         let (tx, rx) = unbounded_channel();
         let tx = EventSender {
             inner: tx,
@@ -781,7 +813,6 @@ impl App {
             adding_profile: false,
             settings_return_tile: None,
             images: ImageState::default(),
-            episode_frame_request: None,
             connect: crate::connect::DeviceClient::default(),
             device_sync: crate::device_sync::DeviceSync::default(),
             epg: HashMap::new(),
@@ -837,6 +868,8 @@ impl App {
             kino_grid: false,
             kino_return: None,
             title_infos: HashMap::new(),
+            charts: None,
+            charts_at: 0,
             episode_pictures: HashMap::new(),
             title_requested: HashSet::new(),
             people_cache: HashMap::new(),
@@ -1003,7 +1036,7 @@ impl App {
     }
 
     /// Applies the chosen theme; also used by the terms screen before anything else runs.
-    fn apply_appearance(&mut self, ctx: &Context, now: f64) {
+    pub(crate) fn apply_appearance(&mut self, ctx: &Context, now: f64) {
         // Theme: "System" follows Windows, polled so a live OS switch is picked up.
         if now - self.last_theme_poll > 1.5 {
             self.last_theme_poll = now;
@@ -1028,10 +1061,12 @@ impl App {
             crate::theme::apply(ctx, want_dark);
             if cinema {
                 crate::theme::apply_cinema(ctx);
-            } else if self.settings.theme == crate::types::Theme::Warm
-                && self.dark_mode_override.is_none()
-            {
-                crate::theme::apply_warm(ctx);
+            } else if self.dark_mode_override.is_none() {
+                match self.settings.theme {
+                    crate::types::Theme::Warm => crate::theme::apply_warm(ctx),
+                    crate::types::Theme::Black => crate::theme::apply_black(ctx),
+                    _ => {}
+                }
             }
             ctx.request_repaint();
         }
@@ -2021,19 +2056,7 @@ impl App {
             return;
         }
         if self.startup_login {
-            egui::CentralPanel::default().show(ctx, |ui| {
-                let language = self.settings.language;
-                let height = ui.available_height();
-                ui.add_space((height * 0.5 - 58.0).max(0.0));
-                ui.vertical_centered(|ui| {
-                    ui::brand_mark(ui, 48.0);
-                    ui.add_space(12.0);
-                    ui.heading(
-                        language.text("Deine Bibliothek wird geladen", "Loading your library"),
-                    );
-                    ui.spinner();
-                });
-            });
+            self.startup_screen(ctx);
             return;
         }
         #[cfg(target_os = "android")]
@@ -2043,9 +2066,6 @@ impl App {
                 .frame(egui::Frame::none().fill(egui::Color32::BLACK))
                 .show(ctx, |ui| self.paint_android_video(ui, ui.max_rect()));
             return;
-        }
-        if !matches!(self.catalog_detail(), Some((true, _))) {
-            self.cancel_episode_frame();
         }
         #[cfg(target_os = "windows")]
         if self.parental.open || self.view != View::Player || self.palette_open {
@@ -2082,6 +2102,30 @@ impl App {
         ui::library::description_dialog(self, ctx);
         ui::sport::league_dialog(self, ctx);
         ui::palette::show(self, ctx);
+    }
+
+    /// The first picture of the app, until the library is there.
+    pub(crate) fn startup_screen(&mut self, ctx: &Context) {
+        egui::CentralPanel::default().show(ctx, |ui| {
+            let language = self.settings.language;
+            let height = ui.available_height();
+            ui.add_space((height * 0.5 - 112.0).max(0.0));
+            ui.vertical_centered(|ui| {
+                ui::brand_mark(ui, 96.0);
+                ui.add_space(14.0);
+                ui.label(egui::RichText::new("Dado Player").strong().size(38.0));
+                ui.add_space(4.0);
+                ui.label(
+                    egui::RichText::new(
+                        language.text("Deine Bibliothek wird geladen", "Loading your library"),
+                    )
+                    .size(16.0)
+                    .color(crate::theme::muted(ui)),
+                );
+                ui.add_space(14.0);
+                ui.spinner();
+            });
+        });
     }
 
     fn handle_event(&mut self, ev: AppEvent) {
@@ -2237,6 +2281,9 @@ impl App {
                     }
                 }
             }
+            AppEvent::Charts(Ok(charts)) => self.charts = Some(charts),
+            // The next visit of the page after five minutes asks again.
+            AppEvent::Charts(Err(())) => self.charts_at -= 42_900,
             AppEvent::TitleInfo(generation, series, id, info) => {
                 if generation != self.login_generation {
                     return;
@@ -2340,19 +2387,6 @@ impl App {
                             );
                         }
                     }
-                }
-            }
-            AppEvent::EpisodeFrame(generation, key, result) => {
-                let cancelled = self
-                    .episode_frame_request
-                    .take()
-                    .is_none_or(|token| token.load(std::sync::atomic::Ordering::Relaxed));
-                if !cancelled {
-                    self.handle_event(AppEvent::Image(
-                        generation,
-                        key,
-                        result.ok_or_else(|| "No episode frame".into()),
-                    ));
                 }
             }
             AppEvent::Image(generation, key, res) => {
@@ -2815,7 +2849,6 @@ impl App {
         }
         self.catalog_focus_play = false;
         self.catalog_resume_series = None;
-        self.cancel_episode_frame();
         if let Some(view) = self.kino_return.take() {
             self.navigate(view);
         }
@@ -2824,11 +2857,6 @@ impl App {
 
     pub(crate) fn clear_app_cache(&mut self) -> bool {
         if self.busy || self.catalog_refreshing {
-            return false;
-        }
-        self.cancel_episode_frame();
-        if store::clear_episode_previews().is_err() {
-            self.info = Some("Episodenvorschauen konnten nicht gelöscht werden.".into());
             return false;
         }
         // Reject outstanding image, EPG and episode responses from before the clear.
@@ -3170,7 +3198,6 @@ impl App {
 
     fn play_authorized(&mut self, item: PlayItem, untracked: bool) {
         self.cancel_player_gesture();
-        self.cancel_episode_frame();
         self.pending_history_key = None;
         #[cfg(any(target_os = "windows", target_os = "android"))]
         if crate::licensing::enabled() && !crate::licensing::allowed() {
@@ -3727,6 +3754,10 @@ impl App {
             let logo = key
                 .starts_with("logo:")
                 .then(|| std::sync::Arc::new(image.clone()));
+            if key.starts_with("poster:") {
+                let glow = ctx.load_texture("glow", poster_glow(&image), Default::default());
+                self.images.glows.insert(key.clone(), glow);
+            }
             let texture = ctx.load_texture(key.clone(), image, egui::TextureOptions::LINEAR);
             #[cfg(target_os = "windows")]
             if let Some(logo) = logo {
@@ -4524,79 +4555,6 @@ impl App {
 
     // ---- images ----
 
-    pub(crate) fn cancel_episode_frame(&self) {
-        if let Some(token) = &self.episode_frame_request {
-            token.store(true, std::sync::atomic::Ordering::Release);
-        }
-    }
-
-    pub(crate) fn request_episode_frame(&mut self, key: &str, episode: &Episode) {
-        if (cfg!(all(windows, feature = "windows-store"))
-            && self.settings.effective_player_backend() != crate::types::PlayerBackend::Mpv)
-            || self.episode_frame_request.is_some()
-            || self.current_play.is_some()
-            || self.parental.open
-            || self.pending_resume.is_some()
-            || episode.stream_url.is_empty()
-            || self.images.textures.contains_key(key)
-            || self.images.failed.contains(key)
-            || self
-                .images
-                .pending
-                .iter()
-                .any(|(pending, _)| pending == key)
-        {
-            return;
-        }
-        let cancel = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
-        let key = key.to_owned();
-        self.episode_frame_request = Some(cancel.clone());
-        let settings = self.settings.clone();
-        let url = episode.stream_url.clone();
-        let profile = self
-            .active_profile
-            .as_ref()
-            .map(|profile| profile.id.as_str())
-            .unwrap_or("");
-        let path = store::episode_preview_path(&format!("{profile}\0{key}\0{url}"));
-        let sender = self.tx.clone();
-        let generation = self.login_generation;
-        self.rt.spawn_blocking(move || {
-            let cached = std::fs::read(&path)
-                .ok()
-                .and_then(|bytes| decode_image(&bytes, 320).ok());
-            let frame = cached.or_else(|| {
-                #[cfg(any(target_os = "windows", target_os = "android"))]
-                let frame = crate::mpv::episode_frame::frame(&url, &settings, &cancel);
-                #[cfg(target_os = "ios")]
-                let frame = crate::platform::ios::bridge::episode_frame(&url, &settings, &cancel);
-                #[cfg(not(any(target_os = "windows", target_os = "android", target_os = "ios")))]
-                let frame: Option<egui::ColorImage> = None;
-                if let Some(frame) = &frame {
-                    let rgb: Vec<u8> = frame
-                        .pixels
-                        .iter()
-                        .flat_map(|pixel| [pixel.r(), pixel.g(), pixel.b()])
-                        .collect();
-                    let mut jpeg = Vec::new();
-                    if image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 85)
-                        .encode(
-                            &rgb,
-                            frame.width() as u32,
-                            frame.height() as u32,
-                            image::ExtendedColorType::Rgb8,
-                        )
-                        .is_ok()
-                    {
-                        let _ = store::save_episode_preview(&path, &jpeg, &cancel);
-                    }
-                }
-                frame
-            });
-            let _ = sender.send(AppEvent::EpisodeFrame(generation, key, frame));
-        });
-    }
-
     pub fn request_image(&mut self, key: String, url: String) {
         if url.is_empty() {
             return;
@@ -4923,6 +4881,19 @@ impl App {
                 series_id,
                 r.map_err(|e| e.to_string()),
             ));
+        });
+    }
+
+    /// Asks for the lists of IMDb twice a day.
+    pub(crate) fn request_charts(&mut self) {
+        let now = chrono::Utc::now().timestamp();
+        if cfg!(test) || now - self.charts_at < 43_200 {
+            return;
+        }
+        self.charts_at = now;
+        let tx = self.tx.clone();
+        self.rt.spawn(async move {
+            let _ = tx.send(AppEvent::Charts(client::charts().await));
         });
     }
 

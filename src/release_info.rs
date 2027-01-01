@@ -8,7 +8,6 @@ pub const RESUME_MINIMUM_SECONDS: u64 = 60;
 pub const RESUME_END_MARGIN_SECONDS: u64 = 60;
 pub const SEEK_STEP_SECONDS: f64 = 10.0;
 pub const CONTROLS_HIDE_SECONDS: f64 = 2.0;
-pub const EPISODE_PREVIEW_SECONDS: [f64; 4] = [8.0, 16.0, 60.0, 180.0];
 pub const HISTORY_LIMIT: usize = 150;
 pub const LIVE_STALL_MS: u64 = 2000;
 pub const AUTOPLAY_LAST: bool = false;

@@ -1152,12 +1152,12 @@ test('blue, midnight and white appearances switch immediately and persist', asyn
   await page.goto('/');
   await page.getByRole('button',{name:'⚙ Einstellungen',exact:true}).click();
   await openSettingsSection(page, 'general');
-  for(const [name,value,color] of [['Blau','warm','rgb(25, 51, 78)'],['Dunkel','dark','rgb(16, 25, 39)'],['Hell','light','rgb(247, 248, 250)']] as const){
+  for(const [name,value,color] of [['Blau','warm','rgb(25, 51, 78)'],['Dunkel','dark','rgb(16, 25, 39)'],['Hell','light','rgb(247, 248, 250)'],['Schwarz','black','rgb(0, 0, 0)']] as const){
     await page.getByRole('combobox',{name:'Farbschema',exact:true}).click();
     await page.getByRole('option',{name,exact:true}).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme',value);
     await expect(page.locator('body')).toHaveCSS('background-color',color);
-    await expect(page.locator('.navigation '+(value==='dark'?'.brand-dark':'.brand-normal'))).toBeVisible();
+    await expect(page.locator('.navigation '+(value==='dark'||value==='black'?'.brand-dark':'.brand-normal'))).toBeVisible();
     await page.screenshot({path:test.info().outputPath(`dado-theme-${value}-074.png`)});
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-theme',value);
@@ -1900,55 +1900,19 @@ test("catalogues keep seasons, favorites and independent section positions; live
     .toBe(1200);
 });
 
-test("episode cards display a frame decoded from their media", async ({page}) => {
+test("episodes without a picture show their number and never open the provider's video", async ({page}) => {
   await fixture(page, true, true);
-  await page.goto("/");
-  const h264 = await page.evaluate(() => !!document.createElement("video")
-    .canPlayType('video/mp4; codecs="avc1.42E01E"'));
-  test.skip(!h264, "Run this test with the Edge browser to decode the bundled H.264 fixture.");
-  const clip = readFileSync("dist/test-video.mp4");
   let loads = 0;
-  await page.route("https://provider.invalid/series/demo/demo/*.mp4", route => {
-    loads++;
-    const headers: Record<string, string> = {
-      "Access-Control-Allow-Origin": "*",
-      "Content-Type": "video/mp4",
-      "Accept-Ranges": "bytes",
-    };
-    const range = /^bytes=(\d+)-(\d*)$/.exec(route.request().headers().range || "");
-    if (!range) return route.fulfill({body: clip, headers});
-    const start = Number(range[1]), end = range[2] ? Math.min(Number(range[2]), clip.length - 1) : clip.length - 1;
-    if (start >= clip.length || end < start) return route.fulfill({status: 416, headers});
-    headers["Content-Range"] = `bytes ${start}-${end}/${clip.length}`;
-    return route.fulfill({status: 206, body: clip.subarray(start, end + 1), headers});
-  });
+  await page.route("https://provider.invalid/series/demo/demo/*.mp4", route => { loads++; return route.abort(); });
+  await page.goto("/");
   await page.getByRole("button", {name: "▤ Serien", exact: true}).click();
   await page.getByRole("button", {name: "Demo Serie", exact: true}).click();
-  const card = page.locator(".episode-list button").first();
-  await expect(card.locator("img")).toHaveAttribute("src", /^data:image\/jpeg/);
-  await expect(card.getByText("Folge 1")).toBeInViewport({ratio: 1});
-
-  const frames = page.locator('.episode-list img[src^="data:image/jpeg"]');
-  await expect(frames).toHaveCount(2);
-  await page.screenshot({path: test.info().outputPath("series-video-previews.png")});
-  const requests = loads;
-  const image = await frames.first().getAttribute("src");
-  await page.reload();
-  await page.getByRole("button", {name: "▤ Serien", exact: true}).click();
-  await page.getByRole("button", {name: "Demo Serie", exact: true}).click();
-  await expect(frames).toHaveCount(2);
-  await expect(frames.first()).toHaveAttribute("src", image!);
-  expect(loads).toBe(requests);
-
-  await page.keyboard.press("Escape");
-  await page.getByRole("button", {name: "⚙ Einstellungen", exact: true}).click();
-  await openSettingsSection(page, "cache");
-  await page.getByRole("button", {name: "Jetzt leeren", exact: true}).click();
-  await expect(page.getByText("Cache geleert.")).toBeVisible();
-  await page.getByRole("button", {name: "▤ Serien", exact: true}).click();
-  await page.getByRole("button", {name: "Demo Serie", exact: true}).click();
-  await expect(frames).toHaveCount(2);
-  expect(loads).toBeGreaterThan(requests);
+  const cards = page.locator(".episode-list button");
+  await expect(cards).toHaveCount(2);
+  await expect(cards.locator(".episode-number")).toHaveText(["1", "2"]);
+  await expect(cards.locator("img")).toHaveCount(0);
+  await page.waitForTimeout(1500);
+  expect(loads).toBe(0);
 });
 
 test("series favorites open the same detail page and restore the original card", async ({page}) => {
@@ -2067,7 +2031,7 @@ test("modern Live TV keeps channel panel below header and reconnects a frozen st
   await page.goto("/");
   await page.getByRole("button", {name: "▣ Live TV", exact: true}).click();
   const rail = page.locator(".channels");
-  const panelTop = await rail.evaluate(node => node.getBoundingClientRect().top + parseFloat(getComputedStyle(node, "::before").top));
+  const panelTop = await rail.evaluate(node => node.getBoundingClientRect().top);
   const header = (await page.locator(".modern-header").boundingBox())!;
   expect(panelTop).toBeGreaterThanOrEqual(header.y + header.height - 1);
   await page.locator('.channel[data-channel="1"]').click();
@@ -5793,12 +5757,12 @@ for (const layout of ["modern", "cinema"] as const) test(`${layout}: cast names 
 });
 
 /** Sports channels with a small guide of their own. Everything in it is made up. */
-async function sport(page: Page, layout: "modern" | "classic" | "cinema", count = 6) {
+async function sport(page: Page, layout: "modern" | "classic" | "cinema", count = 6, wait = 86400) {
   await fixture(page, true, true);
   const asked: string[] = [], foreign: string[] = [];
   page.on("request", request => { if (!/127\.0\.0\.1|\.invalid|dado-|data:|blob:/.test(request.url())) foreign.push(request.url()); });
   await page.route("https://dado-connect.dado-licensing.workers.dev/sport.json", route => route.fulfill({headers: {"Access-Control-Allow-Origin": "*"}, json: {rights: {"Premier League": {DE: ["dado sport 5", "dado sport 60"]}}, parts: {test: [
-    {sport: "football", start: Math.floor(Date.now() / 1000) + 86400, home: "Brighton & Hove Albion", away: "Crystal Palace", competition: "Premier League"}]}}}));
+    {sport: "football", start: Math.floor(Date.now() / 1000) + wait, home: "Brighton & Hove Albion", away: "Crystal Palace", competition: "Premier League"}]}}}));
   const now = Math.floor(Date.now() / 1000), list = (rows: [string, number, number, string?][]) => ({epg_listings: rows.map(([title, from, minutes, text]) => ({
     title: Buffer.from(title).toString("base64"), description: Buffer.from(text || "").toString("base64"),
     start_timestamp: String(now + from * 60), stop_timestamp: String(now + (from + minutes) * 60)}))});
@@ -5834,10 +5798,14 @@ async function sport(page: Page, layout: "modern" | "classic" | "cinema", count 
 }
 for (const layout of ["modern", "classic", "cinema"] as const) test(`${layout}: one match on several own channels opens in the player and comes back`, async ({page}) => {
   const {asked, foreign} = await sport(page, layout);
-  const card = page.locator(".sport-card", {hasText: "Arsenal"});
+  // The first section holds what is played now. Around midnight a match may miss under today.
+  const card = page.locator(".sport-section").first().locator(".sport-card", {hasText: "Arsenal"});
   await expect(card).toHaveCount(1);
   await expect(card).toContainText("3 Sender");
-  await expect(card).toContainText("Läuft laut TV-Plan");
+  await expect(card).toContainText("Läuft · Beginn");
+  const soon = page.locator('.sport-section[aria-label="Demnächst"] .sport-card');
+  await expect(soon.locator(".sport-timer").first()).toHaveText(/^Noch (1 Std\. \d+ Min\.|\d+ Min\. \d+ Sek\.)$/);
+  await expect(page.locator(".sport-timer")).toHaveCount(await soon.count());
   // A channel named after its match counts without a guide.
   await expect(page.locator(".sport-card", {hasText: "Getafe"})).toContainText("LALIGA");
   await expect(page.locator(".sport-section").nth(1).locator(".sport-card")).toHaveCount(2);
@@ -5892,6 +5860,16 @@ for (const layout of ["modern", "classic", "cinema"] as const) test(`${layout}: 
   await expect(card).toBeFocused();
   expect(foreign).toEqual([]);
 });
+for (const layout of ["modern", "classic", "cinema"] as const) test(`${layout}: a chosen match moves to the running ones at its kick-off and keeps the focus`, async ({page}) => {
+  await sport(page, layout, 6, 12);
+  const card = page.locator('.sport-section[aria-label="Demnächst"] .sport-card', {hasText: "Crystal Palace"});
+  await card.focus();
+  await expect(card.locator(".sport-timer")).toHaveText(/^Noch 0 Min\. \d Sek\.$/);
+  const running = page.locator('.sport-section[aria-label="Jetzt"] .sport-card', {hasText: "Crystal Palace"});
+  await expect(running).toContainText("Läuft · Beginn", {timeout: 15_000});
+  await expect(card).toHaveCount(0);
+  await expect(running).toBeFocused();
+});
 test("teams are found, followed per profile and kept after a restart", async ({page}) => {
   await sport(page, "modern");
   await page.locator(".header-search-field").click();
@@ -5903,8 +5881,8 @@ test("teams are found, followed per profile and kept after a restart", async ({p
   await men.click();
   await expect(men).toHaveAttribute("aria-pressed", "true");
   await page.locator('[data-focus-key="sport-tab:teams"]').click();
-  await expect(page.locator(".sport-card")).toHaveCount(1);
-  await expect(page.locator(".sport-card", {hasText: "Chelsea"})).toHaveCount(0);
+  await expect(page.locator(".sport-card").first()).toContainText("Arsenal");
+  await expect(page.locator(".sport-card", {hasNotText: "Arsenal"})).toHaveCount(0);
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("dado.tv.v1")!).sportTeams);
   expect(Object.keys(stored)).toEqual([profile.id]);
   expect(stored[profile.id]).toHaveLength(1);
@@ -5923,7 +5901,7 @@ test("teams are found, followed per profile and kept after a restart", async ({p
 for (const layout of ["modern", "classic", "cinema"] as const) test(`${layout}: leagues are chosen by remote, saved and kept after a restart`, async ({page}) => {
   await sport(page, layout);
   const open = page.locator('[data-focus-key="sport-filter"]'), dialog = page.locator(".league-dialog"), press = (key: string) => page.keyboard.press(key);
-  await expect(page.locator(".sport-card", {hasText: "Arsenal"})).toHaveCount(1);
+  await expect(page.locator(".sport-card", {hasText: "Arsenal"}).first()).toBeVisible();
   await page.locator('[data-focus-key="sport-tab:teams"]').focus();
   await press("ArrowRight");
   await expect(open).toBeFocused();
@@ -5959,7 +5937,7 @@ for (const layout of ["modern", "classic", "cinema"] as const) test(`${layout}: 
   await expect(open).toHaveText("Filter · 1");
   for (const key of ["Enter", "Enter", "Enter", "ArrowRight", "Enter"]) await press(key);
   await expect(open).toHaveText("Filter");
-  await expect(page.locator(".sport-card", {hasText: "Arsenal"})).toHaveCount(1);
+  await expect(page.locator(".sport-card", {hasText: "Arsenal"}).first()).toBeVisible();
 });
 test("a big list asks for a limited number of sports channels", async ({page}) => {
   const {asked} = await sport(page, "classic", 1500);
@@ -6004,8 +5982,8 @@ test("a playlist finds its matches in one XMLTV file and says when it has none",
   }, profile.id);
   await page.goto("/");
   await page.locator('[data-focus-key="sport"]').click();
-  await expect(page.locator(".sport-card")).toHaveCount(1);
-  await expect(page.locator(".sport-card")).toContainText("2 Sender");
+  await expect(page.locator(".sport-section").first().locator(".sport-card")).toHaveCount(1);
+  await expect(page.locator(".sport-card").first()).toContainText("2 Sender");
   expect(guides).toBe(1);
   await page.evaluate(() => sessionStorage.setItem("ohne", "1"));
   await page.reload();

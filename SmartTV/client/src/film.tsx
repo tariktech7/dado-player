@@ -1,7 +1,7 @@
 // Facts, cast and trailer of one film. Shared by the film page of all styles.
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { CastMember, Item, TRAILER, TitleInfo, itemKey } from "./types";
-import { sizedArt, titleParts } from "./cinema-data";
+import { Chart, Charts, sizedArt, titleParts } from "./cinema-data";
 import { tvMediaUrl } from "./google-tv";
 import connectConfig from "../../../connect/public-config.json" with { type: "json" };
 import { castMembers, safeImage } from "./api";
@@ -44,6 +44,26 @@ async function onlineFacts(item: Item, info: TitleInfo): Promise<TitleInfo> {
       backdrop: sharp(info.backdrop) && info.backdrop || safeImage(found.backdrop) || info.backdrop, rating: Number(found.rating) || info.rating,
       cast: !info.cast.length || photos(cast) > photos(info.cast) ? cast : info.cast };
   } catch { return info; }
+}
+
+const readChart = (list: unknown): Chart[] => Array.isArray(list) ? list.slice(0, 250).map((entry) => ({
+  year: Number(entry?.year) || 0, names: Array.isArray(entry?.names) ? entry.names.slice(0, 12).map(String) : [],
+})) : [];
+let charts: Partial<Record<"vod" | "series", Charts>> = {}, chartsAt = 0;
+/** What IMDb rates best and what is popular there now. Asked for twice a day, without anything about the viewer. */
+export function useCharts(active: boolean) {
+  const [shown, setShown] = useState(charts);
+  useEffect(() => {
+    if (!active || Date.now() - chartsAt < 43_200_000) return;
+    chartsAt = Date.now();
+    void Promise.all((["vod", "series"] as const).map(async (kind) => {
+      const answer = await fetch(`${connectConfig.apiUrl}/charts.json?k=${kind}`, { credentials: "omit" });
+      if (!answer.ok) throw Error(String(answer.status));
+      const found = await answer.json();
+      return { [kind]: { top: readChart(found.top), popular: readChart(found.popular) } };
+    })).then((parts) => { charts = Object.assign({}, ...parts); setShown(charts); }, () => { chartsAt = 0; });
+  }, [active]);
+  return shown;
 }
 
 /** undefined while the answer is still on its way. */

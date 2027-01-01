@@ -362,9 +362,9 @@ impl Gate {
                     let agree = egui::Button::new(
                         RichText::new(&terms.accept)
                             .font(tokens::bold(size))
-                            .color(egui::Color32::WHITE),
+                            .color(crate::theme::primary(ui).1),
                     )
-                    .fill(theme::accent_fill(ui))
+                    .fill(theme::primary(ui).0)
                     .rounding(Rounding::same(12.0))
                     .min_size(egui::vec2(wide, button));
                     let agree_resp = ui.add_enabled(ready, agree);

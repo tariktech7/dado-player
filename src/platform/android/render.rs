@@ -202,12 +202,6 @@ pub fn is_attached() -> bool {
     !SOURCE.load(Ordering::SeqCst).is_null()
 }
 
-/// True once the render context exists. `App::update()` uses this to know when
-/// it is legal to issue `loadfile`.
-pub fn is_ready() -> bool {
-    READY.load(Ordering::SeqCst)
-}
-
 /// Queue a `loadfile` until the render context exists.
 ///
 /// Replaces any earlier queued load, which also makes replaying the same URL

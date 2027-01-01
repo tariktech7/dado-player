@@ -254,3 +254,14 @@ test('match plan is public, passes nothing on and fails quietly',async t=>{const
  assert.deepEqual(seen,[['https://raw.githubusercontent.com/tariktech7/dado-player/refs/heads/sport-data/fixtures.json',['cf']]]);
  ok=false;const failed=await call('/sport.json');assert.equal(failed.status,503);assert.equal(failed.headers.get('cache-control'),'no-store');
 });
+
+test('IMDb lists carry every language once and never a part of a list',async t=>{const {call}=await setup(),asked=[];let broken='';
+ t.mock.method(globalThis,'fetch',async(url,options)=>{const query=decodeURIComponent(new URL(url).search),language=options.headers['x-imdb-user-language'];asked.push(query);assert.ok(query.includes('query '+language.slice(0,2)+'{'));
+  if(language===broken)return new Response('',{status:500});
+  const node=(id,text)=>({node:{id,titleText:{text},originalTitleText:{text:'Original '+id},releaseYear:{year:2020}}});
+  return Response.json({data:{chartTitles:{edges:[node('tt1','Name '+language),node('tt2','Zwei')]}}});});
+ const answer=await call('/charts.json?k=series');assert.equal(answer.headers.get('cache-control'),'public, max-age=43200');
+ const {top,popular}=await answer.json();assert.equal(top.length,2);assert.equal(popular.length,2);
+ assert.deepEqual(top[0],{year:2020,names:['Name de-DE','Original tt1','Name en-US','Name tr-TR','Name fr-FR','Name it-IT']});
+ assert.equal(asked.length,10);assert.ok(asked.every(query=>query.includes('TV_SHOWS')));
+ broken='fr-FR';const failed=await call('/charts.json?k=vod');assert.equal(failed.status,503);assert.equal(failed.headers.get('cache-control'),'no-store');});

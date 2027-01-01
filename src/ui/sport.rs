@@ -19,6 +19,8 @@ pub(crate) struct Page {
     /// The choice being edited while the filter is open.
     draft: Option<Vec<String>>,
     opened: Option<Event>,
+    /// The card it was opened from.
+    opened_from: Option<Id>,
     all: Option<Section>,
     listing: Listing,
     restore: Option<Id>,
@@ -37,11 +39,8 @@ impl App {
         if self.view != View::Sport {
             return false;
         }
-        if let Some(game) = self.sport.opened.take() {
-            self.sport.restore = Some(Id::new(("game", game.id)));
-            return true;
-        }
-        false
+        self.sport.restore = self.sport.opened_from.take();
+        self.sport.opened.take().is_some()
     }
 }
 fn name(l: AppLanguage, s: Option<Sport>) -> &'static str {
@@ -68,6 +67,8 @@ struct Listing {
     positions: std::collections::HashMap<Id, (Section, usize)>,
     found: Vec<usize>,
     groups: Vec<(Section, Vec<usize>, usize)>,
+    /// The next kick-off, when a match moves on.
+    next: i64,
 }
 #[allow(clippy::too_many_arguments)]
 fn listing(
@@ -135,13 +136,15 @@ fn listing(
             sport::foremost(&g.games, &mut ids, section.limit(today));
         }
         for (position, &i) in ids.iter().enumerate() {
-            positions.insert(Id::new(("game", &g.games[i].id)), (section, position));
+            positions.insert(game_id(section, today, &g.games[i].id), (section, position));
         }
         (section, ids, total)
     })
     .collect();
+    let coming = g.games.iter().map(Event::time).filter(|&at| at > now);
     Listing {
         key: None,
+        next: coming.min().unwrap_or(i64::MAX),
         positions,
         found,
         groups,
@@ -167,10 +170,36 @@ fn channel_label(g: &sport::Schedule, e: &Event, l: AppLanguage) -> String {
     }
 }
 
+/// Today repeats what is on now or starts soon, so its cards carry names of their own.
+fn game_id(section: Section, today: chrono::NaiveDate, game: &str) -> Id {
+    if section == Section::Day(today) {
+        Id::new(("game-today", game))
+    } else {
+        Id::new(("game", game))
+    }
+}
+fn countdown(l: AppLanguage, left: i64) -> String {
+    let (hours, minutes, seconds) = (left / 3600, left / 60 % 60, left % 60);
+    if hours > 0 {
+        l.text(
+            "Noch {hours} Std. {minutes} Min.",
+            "{hours} h {minutes} min left",
+        )
+    } else {
+        l.text(
+            "Noch {minutes} Min. {seconds} Sek.",
+            "{minutes} min {seconds} s left",
+        )
+    }
+    .replace("{hours}", &hours.to_string())
+    .replace("{minutes}", &minutes.to_string())
+    .replace("{seconds}", &seconds.to_string())
+}
+
 fn heading(l: AppLanguage, section: Section, today: chrono::NaiveDate) -> String {
     match section {
         Section::Now => l.text("Jetzt", "Now"),
-        Section::Soon => l.text("Beginnt bald", "Starting soon"),
+        Section::Soon => l.text("Demnächst", "Starting soon"),
         Section::Later => l.text("Später", "Later"),
         Section::Open => l.text("Termin noch offen", "Date not set yet"),
         Section::Repeats => l.text("Wiederholungen", "Repeats"),
@@ -505,22 +534,11 @@ pub(crate) fn show(app: &mut App, ui: &mut Ui) {
                 "Around {day}, exact date not set",
             )
             .replace("{day}", &date)
-        } else if e.planned.is_some() && e.start <= now {
-            format!(
-                "{} · {}",
-                day(l, e.time()),
-                t("Läuft laut Spielplan", "On now according to the match plan")
-            )
-        } else if e.start <= now {
-            format!(
-                "{} · {}",
-                day(l, e.time()),
-                t(
-                    "Läuft laut TV-Plan · bis {time}",
-                    "On now according to the TV guide · until {time}",
-                )
-                .replace("{time}", &clock(e.end))
-            )
+        } else if e.time() <= now {
+            t("Läuft · Beginn {time}", "On now · started {time}")
+                .replace("{time}", &clock(e.time()))
+        } else if day(l, e.time()) == t("Heute", "Today") {
+            t("Beginn {time}", "Starts {time}").replace("{time}", &clock(e.time()))
         } else {
             format!("{}, {}", day(l, e.time()), clock(e.time()))
         }
@@ -686,7 +704,12 @@ nicht immer.",
                             p.first = false;
                         }
                         let title = format!("▶ {}", channel(&b.channel));
-                        let times = format!("{} – {}", clock(b.start), clock(b.end));
+                        // An entry that lasts half the night says nothing about the end.
+                        let times = if b.end - b.start > 5 * 3600 {
+                            clock(b.start)
+                        } else {
+                            format!("{} – {}", clock(b.start), clock(b.end))
+                        };
                         let sub = if later {
                             format!(
                                 "{}, {} {}",
@@ -788,7 +811,7 @@ nicht immer.",
                 });
                 let query = p.query.trim();
                 let key = Id::new((p.tab, query, l.code(), now / 30));
-                if changed || p.listing.key != Some(key) {
+                if changed || p.listing.key != Some(key) || now >= p.listing.next {
                     p.listing = listing(g, l, p.tab, query, &p.teams, p.leagues.as_deref(), p.all, now);
                     p.listing.key = Some(key);
                 }
@@ -840,7 +863,7 @@ nicht immer.",
                         let chunk = &list[n * cols..((n + 1) * cols).min(list.len())];
                         for (column, &i) in chunk.iter().enumerate() {
                             let e = &g.games[i];
-                            let key = Id::new(("game", &e.id));
+                            let key = game_id(*section, today, &e.id);
                             let pos = top + vec2(column as f32 * (width + 8.), 0.);
                             let rect = egui::Rect::from_min_size(pos, vec2(width, height));
                             let clicked = if ui.is_rect_visible(rect) {
@@ -867,16 +890,30 @@ nicht immer.",
                                     (time.as_str(), false), (home, true), (away, true),
                                     (&comp, false), (&count, false),
                                 ];
-                                card_at(ui, key, rect, &lines, &mut target, &mut anchor)
+                                let clicked =
+                                    card_at(ui, key, rect, &lines, &mut target, &mut anchor);
+                                if *section == Section::Soon {
+                                    ui.painter().text(
+                                        rect.right_top() + vec2(-12., 22. * scale),
+                                        egui::Align2::RIGHT_CENTER,
+                                        countdown(l, (e.time() - now).max(0)),
+                                        tokens::bold(13. * scale),
+                                        crate::theme::accent(ui),
+                                    );
+                                    ui.ctx()
+                                        .request_repaint_after(std::time::Duration::from_secs(1));
+                                }
+                                clicked
                             } else {
                                 card_at(ui, key, rect, &[], &mut target, &mut anchor)
                             };
                             if clicked {
-                                open = Some(e.clone());
+                                open = Some((e.clone(), key));
                             }
                         }
                     }
                     if list.len() < *total {
+                        ui.add_space(8.0);
                         let r = ui.add_sized(
                             [220., 46.],
                             egui::Button::new(t("Alle {count} anzeigen", "Show all {count}")
@@ -886,7 +923,7 @@ nicht immer.",
                             p.all = Some(*section);
                             p.listing.key = None;
                             if let Some(&i) = list.first() {
-                                p.restore = Some(Id::new(("game", &g.games[i].id)));
+                                p.restore = Some(game_id(*section, today, &g.games[i].id));
                             }
                         }
                     }
@@ -1014,8 +1051,9 @@ until {day}.",
     if more {
         p.guide.more();
     }
-    if let Some(e) = open {
+    if let Some((e, key)) = open {
         p.opened = Some(e);
+        p.opened_from = Some(key);
         p.first = true;
         ui.ctx().request_repaint();
     }
@@ -1040,7 +1078,9 @@ pub(crate) fn sample(app: &mut App, detail: bool) {
     let generation = app.catalog_generation();
     app.sport.guide.sample(generation);
     if detail {
-        app.sport.opened = Some(app.sport.guide.schedule.games[0].clone());
+        let game = app.sport.guide.schedule.games[0].clone();
+        app.sport.opened_from = Some(Id::new(("game", &game.id)));
+        app.sport.opened = Some(game);
         app.sport.first = true;
     }
 }
@@ -1132,7 +1172,8 @@ fn league_filter_is_operated_by_remote_and_saved() {
         };
         let games = app.sport.guide.schedule.games.len();
         draw(&mut app, &[]);
-        assert_eq!(app.sport.listing.positions.len(), games);
+        // Today repeats what runs now or starts soon.
+        assert!(app.sport.listing.positions.len() >= games);
         app.sport.draft = Some(all_leagues());
         draw(&mut app, &[]);
         draw(&mut app, &[]);

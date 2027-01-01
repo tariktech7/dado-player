@@ -27,9 +27,8 @@ final class ProviderRequests {
         String origin = header(request, "Origin");
         boolean media = "/media".equals(uri.getPath());
         boolean data = "/data".equals(uri.getPath());
-        boolean frame = "/frame".equals(uri.getPath());
         // The provider origin remains distinct from the app's HTML and native bridge.
-        if (!"https".equals(uri.getScheme()) || request.isForMainFrame() || (!media && !data && !frame)
+        if (!"https".equals(uri.getScheme()) || request.isForMainFrame() || (!media && !data)
                 || (origin != null && !clientOrigin.equals(origin))) {
             return empty(403, "Forbidden");
         }
@@ -40,12 +39,6 @@ final class ProviderRequests {
         HttpURLConnection connection = null;
         try {
             URL url = parseHttpUrl(uri.getQueryParameter("url"));
-            if (frame) {
-                byte[] image = EpisodeFrames.capture(url, uri.getQueryParameter("times"));
-                return image == null ? empty(204, "No Content") :
-                        new WebResourceResponse("text/plain", "UTF-8", 200, "OK",
-                                responseHeaders(), new ByteArrayInputStream(image));
-            }
             int timeout = timeout(uri.getQueryParameter("timeout"));
             String range = media ? header(request, "Range") : null;
             for (int redirects = 0; redirects <= 5; redirects++) {

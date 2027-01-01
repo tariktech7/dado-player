@@ -94,7 +94,7 @@ export interface Settings {
   language: AppLanguage;
   termsAccepted: number;
   clockFormat: "H24" | "H12";
-  theme: "warm" | "dark" | "light" | "system";
+  theme: "warm" | "dark" | "black" | "light" | "system";
   interfaceLayout: "modern" | "classic" | "cinema";
   appearanceVersion?: number;
   liveFormatVersion?: number;

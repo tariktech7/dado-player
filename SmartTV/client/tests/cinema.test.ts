@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cinemaRows, facts, featuredItem, recentItems, searchCatalog, sizedArt, titleParts, topRated } from "../src/cinema-data";
+import { cinemaRows, charted, facts, featuredItem, recentItems, searchCatalog, sizedArt, titleParts, topRated } from "../src/cinema-data";
 import { titleInfo } from "../src/api";
 import type { Catalog, Item } from "../src/types";
 
@@ -18,6 +18,8 @@ test("provider names split into a clean title and separate facts", () => {
   assert.deepEqual(titleParts("DE - Der lange Weg (2024) 4K"), { title: "Der lange Weg", year: "2024", quality: "4K" });
   assert.deepEqual(titleParts("|TR| Şehir [2019]"), { title: "Şehir", year: "2019", quality: "" });
   assert.equal(titleParts("[DE] Nordlicht").title, "Nordlicht");
+  assert.deepEqual(titleParts("(DE-) Nordlicht - 2026"), { title: "Nordlicht", year: "2026", quality: "" });
+  assert.equal(titleParts("Blade Runner - 2049").title, "Blade Runner - 2049");
   // Real titles survive: leading capitals without a separator, years in the title, only a tag.
   assert.equal(titleParts("UP Oben").title, "UP Oben");
   assert.equal(titleParts("Blade Runner 2049").title, "Blade Runner 2049");
@@ -99,4 +101,12 @@ test("title facts survive the different answers of the panels", () => {
     assert.deepEqual(titleInfo(empty), { year: "", genre: "", minutes: 0, rating: 0, plot: "", backdrop: "", cast: [], trailer: "", tmdb: "" });
   assert.deepEqual(facts(film(1, { name: "Film (2020) 4K", rating: 66 })), ["2020", "4K"]);
   assert.equal(sizedArt("https://art.invalid/p/original/a.jpg", 342), "https://art.invalid/p/original/a.jpg");
+});
+
+test("IMDb lists keep their order, skip what the provider lacks and prefer the own language", () => {
+  const chart = [["Erste", "First"], ["Zweite"], ["Dritte"], ["Cosmos"], ["Fünfte"], ["Fehlt"]].map((names) => ({ year: 2014, names }));
+  const list = ["(DE-) Fünfte", "(TR-) First", "(DE-) Erste (2014)", "(DE-) Cosmos - 1980", "(DE-) Cosmos - 2014", "Zweite (2020)", "Dritte", "Anderes"]
+    .map((name, at) => ({ id: String(at + 1), kind: "series", name, category: "1", logo: "https://art.invalid/a.jpg", url: "" }) as any);
+  assert.deepEqual(charted(list, chart, () => false, "de").map(({ id }) => id), ["3", "6", "7", "5", "1"]);
+  assert.deepEqual(charted(list.slice(0, 4), chart, () => false, "de"), []);
 });

@@ -280,10 +280,10 @@ fn pin_panel(app: &mut App, ui: &mut Ui, compact: bool) {
                     action_size,
                     egui::Button::new(
                         egui::RichText::new(caption)
-                            .color(egui::Color32::WHITE)
+                            .color(crate::theme::primary(ui).1)
                             .strong(),
                     )
-                    .fill(crate::theme::accent_fill(ui)),
+                    .fill(crate::theme::primary(ui).0),
                 );
                 let cancel = ui.add_sized(
                     action_size,

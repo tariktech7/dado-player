@@ -28,7 +28,8 @@ struct TileColor {
     icon_shade: String,
 }
 
-fn tile_color(view: View) -> [Color32; 6] {
+/// The tiles darken with the background: `theme` is a prefix in the palette.
+fn tile_color(view: View, theme: &str) -> [Color32; 6] {
     static COLORS: OnceLock<HashMap<String, TileColor>> = OnceLock::new();
     let colors = COLORS.get_or_init(|| {
         serde_json::from_str(include_str!("../../shared/classic-tile-palette.json"))
@@ -39,7 +40,7 @@ fn tile_color(view: View) -> [Color32; 6] {
         View::Movies => "vod",
         _ => "series",
     };
-    let color = &colors[key];
+    let color = &colors[&format!("{theme}{key}")];
     [
         &color.top,
         &color.bottom,
@@ -51,7 +52,7 @@ fn tile_color(view: View) -> [Color32; 6] {
     .map(|value| Color32::from_hex(value).expect("bundled tile color"))
 }
 
-fn tile_surface(ui: &Ui, rect: Rect, radius: f32, top: Color32, bottom: Color32) {
+fn tile_surface(ui: &Ui, rect: Rect, radius: f32, [top, bottom]: [Color32; 2], sheen: f32) {
     let radius = radius.min(rect.height() * 0.5).min(rect.width() * 0.5);
     let mut mesh = Mesh::default();
     let mut rows: Vec<_> = (0..=8)
@@ -69,7 +70,7 @@ fn tile_surface(ui: &Ui, rect: Rect, radius: f32, top: Color32, bottom: Color32)
         let corner = (radius - (y - rect.top()).min(rect.bottom() - y)).max(0.0);
         let inset = radius - (radius * radius - corner * corner).max(0.0).sqrt();
         let fill = Rgba::from(top) * (1.0 - fraction) + Rgba::from(bottom) * fraction;
-        let glow = (1.0 - fraction).powi(3) * 0.14;
+        let glow = (1.0 - fraction).powi(3) * sheen;
         let highlight = fill * (1.0 - glow) + Rgba::from_white_alpha(fill.a()) * glow;
         mesh.colored_vertex(pos2(rect.left() + inset, y), Color32::from(fill));
         mesh.colored_vertex(pos2(rect.center().x, y), Color32::from(highlight));
@@ -502,7 +503,15 @@ fn dashboard(app: &mut App, ui: &mut Ui, gap: f32, scale: f32) {
     let mut next = None;
     for (view, label, icon, rect) in media {
         let response = ui.interact(rect, ui.id().with(view as u8), Sense::click());
-        let [top_color, bottom_color, accent, icon_ink, icon_light, icon_shade] = tile_color(view);
+        let theme = if crate::theme::is_cinema(ui.visuals()) {
+            "black-"
+        } else if ui.visuals().dark_mode && !crate::theme::is_normal(ui) {
+            "dark-"
+        } else {
+            ""
+        };
+        let [top_color, bottom_color, accent, icon_ink, icon_light, icon_shade] =
+            tile_color(view, theme);
         let radius = (22.0 * scale).max(10.0);
         let painter = ui.painter();
         let remote = app.shared_remote_navigation();
@@ -511,7 +520,9 @@ fn dashboard(app: &mut App, ui: &mut Ui, gap: f32, scale: f32) {
         } else {
             response.has_focus()
         };
-        tile_surface(ui, rect, radius, top_color, bottom_color);
+        // White light would only wash out the deep colours of the dark theme.
+        let sheen = if theme == "dark-" { 0.0 } else { 0.14 };
+        tile_surface(ui, rect, radius, [top_color, bottom_color], sheen);
         painter.rect_stroke(
             rect.shrink(0.7),
             radius - 0.7,
@@ -547,7 +558,7 @@ fn dashboard(app: &mut App, ui: &mut Ui, gap: f32, scale: f32) {
             halo,
             Stroke::new((1.1 * scale).max(0.65), Color32::from_white_alpha(36)),
         );
-        tile_surface(ui, plate, plate_rounding, icon_light, icon_shade);
+        tile_surface(ui, plate, plate_rounding, [icon_light, icon_shade], 0.14);
         painter.rect_stroke(
             plate,
             plate_rounding,
@@ -595,7 +606,7 @@ fn dashboard(app: &mut App, ui: &mut Ui, gap: f32, scale: f32) {
             Icon::Star,
             false,
         ),
-        (View::Sport, t("Sport", "Sports"), Icon::Tv, false),
+        (View::Sport, t("Sport", "Sports"), Icon::Ball, false),
         (View::Home, "Multiview", Icon::Series, false),
         (View::Settings, t("Profile", "Profiles"), Icon::User, true),
         (

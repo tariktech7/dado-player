@@ -113,6 +113,23 @@ const heading = (event: SportEvent) => event.teams.length ? event.teams.map(labe
 const variantName = (variant: string) => variant.split("-").filter(Boolean)
   .map((part) => part === "women" ? t("Frauen", "Women") : part === "youth" ? t("Jugend", "Youth") : part.toUpperCase()).join(" · ");
 
+const kickoff = (event: SportEvent) => event.kickoff || event.start;
+/** Counts alone, so that the page itself is not drawn every second. */
+function Countdown({ to, done }: { to: number; done: () => void }) {
+  const left = () => Math.max(0, Math.ceil(to - Date.now() / 1000)), [rest, setRest] = useState(left), over = useRef(done);
+  over.current = done;
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setRest(left());
+      if (!left()) { clearInterval(timer); over.current(); }
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [to]);
+  const hours = Math.floor(rest / 3600), minutes = Math.floor(rest / 60) % 60;
+  return <span class="sport-timer">{hours ? fmt(t("Noch {hours} Std. {minutes} Min.", "{hours} h {minutes} min left"), { hours, minutes })
+    : fmt(t("Noch {minutes} Min. {seconds} Sek.", "{minutes} min {seconds} s left"), { minutes, seconds: rest % 60 })}</span>;
+}
+
 /** Choose the competitions. From every row the right key leads straight to "Save". */
 function LeagueFilter({ chosen, save, close }: { chosen?: string[]; save: (leagues?: string[]) => void; close: () => void }) {
   const [draft, setDraft] = useState(() => new Set(chosen ? ALL_LEAGUES.filter((league) => chosen.includes(league)) : ALL_LEAGUES));
@@ -190,6 +207,7 @@ export function SportPage({ id, provider, channels, categories, teams, setTeams,
     const timer = setInterval(() => setNow(Date.now() / 1000), 30_000);
     return () => clearInterval(timer);
   }, []);
+  const started = () => setNow(Date.now() / 1000);
   const events = useMemo(() => sportEvents(guide.entries, now, plan), [guide.entries, now, plan]);
   const index = useMemo(() => channelIndex(channels), [channels]), rows = useMemo(() => new Map(guide.entries.map((entry) => [entry.channel.id, entry.rows])), [guide.entries]);
   const known = useMemo(() => teamsOf(events), [events]);
@@ -197,7 +215,7 @@ export function SportPage({ id, provider, channels, categories, teams, setTeams,
   const follows = (event: SportEvent) => teams.some((team) => team.term ? matchesQuery(text(event), team.name) : event.teams.some((side) => sameSide(side.id, team.id)));
   const inLeagues = (event: SportEvent) => !leagues || event.sport !== "football" || leagues.includes(leagueOf(event, plan));
   const closeFilter = () => { setFilter(false); find("sport-filter")?.focus({ preventScroll: true }); };
-  const visible = useMemo(() => events.filter((event) => search ? matchesQuery(text(event), search) : tab === "teams" ? follows(event) : event.sport === tab && inLeagues(event) && (!event.planned || (event.planned === "time" && (importance(event) >= TOP || (leagues && tab === "football") ? event.start < now + PLAN_TOP : event.start > now && event.start < now + PLAN_ONLY)))),
+  const visible = useMemo(() => events.filter((event) => search ? matchesQuery(text(event), search) : tab === "teams" ? follows(event) : event.sport === tab && inLeagues(event) && (!event.planned || (event.planned === "time" && (importance(event) >= TOP || (leagues && tab === "football") ? event.start < now + PLAN_TOP : event.start < now + PLAN_ONLY)))),
     [events, search, tab, teams, leagues]);
   const sections = sportSections(visible, now);
   const opened = events.find((event) => event.id === openId);
@@ -218,10 +236,11 @@ export function SportPage({ id, provider, channels, categories, teams, setTeams,
     return near ? `${near} · ${date}` : date;
   };
   const when = (event: SportEvent) => event.planned === "day" ? fmt(t("Um den {day}, genauer Termin offen", "Around {day}, exact date not set"), { day: new Date(event.start * 1000).toLocaleDateString(languageLocale(), { day: "numeric", month: "long" }) })
-    : event.planned && event.start <= now ? t("Läuft laut Spielplan", "On now according to the match plan")
-    : event.start <= now
-    ? fmt(t("Läuft laut TV-Plan · bis {time}", "On now according to the TV guide · until {time}"), { time: clock(event.end) })
-    : `${day(event.kickoff || event.start)}, ${clock(event.kickoff || event.start)}`;
+    : kickoff(event) <= now ? fmt(t("Läuft · Beginn {time}", "On now · started {time}"), { time: clock(kickoff(event)) })
+    : day(kickoff(event)) === t("Heute", "Today") ? fmt(t("Beginn {time}", "Starts {time}"), { time: clock(kickoff(event)) })
+    : `${day(kickoff(event))}, ${clock(kickoff(event))}`;
+  // An entry that lasts half the night says nothing about the end.
+  const span = (start: number, end: number) => end - start > 5 * 3600 ? clock(start) : `${clock(start)} – ${clock(end)}`;
 
   const close = () => {
     if (!openId) return false;
@@ -278,7 +297,7 @@ export function SportPage({ id, provider, channels, categories, teams, setTeams,
     <div class="sport-channels">
       {homeward(opened.broadcasts, (entry) => entry.channel.name).map(({ channel, title, start, end }) => <button key={channel.id} data-focus-key={itemKey(channel)} onClick={() => play(channel)}>
         <strong>▶ {channel.name}</strong>
-        <small>{clock(start)} – {clock(end)} · {title}</small>
+        <small>{span(start, end)} · {title}</small>
         {start > now && <span>{t("Sender jetzt öffnen", "Open channel now")}</span>}
       </button>)}
     </div>
@@ -290,7 +309,7 @@ export function SportPage({ id, provider, channels, categories, teams, setTeams,
       <p class="sport-note">{t("Oft Wiederholungen. Der Programmführer kennzeichnet sie nicht immer.", "Often repeats. The TV guide does not always mark them.")}</p>
       <div class="sport-channels sport-later">{opened.later.slice(0, CARDS).map(({ channel, start, end, repeat }) => <button key={`${channel.id}:${start}`}
         data-focus-key={`${itemKey(channel)}:${start}`} onClick={() => play(channel)}>
-        <strong>{channel.name}</strong><small>{day(start)}, {clock(start)} – {clock(end)}{repeat ? ` · ${t("Wiederholung", "Repeat")}` : ""}</small>
+        <strong>{channel.name}</strong><small>{day(start)}, {span(start, end)}{repeat ? ` · ${t("Wiederholung", "Repeat")}` : ""}</small>
       </button>)}</div></>}
     {opened.teams.length > 0 && <><h2>{t("Teams", "Teams")}</h2><div class="sport-teams">{opened.teams.map((team) => followButton(asFollowed(team)))}</div></>}
   </div>;
@@ -302,10 +321,11 @@ export function SportPage({ id, provider, channels, categories, teams, setTeams,
     const first = homeward(likelyChannels(event, rights, index, rows), (channel) => channel.name)[0];
     return first ? fmt(t("Vielleicht: {name}", "Maybe: {name}"), { name: first.name }) : t("Kein Sender gefunden", "No channel found");
   };
-  const cards = (title: string, list: SportEvent[], limit = CARDS) => list.length > 0 && <section class="sport-section" key={title} aria-label={title}>
+  const cards = (title: string, list: SportEvent[], limit = CARDS, kind = "") => list.length > 0 && <section class="sport-section" key={title} aria-label={title}>
     <h2>{title}</h2>
-    <div class="sport-grid">{(all === title ? list : foremost(list, limit)).map((event) => <button key={event.id} class="sport-card" data-focus-key={`sport:${event.id}`}
-      onClick={() => { returnTo.current = `sport:${event.id}`; setOpenId(event.id); }}>
+    <div class="sport-grid">{(all === title ? list : foremost(list, limit)).map((event) => <button key={event.id} class="sport-card" data-focus-key={`sport${kind === "today" ? "-today" : ""}:${event.id}`}
+      onClick={() => { returnTo.current = `sport${kind === "today" ? "-today" : ""}:${event.id}`; setOpenId(event.id); }}>
+      {kind === "soon" && <Countdown to={kickoff(event)} done={started} />}
       <small>{when(event)}{event.repeat ? ` · ${t("Wiederholung", "Repeat")}` : ""}</small>
       <strong>{event.teams.length ? event.teams.map((team) => <span key={team.id}>{label(team)}</span>) : event.title}</strong>
       <small>{[event.competition || sportName(event.sport), variantName(event.teams[0]?.variant || "")].filter(Boolean).join(" · ")}</small>
@@ -337,8 +357,8 @@ export function SportPage({ id, provider, channels, categories, teams, setTeams,
     {search ? <div class="sport-teams">{found.map((team) => followButton(asFollowed(team)))}{!found.length && followButton(term)}</div>
       : tab === "teams" && teams.length > 0 && <div class="sport-teams">{teams.map(followButton)}</div>}
     {cards(t("Jetzt", "Now"), sections.now)}
-    {cards(t("Beginnt bald", "Starting soon"), sections.soon)}
-    {sections.days.map((entry) => cards(dayTitle(entry), entry.events, entry.offset < 2 ? CARDS : CARDS_LATER))}
+    {cards(t("Demnächst", "Starting soon"), sections.soon, CARDS, "soon")}
+    {sections.days.map((entry) => cards(dayTitle(entry), entry.events, entry.offset < 2 ? CARDS : CARDS_LATER, entry.offset ? "" : "today"))}
     {cards(t("Termin noch offen", "Date not set yet"), sections.open)}
     {cards(t("Wiederholungen", "Repeats"), sections.repeats, CARDS_LATER)}
     {!visible.length && <p class="empty-view" role="status">{none}</p>}

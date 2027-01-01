@@ -8,7 +8,6 @@ import {
 import { createPortal } from "preact/compat";
 import { Item, Category, TitleInfo, Watched, itemKey } from "./types";
 import { POSTER_GAP, isBackKey } from "./platform";
-import { useEpisodeFrames } from "./episode-frames";
 import { tvMediaUrl } from "./google-tv";
 import { FavoriteMark } from "./favorite-mark";
 import { sizedArt, titleParts } from "./cinema-data";
@@ -41,7 +40,7 @@ export function resumeEpisode(episodes: Item[], history: Watched[]) {
 
 export type EpisodeLoad = "loading" | "ready" | "failed";
 
-export function EpisodePicker({episodes, history, play, playDirect, t, actions, trailer, people, info, previews, seriesCover, profileId, episodeLoad, reloadEpisodes}: {
+export function EpisodePicker({episodes, history, play, playDirect, t, actions, trailer, people, info, previews, seriesCover, episodeLoad, reloadEpisodes}: {
   episodes: Item[];
   history: Watched[];
   play: (item: Item, position: number) => void;
@@ -52,7 +51,6 @@ export function EpisodePicker({episodes, history, play, playDirect, t, actions, 
   people?: ComponentChildren;
   info: TitleInfo | null | undefined;
   previews: boolean;
-  profileId: string;
   seriesCover: string;
   episodeLoad: EpisodeLoad;
   reloadEpisodes: () => void;
@@ -70,9 +68,6 @@ export function EpisodePicker({episodes, history, play, playDirect, t, actions, 
   const pictures = useEpisodePictures(rows, season, info, seriesCover);
   const [broken, setBroken] = useState<ReadonlySet<string>>(new Set());
   const picture = (episode: Item) => pictures.of(episode).find(url => !broken.has(url)) || "";
-  // A frame costs the provider's only connection, so it is the last resort.
-  const bare = useMemo(() => rows.map(episode => picture(episode) ? undefined : episode), [rows, pictures, broken]);
-  const frames = useEpisodeFrames(bare, list, previews && pictures.ready, profileId);
   const watched = useMemo(() => new Map(history.map(h => [itemKey(h.item), h])), [history]);
 
   useLayoutEffect(() => {
@@ -96,14 +91,14 @@ export function EpisodePicker({episodes, history, play, playDirect, t, actions, 
         <button class="primary movie-play series-play" disabled={!target && episodeLoad !== "failed"}
           onClick={() => {
             if (episodeLoad === "failed") reloadEpisodes();
-            else if (target) { frames.stop(); playDirect(target.item, target.position); }
+            else if (target) playDirect(target.item, target.position);
           }}>
           {episodeLoad === "failed" ? t("Folgen erneut laden", "Reload episodes") : `▶ ${t("Abspielen", "Play")}`}
         </button>
         {trailer}
         {!!ordered.length && <button class="series-random" onClick={() => {
           const episode = ordered[Math.floor(Math.random() * ordered.length)];
-          if (episode) { frames.stop(); playDirect(episode, 0, true); }
+          if (episode) playDirect(episode, 0, true);
         }}>{t("Zufällige Folge", "Random episode")}</button>}
         {actions}
       </div>
@@ -121,23 +116,22 @@ export function EpisodePicker({episodes, history, play, playDirect, t, actions, 
         <div ref={list} class="episode-list series-rail" role="group" aria-label={t("Folgen", "Episodes")}>
           {rows.map((e, index) => {
             const saved = watched.get(itemKey(e));
-            const found = previews ? picture(e) : "";
-            const image = found || (previews ? frames.image(e) : "");
-            const drop = () => setBroken(old => new Set(old).add(found));
+            const image = previews ? picture(e) : "";
+            const drop = () => setBroken(old => new Set(old).add(image));
             const active = target && itemKey(target.item) === itemKey(e);
             const progress = saved && saved.duration > 0
               ? Math.max(0, Math.min(1, saved.position / saved.duration)) : 0;
             return (
               <button key={e.id} data-episode-index={index} data-focus-key={itemKey(e)} aria-current={active ? "true" : undefined}
-                onClick={() => { frames.stop(); play(e, saved?.position || 0); }}>
+                onClick={() => play(e, saved?.position || 0)}>
                 <span class="episode-art" aria-hidden="true">
                   <span class="episode-number">{e.episode ?? 1}</span>
                   {image && <img key={image} src={tvMediaUrl(image)} alt="" loading="lazy" decoding="async"
                     onLoad={event => {
                       const img = event.currentTarget;
-                      if (found && img.naturalWidth < img.naturalHeight * 1.25) drop();
+                      if (img.naturalWidth < img.naturalHeight * 1.25) drop();
                     }}
-                    onError={event => { if (found) drop(); else event.currentTarget.hidden = true; }} />}
+                    onError={drop} />}
                   {progress > 0 && <progress value={progress} max={1} />}
                 </span>
                 <strong>{t("Folge", "Episode")} {e.episode ?? 1}</strong>
@@ -217,7 +211,7 @@ function Description({ text, action, t }: { text: string; action?: string; t: (d
 // Only the viewport and adjacent rows exist in the DOM, irrespective of catalogue size.
 /** The poster in a handful of pixels. Stretched over the wide tile it is a soft
  *  glow in the poster's own colours, without the cost of a blur filter on a TV. */
-function glow(image: HTMLImageElement) {
+export function glow(image: HTMLImageElement) {
   const canvas = image.parentElement?.querySelector("canvas"), paint = canvas?.getContext("2d");
   if (!canvas || !paint) return;
   const height = image.naturalWidth * canvas.height / canvas.width;
@@ -358,7 +352,6 @@ function PosterGrid({
 }
 
 export function CatalogBrowser({
-  profileId,
   legend,
   kind,
   t,
@@ -386,7 +379,6 @@ export function CatalogBrowser({
   emptyReason,
   onReload,
 }: {
-  profileId: string;
   legend: import("preact").ComponentChildren;
   kind: "series" | "vod";
   t: (de: string, en: string) => string;
@@ -542,7 +534,7 @@ export function CatalogBrowser({
             ) : undefined
           } />
       </section>
-      {item && <TitleDetail item={item} loadInfo={loadInfo} profileId={profileId} t={t} panel={preview} close={close}
+      {item && <TitleDetail item={item} loadInfo={loadInfo} t={t} panel={preview} close={close}
         episodeLoad={episodeLoad} reloadEpisodes={() => reloadEpisodes(item)}
         episodes={episodes} history={history} marked={favoriteKeys.has(itemKey(item))}
         toggle={toggle} play={play} playDirect={playDirect} previews={allowEpisodePreviews(item)} />}
@@ -551,8 +543,7 @@ export function CatalogBrowser({
 }
 
 
-export function TitleDetail({item, loadInfo, profileId, t, panel, close, episodes, history, marked, toggle, play, playDirect, previews, episodeLoad, reloadEpisodes}: {
-  profileId: string;
+export function TitleDetail({item, loadInfo, t, panel, close, episodes, history, marked, toggle, play, playDirect, previews, episodeLoad, reloadEpisodes}: {
   item: Item;
   loadInfo: LoadInfo;
   t: (de: string, en: string) => string;
@@ -578,7 +569,7 @@ export function TitleDetail({item, loadInfo, profileId, t, panel, close, episode
   </button>;
   if (item.kind === "vod") return <FilmPage key={itemKey(item)} item={item} loadInfo={loadInfo} t={t} panel={panel} close={close}
     favorite={favorite} play={() => play(item, position)} playDirect={playDirect} />;
-  return <SeriesPage key={itemKey(item)} item={item} loadInfo={loadInfo} profileId={profileId} t={t} panel={panel} close={close}
+  return <SeriesPage key={itemKey(item)} item={item} loadInfo={loadInfo} t={t} panel={panel} close={close}
     episodes={episodes} history={history} favorite={favorite} play={play} playDirect={playDirect} previews={previews}
     episodeLoad={episodeLoad} reloadEpisodes={reloadEpisodes} />;
 }
@@ -593,10 +584,9 @@ function Scene({item, info}: { item: Item; info: TitleInfo | null | undefined })
     onError={(event) => { event.currentTarget.hidden = true; }} />;
 }
 
-function SeriesPage({item, loadInfo, profileId, t, panel, close, episodes, history, favorite, play, playDirect, previews, episodeLoad, reloadEpisodes}: {
+function SeriesPage({item, loadInfo, t, panel, close, episodes, history, favorite, play, playDirect, previews, episodeLoad, reloadEpisodes}: {
   item: Item;
   loadInfo: LoadInfo;
-  profileId: string;
   t: (de: string, en: string) => string;
   panel: RefObject<HTMLElement>;
   close: () => void;
@@ -623,7 +613,7 @@ function SeriesPage({item, loadInfo, profileId, t, panel, close, episodes, histo
         {plot && <p>{plot}</p>}
       </div>
       <div class="series-controls">
-        <EpisodePicker episodes={episodes} history={history} play={play} playDirect={playDirect} t={t} previews={previews} seriesCover={item.logo} profileId={profileId}
+        <EpisodePicker episodes={episodes} history={history} play={play} playDirect={playDirect} t={t} previews={previews} seriesCover={item.logo}
           episodeLoad={episodeLoad} reloadEpisodes={reloadEpisodes} info={info}
           trailer={info?.trailer && <TrailerButton item={item} url={info.trailer} play={playDirect} />}
           people={info?.cast?.length || (info && !info.waiting) ? <FilmCast cast={info?.cast || []} /> : <div class="film-cast-space" />}

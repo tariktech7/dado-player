@@ -694,6 +694,11 @@
     "fr": "Test de lecture Dado",
     "it": "Test di riproduzione Dado"
   },
+  "Black": {
+    "tr": "Siyah",
+    "fr": "Noir",
+    "it": "Nero"
+  },
   "Dark": {
     "tr": "Koyu",
     "fr": "Sombre",
@@ -2974,6 +2979,26 @@
     "fr": "Espace",
     "it": "Spazio"
   },
+  "Top 10 movies on IMDb": {
+    "tr": "IMDb'de en iyi 10 film",
+    "fr": "Top 10 des films sur IMDb",
+    "it": "Top 10 film su IMDb"
+  },
+  "Top 10 series on IMDb": {
+    "tr": "IMDb'de en iyi 10 dizi",
+    "fr": "Top 10 des séries sur IMDb",
+    "it": "Top 10 serie su IMDb"
+  },
+  "Popular movies right now": {
+    "tr": "Şu an popüler filmler",
+    "fr": "Films populaires en ce moment",
+    "it": "Film popolari in questo momento"
+  },
+  "Popular series right now": {
+    "tr": "Şu an popüler diziler",
+    "fr": "Séries populaires en ce moment",
+    "it": "Serie popolari in questo momento"
+  },
   "Top 10 movies by rating": {
     "tr": "Puana göre en iyi 10 film",
     "fr": "Top 10 des films par note",
@@ -3064,11 +3089,6 @@
     "fr": "Au calendrier, sans chaîne dans votre liste",
     "it": "In calendario, senza canale nella tua lista"
   },
-  "On now according to the match plan": {
-    "tr": "Maç programına göre şu an oynanıyor",
-    "fr": "En cours selon le calendrier des matchs",
-    "it": "In corso secondo il calendario"
-  },
   "Based on broadcasting rights. Your provider's TV guide does not list the match on these channels.": {
     "tr": "Yayın haklarına göre. Sağlayıcının yayın akışında bu maç bu kanallarda görünmüyor.",
     "fr": "D’après les droits de diffusion. Le guide TV de votre fournisseur n’indique pas ce match sur ces chaînes.",
@@ -3153,11 +3173,6 @@
     "tr": "Yarın",
     "fr": "Demain",
     "it": "Domani"
-  },
-  "On now according to the TV guide · until {time}": {
-    "tr": "Yayın akışına göre şu anda · {time} saatine kadar",
-    "fr": "En cours selon le programme TV · jusqu’à {time}",
-    "it": "In onda secondo la guida TV · fino alle {time}"
   },
   "Search term": {
     "tr": "Arama terimi",
@@ -3258,6 +3273,26 @@
     "tr": "Takım ara",
     "fr": "Chercher une équipe",
     "it": "Cerca una squadra"
+  },
+  "On now · started {time}": {
+    "tr": "Oynanıyor · Başlangıç {time}",
+    "fr": "En cours · Début {time}",
+    "it": "In corso · Inizio {time}"
+  },
+  "Starts {time}": {
+    "tr": "Başlangıç {time}",
+    "fr": "Début {time}",
+    "it": "Inizio {time}"
+  },
+  "{hours} h {minutes} min left": {
+    "tr": "{hours} sa. {minutes} dk. kaldı",
+    "fr": "Dans {hours} h {minutes} min",
+    "it": "Tra {hours} h {minutes} min"
+  },
+  "{minutes} min {seconds} s left": {
+    "tr": "{minutes} dk. {seconds} sn. kaldı",
+    "fr": "Dans {minutes} min {seconds} s",
+    "it": "Tra {minutes} min {seconds} s"
   },
   "Starting soon": {
     "tr": "Yakında başlıyor",

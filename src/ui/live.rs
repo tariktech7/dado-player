@@ -98,11 +98,6 @@ pub fn show_desktop(app: &mut App, ui: &mut Ui, body: Rect, s: f32, offset: f32)
         pos2(cr.right() + gap, body.top()),
         pos2(pr.left() - gap, body.bottom()),
     );
-    ui.painter().rect_filled(
-        lr.expand2(vec2(8.0 * s, 24.0 * s)),
-        0.0,
-        Color32::from_black_alpha(24),
-    );
     focus::set_zone(1);
     super::desktop::column(ui, cr, "live-categories", offset, |ui| {
         categories(app, ui, true)
@@ -334,36 +329,13 @@ fn preview_desktop(app: &mut App, ui: &mut Ui, s: f32) -> Option<Rect> {
     playing.then_some(shown)
 }
 
-/// TV keeps the category title in the brand row and search in the column
-/// header, leaving the full remaining height for ten or more channel rows.
-pub fn paint_tv_columns(ui: &Ui, content: Rect, nav: Rect, preview: bool) {
-    let (category_w, channel_w, gap) = tv_columns(content, preview);
-    let screen = ui.ctx().screen_rect();
-    let channel_x = content.left() + category_w + gap;
-    let shade = Color32::from_black_alpha(28);
-    for (left, right) in [
-        (screen.left(), nav.right() + 6.0),
-        (channel_x - gap * 0.5, channel_x + channel_w + gap * 0.5),
-    ] {
-        ui.painter().rect_filled(
-            Rect::from_min_max(pos2(left, screen.top()), pos2(right, screen.bottom())),
-            0.0,
-            shade,
-        );
-    }
-}
-
-fn tv_columns(content: Rect, preview: bool) -> (f32, f32, f32) {
+fn tv_columns(content: Rect) -> (f32, f32, f32) {
     let gap = 10.0;
     let category_w = (content.width() * 0.25).min(230.0);
-    let preview_w = if preview {
-        (content.width() * 0.37).min(420.0)
-    } else {
-        0.0
-    };
+    let preview_w = (content.width() * 0.37).min(420.0);
     (
         category_w,
-        (content.width() - category_w - preview_w - gap * if preview { 2.0 } else { 1.0 }).max(1.0),
+        (content.width() - category_w - preview_w - gap * 2.0).max(1.0),
         gap,
     )
 }
@@ -372,7 +344,7 @@ pub fn show_tv(app: &mut App, ui: &mut Ui, content: Rect, title_row: Rect) {
     number_jump(app, ui);
     ui.ctx()
         .request_repaint_after(std::time::Duration::from_secs(30));
-    let (category_w, channel_w, gap) = tv_columns(content, true);
+    let (category_w, channel_w, gap) = tv_columns(content);
     let channels_x = content.left() + category_w + gap;
     let title = match app.live_cat.as_str() {
         "all" => "Alle Sender",

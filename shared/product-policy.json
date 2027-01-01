@@ -7,11 +7,5 @@
   "seekStepSeconds": 10,
   "liveStallMs": 2000,
   "tvLiveStallMs": 6000,
-  "tvLiveBufferingMs": 10000,
-  "episodePreviewSeconds": [
-    8,
-    16,
-    60,
-    180
-  ]
+  "tvLiveBufferingMs": 10000
 }

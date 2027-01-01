@@ -543,7 +543,9 @@ export function sportEvents(guide: GuideEntry[], now: number, plan: Fixture[] = 
     const kickoff = other && !first.repeat ? other : entry && entry.teams.length && !entry.fixture.day ? entry.fixture.start
       : found.sport === "football" && found.teams.length ? Math.ceil(Math.max(...broadcasts.filter((other) => other.start <= first.start + 3600).map((other) => other.start)) / 300) * 300 : first.start;
     const unique = broadcasts.filter((other, index) => broadcasts.findIndex((entry) => entry.channel.id === other.channel.id) === index);
-    return { ...found, repeat: first.repeat, id: key, start: first.start, kickoff, end: Math.max(...unique.map((other) => other.end)), broadcasts: unique, later: all.filter((other) => !broadcasts.includes(other)), league: entry?.fixture.competition };
+    // Some guides let a broadcast run until the morning. The match is over long before.
+    const last = found.teams.length && !first.repeat ? kickoff + LENGTH[found.sport] : Infinity;
+    return { ...found, repeat: first.repeat, id: key, start: first.start, kickoff, end: Math.min(last, Math.max(...unique.map((other) => other.end))), broadcasts: unique, later: all.filter((other) => !broadcasts.includes(other)), league: entry?.fixture.competition };
   }).sort((a, b) => time(a) - time(b) || a.title.localeCompare(b.title));
 }
 
@@ -566,19 +568,21 @@ export function foremost(list: SportEvent[], count: number): SportEvent[] {
   return list.filter((event) => chosen.has(event));
 }
 
-export const SOON_SECONDS = 2 * 3600;
+export const SOON_SECONDS = 3 * 3600;
 /** Days in a row with a heading of their own. What comes after them shares one. */
 export const LATER_DAYS = 22;
 export interface SportDay { start: number; offset: number; events: SportEvent[] }
-/** What runs now, what starts soon, then one section for each calendar day. */
+/** What is played now, what starts soon, then one section for each calendar day. Today holds all of its matches. */
 export function sportSections(all: SportEvent[], now: number) {
-  const dated = all.filter((event) => event.planned !== "day" && !event.repeat), at = (event: SportEvent) => event.kickoff || event.start;
-  const running = (event: SportEvent) => event.start <= now && event.end > now;
+  const dated = all.filter((event) => event.planned !== "day" && !event.repeat && event.end > now), at = (event: SportEvent) => event.kickoff || event.start;
+  const running = (event: SportEvent) => at(event) <= now;
   const days: SportDay[] = [], today = new Date(now * 1000);
   today.setHours(0, 0, 0, 0);
-  for (const event of dated.filter((event) => !running(event) && at(event) > now + SOON_SECONDS).sort((a, b) => at(a) - at(b) || importance(b) - importance(a))) {
-    const date = new Date(at(event) * 1000);
+  for (const event of dated.slice().sort((a, b) => at(a) - at(b) || importance(b) - importance(a))) {
+    const date = new Date(Math.max(at(event), now) * 1000);
     date.setHours(0, 0, 0, 0);
+    // What starts soon after midnight is not repeated under tomorrow.
+    if (date.getTime() > today.getTime() && at(event) <= now + SOON_SECONDS) continue;
     const last = days[days.length - 1], offset = Math.round((date.getTime() - today.getTime()) / 86400_000);
     // Rounded, because a day has 23 or 25 hours when the clocks change.
     if (last && (last.start === date.getTime() / 1000 || last.offset >= LATER_DAYS)) last.events.push(event);

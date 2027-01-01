@@ -346,7 +346,8 @@ export function moveFocus(
   const stacked = ".classic-header,.cinema-nav,.classic-primary,.classic-actions";
   if (horizontal && !zone.matches(stacked)) {
     const zones = [...scope.querySelectorAll<HTMLElement>("[data-focus-zone]")]
-      .filter(z => z === zone || (!z.matches(stacked) && !z.contains(zone) && !zone.contains(z)));
+      .filter(z => z === zone || (!z.matches(stacked) && !z.contains(zone) && !zone.contains(z)))
+      .sort((one, other) => one.getBoundingClientRect().left - other.getBoundingClientRect().left);
     for (let index = zones.indexOf(zone) + sign; zones[index]; index += sign) {
       if (move(zoneTarget(zones[index]))) return;
     }

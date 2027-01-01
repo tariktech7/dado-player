@@ -63,11 +63,7 @@ fn show_title_page(app: &mut App, ui: &mut Ui, entry: Entry, series: bool) {
     // Without a scene the whole poster stands beside the text, never an enlarged part of it.
     let waiting = info.as_ref().is_none_or(|info| info.pending());
     let mut poster_aside = !waiting && picture.is_empty() || app.images.failed.contains(&image_key);
-    let base = if cinema {
-        crate::theme::CINEMA_BG
-    } else {
-        Color32::from_rgb(12, 27, 44)
-    };
+    let base = crate::theme::scene(ui);
     ui.painter().rect_filled(bounds, 0.0, base);
     crate::theme::ambient(ui, bounds);
     if picture == entry.cover {
@@ -295,7 +291,7 @@ fn show_title_page(app: &mut App, ui: &mut Ui, entry: Entry, series: bool) {
                 let primary = egui::Button::new(play_text)
                     .wrap(false)
                     .min_size(play_size)
-                    .fill(Color32::WHITE)
+                    .fill(crate::theme::scene_ink(ui, 1.0))
                     .stroke(egui::Stroke::NONE);
                 let play = if retry {
                     let response = ui.add(primary);
@@ -338,7 +334,7 @@ fn show_title_page(app: &mut App, ui: &mut Ui, entry: Entry, series: bool) {
                 let color = if marked {
                     Color32::from_rgb(255, 135, 157)
                 } else {
-                    Color32::WHITE
+                    crate::theme::scene_ink(ui, 1.0)
                 };
                 let glyph = ui.painter().layout_no_wrap(
                     if marked { "♥" } else { "♡" }.into(),
@@ -536,11 +532,6 @@ pub fn show(app: &mut App, ui: &mut Ui, series: bool) {
         let lr = Rect::from_min_max(pos2(cr.right() + gap, a.top()), a.max);
         if desktop {
             let offset = super::desktop::offset(ui.ctx());
-            ui.painter().rect_filled(
-                lr.expand2(vec2(6.0, 16.0)),
-                0.0,
-                egui::Color32::from_black_alpha(24),
-            );
             focus::set_zone(1);
             super::desktop::column(ui, cr, "catalog-categories", offset, |ui| {
                 if classic {
@@ -1232,7 +1223,12 @@ fn posters(app: &mut App, ui: &mut Ui, series: bool, touch: bool) {
                         let key = format!("{kind}:{}", entry.id);
                         super::desktop::remember_favorite_target(&response, &key);
                         if ui.is_rect_visible(rect) {
-                            if classic {
+                            let marked = selected == Some(entry.id)
+                                || response.has_focus()
+                                || response.hovered();
+                            if !marked {
+                                // The picture is the card. A box around it only looks empty.
+                            } else if classic {
                                 super::classic::list_surface(
                                     ui,
                                     rect,
@@ -1409,9 +1405,6 @@ fn episode_rows(
         });
     let (episodes, seasons, unique_art) = sorted.as_ref();
     let locked = app.parental_locked(&format!("series:{sid}"));
-    if locked {
-        app.cancel_episode_frame();
-    }
     let return_id = app.desktop_return_item.as_deref().and_then(|key| {
         let (series, episode) = key.strip_prefix("ep:")?.split_once(':')?;
         (series.parse::<u32>().ok()? == sid)
@@ -1437,7 +1430,7 @@ fn episode_rows(
         egui::Align2::LEFT_CENTER,
         t("Staffeln", "Seasons"),
         tokens::bold(16.0),
-        Color32::WHITE,
+        crate::theme::scene_ink(ui, 1.0),
     );
     let tab_rect = Rect::from_min_size(
         pos2(bounds.left(), heading.bottom() + gap * 0.5),
@@ -1468,7 +1461,6 @@ fn episode_rows(
         },
     ) {
         if app.series_season != seasons[selected] {
-            app.cancel_episode_frame();
             app.series_season = seasons[selected];
         }
     }
@@ -1515,16 +1507,20 @@ fn episode_rows(
             let r = ui.interact(rect, ui.id().with(e.id), Sense::click());
             if ui.is_rect_visible(rect) {
                 let cinema = crate::theme::is_cinema(ui.visuals());
-                let fill = if target_id == Some(e.id) || r.hovered() {
+                let marked = target_id == Some(e.id) || r.hovered();
+                let label_ink = if marked {
+                    Color32::WHITE
+                } else {
+                    crate::theme::scene_ink(ui, 1.0)
+                };
+                let fill = if marked {
                     if cinema {
                         crate::theme::selection_surface(ui)
                     } else {
                         crate::theme::accent_fill(ui)
                     }
-                } else if cinema {
-                    crate::theme::CINEMA_CARD
                 } else {
-                    Color32::from_rgb(27, 50, 75)
+                    crate::theme::raised(ui)
                 };
                 ui.painter().rect_filled(rect, 8.0, fill);
                 let label_height = (rect.height() * 0.17).clamp(20.0, 34.0);
@@ -1532,7 +1528,6 @@ fn episode_rows(
                     rect.min + vec2(3.0, 3.0),
                     rect.max - vec2(3.0, label_height),
                 );
-                let frame_key = format!("episode-frame:{sid}:{}", e.id);
                 let art_key = (!locked)
                     .then(|| {
                         let own = if unique_art.contains(&e.id) {
@@ -1543,16 +1538,7 @@ fn episode_rows(
                         episode_picture(app, sid, e, own, online.as_deref())
                     })
                     .flatten();
-                let frame = match &art_key {
-                    Some(key) => app.image(key),
-                    None if locked || online.is_none() => None,
-                    None => {
-                        // A frame costs the provider's only connection, so it is the last resort.
-                        app.request_episode_frame(&frame_key, e);
-                        app.image(&frame_key)
-                    }
-                };
-                if let Some(image) = frame {
+                if let Some(image) = art_key.and_then(|key| app.image(&key)) {
                     let dimensions = image.size_vec2();
                     let ratio = (art.width() / art.height()) / (dimensions.x / dimensions.y);
                     let visible = vec2(ratio.min(1.0), ratio.recip().min(1.0));
@@ -1563,7 +1549,7 @@ fn episode_rows(
                         Color32::WHITE,
                     );
                 } else {
-                    components::thumb(app, ui, &frame_key, "", art, "▶");
+                    episode_number(ui, art, e.episode);
                 }
                 if let Some(duration) = app.durations.get(&key).filter(|duration| **duration > 0) {
                     let progress =
@@ -1573,8 +1559,7 @@ fn episode_rows(
                             art.left_bottom() + vec2(5.0, -7.0),
                             vec2((art.width() - 10.0) * progress, 4.0),
                         );
-                        ui.painter()
-                            .rect_filled(bar, 2.0, Color32::from_rgb(136, 197, 247));
+                        ui.painter().rect_filled(bar, 2.0, crate::theme::accent(ui));
                     }
                 }
                 ui.painter().text(
@@ -1582,7 +1567,7 @@ fn episode_rows(
                     egui::Align2::LEFT_CENTER,
                     format!("{} {}", t("Folge", "Episode"), e.episode),
                     tokens::medium((label_height * 0.67).max(13.0)),
-                    Color32::WHITE,
+                    label_ink,
                 );
             }
             if focus_index == Some(index) {
@@ -1641,6 +1626,18 @@ fn episode_picture(
     None
 }
 
+/// Stands in for an episode nobody has a picture of.
+fn episode_number(ui: &Ui, art: Rect, episode: u32) {
+    ui.painter().rect_filled(art, 6.0, crate::theme::scene(ui));
+    ui.painter().text(
+        art.center(),
+        egui::Align2::CENTER_CENTER,
+        episode,
+        tokens::bold(art.height() * 0.45),
+        crate::theme::scene_ink(ui, 0.59),
+    );
+}
+
 fn season_button(ui: &mut Ui, rect: Rect, label: &str, selected: bool, tv: bool) -> bool {
     // The rail assigns the hit rectangle. The global minimum button height
     // and text padding must not enlarge it past the rail's vertical clip.
@@ -1652,6 +1649,8 @@ fn season_button(ui: &mut Ui, rect: Rect, label: &str, selected: bool, tv: bool)
     let cinema = crate::theme::is_cinema(ui.visuals());
     let ink = if selected && cinema {
         crate::theme::CINEMA_BG
+    } else if selected {
+        Color32::WHITE
     } else {
         visuals.text_color()
     };

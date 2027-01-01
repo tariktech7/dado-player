@@ -99,10 +99,6 @@ void dado_host_fullscreen_video(int32_t visible);
 void dado_host_load(const char *url, int32_t target);
 int32_t dado_host_is_loading(void);
 
-/// Decode one RGBX preview frame on a worker thread into caller-owned storage.
-int32_t dado_host_episode_frame(const char *source, void *bytes, int32_t width, int32_t height,
-                                const double *moments, int32_t count);
-
 /// Stops playback and releases the current item.
 void dado_host_stop(void);
 

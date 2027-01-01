@@ -210,7 +210,8 @@ fn shade(ui: &Ui, rect: Rect, colors: [Color32; 4]) {
 
 /// Several colour steps from one side to the other. `at` runs from 0 to 1.
 fn fade(ui: &Ui, rect: Rect, steps: &[(f32, f32)], horizontal: bool) {
-    let ink = |alpha: f32| INK.gamma_multiply(alpha);
+    let ground = crate::theme::scene(ui);
+    let ink = |alpha: f32| ground.gamma_multiply(alpha);
     for pair in steps.windows(2) {
         let [(a, from), (b, to)] = [pair[0], pair[1]];
         let (from, to) = (ink(from), ink(to));
@@ -365,6 +366,7 @@ fn page(app: &mut App, ui: &mut Ui, m: &Metrics) -> f32 {
         found = page;
     }
     let content = found.unwrap_or_else(|| {
+        app.request_charts();
         cached(ui, id.with("content"), data::signature(app, view), || {
             data::page(app, view)
         })
@@ -674,13 +676,15 @@ pub(super) fn title_shades(ui: &Ui, bounds: Rect) {
 
 /// Quiet translucent buttons next to the white main button.
 pub(super) fn button_style(ui: &mut Ui) {
+    let ink = |strength| crate::theme::scene_ink(ui, strength);
+    let [quiet, bright] = [ink(0.17), ink(0.27)];
     let widgets = &mut ui.visuals_mut().widgets;
-    for (widget, alpha) in [
-        (&mut widgets.inactive, 44),
-        (&mut widgets.hovered, 70),
-        (&mut widgets.active, 70),
+    for (widget, fill) in [
+        (&mut widgets.inactive, quiet),
+        (&mut widgets.hovered, bright),
+        (&mut widgets.active, bright),
     ] {
-        widget.weak_bg_fill = Color32::from_white_alpha(alpha);
+        widget.weak_bg_fill = fill;
         widget.bg_stroke = Stroke::NONE;
         widget.expansion = 0.0;
     }
@@ -762,7 +766,7 @@ pub(crate) fn title_and_year(name: &str) -> (String, String) {
     let (title, year, _) = data::title_parts(name);
     (title, year)
 }
-pub(super) fn backdrop(info: &TitleInfo) -> String {
+pub(crate) fn backdrop(info: &TitleInfo) -> String {
     // The picture of the provider only steps in when no better one was found.
     if info.pending() && !crate::client::sharp_art(&info.backdrop) {
         return String::new();

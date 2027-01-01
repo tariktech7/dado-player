@@ -18,9 +18,6 @@ pub const ACCENT: Color32 = Color32::from_rgb(0x91, 0xB9, 0xE8);
 pub const ACCENT_FILL: Color32 = Color32::from_rgb(0x29, 0x58, 0x85);
 /// Soft accent surface (selected row / playing row) in the dark theme.
 pub const ACCENT_DIM: Color32 = Color32::from_rgb(0x29, 0x3D, 0x55);
-/// Keyboard focus ring (brighter than the accent for visibility).
-pub const FOCUS: Color32 = Color32::from_rgb(0xC9, 0xE1, 0xFF);
-
 pub const DANGER: Color32 = Color32::from_rgb(0xFF, 0x8D, 0x9B);
 pub const OK: Color32 = Color32::from_rgb(0x4A, 0xDE, 0x80);
 /// On-air / live indicator.
@@ -111,7 +108,7 @@ pub const CINEMA_BG: Color32 = Color32::from_rgb(0x0B, 0x0C, 0x0F);
 pub const CINEMA_CARD: Color32 = Color32::from_rgb(0x1D, 0x20, 0x27);
 const CINEMA_ACCENT: Color32 = Color32::from_rgb(0x5A, 0xAE, 0xFF);
 const CINEMA_FILL: Color32 = Color32::from_rgb(0x2A, 0x6D, 0xB0);
-const CINEMA_MUTED: Color32 = Color32::from_rgb(0xA9, 0xAE, 0xB9);
+pub const CINEMA_MUTED: Color32 = Color32::from_rgb(0xA9, 0xAE, 0xB9);
 const CINEMA_SELECT: Color32 = Color32::from_rgb(0x2C, 0x31, 0x3C);
 
 pub fn apply_cinema(ctx: &Context) {
@@ -153,8 +150,60 @@ pub fn apply_cinema(ctx: &Context) {
         v.widgets.hovered.bg_stroke.color = Color32::from_white_alpha(90);
     });
 }
+/// "Schwarz" has no colour at all: white ink, and a grey behind white text.
+const BLACK_ACCENT: Color32 = Color32::from_rgb(0xF4, 0xF5, 0xF7);
+const BLACK_FILL: Color32 = Color32::from_rgb(0x5D, 0x62, 0x6E);
+/// The greys of "Kino" on real black, for the other layouts.
+pub fn apply_black(ctx: &Context) {
+    apply_cinema(ctx);
+    ctx.style_mut(|style| {
+        let visuals = &mut style.visuals;
+        visuals.panel_fill = Color32::BLACK;
+        visuals.hyperlink_color = BLACK_ACCENT;
+        visuals.selection.bg_fill = BLACK_FILL;
+    });
+}
+/// The neutral greys, as "Kino" or as the colour "Schwarz".
 pub fn is_cinema(visuals: &Visuals) -> bool {
-    visuals.panel_fill == CINEMA_BG
+    visuals.panel_fill == CINEMA_BG || visuals.panel_fill == Color32::BLACK
+}
+
+/// The ground a film or series page stands on, behind its picture.
+pub fn scene(ui: &egui::Ui) -> Color32 {
+    if is_cinema(ui.visuals()) {
+        ui.visuals().panel_fill
+    } else if warm(ui) {
+        Color32::from_rgb(17, 38, 59)
+    } else if !ui.visuals().dark_mode {
+        Color32::from_rgb(240, 244, 249)
+    } else {
+        Color32::from_rgb(9, 17, 29)
+    }
+}
+/// Writing on a [`scene`]; a smaller `strength` makes it quieter.
+pub fn scene_ink(ui: &egui::Ui, strength: f32) -> Color32 {
+    let ink = if ui.visuals().dark_mode {
+        Color32::WHITE
+    } else {
+        TEXT_LIGHT
+    };
+    ink.gamma_multiply(strength)
+}
+/// Surfaces on a [`scene`]: cast cards, episodes, empty pictures.
+pub fn raised(ui: &egui::Ui) -> Color32 {
+    if is_cinema(ui.visuals()) {
+        CINEMA_CARD
+    } else if warm(ui) {
+        normal_color("card")
+    } else if !ui.visuals().dark_mode {
+        Color32::from_rgb(214, 226, 239)
+    } else {
+        Color32::from_rgb(36, 54, 75)
+    }
+}
+
+pub fn is_black(ui: &egui::Ui) -> bool {
+    ui.visuals().panel_fill == Color32::BLACK
 }
 
 pub fn is_normal(ui: &egui::Ui) -> bool {
@@ -222,7 +271,11 @@ pub fn accent(ui: &egui::Ui) -> Color32 {
         return normal_color("accent");
     }
     if is_cinema(ui.visuals()) {
-        return CINEMA_ACCENT;
+        return if is_black(ui) {
+            BLACK_ACCENT
+        } else {
+            CINEMA_ACCENT
+        };
     }
     if ui.visuals().dark_mode {
         ACCENT
@@ -232,9 +285,22 @@ pub fn accent(ui: &egui::Ui) -> Color32 {
 }
 
 /// Accent as a fill behind white text. Same value in both themes.
+/// Fill and text of the main button. "Schwarz" marks it in white like the TV apps.
+pub fn primary(ui: &egui::Ui) -> (Color32, Color32) {
+    if is_black(ui) {
+        (BLACK_ACCENT, Color32::BLACK)
+    } else {
+        (accent_fill(ui), Color32::WHITE)
+    }
+}
+
 pub fn accent_fill(ui: &egui::Ui) -> Color32 {
     if is_cinema(ui.visuals()) {
-        return CINEMA_FILL;
+        return if is_black(ui) {
+            BLACK_FILL
+        } else {
+            CINEMA_FILL
+        };
     }
     if warm(ui) || !ui.visuals().dark_mode {
         normal_color("accentFill")
@@ -249,7 +315,11 @@ pub fn accent_text(ui: &egui::Ui) -> Color32 {
         return normal_color("accent");
     }
     if is_cinema(ui.visuals()) {
-        return CINEMA_ACCENT;
+        return if is_black(ui) {
+            BLACK_ACCENT
+        } else {
+            CINEMA_ACCENT
+        };
     }
     if ui.visuals().dark_mode {
         Color32::from_rgb(0xC9, 0xDF, 0xFA)
@@ -314,7 +384,7 @@ fn dark_visuals() -> Visuals {
     v.dark_mode = true;
     v.panel_fill = BG_DARK;
     v.window_fill = PANEL_DARK;
-    v.extreme_bg_color = Color32::from_rgb(0x08, 0x0A, 0x0E);
+    v.extreme_bg_color = Color32::from_rgb(0x20, 0x2F, 0x44);
     v.faint_bg_color = CARD_DARK;
     v.code_bg_color = CARD_DARK;
     v.window_rounding = Rounding::same(12.0);
@@ -430,6 +500,8 @@ pub fn glass(ui: &egui::Ui, rect: egui::Rect, radius: f32) {
     let dark = ui.visuals().dark_mode;
     let base = if warm(ui) {
         normal_color("panel").gamma_multiply(0.92)
+    } else if is_cinema(ui.visuals()) {
+        ui.visuals().window_fill
     } else if dark {
         Color32::from_rgba_unmultiplied(31, 43, 51, 185)
     } else {
@@ -513,7 +585,7 @@ pub fn ambient_shape(ui: &egui::Ui, rect: egui::Rect, cutout: Option<egui::Rect>
         "light"
     };
     let [near, far] = if is_cinema(ui.visuals()) {
-        [egui::Rgba::from(CINEMA_BG); 2]
+        [egui::Rgba::from(ui.visuals().panel_fill); 2]
     } else {
         lights[theme]
     };

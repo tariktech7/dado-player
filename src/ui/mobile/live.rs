@@ -328,13 +328,13 @@ pub fn epg_sheet(app: &mut App, ctx: &Context, l: &Layout) {
                     .rect_filled(play_rect, Rounding::same(10.0), pressed(ui));
             }
             ui.painter()
-                .rect_filled(play_rect, Rounding::same(10.0), theme::accent_fill(ui));
+                .rect_filled(play_rect, Rounding::same(10.0), theme::primary(ui).0);
             ui.painter().text(
                 play_rect.center(),
                 Align2::CENTER_CENTER,
                 "▶  Jetzt schauen",
                 reg(FS_BODY),
-                Color32::WHITE,
+                theme::primary(ui).1,
             );
             if focus::clicked(ui, &play_resp) {
                 app.mobile_epg_channel = None;

@@ -395,11 +395,14 @@ pub(super) fn back_button(ui: &mut Ui, label: &str) -> egui::Response {
 }
 
 pub(super) fn compact_back_button(ui: &mut Ui, label: &str, height: f32) -> egui::Response {
-    let (accent, edge) = if theme::is_cinema(ui.visuals()) {
+    let (fill, ink) = theme::primary(ui);
+    let (accent, edge) = if theme::is_black(ui) {
+        (fill, egui::Stroke::NONE)
+    } else if theme::is_cinema(ui.visuals()) {
         (Color32::from_white_alpha(44), egui::Stroke::NONE)
     } else {
         let edge = egui::Stroke::new(1.5_f32, Color32::from_white_alpha(180));
-        (theme::accent_fill(ui), edge)
+        (fill, edge)
     };
     let response = ui
         .scope(|ui| {
@@ -413,7 +416,7 @@ pub(super) fn compact_back_button(ui: &mut Ui, label: &str, height: f32) -> egui
                     egui::RichText::new(label)
                         .size(handheld_type(20.0 * scale, 15.0))
                         .strong()
-                        .color(Color32::WHITE),
+                        .color(ink),
                 )
                 .fill(accent)
                 .stroke(edge),
@@ -1312,7 +1315,7 @@ fn navigation(app: &mut App, ui: &mut Ui, rect: Rect, s: f32, visibility: f32, i
                 (
                     app.settings.language.text("Sport", "Sports"),
                     View::Sport,
-                    Icon::Tv,
+                    Icon::Ball,
                 ),
                 (
                     app.settings.language.text("Suche", "Search"),

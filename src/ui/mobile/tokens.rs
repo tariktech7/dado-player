@@ -13,8 +13,6 @@ pub const PAD: f32 = 16.0;
 pub const GAP: f32 = 12.0;
 /// One channel / setting row.
 pub const ROW_H: f32 = 64.0;
-/// Episode row (two text lines).
-pub const EP_ROW_H: f32 = 72.0;
 /// Bottom navigation bar (without the system gesture inset).
 pub const NAV_H: f32 = 68.0;
 /// Top app bar (without the status-bar inset).
@@ -23,26 +21,6 @@ pub const APPBAR_H: f32 = 56.0;
 pub const APPBAR_H_LAND: f32 = 48.0;
 /// Minimum touch target (Android / WCAG).
 pub const TOUCH: f32 = 48.0;
-/// Rows of prose on a detail page. Capped by rows, never by characters.
-pub const PLOT_ROWS: usize = 3;
-/// Rows of prose when the viewport is a short landscape phone.
-///
-/// Three rows do not fit under a 96 dp cover in compact: the text column alone
-/// needs 26 + 4 + 3x20 + 8 + 17 = 115 dp, which pushes the hero back over the
-/// 96 dp the layout budgeted for it and leaves no room for an episode row.
-pub const PLOT_ROWS_COMPACT: usize = 2;
-/// Cover width on a series detail hero. Compact uses 64x96, not 96x144: the
-/// 144 dp cover is what left zero episode rows on a 411x253 dp landscape.
-pub const COVER_W: f32 = 96.0;
-pub const COVER_W_COMPACT: f32 = 64.0;
-/// Maximum measure for prose, at every width — ~65 characters at `FS_SUB`.
-///
-/// Applied at the call site, not inside `wrap`: `wrap` stays a dumb line
-/// capper, and the decision about how wide a line of prose may get is a layout
-/// decision. Without this a landscape phone gives the plot a 655 dp column and
-/// ~100 characters per line, which the eye cannot track back from.
-pub const PROSE_MAX_W: f32 = 460.0;
-
 pub const RADIUS: f32 = 16.0;
 pub const RADIUS_SM: f32 = 12.0;
 

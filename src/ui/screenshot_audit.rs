@@ -155,6 +155,9 @@ fn windows_catalogue_evidence() {
     let directory = PathBuf::from(std::env::var_os("DADO_UI_CAPTURE_DIR").unwrap());
     std::fs::create_dir_all(&directory).unwrap();
     let only = std::env::var("DADO_UI_CAPTURE_ONLY").unwrap_or_default();
+    let theme = std::env::var("DADO_UI_CAPTURE_THEME")
+        .ok()
+        .map(|name| serde_json::from_value(name.into()).expect("theme name"));
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -166,6 +169,7 @@ fn windows_catalogue_evidence() {
     ] {
         for size in [[1280, 720], [1920, 1080]] {
             for (name, view) in [
+                ("startup", View::Login),
                 ("login", View::Login),
                 ("login-saved", View::Login),
                 ("home", View::Home),
@@ -206,12 +210,19 @@ fn windows_catalogue_evidence() {
                 }
                 let mut app = fixture(layout);
                 app.view = view;
+                if let Some(theme) = theme {
+                    app.settings.theme = theme;
+                }
                 if let Some(section) = name.strip_prefix("settings-") {
                     app.settings_section = Some(
                         super::settings::section_index(section).expect("Windows settings section"),
                     );
                 }
                 match name {
+                    "startup" => {
+                        app.active_profile = None;
+                        app.startup_login = true;
+                    }
                     "login" => app.active_profile = None,
                     "login-saved" => {
                         app.active_profile = None;
@@ -289,12 +300,36 @@ fn windows_catalogue_evidence() {
                     _ => {}
                 }
                 let ctx = audit_context();
+                app.apply_appearance(&ctx, 0.0);
                 if name == "series-detail" {
                     let scene = scene(2001, 1280, 720);
                     let texture = ctx.load_texture("scene", scene, egui::TextureOptions::LINEAR);
                     app.images
                         .textures
                         .insert("backdrop:series:2000".into(), texture);
+                }
+                if name == "home" {
+                    // One size shows the film's scene, the other the poster that replaces it.
+                    let wide = size[0] == 1280;
+                    let (key, image) = if wide {
+                        ("hero:vod:1000", scene(2001, 1280, 720))
+                    } else {
+                        ("poster:hero:vod:1000", scene(1000, 480, 720))
+                    };
+                    let info = crate::types::TitleInfo {
+                        backdrop: if wide {
+                            "https://art.invalid/wide.jpg"
+                        } else {
+                            ""
+                        }
+                        .into(),
+                        ..Default::default()
+                    };
+                    app.title_infos.insert((false, 1000), info);
+                    app.library.movies[0].cover = "https://art.invalid/poster.jpg".into();
+                    let texture = ctx.load_texture(key, image, egui::TextureOptions::LINEAR);
+                    app.images.glows.insert(key.into(), texture.clone());
+                    app.images.textures.insert(key.into(), texture);
                 }
                 if name == "movie-player-aspect" {
                     super::player_desktop::toggle_aspect_shortcut(&mut app, &ctx);
@@ -447,6 +482,10 @@ fn draw_frame(
             ..Default::default()
         },
         |ctx| {
+            if app.startup_login {
+                app.startup_screen(ctx);
+                return;
+            }
             super::mobile::focus::begin(
                 &[],
                 1,

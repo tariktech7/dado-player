@@ -1,5 +1,8 @@
 import { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
+import { sizedArt } from "./cinema-data";
+import { LoadInfo, useInfo } from "./film";
+import { glow } from "./library";
 import { Catalog, Item, Watched, itemKey } from "./types";
 import { tvMediaUrl } from "./google-tv";
 import { MultiviewIcon } from "./multiview";
@@ -45,6 +48,24 @@ export function HomeRail({ id, title, items, card }: {
   );
 }
 
+/** A wide scene that fades into the card. Without one the whole poster, tilted in its own light. */
+function HeroArt({ item, load }: { item: Item; load: LoadInfo }) {
+  const info = useInfo(item, load, 250);
+  const [broken, setBroken] = useState("");
+  const scene = info?.backdrop || "";
+  if (scene && scene !== broken) return <div class="home-hero-art">
+    <img class="hero-scene" src={tvMediaUrl(scene)} alt="" decoding="async" onError={() => setBroken(scene)} />
+  </div>;
+  // The poster waits for the answer. Otherwise it would flash up before the scene.
+  if (info === undefined || info?.waiting) return <div class="home-hero-art" />;
+  return <div class="home-hero-art">{item.logo ? <>
+    <canvas class="hero-glow" width="8" height="6" />
+    <img class="hero-poster" src={tvMediaUrl(sizedArt(item.logo, 342))} alt="" decoding="async" onLoad={(event) => glow(event.currentTarget)} />
+  </> : <>
+    <img class="hero-fallback brand-normal" src="d7.svg" alt="" /><img class="hero-fallback brand-dark" src="d7-dark.svg" alt="" />
+  </>}</div>;
+}
+
 export function Home({
   name,
   catalog,
@@ -55,6 +76,7 @@ export function Home({
   section,
   logo,
   multiview,
+  load,
 }: {
   name: string;
   catalog: Catalog;
@@ -65,15 +87,36 @@ export function Home({
   section: (title: string, items: Item[], continuing?: boolean) => ComponentChildren;
   logo: (i: Item) => ComponentChildren;
   multiview: () => void;
+  load: LoadInfo;
 }) {
   const featured =
     history.find((h) => h.item.kind !== "live") ||
     (catalog.vod[0]
       ? { item: catalog.vod[0], position: 0, duration: 0 }
       : null);
+  // An episode shows the picture of its series.
+  const shown = featured && (featured.item.kind === "episode" && catalog.series.find((entry) => entry.id === featured.item.seriesId) || featured.item);
   const favorite = useGrowing(`favorites:${name}`, Math.min(favorites.length, 30), 14);
   return (
-    <div class={favorites.length ? "home-dashboard has-favorites" : "home-dashboard"}>
+    <div class="home-dashboard">
+      {favorites.length > 0 && (
+        <aside class="home-favorites glass" data-focus-zone="home-favorites">
+          <span class="eyebrow">{t("DEINE SENDER · JETZT", "YOUR CHANNELS · NOW")}</span>
+          <h2>{t("Das läuft auf deinen Favoriten", "Now on your favorites")}</h2>
+          <div class="favorite-programs" onFocusIn={favorite.onFocusIn}>
+            {favorites.slice(0, favorite.count).map((item, index) => (
+              <button key={itemKey(item)} data-rail-index={index} data-focus-key={itemKey(item)} onClick={() => play(item, 0)}>
+                {logo(item)}
+                <span>
+                  <strong>{item.name}</strong>
+                  <span>{program(item)}</span>
+                </span>
+                <span>▷</span>
+              </button>
+            ))}
+          </div>
+        </aside>
+      )}
       <div class="home-primary" data-focus-zone="home-content">
         <header class="page-title">
           <span class="eyebrow">{t("DEIN PROGRAMM", "YOUR PROGRAMME")}</span>
@@ -108,13 +151,7 @@ export function Home({
                 <progress value={featured.position} max={featured.duration} />
               )}
             </div>
-            <div class="home-hero-art">
-              {featured.item.logo ? (
-                <img src={tvMediaUrl(featured.item.logo)} alt="" />
-              ) : (
-                <><img class="hero-fallback brand-normal" src="d7.svg" alt="" /><img class="hero-fallback brand-dark" src="d7-dark.svg" alt="" /></>
-              )}
-            </div>
+            <HeroArt item={shown!} load={load} />
           </section>
         ) : (
           <section class="home-hero glass">
@@ -151,24 +188,6 @@ export function Home({
         {section(t("Filme entdecken", "Discover movies"), catalog.vod.slice(0, 20))}
         {section(t("Serien entdecken", "Discover series"), catalog.series.slice(0, 20))}
       </div>
-      {favorites.length > 0 && (
-        <aside class="home-favorites glass" data-focus-zone="home-favorites">
-          <span class="eyebrow">{t("DEINE SENDER · JETZT", "YOUR CHANNELS · NOW")}</span>
-          <h2>{t("Das läuft auf deinen Favoriten", "Now on your favorites")}</h2>
-          <div class="favorite-programs" onFocusIn={favorite.onFocusIn}>
-            {favorites.slice(0, favorite.count).map((item, index) => (
-              <button key={itemKey(item)} data-rail-index={index} data-focus-key={itemKey(item)} onClick={() => play(item, 0)}>
-                {logo(item)}
-                <span>
-                  <strong>{item.name}</strong>
-                  <span>{program(item)}</span>
-                </span>
-                <span>▷</span>
-              </button>
-            ))}
-          </div>
-        </aside>
-      )}
     </div>
   );
 }

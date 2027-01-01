@@ -1263,6 +1263,50 @@ fn title_query(
     }
 }
 
+/// One title of an IMDb list with its names in the languages of the app.
+#[derive(Debug, Default)]
+pub struct ChartTitle {
+    pub year: i64,
+    pub names: Vec<String>,
+}
+
+/// What IMDb rates best and what is popular there right now.
+#[derive(Debug, Default)]
+pub struct Charts {
+    pub top: Vec<ChartTitle>,
+    pub popular: Vec<ChartTitle>,
+}
+
+/// Films and series. The question says nothing about the viewer.
+pub(crate) async fn charts() -> Result<[Charts; 2], ()> {
+    let read = |list: &serde_json::Value| -> Vec<ChartTitle> {
+        let entries = list.as_array().into_iter().flatten().take(250);
+        entries
+            .map(|entry| ChartTitle {
+                year: entry["year"].as_i64().unwrap_or(0),
+                names: entry["names"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .take(12)
+                    .filter_map(|name| Some(name.as_str()?.to_owned()))
+                    .collect(),
+            })
+            .collect()
+    };
+    let base = facts_base()?;
+    let mut lists = Vec::new();
+    for kind in ["vod", "series"] {
+        let url = reqwest::Url::parse(&format!("{base}/charts.json?k={kind}")).map_err(|_| ())?;
+        let data = fetch_facts(url).await?;
+        lists.push(Charts {
+            top: read(&data["top"]),
+            popular: read(&data["popular"]),
+        });
+    }
+    lists.try_into().map_err(|_| ())
+}
+
 pub(crate) type EpisodePictures = std::collections::HashMap<u32, String>;
 
 /// Scenes of one season from IMDb, by episode number.

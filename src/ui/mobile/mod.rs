@@ -167,13 +167,6 @@ impl Layout {
         (((self.content_w() + self.gap) / (min_w + self.gap)).floor() as usize).clamp(1, max)
     }
 
-    /// Maximum prose measure, bucket-aware. Per MOBILE-BAUPLAN §23.7 the limit is
-    /// `PROSE_MAX_W` in every bucket (a wide screen does not get wider lines),
-    /// but routing it through `Layout` keeps the decision in one place.
-    pub fn prose_w(&self) -> f32 {
-        tokens::PROSE_MAX_W
-    }
-
     /// Short landscape phone: vertical space is precious.
     pub fn compact_height(&self) -> bool {
         self.compact

@@ -10,8 +10,14 @@ pub(super) fn trailer(app: &mut App, ui: &mut Ui, size: f32) -> bool {
         .settings
         .language
         .text("Trailer ansehen", "Watch trailer");
-    let response = ui
-        .add(egui::Button::new(RichText::new(label).size(size).color(Color32::WHITE)).wrap(false));
+    let response = ui.add(
+        egui::Button::new(
+            RichText::new(label)
+                .size(size)
+                .color(crate::theme::scene_ink(ui, 1.0)),
+        )
+        .wrap(false),
+    );
     hit(ui, &response, app.shared_remote_navigation())
 }
 
@@ -77,7 +83,12 @@ impl Facts {
             for i in 0..5 {
                 let center = pos2(x + size * 0.55, middle);
                 if let Some(painter) = painter {
-                    star(painter, center, size * 0.55, Color32::from_white_alpha(70));
+                    star(
+                        painter,
+                        center,
+                        size * 0.55,
+                        crate::theme::scene_ink(ui, 0.27),
+                    );
                     let part = (halves - i * 2).clamp(0, 2) as f32 * 0.5;
                     let clip = Rect::from_min_size(
                         pos2(x, middle - size),
@@ -95,11 +106,18 @@ impl Facts {
             x += size * 0.25;
             let value = format!("{rating:.1}");
             let room = at.x + width - x;
-            x += put(&value, tokens::bold(size), Color32::WHITE, x, room).0 + gap;
+            x += put(
+                &value,
+                tokens::bold(size),
+                crate::theme::scene_ink(ui, 1.0),
+                x,
+                room,
+            )
+            .0 + gap;
         }
         if !self.year.is_empty() {
             let pad = size * 0.4;
-            let dark = Color32::from_gray(18);
+            let dark = crate::theme::scene(ui);
             let galley =
                 components::wrap(ui, &self.year, tokens::bold(size * 0.86), dark, width, 1);
             let badge = Rect::from_min_size(
@@ -107,7 +125,7 @@ impl Facts {
                 vec2(galley.size().x + pad * 2.0, size * 1.36),
             );
             if let Some(painter) = painter {
-                painter.rect_filled(badge, size * 0.22, Color32::WHITE);
+                painter.rect_filled(badge, size * 0.22, crate::theme::scene_ink(ui, 1.0));
                 painter.galley(badge.center() - galley.size() * 0.5, galley, dark);
             }
             x = badge.right() + gap;
@@ -116,7 +134,8 @@ impl Facts {
             let radius = size * 0.46;
             if let Some(painter) = painter {
                 let center = pos2(x + radius, middle);
-                let stroke = egui::Stroke::new((size * 0.09).max(1.2), Color32::WHITE);
+                let stroke =
+                    egui::Stroke::new((size * 0.09).max(1.2), crate::theme::scene_ink(ui, 1.0));
                 painter.circle_stroke(center, radius, stroke);
                 painter.line_segment([center, center - vec2(0.0, radius * 0.6)], stroke);
                 painter.line_segment([center, center + vec2(radius * 0.45, 0.0)], stroke);
@@ -125,7 +144,7 @@ impl Facts {
             x += put(
                 &self.runtime,
                 tokens::medium(size),
-                Color32::WHITE,
+                crate::theme::scene_ink(ui, 1.0),
                 x,
                 at.x + width - x,
             )
@@ -135,7 +154,7 @@ impl Facts {
             || put(
                 &self.genre,
                 tokens::medium(size),
-                Color32::from_gray(215),
+                crate::theme::scene_ink(ui, 0.84),
                 x,
                 at.x + width - x,
             )
@@ -168,7 +187,7 @@ pub(super) fn copy(
     if !area.is_positive() {
         return;
     }
-    let white = Color32::WHITE;
+    let white = crate::theme::scene_ink(ui, 1.0);
     let width = area.width().min(1040.0);
     let [title_size, size] = series.unwrap_or([
         (area.height() * 0.14).clamp(18.0, 64.0),
@@ -274,15 +293,15 @@ pub(super) fn cast_strip(app: &mut App, ui: &mut Ui, id: u32, area: Rect, cast: 
                 let line = |text: &str, size: f32, color| {
                     components::wrap(ui, text, tokens::medium(size), color, height * 3.0, 1)
                 };
-                let name = line(&person.name, font, Color32::WHITE);
+                let name = line(&person.name, font, crate::theme::scene_ink(ui, 1.0));
                 let role = (!person.role.is_empty())
-                    .then(|| line(&person.role, font * 0.84, Color32::from_gray(195)));
+                    .then(|| line(&person.role, font * 0.84, crate::theme::scene_ink(ui, 0.76)));
                 let text = role.as_ref().map_or(0.0, |role| role.size().x);
                 let width = height * 1.12 + name.size().x.max(text) + height * 0.26;
                 let (rect, response) =
                     ui.allocate_exact_size(vec2(width, height), Sense::focusable_noninteractive());
                 if ui.is_rect_visible(rect) {
-                    let fill = Color32::from_rgba_unmultiplied(36, 54, 75, 200);
+                    let fill = crate::theme::raised(ui).gamma_multiply(0.78);
                     ui.painter().rect_filled(rect, height * 0.5, fill);
                     let photo = Rect::from_min_size(rect.min, vec2(height, height))
                         .shrink((height * 0.07).max(3.0));
@@ -295,7 +314,7 @@ pub(super) fn cast_strip(app: &mut App, ui: &mut Ui, id: u32, area: Rect, cast: 
                         let round = photo.height() * 0.5;
                         crate::ui::kino::paint_cover(ui, texture, photo, round, Color32::WHITE);
                     } else {
-                        let fill = Color32::from_rgb(49, 71, 95);
+                        let fill = crate::theme::scene_ink(ui, 0.16);
                         ui.painter()
                             .circle_filled(photo.center(), photo.height() * 0.5, fill);
                         ui.painter().text(
@@ -303,15 +322,17 @@ pub(super) fn cast_strip(app: &mut App, ui: &mut Ui, id: u32, area: Rect, cast: 
                             egui::Align2::CENTER_CENTER,
                             initials(&person.name),
                             tokens::medium(height * 0.3),
-                            Color32::from_gray(210),
+                            crate::theme::scene_ink(ui, 0.82),
                         );
                     }
                     let total = name.size().y + role.as_ref().map_or(0.0, |role| role.size().y);
                     let at = pos2(rect.left() + height * 1.12, rect.center().y - total * 0.5);
                     let below = at + vec2(0.0, name.size().y);
-                    ui.painter().galley(at, name, Color32::WHITE);
+                    ui.painter()
+                        .galley(at, name, crate::theme::scene_ink(ui, 1.0));
                     if let Some(role) = role {
-                        ui.painter().galley(below, role, Color32::WHITE);
+                        ui.painter()
+                            .galley(below, role, crate::theme::scene_ink(ui, 1.0));
                     }
                 }
                 if app.shared_remote_navigation() {
@@ -353,7 +374,7 @@ pub(super) fn cast_row(app: &mut App, ui: &mut Ui, id: u32, area: Rect, cast: &[
         egui::Align2::LEFT_TOP,
         app.settings.language.text("Besetzung", "Cast"),
         tokens::bold(heading),
-        Color32::WHITE,
+        crate::theme::scene_ink(ui, 1.0),
     );
     let mut rail = ui.child_ui_with_id_source(row, Layout::left_to_right(Align::Min), ("cast", id));
     rail.set_clip_rect(row.intersect(ui.clip_rect()));
@@ -414,13 +435,13 @@ fn portrait(
         crate::ui::kino::paint_cover(ui, texture, photo, 10.0, Color32::WHITE);
     } else {
         ui.painter()
-            .rect_filled(photo, 10.0, Color32::from_rgb(46, 62, 81));
+            .rect_filled(photo, 10.0, crate::theme::raised(ui));
         ui.painter().text(
             center,
             egui::Align2::CENTER_CENTER,
             initials(&person.name),
             tokens::medium(height * 0.27),
-            Color32::WHITE,
+            crate::theme::scene_ink(ui, 1.0),
         );
     }
     let mut y = photo.bottom() + 3.0;
@@ -430,9 +451,9 @@ fn portrait(
         .enumerate()
     {
         let color = if i == 0 {
-            Color32::WHITE
+            crate::theme::scene_ink(ui, 1.0)
         } else {
-            Color32::from_gray(200)
+            crate::theme::scene_ink(ui, 0.78)
         };
         let g = components::wrap(ui, text, tokens::medium(font), color, rect.width() - 4.0, 1);
         ui.painter().galley(pos2(photo.left(), y), g, color);
@@ -444,7 +465,7 @@ fn portrait(
             .language
             .text("Foto: {credit}", "Photo: {credit}")
             .replace("{credit}", credit);
-        let color = Color32::from_gray(165);
+        let color = crate::theme::scene_ink(ui, 0.65);
         let g = components::wrap(
             ui,
             &label,

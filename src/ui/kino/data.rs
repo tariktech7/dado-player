@@ -1,6 +1,7 @@
 //! Rows, title names and search of the "Kino" layout. Nothing is painted here.
 //! `SmartTV/client/src/cinema-data.ts` follows the same rules.
 use crate::app::{App, View};
+use crate::client::ChartTitle;
 use crate::types::Category;
 use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
@@ -133,6 +134,20 @@ pub(super) fn title_parts(name: &str) -> (String, String, String) {
         }
         rest.replace_range(at..at + 6, " ");
     }
+    // "(DE-) Film - 2026" is how some providers write it. "Blade Runner - 2049" is a name.
+    if let Some((name, late)) = rest.trim_end().rsplit_once(" - ") {
+        let this_year = chrono::Datelike::year(&chrono::Utc::now());
+        let late = late
+            .parse()
+            .ok()
+            .filter(|year| (1900..=this_year + 1).contains(year));
+        if let Some(late) = late {
+            if year.is_empty() {
+                year = late.to_string();
+            }
+            rest = name.to_owned();
+        }
+    }
     let mut title = String::with_capacity(rest.len());
     for word in rest.split_whitespace() {
         let core = word
@@ -174,7 +189,8 @@ fn without_language(name: &str) -> &str {
     }
     let after = &open[letters..];
     let bare = after.trim_start();
-    let rest = if let Some(rest) = bare.strip_prefix(['|', ']', ')']) {
+    let closed = bare.strip_prefix(['-', ':']).unwrap_or(bare).trim_start();
+    let rest = if let Some(rest) = closed.strip_prefix(['|', ']', ')']) {
         let rest = rest.trim_start();
         rest.strip_prefix(['-', ':']).unwrap_or(rest)
     } else if after.len() > bare.len() {
@@ -301,6 +317,68 @@ fn top_rated<'a>(app: &App, items: &[Title<'a>], hidden: &HashSet<&str>) -> Vec<
     }
 }
 
+fn name_key(name: &str) -> String {
+    let name = search_text(name).replace('&', " and ");
+    let name = name.replace(['\'', '’', '`', '.'], "");
+    let words: Vec<&str> = name
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .collect();
+    words.join(" ")
+}
+
+/// The first ten titles of an IMDb list that this provider has, in the order of the list.
+fn charted<'a>(
+    items: &[Title<'a>],
+    chart: &[ChartTitle],
+    welcome: impl Fn(&Title) -> bool,
+    language: &str,
+) -> Vec<Title<'a>> {
+    let mut places: HashMap<String, Vec<usize>> = HashMap::new();
+    for (place, title) in chart.iter().enumerate() {
+        for key in title.names.iter().map(|name| name_key(name)) {
+            let known = places.entry(key).or_default();
+            if known.last() != Some(&place) {
+                known.push(place);
+            }
+        }
+    }
+    places.remove("");
+    let own = |item: &Title| {
+        let name = item.name.trim_start_matches(|c: char| !c.is_alphanumeric());
+        let mark = name.split(|c: char| !c.is_alphanumeric()).next();
+        mark.is_some_and(|mark| mark.eq_ignore_ascii_case(language))
+    };
+    let mut found: Vec<Option<Title>> = vec![None; chart.len()];
+    for item in items {
+        let (name, year, _) = title_parts(item.name);
+        let Some(fits) = places.get(&name_key(&name)) else {
+            continue;
+        };
+        if item.cover.is_empty() || !welcome(item) {
+            continue;
+        }
+        let year: i64 = year.parse().unwrap_or(0);
+        // A series may carry the year of a later season.
+        let place = fits.iter().copied().find(|&at| {
+            let listed = chart[at].year;
+            year == 0 || listed == 0 || (year - listed).abs() < 2 || (item.series && year > listed)
+        });
+        // Of several copies the one in the language of the app wins.
+        if let Some(seat) = place.map(|place| &mut found[place]) {
+            if seat.is_none_or(|other| own(item) && !own(&other)) {
+                *seat = Some(*item);
+            }
+        }
+    }
+    let best: Vec<Title> = found.into_iter().flatten().take(10).collect();
+    if best.len() < 5 {
+        Vec::new()
+    } else {
+        best
+    }
+}
+
 /// Everything a page depends on. A page is only built again when this changes.
 pub(super) fn signature(app: &App, view: View) -> u64 {
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
@@ -309,7 +387,11 @@ pub(super) fn signature(app: &App, view: View) -> u64 {
         view as u64,
         app.catalog_generation(),
         app.favorites_version,
-        app.settings.language.code(),
+        (
+            app.settings.language.code(),
+            app.charts.is_some(),
+            app.charts_at,
+        ),
         (
             app.library.movies.len(),
             app.library.series.len(),
@@ -516,17 +598,44 @@ pub(super) fn page(app: &App, view: View) -> Page {
         };
         let hidden = adult_categories(categories);
         let kind = if series { "series" } else { "vod" };
+        let listed = |chart: &[ChartTitle]| {
+            charted(
+                &items,
+                chart,
+                |item| welcome(app, &hidden, item),
+                language.code(),
+            )
+        };
+        let charts = app
+            .charts
+            .as_ref()
+            .map(|charts| &charts[usize::from(series)]);
         add(
-            &format!("top-{kind}"),
+            &format!("popular-{kind}"),
             if series {
+                t("Gerade beliebte Serien", "Popular series right now")
+            } else {
+                t("Gerade beliebte Filme", "Popular movies right now")
+            },
+            Kind::Top,
+            charts.map_or(Vec::new(), |charts| cards(&listed(&charts.popular))),
+            None,
+        );
+        // Without the list from IMDb the ratings of the provider have to do.
+        let best = charts.map_or(Vec::new(), |charts| listed(&charts.top));
+        let (title, best) = if best.is_empty() {
+            let title = if series {
                 t("Top 10 Serien nach Bewertung", "Top 10 series by rating")
             } else {
                 t("Top 10 Filme nach Bewertung", "Top 10 movies by rating")
-            },
-            Kind::Top,
-            cards(&top_rated(app, &items, &hidden)),
-            None,
-        );
+            };
+            (title, top_rated(app, &items, &hidden))
+        } else if series {
+            (t("Top 10 Serien auf IMDb", "Top 10 series on IMDb"), best)
+        } else {
+            (t("Top 10 Filme auf IMDb", "Top 10 movies on IMDb"), best)
+        };
+        add(&format!("top-{kind}"), title, Kind::Top, cards(&best), None);
         let new = recent(app, &items, &hidden, ROW_LIMIT);
         add(
             &format!("new-{kind}"),
@@ -744,6 +853,50 @@ mod tests {
     use super::*;
 
     #[test]
+    fn charts_keep_the_order_of_imdb_and_prefer_the_own_language() {
+        let chart: Vec<ChartTitle> = [
+            "Erste|First",
+            "Zweite",
+            "Dritte",
+            "Cosmos",
+            "Fünfte",
+            "Fehlt",
+        ]
+        .iter()
+        .map(|names| ChartTitle {
+            year: 2014,
+            names: names.split('|').map(str::to_owned).collect(),
+        })
+        .collect();
+        let title = |id, name| Title {
+            series: true,
+            id,
+            name,
+            cover: "https://art.invalid/a.jpg",
+            plot: "",
+            category: "",
+            rating: "",
+            added: 0,
+        };
+        let items = [
+            title(1, "(DE-) Fünfte"),
+            title(2, "(TR-) First"),
+            title(3, "(DE-) Erste (2014)"),
+            title(4, "(DE-) Cosmos - 1980"),
+            title(5, "(DE-) Cosmos - 2014"),
+            title(6, "Zweite (2020)"),
+            title(7, "Dritte"),
+            title(8, "Anderes"),
+        ];
+        let ids = |items: &[Title]| -> Vec<u32> {
+            let found = charted(items, &chart, |item| item.id != 8, "de");
+            found.iter().map(|item| item.id).collect()
+        };
+        assert_eq!(ids(&items), [3, 6, 7, 5, 1]);
+        assert!(ids(&items[..4]).is_empty());
+    }
+
+    #[test]
     fn names_lose_language_year_and_quality() {
         let parts = |name| {
             let (title, year, quality) = title_parts(name);
@@ -758,6 +911,8 @@ mod tests {
         };
         is("DE - Nordlicht (2024) 4K", "Nordlicht", "2024", "4K");
         is("|TR| Gölge [2021]", "Gölge", "2021", "");
+        is("(DE-) Nordlicht - 2026", "Nordlicht", "2026", "");
+        is("Blade Runner - 2049", "Blade Runner - 2049", "", "");
         is("[DE] Akte Sieben", "Akte Sieben", "", "");
         is("Die Brücke UHD HDR", "Die Brücke", "", "4K");
         is("1984", "1984", "", "");

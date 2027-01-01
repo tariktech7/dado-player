@@ -484,7 +484,19 @@ fn switch(ui: &mut Ui, label: &str, value: &mut bool) -> bool {
             ui.allocate_ui_with_layout(
                 egui::vec2(width, height),
                 egui::Layout::right_to_left(egui::Align::Center),
-                |ui| ui.add_sized([height, height], egui::Checkbox::without_text(value)),
+                |ui| {
+                    if *value && !ui.visuals().dark_mode {
+                        let widgets = &mut ui.visuals_mut().widgets;
+                        for look in [
+                            &mut widgets.inactive,
+                            &mut widgets.hovered,
+                            &mut widgets.active,
+                        ] {
+                            look.fg_stroke.color = egui::Color32::WHITE;
+                        }
+                    }
+                    ui.add_sized([height, height], egui::Checkbox::without_text(value))
+                },
             )
             .inner
         });
@@ -1406,6 +1418,7 @@ fn panel(
                     let themes = [
                         (Theme::Warm, t("Blau", "Blue")),
                         (Theme::Dark, t("Dunkel", "Dark")),
+                        (Theme::Black, t("Schwarz", "Black")),
                         (Theme::Light, t("Hell", "Light")),
                         (Theme::System, language.text("System", "System")),
                     ];

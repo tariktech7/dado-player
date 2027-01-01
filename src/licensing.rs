@@ -580,7 +580,7 @@ fn checkout_footer_for(
     if crate::theme::is_cinema(ui.visuals()) {
         // "Kino" scrolls posters below this link.
         ui.painter()
-            .rect_filled(rect, 6.0, crate::theme::CINEMA_BG.gamma_multiply(0.92));
+            .rect_filled(rect, 6.0, ui.visuals().panel_fill.gamma_multiply(0.92));
     }
     let response = ui.put(rect, egui::Link::new(text));
     let clicked = if cfg!(target_os = "android") || crate::ui::mobile::focus::active() {
@@ -824,8 +824,10 @@ fn license_controls(
             .add_enabled_ui(enabled() && !busy, |ui| {
                 let primary = ui.add_sized(
                     control,
-                    egui::Button::new(egui::RichText::new(label).color(egui::Color32::WHITE))
-                        .fill(crate::theme::accent_fill(ui)),
+                    egui::Button::new(
+                        egui::RichText::new(label).color(crate::theme::primary(ui).1),
+                    )
+                    .fill(crate::theme::primary(ui).0),
                 );
                 let activation = (!started).then(|| {
                     ui.add_sized(

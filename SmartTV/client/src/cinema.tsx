@@ -4,7 +4,7 @@
 import type { ComponentChildren } from "preact";
 import { memo } from "preact/compat";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import { Catalog, Epg, Item, TitleInfo, Watched, itemKey } from "./types";
+import { Catalog, Epg, Item, Watched, itemKey } from "./types";
 import { CinemaRow, RowKind, facts, searchCatalog, sizedArt, titleParts } from "./cinema-data";
 import { EpisodeLoad, resumeEpisode } from "./library";
 import { focusNavigation, registerStage, focusStage } from "./platform";
@@ -57,7 +57,8 @@ function Card({ item, row, index, active, context, open }: {
   const subject = context.subject(item);
   const program = item.kind === "live" ? context.program(item) : undefined;
   const wide = row.kind === "wide";
-  const art = wide && item.kind === "episode" ? item.preview || subject.logo : subject.logo;
+  // A card of the series' own rows numbers an episode nobody has a picture of.
+  const art = wide && item.kind === "episode" ? item.preview : subject.logo;
   const progress = item.kind === "live" ? 0 : context.progress(item);
   const name = row.kind === "chips" ? item.name
     : item.kind === "episode" && !wide ? `${titleParts(subject.name).title} · ${item.name}` : item.name;
@@ -70,7 +71,7 @@ function Card({ item, row, index, active, context, open }: {
         {String(index + 1).split("").map((digit) => <span>{digit}</span>)}
       </span>}
       {row.kind === "cast" ? <Portrait person={{ name: item.name, role: item.description || "", photo: item.logo, credit: item.genre }} /> : row.kind === "chips" ? item.name : <span class="cinema-picture">
-        <span class="cinema-fallback">{titleParts(subject.name).title}</span>
+        <span class="cinema-fallback">{wide && item.kind === "episode" ? <span class="episode-number">{item.episode ?? 1}</span> : titleParts(subject.name).title}</span>
         {art && <img src={tvMediaUrl(sizedArt(art, 342))} alt="" decoding="async"
           onError={(event) => { event.currentTarget.hidden = true; }} />}
         {progress > 0 && <span class="cinema-progress"><span style={{ transform: `scaleX(${progress})` }} /></span>}

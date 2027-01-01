@@ -13,6 +13,7 @@
   --button-edge: transparent;
   --button-surface: #272b34;
   --focus-edge: #fff;
+  --primary: #fff; --primary-ink: #0b0c0f; --primary-edge: #fff; --scene: 11, 12, 15; --raised: 44, 49, 60;
   --glass: rgba(24, 26, 32, .9);
   --glass-solid: #1a1d23;
   --glass-edge: rgba(255, 255, 255, .12);
@@ -24,7 +25,6 @@
   --cinema-ease: cubic-bezier(.22, .8, .3, 1);
 }
 :root[data-layout="cinema"] .shell::before { display: none; }
-:root[data-layout="cinema"] .primary { background: #fff; color: #0b0c0f; }
 
 /* Navigation */
 .cinema-nav {

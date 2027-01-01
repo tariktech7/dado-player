@@ -129,7 +129,7 @@ pub(super) fn home_scroll(
 pub fn show(app: &mut App, ui: &mut Ui) {
     if super::desktop::handheld() {
         prepare_swipe(ui);
-        show_content(app, ui, true);
+        show_content(app, ui, None);
         return;
     }
     let shared = super::desktop::active(ui.ctx());
@@ -141,7 +141,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         };
         egui::Frame::none()
             .inner_margin(egui::Margin::symmetric(pad, 8.0))
-            .show(ui, |ui| show_content(app, ui, true));
+            .show(ui, |ui| show_content(app, ui, None));
         return;
     }
     if ui.available_width()
@@ -158,33 +158,16 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         } else {
             1.0
         };
-        let gap = 20.0 * scale;
-        let right = (ui.available_width() * 0.28).clamp(180.0 * scale, 440.0 * scale);
-        let left = ui.available_width() - right - gap;
-        let height = ui.available_height();
-        ui.horizontal_top(|ui| {
-            ui.spacing_mut().item_spacing.x = gap;
-            ui.allocate_ui_with_layout(
-                Vec2::new(left, height),
-                Layout::top_down(Align::Min),
-                |ui| show_content(app, ui, false),
-            );
-            ui.allocate_ui_with_layout(
-                Vec2::new(right, height),
-                Layout::top_down(Align::Min),
-                |ui| {
-                    egui::ScrollArea::vertical()
-                        .id_source("favorite-epg-column")
-                        .show(ui, |ui| favorite_epg(app, ui));
-                },
-            );
-        });
+        let width = (ui.available_width() * 0.28).clamp(180.0 * scale, 440.0 * scale);
+        show_content(app, ui, Some((width, 20.0 * scale)));
     } else {
-        show_content(app, ui, true);
+        show_content(app, ui, None);
     }
 }
 
-fn show_content(app: &mut App, ui: &mut Ui, inline_favorites: bool) {
+/// `column` is the width of the channels on the right and their distance. Without
+/// it they stand between the other rows.
+fn show_content(app: &mut App, ui: &mut Ui, column: Option<(f32, f32)>) {
     let language = app.settings.language;
     let localized = |de, en| language.text(de, en);
     crate::ui::mobile::focus::set_zone(1);
@@ -209,6 +192,23 @@ fn show_content(app: &mut App, ui: &mut Ui, inline_favorites: bool) {
             // Home is the landing view on desktop AND mobile (mobile/mod.rs
             // routes View::Home here), so one banner covers both platforms.
             ui::catalog_banner(app, ui);
+            let full = ui.available_width();
+            let top = ui.cursor().top();
+            let bottom = column.map_or(top, |(width, _)| {
+                let right = ui.max_rect().right();
+                let area = Rect::from_min_max(Pos2::new(right - width, top), Pos2::new(right, f32::INFINITY));
+                let mut side = ui.child_ui(area, Layout::top_down(Align::Min));
+                favorite_epg(app, &mut side, 30);
+                side.min_rect().bottom() + 20.0
+            });
+            // Rows beside the channels end at their edge, rows below take the whole width.
+            let fit = |ui: &mut Ui| {
+                let beside = ui.cursor().top() < bottom;
+                let taken = column.filter(|_| beside).map_or(0.0, |(width, gap)| width + gap);
+                ui.set_max_width(full - taken);
+            };
+            fit(ui);
+            crate::ui::mobile::focus::set_zone(1);
             let name=app.active_profile.as_ref().map(|p|p.name.as_str()).unwrap_or("");
             let desktop=super::desktop::active(ui.ctx());let scale=super::desktop::scale(ui.ctx());
             if desktop && !super::desktop::handheld() {ui.label(RichText::new(localized("DEIN PROGRAMM", "YOUR PROGRAMME")).size(18.0*scale).color(theme::muted(ui)));}
@@ -246,27 +246,32 @@ fn show_content(app: &mut App, ui: &mut Ui, inline_favorites: bool) {
                 let vod_items = filter_by_kind(&recent, PlayKind::Vod);
                 let live_items = filter_by_kind(&recent, PlayKind::Live);
                 if !series_items.is_empty() {
+                    fit(ui);
                     poster_rail(app, ui, "Weiter ansehen · Serien", &series_items, true, Some(View::Continue));
                 }
                 if !vod_items.is_empty() {
+                    fit(ui);
                     poster_rail(app, ui, "Weiter ansehen · Filme", &vod_items, true, Some(View::Continue));
                 }
                 if !live_items.is_empty() {
                         let channels:Vec<_>=live_items.iter().map(|(key,name,logo,url,_)|(key.clone(),name.clone(),logo.clone(),url.clone())).collect();
+                        fit(ui);
                         live_rail(app,ui,"Zuletzt gesehene Sender",&channels,Some(View::Continue));
                 }
             }
 
             let live = favorite_live_items(app, ui);
-            if inline_favorites {
-                favorite_epg(app,ui);
+            if column.is_none() {
+                favorite_epg(app, ui, usize::MAX);
             } else if !cfg!(target_os="windows") && !live.is_empty() {
+                fit(ui);
                 live_rail(app, ui, "Live jetzt auf deinen Favoriten", &live, Some(View::Favorites));
             }
 
             crate::ui::mobile::focus::set_zone(1);
             let favorites = favorite_vod_items(app, ui);
             if !favorites.is_empty() {
+                fit(ui);
                 poster_rail(app, ui, "Favoriten: Filme & Serien", &favorites, false, Some(View::Favorites));
             }
 
@@ -281,11 +286,13 @@ fn show_content(app: &mut App, ui: &mut Ui, inline_favorites: bool) {
             });
             let (movies,series)=rails.as_ref();
             if !movies.is_empty() {
+                fit(ui);
                 poster_rail(app, ui, localized("Zuletzt hinzugefügt", "Recently added"), movies, false, Some(View::Movies));
             }
 
 
             if !series.is_empty() {
+                fit(ui);
                 poster_rail(app, ui, "Serien entdecken", series, false, Some(View::Series));
             }
 
@@ -294,6 +301,7 @@ fn show_content(app: &mut App, ui: &mut Ui, inline_favorites: bool) {
                 ui.label(RichText::new(localized("Deine Playlist ist bereit. Markiere Sender und Titel als Favoriten, damit sie hier erscheinen.", "Your playlist is ready. Add channels and titles to your favorites to see them here."))
                     .size(12.0).color(theme::muted(ui)));
             }
+            ui.add_space((bottom - ui.cursor().top()).max(0.0));
             // Mobile: the bottom navigation bar is a fixed overlay above the
             // central panel, so leave a full nav-height + gap of clearance so
             // the last rail can scroll clear instead of straddling the tabs.
@@ -358,33 +366,8 @@ fn hero(app: &mut App, ui: &mut Ui, item: &PlayItem) {
     };
     let (rect, _) = ui.allocate_exact_size(Vec2::new(width, h), Sense::hover());
     theme::glass(ui, rect, 24.0);
-    let cover = cover_for(app, &item.progress_key);
     let image_width = if compact { width * 0.28 } else { width * 0.40 };
-    if !cover.is_empty() {
-        let key = format!("hero:{}", item.progress_key);
-        app.request_image(key.clone(), cover);
-        if let Some(tex) = app.image(&key) {
-            let art = egui::Rect::from_min_max(
-                egui::pos2(rect.right() - image_width, rect.top()),
-                rect.max,
-            );
-            let ratio = art.aspect_ratio() / (tex.size()[0] as f32 / tex.size()[1] as f32);
-            let uv = egui::Rect::from_center_size(
-                egui::pos2(0.5, 0.5),
-                Vec2::new(ratio.min(1.0), (1.0 / ratio).min(1.0)),
-            );
-            ui.painter().image(tex.id(), art, uv, Color32::WHITE);
-        }
-    } else if super::desktop::active(ui.ctx()) {
-        let size = (image_width * 0.56).min(h * 0.65);
-        let area = egui::Rect::from_center_size(
-            egui::pos2(rect.right() - image_width * 0.5, rect.center().y),
-            Vec2::splat(size),
-        );
-        let mut logo = ui.child_ui(area, Layout::top_down(Align::Min));
-        logo.set_clip_rect(area);
-        super::brand_mark(&mut logo, size);
-    }
+    hero_art(app, ui, item, rect, image_width);
     let pad = if compact { 16.0 } else { 28.0 };
     let area = egui::Rect::from_min_max(
         rect.min + Vec2::splat(pad),
@@ -425,8 +408,8 @@ fn hero(app: &mut App, ui: &mut Ui, item: &PlayItem) {
     };
     let play_response = info.put(
         button,
-        egui::Button::new(RichText::new(label).strong().color(Color32::WHITE))
-            .fill(theme::accent_fill(&info))
+        egui::Button::new(RichText::new(label).strong().color(theme::primary(&info).1))
+            .fill(theme::primary(&info).0)
             .rounding(20.0),
     );
     super::desktop::remember_favorite_target(&play_response, &item.progress_key);
@@ -438,6 +421,124 @@ fn hero(app: &mut App, ui: &mut Ui, item: &PlayItem) {
     if play_hit {
         app.play_history_key(&item.progress_key);
     }
+}
+
+/// A wide scene that fades into the card. Without one the whole poster, tilted in its own light.
+fn hero_art(app: &mut App, ui: &mut Ui, item: &PlayItem, rect: Rect, width: f32) {
+    let key = &item.progress_key;
+    let title = key
+        .strip_prefix("vod:")
+        .map(|id| (false, id))
+        .or_else(|| Some((true, key.strip_prefix("ep:")?.split(':').next()?)))
+        .and_then(|(series, id)| Some((series, id.parse().ok()?)));
+    let info = title.and_then(|(series, id)| app.detail_info(series, id));
+    let scene = info.as_ref().map(super::kino::backdrop).unwrap_or_default();
+    let wide = Rect::from_min_max(Pos2::new(rect.right() - width * 1.55, rect.top()), rect.max);
+    let scene_key = format!("hero:{key}");
+    if !scene.is_empty() && !app.images.failed.contains(&scene_key) {
+        app.request_image(scene_key.clone(), scene);
+        if let Some(texture) = app.image(&scene_key) {
+            ui.painter().add(picture(texture, wide, 24.0, 0.55, 1.0));
+        }
+        return;
+    }
+    // The poster waits for the answer. Otherwise it would flash up before the scene.
+    if title.is_some() && info.as_ref().is_none_or(|info| info.pending()) {
+        return;
+    }
+    let cover = cover_for(app, key);
+    if cover.is_empty() {
+        if super::desktop::active(ui.ctx()) {
+            let size = (width * 0.56).min(rect.height() * 0.65);
+            let center = Pos2::new(rect.right() - width * 0.5, rect.center().y);
+            let area = Rect::from_center_size(center, Vec2::splat(size));
+            let mut logo = ui.child_ui(area, Layout::top_down(Align::Min));
+            logo.set_clip_rect(area);
+            super::brand_mark(&mut logo, size);
+        }
+        return;
+    }
+    let poster_key = format!("poster:hero:{key}");
+    app.request_image(poster_key.clone(), cover);
+    if let Some(glow) = app.images.glows.get(&poster_key) {
+        ui.painter().add(picture(glow, wide, 24.0, 0.55, 0.7));
+    }
+    if let Some(texture) = app.image(&poster_key) {
+        let bounds = Vec2::new(width * 0.8, rect.height() * 0.84);
+        let size = texture.size_vec2();
+        let size = size * (bounds.x / size.x).min(bounds.y / size.y);
+        let center = Pos2::new(rect.right() - width * 0.5, rect.center().y);
+        let frame = Rect::from_center_size(center, size);
+        let turn = egui::emath::Rot2::from_angle(0.087);
+        let corners = [
+            frame.left_top(),
+            frame.right_top(),
+            frame.right_bottom(),
+            frame.left_bottom(),
+        ]
+        .map(|corner| center + turn * (corner - center));
+        for (grow, alpha) in [(9.0_f32, 22), (5.0, 34), (2.0, 46)] {
+            let edge = Stroke::new(grow * 2.0, Color32::from_black_alpha(alpha));
+            let under = corners.map(|corner| corner + Vec2::new(0.0, 4.0));
+            ui.painter()
+                .add(egui::Shape::closed_line(under.into(), edge));
+        }
+        let mut poster = picture(texture, frame, 0.0, 0.0, 1.0);
+        poster.rotate(turn, center);
+        ui.painter().add(poster);
+        // The line also smooths the slanted edges.
+        let edge = Stroke::new(1.5_f32, Color32::from_white_alpha(90));
+        ui.painter()
+            .add(egui::Shape::closed_line(corners.into(), edge));
+    }
+}
+
+/// Fills `rect` with the picture. It fades in from the left over the share `fade`
+/// and follows the round right corners of a card.
+fn picture(
+    texture: &egui::TextureHandle,
+    rect: Rect,
+    radius: f32,
+    fade: f32,
+    strength: f32,
+) -> egui::Mesh {
+    let ratio = rect.aspect_ratio() / texture.aspect_ratio();
+    let visible = Vec2::new(ratio.min(1.0), ratio.recip().min(1.0));
+    let corner = Pos2::new(
+        0.5 - visible.x * 0.5,
+        (0.3 - visible.y * 0.5).clamp(0.0, 1.0 - visible.y),
+    );
+    let mut columns = vec![rect.left(), rect.left() + rect.width() * fade];
+    let steps = if radius > 0.0 { 12 } else { 0 };
+    columns.push(rect.right() - radius);
+    columns.extend((1..=steps).map(|step| {
+        let angle = step as f32 * std::f32::consts::FRAC_PI_2 / steps as f32;
+        rect.right() - radius * (1.0 - angle.sin())
+    }));
+    let mut mesh = egui::Mesh::with_texture(texture.id());
+    for (index, x) in columns.into_iter().enumerate() {
+        let over = (x - (rect.right() - radius)).max(0.0);
+        let inset = radius - (radius * radius - over * over).max(0.0).sqrt();
+        let alpha = if index == 0 && fade > 0.0 {
+            0.0
+        } else {
+            strength
+        };
+        for y in [rect.top() + inset, rect.bottom() - inset] {
+            let at = (Pos2::new(x, y) - rect.min) / rect.size();
+            mesh.vertices.push(egui::epaint::Vertex {
+                pos: Pos2::new(x, y),
+                uv: corner + at * visible,
+                color: Color32::WHITE.gamma_multiply(alpha),
+            });
+        }
+        if index > 0 {
+            let n = index as u32 * 2;
+            mesh.add_triangle(n - 2, n - 1, n);
+            mesh.add_triangle(n - 1, n + 1, n);
+        }
+    }
+    mesh
 }
 
 fn empty_hero(app: &mut App, ui: &mut Ui) {
@@ -973,7 +1074,7 @@ fn channel_logo(app: &mut App, ui: &Ui, key: &str, url: &str, rect: egui::Rect, 
     );
 }
 
-fn favorite_epg(app: &mut App, ui: &mut Ui) {
+fn favorite_epg(app: &mut App, ui: &mut Ui, most: usize) {
     let language = app.settings.language;
     let localized = |de, en| language.text(de, en);
     let grow = grow(ui);
@@ -1023,7 +1124,7 @@ fn favorite_epg(app: &mut App, ui: &mut Ui) {
     }
     let now = chrono::Utc::now().timestamp();
     let mut play = None;
-    for &index in channels.iter() {
+    for &index in channels.iter().take(most) {
         let Some(channel) = app.library.channels.get(index) else {
             continue;
         };

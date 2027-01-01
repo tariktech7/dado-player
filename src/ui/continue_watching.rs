@@ -86,8 +86,12 @@ pub fn resume_dialog(app: &mut App, ctx: &egui::Context) {
                 let size = [button_width, button_height];
                 let resume = ui.add_sized(
                     size,
-                    egui::Button::new(RichText::new(t("Fortsetzen", "Resume")).size(text_size))
-                        .fill(crate::theme::accent_fill(ui)),
+                    egui::Button::new(
+                        RichText::new(t("Fortsetzen", "Resume"))
+                            .size(text_size)
+                            .color(crate::theme::primary(ui).1),
+                    )
+                    .fill(crate::theme::primary(ui).0),
                 );
                 let restart = ui.add_sized(
                     size,

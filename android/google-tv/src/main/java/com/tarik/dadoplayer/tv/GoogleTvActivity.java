@@ -1,7 +1,6 @@
 package com.tarik.dadoplayer.tv;
 
 import android.app.Activity;
-import android.content.Intent;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
@@ -31,7 +30,6 @@ public final class GoogleTvActivity extends Activity {
     private static final String INDEX = ASSETS + "index.html";
     private static final String DEVICE_IDENTITY = ASSETS + "device-identity.json";
     private static final String AMAZON_IAP = ASSETS + "amazon-iap.json";
-    private static final int TRAILER = 1;
     private WebView web;
     private TvPlayback playback;
     private TvTiles tiles;
@@ -147,13 +145,6 @@ public final class GoogleTvActivity extends Activity {
                     else getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                 }
                 case "exit" -> finish();
-                case "trailer" -> {
-                    String id = data.optString("id");
-                    if (TrailerActivity.valid(id)) {
-                        trailerEvent("open");
-                        startActivityForResult(new Intent(this, TrailerActivity.class).putExtra(TrailerActivity.ID, id), TRAILER);
-                    }
-                }
                 case "amazon-buy", "amazon-restore", "amazon-fulfilled" -> store.command(command, data);
                 default -> {
                     if (command.startsWith("tile")) tiles.command(command, data, reply);
@@ -163,16 +154,6 @@ public final class GoogleTvActivity extends Activity {
         } catch (JSONException ignored) {
             // Accept only structured commands from the packaged interface.
         }
-    }
-
-    private void trailerEvent(String state) {
-        if (web != null && INDEX.equals(web.getUrl()))
-            web.evaluateJavascript("window.dispatchEvent(new CustomEvent('dado-trailer', { detail: '" + state + "' }))", null);
-    }
-
-    @Override protected void onActivityResult(int request, int result, Intent data) {
-        super.onActivityResult(request, result, data);
-        if (request == TRAILER) trailerEvent(result == TrailerActivity.FAILED ? "error" : "ended");
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {

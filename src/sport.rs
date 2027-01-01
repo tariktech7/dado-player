@@ -2143,6 +2143,13 @@ fn build_events<'a>(
         } else {
             first.start
         });
+        // Some guides let a broadcast run until the morning. The match is over long before.
+        if let Some(sport) = event
+            .sport
+            .filter(|_| !event.teams.is_empty() && !event.repeat)
+        {
+            event.end = event.end.min(event.time() + sport_length(sport));
+        }
         result.push(event);
     }
     result.sort_by(|a, b| a.time().cmp(&b.time()).then_with(|| a.title.cmp(&b.title)));
@@ -2291,6 +2298,7 @@ const PLAN_ONLY: i64 = 3 * 86400;
 const PLAN_TOP: i64 = 21 * 86400;
 const TOP: i32 = 40;
 const LATER_DAYS: i64 = 22;
+const SOON: i64 = 3 * 3600;
 impl Event {
     pub fn time(&self) -> i64 {
         self.kickoff.unwrap_or(self.start)
@@ -2300,7 +2308,7 @@ impl Event {
             None => true,
             Some(PlannedKind::Day) => false,
             Some(PlannedKind::Time) if importance(self) >= TOP => self.start < now + PLAN_TOP,
-            Some(PlannedKind::Time) => self.start > now && self.start < now + PLAN_ONLY,
+            Some(PlannedKind::Time) => self.start < now + PLAN_ONLY,
         }
     }
     /// Whoever picks leagues sees their planned matches as early as the big ones.
@@ -2427,29 +2435,36 @@ pub(crate) fn sections(
         .enumerate()
         .filter(|(_, e)| e.end > now && visible(e))
     {
-        let section = if e.planned == Some(PlannedKind::Day) {
-            Section::Open
+        let mut add = |section| groups.entry(section).or_default().push(i);
+        if e.planned == Some(PlannedKind::Day) {
+            add(Section::Open);
         } else if e.repeat {
-            if e.broadcasts.is_empty() {
-                continue;
+            if !e.broadcasts.is_empty() {
+                add(Section::Repeats);
             }
-            Section::Repeats
-        } else if e.start <= now {
-            Section::Now
-        } else if e.time() <= now + 7200 {
-            Section::Soon
         } else {
-            let Some(date) = Local.timestamp_opt(e.time(), 0).single() else {
+            let soon = e.time() <= now + SOON;
+            if soon {
+                add(if e.time() <= now {
+                    Section::Now
+                } else {
+                    Section::Soon
+                });
+            }
+            let Some(date) = Local.timestamp_opt(e.time().max(now), 0).single() else {
                 continue;
             };
             let day = date.date_naive();
-            if (day - today).num_days() >= LATER_DAYS {
-                Section::Later
-            } else {
-                Section::Day(day)
+            // Today holds all of its matches. What starts soon after midnight is
+            // not repeated under tomorrow.
+            if day == today || !soon {
+                add(if (day - today).num_days() >= LATER_DAYS {
+                    Section::Later
+                } else {
+                    Section::Day(day)
+                });
             }
-        };
-        groups.entry(section).or_default().push(i);
+        }
     }
     for (section, ids) in &mut groups {
         match section {
@@ -3075,7 +3090,38 @@ mod tests {
         let groups = sections(&e, NOW, |_| true);
         assert_eq!(groups[&Section::Soon].len(), 1);
         assert_eq!(groups[&Section::Open].len(), 1);
-        assert_eq!(groups.len(), 2);
+        assert!(!groups.contains_key(&Section::Now));
+    }
+    #[test]
+    fn now_means_kicked_off_and_today_holds_every_match_of_the_day() {
+        let noon = Local
+            .with_ymd_and_hms(2027, 1, 1, 12, 0, 0)
+            .unwrap()
+            .timestamp();
+        let plan = [fixture(
+            "Leeds United",
+            "Everton",
+            noon - NOW,
+            false,
+            "Premier League",
+        )];
+        // The guide runs from 20 minutes before the kick-off until the next morning.
+        let rows = vec![row(
+            "Premier League: Leeds United - Everton",
+            noon - NOW - 1200,
+            600,
+            "",
+        )];
+        let channel = station(1, "Dado Sport 1", "");
+        let games = events_with_plan([(&channel, rows.as_slice())], noon - 4 * 3600, &plan);
+        let at = |now: i64| -> Vec<Section> {
+            sections(&games, noon + now, |_| true).into_keys().collect()
+        };
+        let today = Section::Day(Local.timestamp_opt(noon, 0).unwrap().date_naive());
+        assert_eq!(at(-4 * 3600), [today]);
+        assert_eq!(at(-900), [Section::Soon, today]);
+        assert_eq!(at(0), [Section::Now, today]);
+        assert!(at(3 * 3600).is_empty());
     }
     #[test]
     fn channel_named_after_match_gets_time_from_plan() {
@@ -3239,7 +3285,7 @@ mod tests {
         let groups = sections(&games, noon, |_| true);
         let watch: Vec<_> = groups
             .iter()
-            .filter(|(s, _)| **s != Section::Repeats)
+            .filter(|(s, _)| matches!(s, Section::Now | Section::Soon))
             .flat_map(|(_, ids)| ids)
             .map(|&i| {
                 let e = &games[i];
@@ -3293,7 +3339,7 @@ mod tests {
                 _ => None,
             })
             .collect();
-        assert_eq!(&days[..3], &[(0, 1), (1, 2), (2, 1)]);
+        assert_eq!(&days[..3], &[(0, 2), (1, 2), (2, 1)]);
         assert_eq!(groups[&Section::Later].len(), 2);
         let mut ids = groups[&Section::Day(today.succ_opt().unwrap())].clone();
         foremost(&games, &mut ids, 1);

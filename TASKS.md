@@ -4,14 +4,26 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
+- [ ] **Tempo und Aufräumen · 01.01.2027 · Claude:** Tarik: Im Hauptmenü dauert ein Tastendruck rund eine halbe Sekunde, alles soll sofort reagieren. Kommt noch in 1.0.9.
+  - [x] Verzögerung am echten Fernseher gemessen und behoben: Fokus nach 9 bis 22 ms, Senderliste hält 50 Bilder je Sekunde, Plakate 24 bis 35 während des Ladens
+  - [x] Ohne Folgenbild überall die Folgennummer, Standbilder aus Folgen auf allen Plattformen entfernt
+  - [x] Toter Code in TV-Client, Rust, Java und Swift gesucht, belegt und entfernt
+  - [x] Startbild in allen Oberflächen, ohne aufblitzende Anmeldung oder Lizenzseite
+  - [x] Farbe „Schwarz“, dunkle Kachelfarben mit Verlauf in „Dunkel“, einheitliche Farben in allen Menüs (TV am Gerät, Windows an Bildern geprüft)
+  - [x] „Modern“: Szenenbild oder schräges Plakat auf der Startseite, Reihen unter den Favoriten über die volle Breite
+  - [x] Reihen sprangen beim Rollen nach unten: Samsung schreibt Dezimalzahlen mit Komma, die App las sie als Trennzeichen. Am Gerät gemessen, Test ergänzt
+  - [x] Kacheln in „Dunkel“ wieder etwas heller (Tarik, 01.01.)
+  - [x] „Kino“: „Gerade beliebt“ und „Top 10 auf IMDb“ für Serien und Filme. Dado Connect liefert die Ranglisten täglich über `/charts.json` mit Namen in allen Sprachen der App, gezeigt wird, was der Anbieter hat. Ohne Antwort zählt wieder die Bewertung des Anbieters
+  - [x] „Sport“: „Jetzt“ erst ab Anpfiff und nur bis zum Spielende, „Demnächst“ für die nächsten 3 Stunden mit Countdown, „Heute“ mit allen Spielen des Tages. Vorher galt das Ende aus dem Programmführer („bis 6 Uhr“)
+  - [ ] Alles neu bauen, 1.0.9 veröffentlichen, Stores beliefern
 - [ ] **Serienseite wie die Filmseite · 01.01.2027 · Claude:** Tarik: Aussehen passt, aber der Hintergrund ist noch das vergrößerte Plakat. Stand: TV-Client, native App und Server fertig. Nächster Schritt: 1.0.9 damit veröffentlichen, danach die Stores.
-  - [x] Standbilder aus Folgen: mpv warf das fertige Bild weg, bevor die App es abholte (vorher 1 von 6, jetzt 6 von 6 echten Folgen). Fast schwarze Bilder zählen nicht mehr, gesucht wird bei 8, 16, 60 und 180 Sekunden
+  - [x] Standbilder aus Folgen wieder entfernt: langsam und oft unpassend, stattdessen steht dort die Folgennummer
   - [x] Tariks Korrekturen (01.01.): Titel, Knöpfe und Schauspieler stehen am Fernseher unten auf den Staffeln, gleicher Abstand über und unter den Schauspielern. Samsung gibt Videobilder nicht an Apps heraus, ohne IMDb-Bild steht dort die Folgennummer. Auf dem Gerät geprüft
   - [x] Echtes Szenenbild als Hintergrund, nie das vergrößerte Plakat. Serien haben beim Anbieter keine TMDB-Nummer, deshalb sucht Dado Connect nach Titel, Jahr und Schauspielern (Stichprobe: 33 von 40 gefunden, 31 mit Szenenbild, 26 mit Trailer). 4K-Bilder scheiterten in der nativen App an der Speichergrenze
   - [x] Trailer neben Abspielen, zufälliger Folge und Mehr lesen
   - [x] IMDb-Bewertung, Jahr und weitere Angaben
   - [x] Schauspieler in der Lücke zwischen den Knöpfen und den Staffeln, auf niedrigen Bildschirmen ausgeblendet
-  - [x] Manche Folgen haben keine richtige Vorschau: Der Anbieter liefert meist kein Bild, sonst oft nur 154 × 87 Pixel oder einen toten Link. Reihenfolge jetzt TMDB, IMDb (`/episodes.json`), Anbieter, Standbild
+  - [x] Manche Folgen haben keine richtige Vorschau: Der Anbieter liefert meist kein Bild, sonst oft nur 154 × 87 Pixel oder einen toten Link. Reihenfolge jetzt TMDB, IMDb (`/episodes.json`), Anbieter, Folgennummer
   - [ ] TV-Client und native App, danach veröffentlichen und Stores beliefern
 
 - [ ] **TV-Fehler nach 1.0.8 und Sport-Spielplan · 01.01.2027 · Claude, GPT, Antigravity:** Tarik hat auf Tizen 5 und Tizen 9 getestet. Stand: TV-Client und native App fertig. Nächster Schritt: 1.0.9 auf allen Plattformen veröffentlichen.

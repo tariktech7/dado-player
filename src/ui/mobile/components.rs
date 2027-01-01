@@ -22,6 +22,7 @@ use crate::theme;
 pub enum Icon {
     Home,
     Tv,
+    Ball,
     Film,
     Series,
     Search,
@@ -109,6 +110,19 @@ pub fn icon(ui: &Ui, rect: Rect, ic: Icon, color: Color32) {
                 ],
                 s,
             );
+        }
+        // The same ball as in the TV apps.
+        Icon::Ball => {
+            p.circle_stroke(c, r.width() * 0.5, s);
+            let at = |angle: f32, reach: f32| {
+                let angle = (angle - 90.0).to_radians();
+                c + vec2(angle.cos(), angle.sin()) * r.width() * reach
+            };
+            for corner in 0..5 {
+                let angle = corner as f32 * 72.0;
+                p.line_segment([at(angle, 0.2), at(angle + 72.0, 0.2)], s);
+                p.line_segment([at(angle, 0.2), at(angle, 0.5)], s);
+            }
         }
         Icon::Film => {
             p.rect_stroke(r, Rounding::same(3.0), s);
@@ -751,6 +765,10 @@ pub fn thumb(app: &mut App, ui: &Ui, key: &str, url: &str, rect: Rect, title: &s
         .rect_filled(rect, Rounding::same(10.0), surface(ui));
     if !url.is_empty() {
         app.request_image(key.to_string(), url.to_string());
+        if let Some(glow) = app.images.glows.get(key) {
+            let tint = Color32::WHITE.gamma_multiply(0.5);
+            crate::ui::kino::paint_cover(ui, glow, rect, 10.0, tint);
+        }
         if let Some(tex) = app.image(key) {
             ui.painter().image(
                 tex.id(),
@@ -774,134 +792,6 @@ pub fn thumb(app: &mut App, ui: &Ui, key: &str, url: &str, rect: Rect, title: &s
         bold(rect.height() * 0.42),
         muted(ui),
     );
-}
-
-// --------------------------------------------------------------- poster ----
-
-/// Poster card with title underneath. Returns the click response.
-pub fn poster_card(
-    app: &mut App,
-    ui: &mut Ui,
-    key: &str,
-    url: &str,
-    title: &str,
-    meta: &str,
-    w: f32,
-) -> Response {
-    let img_h = (w * 1.5).round();
-    let (rect, resp) = ui.allocate_exact_size(vec2(w, img_h + 44.0), Sense::click());
-    if !ui.is_rect_visible(rect) {
-        return resp;
-    }
-    let img = Rect::from_min_size(rect.min, vec2(w, img_h));
-
-    ui.painter()
-        .rect_filled(img, Rounding::same(RADIUS_SM), surface(ui));
-    let mut painted = false;
-    if !url.is_empty() {
-        app.request_image(key.to_string(), url.to_string());
-        if let Some(tex) = app.image(key) {
-            ui.painter().image(
-                tex.id(),
-                img,
-                Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
-                Color32::WHITE,
-            );
-            painted = true;
-        }
-    }
-    if !painted {
-        // Same treatment as `thumb()`: a centred initial on the surface colour.
-        // A provider that omits `cover` is common and a bare filled rectangle
-        // reads as a broken image. `thumb()` already did this, so the same
-        // empty `cover` rendered two different ways on two screens — the detail
-        // hero showed a letter tile while the grid showed a blank panel.
-        // Size is fixed rather than proportional to the card: at poster height
-        // (1.5 × width) a `0.42 × height` letter would be ~74 pt in a 3-column
-        // grid and would read as artwork rather than as a placeholder.
-        let letter = title
-            .chars()
-            .next()
-            .unwrap_or('•')
-            .to_uppercase()
-            .to_string();
-        let size = if w < 120.0 { 20.0 } else { FS_DISPLAY };
-        ui.painter().text(
-            img.center(),
-            Align2::CENTER_CENTER,
-            letter,
-            bold(size),
-            muted(ui),
-        );
-    }
-    if resp.is_pointer_button_down_on() {
-        ui.painter().rect_stroke(
-            img,
-            Rounding::same(RADIUS_SM),
-            Stroke::new(SEL_RING, accent(ui)),
-        );
-    }
-
-    let t = fit(ui, title, bold(FS_LABEL + 1.0), text(ui), w);
-    ui.painter()
-        .galley(pos2(img.left(), img.bottom() + 8.0), t, text(ui));
-    if !meta.is_empty() {
-        let m = fit(ui, meta, reg(FS_CAP), muted(ui), w);
-        ui.painter()
-            .galley(pos2(img.left(), img.bottom() + 26.0), m, muted(ui));
-    }
-    resp
-}
-
-/// One entry of a poster grid.
-pub struct PosterItem {
-    pub key: String,
-    pub url: String,
-    pub title: String,
-    pub meta: String,
-}
-
-/// Responsive poster grid. Returns the index that was tapped.
-pub fn poster_grid(
-    app: &mut App,
-    ui: &mut Ui,
-    layout: &Layout,
-    items: &[PosterItem],
-) -> Option<usize> {
-    let cols = layout.cols(100.0);
-    let cw =
-        ((layout.content_w() - layout.gap * (cols.saturating_sub(1)) as f32) / cols as f32).floor();
-    let mut clicked = None;
-    let mut i = 0usize;
-    while i < items.len() {
-        ui.horizontal(|ui| {
-            // `add_space` and the automatic item spacing both apply *between*
-            // children, so the laid-out gutter was `gap + 8` = 20 dp while `cw`
-            // above was computed from `gap` alone. Three columns therefore
-            // consumed `pad + 3·cw + 2·20` = 410 dp of a 411 dp screen: the
-            // right-hand column ran to the edge with no page margin, and the
-            // gutter did not match `GAP`. Zeroing the automatic spacing makes
-            // `gap` the gutter and the arithmetic true again.
-            ui.spacing_mut().item_spacing.x = 0.0;
-            ui.add_space(layout.pad);
-            for c in 0..cols {
-                if i >= items.len() {
-                    break;
-                }
-                let it = &items[i];
-                let resp = poster_card(app, ui, &it.key, &it.url, &it.title, &it.meta, cw);
-                if focus::clicked(ui, &resp) {
-                    clicked = Some(i);
-                }
-                if c + 1 != cols {
-                    ui.add_space(layout.gap);
-                }
-                i += 1;
-            }
-        });
-        ui.add_space(8.0);
-    }
-    clicked
 }
 
 // ---------------------------------------------------------------- chips ----
@@ -1024,13 +914,13 @@ pub fn button_at(ui: &mut Ui, rect: Rect, label: &str, primary: bool, enabled: b
     let (bg, fg) = if !enabled {
         (surface(ui), muted(ui))
     } else if primary {
-        (accent_fill(ui), Color32::WHITE)
+        crate::theme::primary(ui)
     } else {
         (surface(ui), text(ui))
     };
     let bg = if enabled && resp.is_pointer_button_down_on() {
         if primary {
-            accent_fill(ui).gamma_multiply(0.82)
+            bg.gamma_multiply(0.82)
         } else {
             pressed(ui)
         }
@@ -1049,26 +939,6 @@ pub fn button_at(ui: &mut Ui, rect: Rect, label: &str, primary: bool, enabled: b
         fg,
     );
     resp
-}
-
-/// 48 dp round icon button. Returns whether it was activated.
-pub fn icon_button(ui: &mut Ui, ic: Icon, size: f32, filled: bool) -> bool {
-    let (rect, resp) = ui.allocate_exact_size(Vec2::splat(size), Sense::click());
-    let r = size * 0.5;
-    if filled {
-        ui.painter()
-            .circle_filled(rect.center(), r, accent_fill(ui));
-    } else if resp.is_pointer_button_down_on() {
-        ui.painter()
-            .circle_filled(rect.center(), r, Color32::from_white_alpha(28));
-    }
-    icon(
-        ui,
-        Rect::from_center_size(rect.center(), Vec2::splat(size * 0.52)),
-        ic,
-        if filled { Color32::WHITE } else { text(ui) },
-    );
-    focus::clicked(ui, &resp)
 }
 
 // ---------------------------------------------------------------- field ----

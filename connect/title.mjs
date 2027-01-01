@@ -72,6 +72,29 @@ export async function titleFacts({film,kind,name,year,cast}){
  return {imdb:id,year:title.releaseYear?.year||0,trailer,backdrop:picture(scene?.url,1280)||picture(still?.url,1280),rating:title.ratingsSummary?.aggregateRating||0,
   cast:nodes(title.credits).filter(({name})=>name?.nameText?.text).map(({name,characters})=>({name:name.nameText.text,role:characters?.[0]?.name||'',photo:picture(name.primaryImage?.url,342)}))};
 }
+const LISTS={top:['TOP_RATED_MOVIES','TOP_RATED_TV_SHOWS'],popular:['MOST_POPULAR_MOVIES','MOST_POPULAR_TV_SHOWS']},SPOKEN=['de-DE','en-US','tr-TR','fr-FR','it-IT'];
+/** IMDb's best rated and currently most watched titles, each with its name in every language of the app. One request a day per list and language. */
+export async function charts(kind){
+ const list=async(chart,language)=>{
+  // Cloudflare keeps answers by address, so the language has to be part of it.
+  const query=`query ${language.slice(0,2)}{chartTitles(first:250,chart:{chartType:${chart}}){edges{node{id titleText{text} originalTitleText{text} releaseYear{year}}}}}`;
+  const answer=await globalThis.fetch('https://api.graphql.imdb.com/?query='+encodeURIComponent(query),{headers:{'Content-Type':'application/json',Accept:'application/json','User-Agent':'DadoConnect/1.0','x-imdb-client-name':'dado-player',
+   'x-imdb-user-language':language,'x-imdb-user-country':language.slice(3)},signal:AbortSignal.timeout(9000),cf:{cacheEverything:true,cacheTtlByStatus:{'200-299':DAY,'300-599':0}}});
+  const found=answer.ok&&nodes((await answer.json()).data?.chartTitles);
+  if(!found?.length)throw Error('Title list '+answer.status);
+  return found;
+ };
+ const merged=async names=>{
+  const titles=new Map(),chart=names[kind==='series'?1:0];
+  for(const found of await Promise.all(SPOKEN.map(language=>list(chart,language))))for(const {id,titleText,originalTitleText,releaseYear} of found){
+   if(!titles.has(id))titles.set(id,{year:releaseYear?.year||0,names:new Set()});
+   for(const text of [titleText?.text,originalTitleText?.text])if(text)titles.get(id).names.add(text);
+  }
+  return [...titles.values()].map(({year,names})=>({year,names:[...names]}));
+ };
+ const [top,popular]=await Promise.all([merged(LISTS.top),merged(LISTS.popular)]);
+ return {top,popular};
+}
 const EPISODES=`query E($id:ID!,$season:[String!]!,$after:ID){title(id:$id){episodes{episodes(first:100,after:$after,filter:{includeSeasons:$season}){pageInfo{hasNextPage endCursor}
  edges{node{series{displayableEpisodeNumber{episodeNumber{text}}} primaryImage{url width height}}}}}}}`;
 export const seasonQuery=params=>({id:/^tt\d{5,12}$/.test(params.get('i')||'')?params.get('i'):'',season:/^\d{1,4}$/.test(params.get('s')||'')?String(Number(params.get('s'))):''});

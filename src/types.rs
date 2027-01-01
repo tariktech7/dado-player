@@ -99,6 +99,8 @@ pub enum Theme {
     Warm,
     #[default]
     Dark,
+    /// Greys on real black.
+    Black,
     Light,
 }
 
@@ -108,19 +110,16 @@ impl Theme {
             Theme::System => "System",
             Theme::Warm => "Blau",
             Theme::Dark => "Dunkel",
+            Theme::Black => "Schwarz",
             Theme::Light => "Hell",
         }
-    }
-    pub fn all() -> [Theme; 4] {
-        [Theme::Warm, Theme::Dark, Theme::Light, Theme::System]
     }
     /// Resolve to "is dark" using the current Windows setting.
     pub fn resolve(self, system_dark: bool) -> bool {
         match self {
             Theme::System => system_dark,
-            Theme::Dark => true,
+            Theme::Dark | Theme::Black | Theme::Warm => true,
             Theme::Light => false,
-            Theme::Warm => true,
         }
     }
 }

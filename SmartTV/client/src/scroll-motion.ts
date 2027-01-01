@@ -14,7 +14,8 @@ export function glideOffset(el: HTMLElement) {
   const glide = glides.get(el);
   const matrix = glide && /^matrix(3d)?\((.+)\)$/.exec(getComputedStyle(glide.track).transform);
   if (!matrix) return {left: 0, top: 0};
-  const values = matrix[2].split(","), at = matrix[1] ? 12 : 4;
+  // Samsung writes these numbers in the language of the TV: "matrix(1, 0, 0, 1, 3,89, 0)".
+  const values = matrix[2].split(/,\s+/).map((value) => value.replace(",", ".")), at = matrix[1] ? 12 : 4;
   return {left: Number(values[at]) || 0, top: Number(values[at + 1]) || 0};
 }
 function stopGlide(el: HTMLElement) {

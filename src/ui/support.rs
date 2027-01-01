@@ -47,9 +47,9 @@ pub fn settings(ui: &mut Ui, language: AppLanguage) {
                     RichText::new(
                         language.text("☕ Spendier mir einen Kaffee", "☕ Buy me a coffee"),
                     )
-                    .color(egui::Color32::WHITE),
+                    .color(crate::theme::primary(ui).1),
                 )
-                .fill(crate::theme::accent_fill(ui)),
+                .fill(crate::theme::primary(ui).0),
             )
         })
         .inner

@@ -1,5 +1,4 @@
 import "./legacy-compat";
-import { clearEpisodeFrames } from "./episode-frames";
 import { animateNavigation, animatePage } from "./navigation-motion";
 import { cancelScroll } from "./scroll-motion";
 import appearance from "./shell-appearance";
@@ -75,6 +74,7 @@ import "./style.css";
 import "./cinema.css";
 import { CinemaContext, CinemaSearch, CinemaStage, CinemaTitle } from "./cinema";
 import { CinemaRow, cinemaRows, featuredItem } from "./cinema-data";
+import { useCharts } from "./film";
 import "./keyboard.css";
 import {ParentalControls,lockKey} from './parental';
 import {ParentalPanel} from './parental-ui';
@@ -83,6 +83,8 @@ import { LANGUAGES, type AppLanguage, fmt, languageLocale, setActiveLanguage, tr
 import { TERMS_VERSION, TermsGate, termsLocale } from "./terms-gate";
 configureGoogleTvViewport();
 installShellAppearance();
+// Up to 1.0.8 the app kept frames of episodes here.
+try { indexedDB.deleteDatabase("dado-episode-previews"); } catch { /* Nothing was stored. */ }
 
 type RefreshStatus = "idle" | "loading" | "success" | "error";
 
@@ -366,6 +368,28 @@ function Field({
       {checkbox ? <span class="setting-checkbox">{children}</span> : children}
     </label>
   );
+}
+function applyColours({ interfaceLayout, theme }: Settings) {
+  // A cinema is dark. The colour theme belongs to the other two layouts.
+  const colour = interfaceLayout === "cinema" ? "dark" : theme;
+  document.documentElement.dataset.layout = interfaceLayout;
+  document.documentElement.dataset.theme = colour !== "system" ? colour
+    : matchMedia("(prefers-color-scheme:light)").matches ? "light" : "dark";
+}
+/** The first picture of the app, until the library is there. */
+function Welcoming({ t, cancel }: { t: (de: string, en: string) => string; cancel?: () => void }) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), 4000);
+    return () => clearTimeout(timer);
+  }, []);
+  return <div class="loading">
+    <img class="brand-normal" src="d7.svg" alt="" /><img class="brand-dark" src="d7-dark.svg" alt="" />
+    <strong>Dado Player</strong>
+    <h1>{t("Deine Bibliothek wird geladen", "Loading your library")}</h1>
+    <span class="loading-bar" aria-hidden="true"><span /></span>
+    <div class="loading-cancel">{slow && cancel && <button ref={(button) => button?.focus()} onClick={cancel}>{t("Abbrechen", "Cancel")}</button>}</div>
+  </div>;
 }
 function startupProfile(saved: Saved): Profile | undefined {
   if (saved.signedOut) return undefined;
@@ -1678,17 +1702,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
     const root = document.getElementById("app");
     if (root) root.scrollTop = 0;
   }, [view, session?.id]);
-  useEffect(() => {
-    // A cinema is dark. The colour theme belongs to the other two layouts.
-    const d = cinema ? "dark" : saved.settings.theme;
-    document.documentElement.dataset.layout = saved.settings.interfaceLayout;
-    document.documentElement.dataset.theme =
-      d === "system"
-        ? matchMedia("(prefers-color-scheme:light)").matches
-          ? "light"
-          : "dark"
-        : d;
-  }, [saved.settings.theme, saved.settings.interfaceLayout]);
+  useLayoutEffect(() => applyColours(saved.settings), [saved.settings.theme, saved.settings.interfaceLayout]);
   useEffect(() => {
     if (providerRef.current) providerRef.current.settings = saved.settings;
   }, [saved.settings]);
@@ -1869,10 +1883,11 @@ function App({ initialSaved }: { initialSaved: Saved }) {
     };
   }, [history, seriesById, epg, saved.settings.clockFormat]);
   const cinemaView = cinemaPage && view !== "favorites" ? view === "vod" || view === "series" ? view : "home" : null;
+  const charts = useCharts(!!cinemaView);
   const cinemaSections = useMemo(() => cinemaView ? cinemaRows({
     page: cinemaView, catalog, history: resumeRows, favorites, liveFavorites: favorites.filter((item) => item.kind === "live"),
-    locked: (item) => parental.locked(pid, item),
-  }) : [], [parental.policy, cinemaView, catalog, resumeRows, favorites, saved.settings.language]);
+    locked: (item) => parental.locked(pid, item), charts, language: saved.settings.language,
+  }) : [], [charts, parental.policy, cinemaView, catalog, resumeRows, favorites, saved.settings.language]);
   const openLive = useMemo(() => view === "sport" ? catalog.live.filter((item) => !parental.locked(pid, item)) : EMPTY_ITEMS,
     [view === "sport", catalog.live, parental.policy, pid]);
   const cinemaFeature = useMemo(() => cinemaView ? featuredItem(cinemaView, catalog, (item) => parental.locked(pid, item)) : null, [parental.policy, cinemaView, catalog]);
@@ -2154,7 +2169,6 @@ function App({ initialSaved }: { initialSaved: Saved }) {
             detailCache.current.clear();
             clearEpg();
             for (const memory of Object.values(memories.current)) { memory.detail = null; memory.episodes = []; }
-            await clearEpisodeFrames();
             setCacheCleared(true);
           }}>{t("Jetzt leeren", "Clear now")}</button>
           {cacheCleared && <p role="status">{t("Cache geleert.", "Cache cleared.")}</p>}
@@ -2183,6 +2197,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
               [
                 ["warm", t("Blau", "Blue")],
                 ["dark", t("Dunkel", "Dark")],
+                ["black", t("Schwarz", "Black")],
                 ["light", t("Hell", "Light")],
                 ["system", "System"],
               ],
@@ -2629,6 +2644,8 @@ function App({ initialSaved }: { initialSaved: Saved }) {
       </div>
     </form>
   );
+  // The licence is usually known after a moment. Its page would only flash up.
+  if (!license.allowed && !license.ready && !license.canSkip && !license.error) return <Welcoming t={t} />;
   if (!license.allowed) return (
     <div class="welcome" data-license-gate>
       <div class="welcome-panel license-panel glass" role="region" aria-label={t("Lizenz & Freischaltung", "Licence & activation")}>
@@ -2764,19 +2781,10 @@ function App({ initialSaved }: { initialSaved: Saved }) {
           </div>
         </div>
       ) : busy ? (
-        <div class="loading">
-          <><img class="brand-normal" src="d7.svg" /><img class="brand-dark" src="d7-dark.svg" /></>
-          <h1>{t("Deine Bibliothek wird geladen", "Loading your library")}</h1>
-          <p>{t("Live-TV, Filme und Serien …", "Live TV, movies and series …")}</p>
-          <button
-            onClick={() => {
-              generation.current++;
-              setBusy(false);
-            }}
-          >
-            {t("Abbrechen", "Cancel")}
-          </button>
-        </div>
+        <Welcoming t={t} cancel={() => {
+          generation.current++;
+          setBusy(false);
+        }} />
       ) : (
         <>
           <div
@@ -3120,6 +3128,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
                     section={section}
                     logo={(i) => <Logo item={i} />}
                     multiview={() => { stop(); setMultiview(true); }}
+                    load={cinemaContext.load}
                   />
                 ) : view === "settings" ? (
                   settingsView()
@@ -3247,7 +3256,6 @@ function App({ initialSaved }: { initialSaved: Saved }) {
                   )
                 ) : (
                   <CatalogBrowser
-                    profileId={pid}
                     legend={<ShortcutLegend t={t} labels={[
                       t("Elternsperre", "Parental lock"), t("Suche", "Search"),
                       t("Favorit", "Favorite"), t("Sortierung", "Sort"),
@@ -3312,7 +3320,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
               reloadEpisodes={() => void openDetail(cinemaTitle, false, true)} history={history} related={cinemaRelated}
               marked={isFavorite(cinemaTitle)} context={cinemaContext} toggle={toggleFavorite} play={playDirect}
               openRelated={(item) => { cinemaTrail.current.push(cinemaTitle); openCinema(item); }} />}
-            {externalTitle && !cinema && <TitleDetail item={externalTitle} loadInfo={cinemaContext.load} profileId={pid} t={t} panel={externalTitlePanel}
+            {externalTitle && !cinema && <TitleDetail item={externalTitle} loadInfo={cinemaContext.load} t={t} panel={externalTitlePanel}
               close={closeExternalTitle} episodes={episodes} history={history}
               episodeLoad={episodeLoad} reloadEpisodes={() => void openDetail(externalTitle, true, true)}
               marked={isFavorite(externalTitle)} toggle={toggleFavorite} play={playTitle} playDirect={playDirect}
@@ -3591,6 +3599,7 @@ function Root() {
   const [initial, setInitial] = useState<Saved>(load);
   const [exitOpen, setExitOpen] = useState(false);
   setActiveLanguage(initial.settings.language);
+  useLayoutEffect(() => applyColours(initial.settings), []);
   useEffect(() => {
     window.dadoTvBoot?.ready();
     registerKeys();

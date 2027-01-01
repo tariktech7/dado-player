@@ -154,9 +154,9 @@ fn form(app: &mut App, ui: &mut Ui) {
             let login_btn = egui::Button::new(
                 RichText::new(localized("Anmelden", "Sign in"))
                     .size(12.0)
-                    .color(Color32::WHITE),
+                    .color(crate::theme::primary(ui).1),
             )
-            .fill(theme::accent_fill(ui))
+            .fill(theme::primary(ui).0)
             .rounding(Rounding::same(6.0));
             let sign_in = right_ui.add_enabled(!app.busy, login_btn);
             if app.pending_delete.is_none() {
@@ -279,9 +279,9 @@ fn form(app: &mut App, ui: &mut Ui) {
         })
         .size(14.5)
         .strong()
-        .color(Color32::WHITE),
+        .color(crate::theme::primary(ui).1),
     )
-    .fill(theme::accent_fill(ui))
+    .fill(theme::primary(ui).0)
     .rounding(Rounding::same(10.0));
     if ui.add_sized([ui.available_width(), 38.0], btn).clicked() && !app.busy {
         app.submit_form();

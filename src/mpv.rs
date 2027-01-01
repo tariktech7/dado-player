@@ -766,7 +766,3 @@ fn open_library(path: impl AsRef<std::ffi::OsStr>) -> Result<Library, libloading
 fn open_library(path: impl AsRef<std::ffi::OsStr>) -> Result<Library, libloading::Error> {
     unsafe { Library::new(path) }
 }
-
-#[cfg(any(target_os = "android", target_os = "windows"))]
-#[path = "episode_frame.rs"]
-pub(crate) mod episode_frame;

@@ -57,6 +57,10 @@ test('home panes scroll once per key and leave the motion to the compositor',()=
   // A repeat continues from the spot that is on screen, without a jump.
   track.drawn='matrix(1, 0, 0, 1, 0, 130)';
   assert.deepEqual(glideOffset(c.pane),{left:0,top:130});
+  // Samsung TVs set to German write a decimal comma. Read as a separator it threw the row down.
+  track.drawn='matrix(1, 0, 0, 1, 3,89407, 0)';
+  assert.deepEqual(glideOffset(c.pane),{left:3.89407,top:0});
+  track.drawn='matrix(1, 0, 0, 1, 0, 130)';
   moveScroll(c.pane,0,660);
   assert.equal(slides[0].cancelled,true);
   assert.equal(slides[1].from,'translate3d(0px, 460px, 0)');

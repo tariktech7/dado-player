@@ -22,7 +22,26 @@ struct Palette {
 }
 
 impl Palette {
-    fn get() -> &'static Self {
+    /// "Schwarz" and "Kino" keep their greys over the picture as well.
+    const GREY: Palette = Palette {
+        panel: Color32::from_rgba_premultiplied(15, 16, 19, 240),
+        button: Color32::from_rgb(0x20, 0x22, 0x27),
+        primary: Color32::from_rgb(0x3A, 0x3D, 0x45),
+        border: Color32::from_rgba_premultiplied(38, 38, 38, 38),
+        focus: Color32::WHITE,
+        text: Color32::from_rgb(0xF4, 0xF5, 0xF7),
+        muted: crate::theme::CINEMA_MUTED,
+    };
+
+    fn of(ui: &Ui) -> &'static Self {
+        if crate::theme::is_cinema(ui.visuals()) {
+            &Self::GREY
+        } else {
+            Self::shared()
+        }
+    }
+
+    fn shared() -> &'static Self {
         static COLORS: OnceLock<Palette> = OnceLock::new();
         COLORS.get_or_init(|| {
             let a = super::desktop::appearance();
@@ -57,7 +76,7 @@ fn pane<R>(
         .show(ctx, |area| {
             area.set_min_size(rect.size());
             area.set_clip_rect(rect);
-            let p = Palette::get();
+            let p = Palette::of(area);
             if !matches!(name, "transport" | "live-back") {
                 area.painter().rect(
                     rect.shrink(1.0),
@@ -81,7 +100,7 @@ fn button(
     primary: bool,
 ) -> bool {
     let response = ui.interact(rect, ui.id().with(id), Sense::click());
-    let p = Palette::get();
+    let p = Palette::of(ui);
     let focused = if crate::ui::mobile::focus::active() {
         crate::ui::mobile::focus::focused_id() == Some(response.id)
     } else {
@@ -189,9 +208,9 @@ fn line(ui: &Ui, at: egui::Pos2, width: f32, text: &str, size: f32, bold: bool) 
                 FontId::proportional(size)
             },
             if bold {
-                Palette::get().text
+                Palette::of(ui).text
             } else {
-                Palette::get().muted
+                Palette::of(ui).muted
             },
             width,
         );
@@ -245,7 +264,7 @@ fn live_hints(
         }
     });
     let painter = ui.painter();
-    let ink = Palette::get().text;
+    let ink = Palette::of(ui).text;
     let measure = |factor| {
         labels.each_ref().map(|label| {
             painter.layout_no_wrap(
@@ -660,6 +679,11 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     let mut layers = Vec::with_capacity(4);
     {
         let scrim = Color32::from_hex(&a.live_scrim_color).expect("bundled live scrim color");
+        let scrim = if crate::theme::is_cinema(&ctx.style().visuals) {
+            Color32::from_black_alpha(scrim.a())
+        } else {
+            scrim
+        };
         let height = if handheld_live {
             full.bottom() - bottom.top() + 40.0
         } else {
@@ -708,7 +732,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                     if marked {
                         Color32::from_rgb(255, 211, 107)
                     } else {
-                        Palette::get().text
+                        Palette::of(ui).text
                     },
                 );
             }
@@ -845,13 +869,13 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                     let galley = ui.painter().layout_no_wrap(
                         number.to_string(),
                         super::mobile::tokens::bold(a.live_number_font * s),
-                        Palette::get().text,
+                        Palette::of(ui).text,
                     );
                     let width = galley.size().x;
                     ui.painter().galley(
                         pos2(title_left, y - galley.size().y * 0.5),
                         galley,
-                        Palette::get().text,
+                        Palette::of(ui).text,
                     );
                     title_left += width + 26.0 * s;
                 }
@@ -1017,9 +1041,9 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             0.0
         }
         .clamp(0.0, 1.0);
-        let p = Palette::get();
+        let p = Palette::of(ui);
         ui.painter()
-            .rect_filled(track, 3.0 * s, Color32::from_rgb(128, 161, 194));
+            .rect_filled(track, 3.0 * s, p.muted.gamma_multiply(0.7));
         ui.painter().rect_filled(
             Rect::from_min_size(track.min, vec2(track.width() * fraction, track.height())),
             3.0 * s,
@@ -1137,7 +1161,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                     Align2::CENTER_CENTER,
                     aspect_label(app.settings.desktop_aspect, language),
                     FontId::proportional((28.0 * s).max(17.0)),
-                    Palette::get().text,
+                    Palette::of(ui).text,
                 );
             });
             layers.push(layer);
@@ -1295,7 +1319,7 @@ fn track_menu(
             }
         }
         let visuals = content.visuals_mut();
-        let p = Palette::get();
+        let p = Palette::of(ui);
         visuals.override_text_color = Some(p.text);
         for (widget, color) in [
             (&mut visuals.widgets.inactive, p.button),
@@ -1388,23 +1412,24 @@ mod tests {
 
     #[test]
     fn all_player_labels_keep_contrast_over_the_brightest_backdrop() {
-        let p = Palette::get();
-        let rgb = |color: Color32| {
-            let [r, g, b, _] = color.to_srgba_unmultiplied();
-            [r, g, b].map(|value| f64::from(value) / 255.0)
-        };
-        let alpha = f64::from(p.panel.a()) / 255.0;
-        assert!(alpha > 0.7 && alpha < 0.95);
-        // White maximizes every RGB channel after compositing.
-        let bright_scene = rgb(p.panel).map(|value| value * alpha + (1.0 - alpha));
-        for (foreground, background) in [
-            (p.muted, bright_scene),
-            (p.text, bright_scene),
-            (p.text, rgb(p.button)),
-            (p.text, rgb(p.primary)),
-        ] {
-            let ratio = (luminance(rgb(foreground)) + 0.05) / (luminance(background) + 0.05);
-            assert!(ratio > 4.5, "player text contrast: {ratio:.2}");
+        for p in [Palette::shared(), &Palette::GREY] {
+            let rgb = |color: Color32| {
+                let [r, g, b, _] = color.to_srgba_unmultiplied();
+                [r, g, b].map(|value| f64::from(value) / 255.0)
+            };
+            let alpha = f64::from(p.panel.a()) / 255.0;
+            assert!(alpha > 0.7 && alpha < 0.95);
+            // White maximizes every RGB channel after compositing.
+            let bright_scene = rgb(p.panel).map(|value| value * alpha + (1.0 - alpha));
+            for (foreground, background) in [
+                (p.muted, bright_scene),
+                (p.text, bright_scene),
+                (p.text, rgb(p.button)),
+                (p.text, rgb(p.primary)),
+            ] {
+                let ratio = (luminance(rgb(foreground)) + 0.05) / (luminance(background) + 0.05);
+                assert!(ratio > 4.5, "player text contrast: {ratio:.2}");
+            }
         }
     }
 }

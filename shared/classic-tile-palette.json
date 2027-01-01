@@ -22,5 +22,53 @@
     "icon-ink": "#541521",
     "icon-light": "#fff3f3",
     "icon-shade": "#efa8af"
+  },
+  "dark-live": {
+    "top": "#2E7BDA",
+    "bottom": "#0F3070",
+    "accent": "#B7E6FF",
+    "icon-ink": "#0B1F45",
+    "icon-light": "#f2f8ff",
+    "icon-shade": "#adc9ed"
+  },
+  "dark-vod": {
+    "top": "#D67F26",
+    "bottom": "#69300B",
+    "accent": "#FFD099",
+    "icon-ink": "#3D1A05",
+    "icon-light": "#fff6e5",
+    "icon-shade": "#edb87c"
+  },
+  "dark-series": {
+    "top": "#C22E52",
+    "bottom": "#55101F",
+    "accent": "#FFB5BD",
+    "icon-ink": "#3D0818",
+    "icon-light": "#fff3f3",
+    "icon-shade": "#efa8af"
+  },
+  "black-live": {
+    "top": "#3C3F46",
+    "bottom": "#1D1F23",
+    "accent": "#FFFFFF",
+    "icon-ink": "#15161a",
+    "icon-light": "#f6f7f9",
+    "icon-shade": "#b9bdc6"
+  },
+  "black-vod": {
+    "top": "#33363C",
+    "bottom": "#18191D",
+    "accent": "#FFFFFF",
+    "icon-ink": "#15161a",
+    "icon-light": "#f6f7f9",
+    "icon-shade": "#b9bdc6"
+  },
+  "black-series": {
+    "top": "#2A2C31",
+    "bottom": "#131417",
+    "accent": "#FFFFFF",
+    "icon-ink": "#15161a",
+    "icon-light": "#f6f7f9",
+    "icon-shade": "#b9bdc6"
   }
 }

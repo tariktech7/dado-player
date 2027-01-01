@@ -59,14 +59,41 @@ export function topRated(items: Item[], skip: Skip): Item[] {
 
 /** "DE - Film (2024) 4K" → title "Film", year and quality as separate facts. */
 export function titleParts(name: string): { title: string; year: string; quality: string } {
-  const year = /[([](19\d\d|20\d\d)[)\]]/.exec(name)?.[1] || "";
+  // "(DE-) Film - 2026" is how some providers write it. "Blade Runner - 2049" is a name.
+  const late = /\s[-–]\s((?:19|20)\d\d)$/.exec(name.trim())?.[1];
+  const ending = late && Number(late) <= new Date().getFullYear() + 1 ? late : "";
+  const year = /[([](19\d\d|20\d\d)[)\]]/.exec(name)?.[1] || ending;
   const quality = /\b(4K|UHD|HDR10\+?|HDR|DV|3D)\b/i.exec(name)?.[1].toUpperCase() || "";
-  const title = name
-    .replace(/^\s*[|[(]?\s*[A-Z]{2,3}\s*(?:[|\])]\s*[-:]?|\s[-–]\s)\s*/, "")
+  const title = (ending ? name.trim().slice(0, -7) : name)
+    .replace(/^\s*[|[(]?\s*[A-Z]{2,3}\s*(?:[-:]?\s*[|\])]\s*[-:]?|\s[-–]\s)\s*/, "")
     .replace(/\s*[([](?:19|20)\d\d[)\]]\s*/g, " ")
     .replace(/\s*[([]?\b(?:4K|UHD|HDR10\+?|HDR|DV|FHD|HEVC|H\.?265|1080p|2160p)\b[)\]]?\s*/gi, " ")
     .replace(/\s+/g, " ").trim();
   return { title: title || name, year, quality: quality === "UHD" ? "4K" : quality };
+}
+
+export interface Chart { year: number; names: string[] }
+export interface Charts { top: Chart[]; popular: Chart[] }
+const nameKey = (name: string) => searchText(name).replace(/&/g, " and ").replace(/['’`.]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+/** The first ten titles of an IMDb list that this provider has, in the order of the list. */
+export function charted(items: Item[], chart: Chart[], skip: Skip, language: string): Item[] {
+  const places = new Map<string, number[]>();
+  chart.forEach(({ names }, place) => new Set(names.map(nameKey)).forEach((key) => {
+    if (key) places.set(key, [...places.get(key) || [], place]);
+  }));
+  const own = new RegExp(`^\\W*${language}\\b`, "i");
+  const found: Array<Item | undefined> = [];
+  for (const item of items) {
+    const parts = titleParts(item.name), fits = places.get(nameKey(parts.title));
+    if (!fits || !item.logo || skip(item)) continue;
+    const year = Number(parts.year || item.year);
+    // A series may carry the year of a later season.
+    const place = fits.find((at) => !year || !chart[at].year || Math.abs(year - chart[at].year) < 2 || (item.kind === "series" && year > chart[at].year));
+    // Of several copies the one in the language of the app wins.
+    if (place !== undefined && (!found[place] || (own.test(item.name) && !own.test(found[place]!.name)))) found[place] = item;
+  }
+  const best = found.filter((item): item is Item => !!item).slice(0, 10);
+  return best.length >= 5 ? best : [];
 }
 
 export function facts(item: Item, info?: TitleInfo | null): string[] {
@@ -93,8 +120,10 @@ export function cinemaRows(options: {
   favorites: Item[];
   liveFavorites: Item[];
   locked?: Skip;
+  charts?: Partial<Record<"vod" | "series", Charts>>;
+  language?: string;
 }): CinemaRow[] {
-  const { page, catalog, history, favorites, liveFavorites, locked = () => false } = options;
+  const { page, catalog, history, favorites, liveFavorites, locked = () => false, charts = {}, language = "de" } = options;
   const rows: CinemaRow[] = [];
   const add = (row: CinemaRow) => { if (row.items.length) rows.push(row); };
   const wants = (kind: "vod" | "series") => page === "home" || page === kind;
@@ -114,8 +143,14 @@ export function cinemaRows(options: {
   const skip = { vod: unwanted(catalog.categories.vod, locked), series: unwanted(catalog.categories.series, locked) };
   for (const kind of kinds) {
     const film = kind === "vod";
-    add({ id: `top-${kind}`, kind: "top", items: topRated(catalog[kind], skip[kind]),
-      title: film ? t("Top 10 Filme nach Bewertung", "Top 10 movies by rating") : t("Top 10 Serien nach Bewertung", "Top 10 series by rating") });
+    const listed = (chart?: Chart[]) => chart ? charted(catalog[kind], chart, skip[kind], language) : [];
+    const best = listed(charts[kind]?.top);
+    add({ id: `popular-${kind}`, kind: "top", items: listed(charts[kind]?.popular),
+      title: film ? t("Gerade beliebte Filme", "Popular movies right now") : t("Gerade beliebte Serien", "Popular series right now") });
+    // Without the list from IMDb the ratings of the provider have to do.
+    add({ id: `top-${kind}`, kind: "top", items: best.length ? best : topRated(catalog[kind], skip[kind]),
+      title: best.length ? film ? t("Top 10 Filme auf IMDb", "Top 10 movies on IMDb") : t("Top 10 Serien auf IMDb", "Top 10 series on IMDb")
+        : film ? t("Top 10 Filme nach Bewertung", "Top 10 movies by rating") : t("Top 10 Serien nach Bewertung", "Top 10 series by rating") });
     add({ id: `new-${kind}`, kind: "poster", items: recentItems(catalog[kind], ROW_LIMIT, skip[kind]), more: page === kind ? "recent" : undefined,
       title: film ? t("Neue Filme", "New movies") : t("Neue Serien", "New series") });
   }

@@ -34,7 +34,7 @@ const HEADERS: [Icon; 10] = [
     Icon::Series,
     Icon::Play,
     Icon::StarOn,
-    Icon::Tv,
+    Icon::Ball,
     Icon::Search,
     Icon::Settings,
     Icon::Home,
@@ -261,9 +261,6 @@ pub fn show(app: &mut App, ctx: &Context, l: &Layout) {
         .frame(Frame::none().fill(bg))
         .show(ctx, |ui| {
             ui.painter().rect_filled(ctx.screen_rect(), 0.0, bg);
-            if app.tv_nav == 0 {
-                crate::ui::live::paint_tv_columns(ui, g.content, g.headers, true);
-            }
             paint_brand(ui, g.brand, app);
 
             let mut metas: Vec<Meta> = Vec::new();
