@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { cinemaRows, facts, featuredItem, recentItems, searchCatalog, sizedArt, titleParts, topRated } from "../src/cinema-data";
+import { versionLanguage } from "../src/film";
 import { titleInfo } from "../src/api";
 import type { Catalog, Item } from "../src/types";
 
@@ -101,4 +102,9 @@ test("title facts survive the different answers of the panels", () => {
     assert.deepEqual(titleInfo(empty), { year: "", genre: "", minutes: 0, rating: 0, plot: "", backdrop: "", cast: [], trailer: "", tmdb: "" });
   assert.deepEqual(facts(film(1, { name: "Film (2020) 4K", rating: 66 })), ["2020", "4K"]);
   assert.equal(sizedArt("https://art.invalid/p/original/a.jpg", 342), "https://art.invalid/p/original/a.jpg");
+});
+test("the trailer follows the version of the film", () => {
+  for (const [name, language] of [["(TR-) Oppenheimer - 2023", "tr"], ["DE - Film (2024)", "de"], ["|EN| Film", "en"], ["[FR] Film", "fr"], ["UK: Film", "en"], ["AT - Film", "de"]])
+    assert.equal(versionLanguage(name), language, name);
+  for (const name of ["Film", "IT", "UP (2009)", "X-Men", "WALL-E"]) assert.equal(versionLanguage(name), versionLanguage(""), name);
 });

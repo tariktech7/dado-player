@@ -29,7 +29,11 @@ document.body.appendChild(frame);
 
 const DAY=86400,VIDEO=/^[\w-]{11}$/;
 // Providers often link the wrong video: interviews, advertising, clips. The title of the video tells.
-const IS=/(^|[^a-z])(trailers?|fragman[ıi]?|bande[\s-]annonce)([^a-z]|$)/i,NOT=/teaser|reaction|review|recap|interview|behind the scenes|making of|breakdown|explained|fan[\s-]?made|concept|parod/i;
+const IS=/(^|[^a-z])(trailers?|tráiler|fragman[ıi]?|bande[\s-]annonce|zwiastun)([^a-z]|$)/i,NOT=/teaser|reaction|review|recap|interview|behind the scenes|making of|breakdown|explained|fan[\s-]?made|concept|parod/i;
+// Words in a video title that name its language. Without one the trailer is taken as the original or English.
+const SPOKEN={de:/deutsch|trailer german|german trailer/i,tr:/fragman|türkçe/i,fr:/bande[\s-]annonce|français|(^|[^a-z])vf([^a-z]|$)/i,es:/tráiler|español|castellano|latino/i,it:/italiano/i,
+ pt:/dublado|legendado|português/i,pl:/zwiastun|polski/i,nl:/nederlands/i,ru:/[а-я]{4}/i,ar:/[\u0600-\u06ff]{3}/,hi:/hindi|[\u0900-\u097f]{2}/i};
+const spoken=title=>Object.keys(SPOKEN).find(key=>SPOKEN[key].test(title))||'';
 async function load(url,seconds){
  const answer=await globalThis.fetch(url,{headers:{Accept:'application/json','User-Agent':'DadoConnect/1.0'},signal:AbortSignal.timeout(6000),cf:{cacheEverything:true,cacheTtlByStatus:{'200-299':seconds,'400-404':DAY,'429':0,'500-599':0}}});
  // Gone, private or not released for other apps.
@@ -39,18 +43,19 @@ async function load(url,seconds){
 }
 export const trailerQuery=params=>({film:/^\d{1,9}$/.test(params.get('t')||'')?params.get('t'):'',kind:params.get('k')==='series'?'shows':'movies',
  video:VIDEO.test(params.get('v')||'')?params.get('v'):'',language:/^[a-z]{2}$/.test(params.get('l')||'')?params.get('l'):'en'});
-/** The official trailer: German first for German viewers, otherwise what the provider links, if it really is one. */
+/** The trailer in the language of this version of the film, otherwise the English one. Never one in a third language. */
 export async function findTrailer({film,kind,video,language}){
  let failed=false;
  const listed=async wanted=>{
   const found=film?(await load(`https://api.kinocheck.com/${kind}?tmdb_id=${film}&language=${wanted}`,7*DAY))?.trailer:null;
   return found&&VIDEO.test(found.youtube_video_id)&&(found.categories||[]).includes('Trailer')?found.youtube_video_id:'';
  };
- const linked=async()=>{
+ const linked=async own=>{
   const title=video?(await load('https://www.youtube.com/oembed?format=json&url='+encodeURIComponent('https://www.youtube.com/watch?v='+video),7*DAY))?.title||'':'';
-  return IS.test(title)&&!NOT.test(title)?video:'';
+  const tongue=spoken(title);
+  return IS.test(title)&&!NOT.test(title)&&tongue===(own?language:'')?video:'';
  };
- for(const source of language==='de'?[()=>listed('de'),linked,()=>listed('en')]:[linked,()=>listed('en'),()=>listed('de')]){
+ for(const source of [...(language==='de'?[()=>listed('de')]:[]),...(language==='en'?[]:[()=>linked(true)]),()=>listed('en'),()=>linked(false)]){
   const id=await source().catch(()=>{failed=true;return '';});
   if(id)return {id,failed};
  }

@@ -192,8 +192,8 @@ test('trailer page may be framed by the TV apps and only frames the official pla
  const policy=page.headers.get('content-security-policy');assert.match(policy,/frame-src https:\/\/www\.youtube-nocookie\.com;/);assert.ok(!policy.includes('frame-ancestors'));
  assert.ok(!(await page.text()).includes('abcdefghijk'));assert.equal((await call('/trailer.js')).status,200);assert.equal((await call('/trailer.css')).status,200);
  assert.equal((await call('/')).headers.get('x-frame-options'),'DENY');});
-test('only a real trailer is offered, the German one first',async t=>{const {call}=await setup(),seen=[];
- let down=false;const titles={linked_clip:'Song Sung Blue | Oscars Luncheon',linked_tras:'Filmin Resmi Fragmanı',linked_teas:'Official Teaser Trailer'};
+test('only a real trailer is offered, in the language of the film or in English',async t=>{const {call}=await setup(),seen=[];
+ let down=false;const titles={linked_clip:'Song Sung Blue | Oscars Luncheon',linked_tras:'Filmin Resmi Fragmanı',linked_teas:'Official Teaser Trailer',linked_germ:'FILM Trailer German Deutsch',linked_orig:'Film | Official Trailer'};
  t.mock.method(globalThis,'fetch',async url=>{seen.push(url);if(down)return new Response('',{status:503});
   if(url.includes('oembed')){const title=titles[decodeURIComponent(url).slice(-11)];return title?Response.json({title}):new Response('Not Found',{status:404});}
   const german=url.endsWith('language=de');return Response.json(url.includes('tmdb_id=77')?{trailer:german?{youtube_video_id:'german_tra1',categories:['Trailer']}:{youtube_video_id:'english_tr1',categories:['Trailer']}}
@@ -201,6 +201,9 @@ test('only a real trailer is offered, the German one first',async t=>{const {cal
  const id=async query=>(await (await call('/trailer.json?'+query)).json()).id;
  assert.equal(await id('t=77&v=linked_tras&l=de'),'german_tra1');
  assert.equal(await id('t=77&v=linked_tras&l=tr'),'linked_tras');
+ assert.equal(await id('t=77&v=linked_tras&l=en'),'english_tr1');
+ assert.equal(await id('t=77&v=linked_germ&l=tr'),'english_tr1');
+ assert.equal(await id('v=linked_germ&l=tr'),'');assert.equal(await id('v=linked_germ&l=de'),'linked_germ');assert.equal(await id('v=linked_orig&l=tr'),'linked_orig');
  assert.equal(await id('t=78&v=linked_clip&l=de'),'english_tr2');
  assert.equal(await id('v=linked_teas&l=de'),'');assert.equal(await id('v=removed_vid&l=de'),'');
  seen.length=0;assert.equal(await id('t=1%26x&v=https&l=de'),'');assert.deepEqual(seen,[]);

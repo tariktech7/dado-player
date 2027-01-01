@@ -30,11 +30,19 @@ async function castPhotos(cast: CastMember[]): Promise<CastMember[] | null> {
   return filled.some((person, i) => person.photo !== cast[i].photo) ? filled : null;
 }
 
+const SPEECH: Record<string, string> = { AT: "de", CH: "de", GER: "de", TUR: "tr", UK: "en", US: "en", GB: "en", ENG: "en", FRA: "fr", ITA: "it", ESP: "es", LAT: "es", BR: "pt", AL: "sq", SE: "sv", DK: "da", GR: "el", CZ: "cs" };
+/** "(TR-) Film" is the Turkish version. Without such a mark the language of the app counts. */
+export function versionLanguage(name: string): string {
+  const mark = /^\s*[|[(]?\s*([A-Z]{2,3})\s*(?:-?\s*[|\])]|\s?[-–:]\s)/.exec(name)?.[1];
+  const language = mark && (SPEECH[mark] || (mark.length === 2 ? mark.toLowerCase() : ""));
+  return language || languageLocale().slice(0, 2);
+}
+
 /** Providers often link something else than the trailer. Dado Connect looks for the official one. */
-async function officialTrailer(kind: string, { tmdb, trailer }: TitleInfo): Promise<string> {
+async function officialTrailer({ kind, name }: Item, { tmdb, trailer }: TitleInfo): Promise<string> {
   if (!tmdb && !trailer) return "";
   try {
-    const answer = await fetch(`${connectConfig.apiUrl}/trailer.json?k=${kind}&t=${tmdb}&v=${trailer}&l=${languageLocale().slice(0, 2)}`, { credentials: "omit" });
+    const answer = await fetch(`${connectConfig.apiUrl}/trailer.json?k=${kind}&t=${tmdb}&v=${trailer}&l=${versionLanguage(name)}`, { credentials: "omit" });
     return answer.ok ? trailerId((await answer.json()).id) : "";
   } catch { return ""; }
 }
@@ -54,7 +62,7 @@ export function useInfo(item: Item | null, load: LoadInfo, delay: number): Title
         const add = (more: Partial<TitleInfo>) => { if (active && known) { known = { ...known, ...more }; setResult({ key, info: known }); } };
         setResult({ key, info: known });
         if (!info) return;
-        void officialTrailer(item.kind, info).then((trailer) => { if (trailer) add({ trailer }); });
+        void officialTrailer(item, info).then((trailer) => { if (trailer) add({ trailer }); });
         if (info.cast.some((person) => !person.photo)) void castPhotos(info.cast).then((cast) => { if (cast) add({ cast }); });
       }).catch(() => { if (active) setResult({ key, info: null }); });
     }, delay);

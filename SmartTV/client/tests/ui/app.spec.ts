@@ -5689,8 +5689,10 @@ test("a trailer that may not play here offers the code for the phone", async ({p
 });
 test("the official trailer replaces what the provider links, a wrong video is not offered", async ({page}) => {
   await films(page, 9, "modern", {...filmInfo, tmdb_id: 42});
+  const asked = page.waitForRequest(/trailer\.json/);
   await page.locator('.navigation [data-focus-key="vod"]').click();
   await page.locator(".catalog-poster").first().click();
+  expect(new URL((await asked).url()).searchParams.get("l")).toBe("de");
   await page.getByRole("button", {name: "Trailer ansehen"}).click();
   await expect(page.frameLocator(".trailer-stage iframe").frameLocator("iframe").locator("body")).toHaveText("offiziell_1 spielt");
 });
