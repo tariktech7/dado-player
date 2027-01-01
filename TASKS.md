@@ -4,6 +4,10 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
+- [ ] **Film- und Serienraster, neue Filmseite · 01.01.2027 · Claude:** [Designauftrag und Abnahme](docs/plans/VOD-FILM-DESIGN.md) prüfen: vier TV-Spalten, zwei volle Reihen plus ein Viertel; nur Filmdetails mit Szenenbild, Cast, Trailer und Laufzeit überarbeiten.
+
+- [ ] **Sport im Hauptmenü · 31.12.2026 · Claude:** [Machbarkeit, Quellen und Abnahmeliste](docs/plans/SPORT-LIVE.md) lesen und selbst prüfen. Erster Schritt: Ein Spiel aus dem eigenen EPG auf zwei Sendern finden und den gewählten Sender im normalen Player öffnen.
+
 ### Android: Fernbedienung, Maus und Touch überall, Schrift auf dem Beamer · 30.12.2026 · GPT (Umsetzung), Claude (Prüfung) · `feature/android-eingabe`, Worktree `../dado-eingabe`
 
 Tariks Auftrag: In der Android-App aus Google Play (`com.tarik.dadoplayer`) muss jedes Menü und jeder Button per Fernbedienung, Maus und Touchscreen erreichbar sein. Die Schrift sah auf seinem Android-Beamer sehr komisch aus; prüfen, ob eine Android-eigene Schrift besser ist.
