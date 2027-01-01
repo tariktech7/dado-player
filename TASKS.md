@@ -4,20 +4,24 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
-- [ ] **Gerätesync nimmt Sport mit · 01.01.2027 · Claude:** Tarik: „Meine Teams“ und der Liga-Filter sollen zwischen gekoppelten Geräten abgeglichen werden, am liebsten ohne neue Version. Bisher gingen nur Favoriten und Fortschritt mit. Nächster Schritt: 1.0.10 bauen und veröffentlichen, Google Play bekommt direkt 1.0.10.
+- [ ] **Gerätesync nimmt Sport mit · 01.01.2027 · Claude:** Tarik: „Meine Teams“ und der Liga-Filter sollen zwischen gekoppelten Geräten abgeglichen werden, am liebsten ohne neue Version. Bisher gingen nur Favoriten und Fortschritt mit. Stand: 1.0.10 ist auf GitHub und als TV-Update online, bei Microsoft und Google in Prüfung. Nächster Schritt: nach Googles Freigabe in der Play Console „veröffentlichen“ klicken, danach Amazon.
   - [x] Server überträgt Teams und Ligen, online seit 01.01.; Apps bis 1.0.9 bekommen sie nicht geschickt
   - [x] TV-Client und native App senden und übernehmen Teams und Ligen, Texte und Datenschutz angepasst, Tests grün
-  - [ ] 1.0.10 auf GitHub und als TV-Update
-  - [ ] 1.0.10 in Google Play, Microsoft Store und Amazon
+  - [x] 1.0.10 auf GitHub und als TV-Update, alle vier Raw-Dateien stimmen überein
+  - [x] 1.0.10 bei Microsoft (1.0.83.0) und Google (Build 111) am 01.01. eingereicht, die freigegebene 1.0.8 im Play Store veröffentlicht
+  - [ ] 1.0.10 in Google Play nach der Freigabe veröffentlichen (verwaltete Veröffentlichung ist an)
+  - [ ] 1.0.10 bei Amazon, sobald dort nichts mehr geprüft wird
+  - [ ] Abgleich von Teams und Ligen zwischen zwei echten Geräten testen
 
-- [ ] **Webseite und GitHub auffrischen · 01.01.2027 · Antigravity, GPT, Prüfung Claude:** Tarik: Die Webseite soll zu den Stores verlinken (Android direkt in den Play Store), und alle GitHub-Seiten samt Profil, Beschreibungen und Bildern sind veraltet. Erst nach der Veröffentlichung von 1.0.9, umgesetzt von den anderen KIs. Nächster Schritt: Aufträge über `ki`.
+- [ ] **Webseite und GitHub auffrischen · 01.01.2027 · Antigravity, GPT, Prüfung Claude:** Tarik: Die Webseite soll zu den Stores verlinken (Android direkt in den Play Store), und alle GitHub-Seiten samt Profil, Beschreibungen und Bildern sind veraltet. Erst nach der Veröffentlichung von 1.0.9, umgesetzt von den anderen KIs. Stand: alles online. Nächster Schritt: Amazon-Knopf, sobald der Link vorliegt.
   - [x] Webseite: Knöpfe und direkte Weiterleitung für Microsoft Store und Google Play, Texte auf 1.0.9, live seit 01.01. (umgesetzt von Antigravity, geprüft von Claude)
-  - [ ] Webseite: Startseite zeigt nur den Store des erkannten Geräts, alle nur unter „Alle Geräte“ (Auftrag bei Antigravity eingereiht)
-  - [ ] Webseite: Amazon-Knopf, sobald der öffentliche Link vorliegt; Bilder „Klassisch“ (zeigt noch Beta 7) und „Serien“ erneuern
-  - [ ] GitHub-Profil: Beschreibung und Projektliste aktuell
-  - [ ] Dado Player auf GitHub: README, Bilder, Funktionen, Beschreibung, Themen, Links
-  - [ ] Übrige öffentliche Projekte prüfen und veraltete Angaben berichtigen
-  - [ ] Ergebnisse geprüft und veröffentlicht
+  - [x] Webseite: Startseite zeigt nur den Store des erkannten Geräts, alle unter „Alle Geräte“; mit Windows, Android, iPhone und Mac geprüft
+  - [x] Webseite und GitHub zeigen Klassisch, Modern und Kino mit neuen Bildern (Antigravity, geprüft von Claude)
+  - [ ] Webseite: Amazon-Knopf, sobald der öffentliche Link vorliegt
+  - [x] GitHub-Profil: Beschreibung und Projektliste aktuell
+  - [x] Dado Player auf GitHub: README, Bilder, Funktionen, Beschreibung, Themen, Links
+  - [x] Übrige öffentliche Projekte prüfen und veraltete Angaben berichtigen
+  - [x] Ergebnisse geprüft und veröffentlicht
 
 - [ ] **Tempo und Aufräumen · 01.01.2027 · Claude:** Tarik: Im Hauptmenü dauert ein Tastendruck rund eine halbe Sekunde, alles soll sofort reagieren. Kommt noch in 1.0.9.
   - [x] Verzögerung am echten Fernseher gemessen und behoben: Fokus nach 9 bis 22 ms, Senderliste hält 50 Bilder je Sekunde, Plakate 24 bis 35 während des Ladens
