@@ -6,6 +6,7 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 - [ ] **Webseite und GitHub auffrischen · 01.01.2027 · Antigravity, GPT, Prüfung Claude:** Tarik: Die Webseite soll zu den Stores verlinken (Android direkt in den Play Store), und alle GitHub-Seiten samt Profil, Beschreibungen und Bildern sind veraltet. Erst nach der Veröffentlichung von 1.0.9, umgesetzt von den anderen KIs. Nächster Schritt: Aufträge über `ki`.
   - [x] Webseite: Knöpfe und direkte Weiterleitung für Microsoft Store und Google Play, Texte auf 1.0.9, live seit 01.01. (umgesetzt von Antigravity, geprüft von Claude)
+  - [ ] Webseite: Startseite zeigt nur den Store des erkannten Geräts, alle nur unter „Alle Geräte“ (Auftrag bei Antigravity eingereiht)
   - [ ] Webseite: Amazon-Knopf, sobald der öffentliche Link vorliegt; Bilder „Klassisch“ (zeigt noch Beta 7) und „Serien“ erneuern
   - [ ] GitHub-Profil: Beschreibung und Projektliste aktuell
   - [ ] Dado Player auf GitHub: README, Bilder, Funktionen, Beschreibung, Themen, Links
