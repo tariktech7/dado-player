@@ -3064,10 +3064,15 @@
     "fr": "La bande-annonce ne démarre pas ici ? Scannez le code avec votre téléphone.",
     "it": "Il trailer non parte qui? Scansiona il codice con il telefono."
   },
-  "Expected {day}, time not set": {
-    "tr": "Tahminen {day}, saat belli değil",
-    "fr": "Prévu {day}, heure à confirmer",
-    "it": "Previsto {day}, orario da definire"
+  "{day}, time not set": {
+    "tr": "{day}, saat belli değil",
+    "fr": "{day}, heure à confirmer",
+    "it": "{day}, orario da definire"
+  },
+  "In the match plan, without a channel in your list": {
+    "tr": "Maç programında var, listende kanal yok",
+    "fr": "Au calendrier, sans chaîne dans votre liste",
+    "it": "In calendario, senza canale nella tua lista"
   },
   "On now according to the match plan": {
     "tr": "Maç programına göre şu an oynanıyor",

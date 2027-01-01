@@ -126,7 +126,7 @@ test("a later repeat does not hide the planned kick-off and an open time is neve
   assert.deepEqual([match.start, match.broadcasts.length, match.later.length], [now + 600, 0, 1]);
   const sections = sportSections(events, now);
   assert.equal(sections.now.length, 0);
-  assert.equal(sections.later.length, 1);
+  assert.deepEqual([sections.later.length, sections.planned.length], [0, 2]);
 });
 test("a channel named after a match gets its time from the plan", () => {
   const channels = [channel("1", "EVENT 7: LEEDS VS EVERTON"), channel("2", "Leeds United TV"), channel("3", "Kino - Everton")];

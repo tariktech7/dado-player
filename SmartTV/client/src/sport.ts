@@ -372,12 +372,14 @@ export function sportEvents(guide: GuideEntry[], now: number, plan: Fixture[] = 
 
 export const SOON_SECONDS = 2 * 3600;
 export function sportSections(all: SportEvent[], now: number) {
-  const events = all.filter((event) => event.planned !== "day");
+  // Matches only the plan knows cannot be watched from this list. They come last.
+  const events = all.filter((event) => event.broadcasts.length);
   return {
     // A match on many channels at once is rarely a repeat.
     now: events.filter((event) => event.start <= now && event.end > now).sort((a, b) => Number(a.repeat) - Number(b.repeat) || b.broadcasts.length - a.broadcasts.length),
     soon: events.filter((event) => event.start > now && event.start <= now + SOON_SECONDS),
-    later: all.filter((event) => event.planned === "day" || event.start > now + SOON_SECONDS),
+    later: events.filter((event) => event.start > now + SOON_SECONDS),
+    planned: all.filter((event) => !events.includes(event)),
   };
 }
 /** Every side the guide names, for search and following. */

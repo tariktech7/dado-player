@@ -138,7 +138,7 @@ export function SportPage({ id, provider, channels, categories, teams, setTeams,
     return date.toDateString() === other.toDateString() ? t("Morgen", "Tomorrow")
       : date.toLocaleDateString(languageLocale(), { weekday: "short", day: "numeric", month: "short" });
   };
-  const when = (event: SportEvent) => event.planned === "day" ? fmt(t("Voraussichtlich {day}, Uhrzeit offen", "Expected {day}, time not set"), { day: day(event.start) })
+  const when = (event: SportEvent) => event.planned === "day" ? fmt(t("{day}, Uhrzeit offen", "{day}, time not set"), { day: day(event.start) })
     : event.planned && event.start <= now ? t("Läuft laut Spielplan", "On now according to the match plan")
     : event.start <= now
     ? fmt(t("Läuft laut TV-Plan · bis {time}", "On now according to the TV guide · until {time}"), { time: clock(event.end) })
@@ -245,6 +245,7 @@ export function SportPage({ id, provider, channels, categories, teams, setTeams,
     {cards(t("Jetzt", "Now"), sections.now)}
     {cards(t("Beginnt bald", "Starting soon"), sections.soon)}
     {cards(t("Demnächst", "Coming up"), sections.later)}
+    {cards(t("Laut Spielplan, ohne Sender in deiner Liste", "In the match plan, without a channel in your list"), sections.planned)}
     {!visible.length && <p class="empty-view" role="status">{none}</p>}
     <footer class="sport-foot">
       {guide.at > 0 && guide.until > 0 && <span>{fmt(t("Quelle: Programmführer deines Anbieters, Stand {time}. Bekannt bis {day}.", "Source: your provider's TV guide, as of {time}. Known until {day}."),
