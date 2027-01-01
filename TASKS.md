@@ -5,7 +5,8 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 ## In Arbeit
 
 - [ ] **Webseite und GitHub auffrischen · 01.01.2027 · Antigravity, GPT, Prüfung Claude:** Tarik: Die Webseite soll zu den Stores verlinken (Android direkt in den Play Store), und alle GitHub-Seiten samt Profil, Beschreibungen und Bildern sind veraltet. Erst nach der Veröffentlichung von 1.0.9, umgesetzt von den anderen KIs. Nächster Schritt: Aufträge über `ki`.
-  - [ ] Webseite: Knöpfe für Microsoft Store, Google Play und Amazon, Paket-Download nur noch als zweite Möglichkeit, Texte und Bilder auf 1.0.9
+  - [x] Webseite: Knöpfe und direkte Weiterleitung für Microsoft Store und Google Play, Texte auf 1.0.9, live seit 01.01. (umgesetzt von Antigravity, geprüft von Claude)
+  - [ ] Webseite: Amazon-Knopf, sobald der öffentliche Link vorliegt; Bilder „Klassisch“ (zeigt noch Beta 7) und „Serien“ erneuern
   - [ ] GitHub-Profil: Beschreibung und Projektliste aktuell
   - [ ] Dado Player auf GitHub: README, Bilder, Funktionen, Beschreibung, Themen, Links
   - [ ] Übrige öffentliche Projekte prüfen und veraltete Angaben berichtigen
@@ -23,7 +24,8 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
   - [x] „Kino“: „Gerade beliebt“ und „Top 10 auf IMDb“ für Serien und Filme. Dado Connect liefert die Ranglisten täglich über `/charts.json` mit Namen in allen Sprachen der App, gezeigt wird, was der Anbieter hat. Ohne Antwort zählt wieder die Bewertung des Anbieters
   - [x] „Sport“: „Jetzt“ erst ab Anpfiff und nur bis zum Spielende, „Demnächst“ für die nächsten 3 Stunden mit Countdown, „Heute“ mit allen Spielen des Tages. Vorher galt das Ende aus dem Programmführer („bis 6 Uhr“)
   - [x] Alles neu gebaut und 1.0.9 veröffentlicht: [GitHub](https://github.com/tariktech7/dado-player/releases/tag/v1.0.9), TV-Updates Build 84 öffentlich geprüft, Datenschutzseiten online
-  - [ ] Stores beliefern: Microsoft, Google Play, danach Amazon
+  - [x] Microsoft Store: 1.0.82.0 mit Neuerungen am 01.01. zur Zertifizierung eingereicht
+  - [ ] Google Play mit Build 110, danach Amazon
 - [ ] **Serienseite wie die Filmseite · 01.01.2027 · Claude:** Tarik: Aussehen passt, aber der Hintergrund ist noch das vergrößerte Plakat. Stand: TV-Client, native App und Server fertig. Nächster Schritt: 1.0.9 damit veröffentlichen, danach die Stores.
   - [x] Standbilder aus Folgen wieder entfernt: langsam und oft unpassend, stattdessen steht dort die Folgennummer
   - [x] Tariks Korrekturen (01.01.): Titel, Knöpfe und Schauspieler stehen am Fernseher unten auf den Staffeln, gleicher Abstand über und unter den Schauspielern. Samsung gibt Videobilder nicht an Apps heraus, ohne IMDb-Bild steht dort die Folgennummer. Auf dem Gerät geprüft
