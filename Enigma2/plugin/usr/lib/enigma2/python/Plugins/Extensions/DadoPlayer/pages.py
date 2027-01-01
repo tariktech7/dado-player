@@ -436,7 +436,7 @@ class Pages(object):
             self.legend(1870 - width - 24, 148, labels)
             title = t("Serien", "Series") if kind == KIND_SERIES else t("Filme", "Movies")
             self.heading(title, left + 18, 130, 700)
-            columns, start, step, card = (5 if self.shift else 7), left + 26, 198.5, 185
+            start = left + 26
         else:
             top, bottom = 194 + self.lift, 1054
             s.veil((492, 116 + self.lift, 1394, 938 - self.lift), .12)
@@ -445,7 +445,7 @@ class Pages(object):
                         align="left", pad=17, color="card" if self.cinema else None)
             self.legend(1868, 134 + self.lift, labels)
             self.heading(ui.category_name(kind), 510, 116 + self.lift, 900)
-            columns, start, step, card = 7, 518, 193.7, 180
+            start = 518
         s.exits["sort"] = {"down": "titles" if self.modern else "categories", "up": "~header", "right": "titles",
                            "left": "titles" if self.modern else None}
         s.exits["titles"] = {"left": "categories", "up": "sort" if self.modern else "~header"}
@@ -453,18 +453,21 @@ class Pages(object):
         if not items:
             self.empty(kind, (start, top, 1360 - self.shift, 300))
             return
+        # Two full rows and a quarter of the next, names included.
+        columns, gap = 4, 14
         _, offset = self.cursor("titles", len(items), 2, columns, rule=second_row)
         s.clip = s.bounds((0, top - 2, 1920, bottom - top + 2))
+        card, height = (1868 - start - 3 * gap) / 4.0, (bottom - top - 2 * gap) / 2.25
         for place in range(offset * columns, min(len(items), (offset + 3) * columns)):
             row, column = divmod(place - offset * columns, columns)
-            self.poster(place, items[place], (start + step * column, top + 328 * row, card, 328), row < 2)
+            self.poster(place, items[place], (start + (card + gap) * column, top + (height + gap) * row, card, height), row < 2)
         s.clip = None
 
     def poster(self, place, item, box, whole):
         s, ui = self.s, self.ui
         x, y, width, height = box
         inset = 6 if self.modern else 4
-        art = (x + inset, y + 6 if self.modern else y + 4, width - 2 * inset, 254)
+        art = (x + inset, y + 6 if self.modern else y + 4, width - 2 * inset, height - 74)
         on = None
         if self.modern:
             if self.focused("titles", place):
@@ -479,9 +482,10 @@ class Pages(object):
         s.round(art, 12, "shade")
         if not picture:
             s.text(art, "▷", 40, "muted", align="center", on="shade")
-        s.art(art, picture, 12, "cover", "shade")
+        s.art(art, picture, 12, "contain", "shade")
         self.star(art[0] + art[2] - 39, y + 13 if self.modern else y + 11, item, True)
-        s.text((x + 8, y + 266, width - 16, 54), item["name"], 21, on=on, lines=2, leading=25.2, middle=False)
+        s.text((x + 8, y + height - 62, width - 16, 54), item["name"], 21, on=on, align="center", lines=2, leading=25.2,
+               middle=False)
         if whole:
             s.target(("titles", place), box, lambda: ui.open(item), item)
 
@@ -490,7 +494,8 @@ class Pages(object):
     def detail(self, title):
         s, ui, t = self.s, self.ui, self.t
         item, series = title["item"], title["item"]["kind"] == KIND_SERIES
-        picture = title.get("backdrop") or ui.picture(item, 1280)
+        # A film shows its cover as a poster, never stretched over the page.
+        picture = title.get("backdrop") or (ui.picture(item, 1280) if series else None)
         shade = s.color("shade")
         s.fill((0, 0, 1920, 1080), shade)
         s.veils.append(((0, 0, 1920, 1080), 0))
@@ -498,6 +503,8 @@ class Pages(object):
             s.backdrop = (picture, (s.px(1920), s.px(1080)), "backdrop", shade), (0, 0, .38)
             if ui.art.ready(s.backdrop[0]):
                 s.shade("detail", shade)
+        elif not series and "backdrop" in title:
+            s.art((1360, 130, 440, 660), ui.picture(item, 440), 12, "contain", shade)
         text = 0xF5F8FE
         s.first = "actions"
         s.exits["back"] = {"down": "actions"}
