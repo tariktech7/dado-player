@@ -59,14 +59,17 @@ export function VirtualChannels({
   useEffect(() => {
     if (!epg) return;
     let cancelled = false;
-    void (async () => {
+    // Only once the list rests: programmes that arrive while it moves cost a TV
+    // more than half of its frames.
+    const timer = setTimeout(async () => {
       for (const item of items.slice(start, Math.min(end, start + 16))) {
         if (cancelled) return;
         await epg(item);
       }
-    })();
+    }, 400);
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
   }, [items, start]);
   return (

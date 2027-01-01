@@ -9,7 +9,7 @@ import { ALL_LEAGUES, LEAGUES, OTHER, leagueNation, leagueOf } from "./sport-lea
 import { usePlan } from "./sport-plan";
 import { itemKey, type Category, type Epg, type FollowedTeam, type Item } from "./types";
 
-const GUIDE_MS = 30 * 60_000, LOADERS = 6, REDRAW_MS = 2000, CHANNELS_AT_ONCE = 1200, CARDS = 30, CARDS_LATER = 12;
+const GUIDE_MS = 30 * 60_000, LOADERS = 6, REDRAW_MS = 4000, REST_MS = 700, CHANNELS_AT_ONCE = 1200, CARDS = 30, CARDS_LATER = 12;
 /** Matches without a channel: all that start in the next days, the important ones of three weeks. The rest appears for a search or a followed team. */
 const PLAN_ONLY = 3 * 86400, PLAN_TOP = 21 * 86400, TOP = 40;
 interface Stored { rows: Epg[]; at: number }
@@ -17,6 +17,11 @@ interface Stored { rows: Epg[]; at: number }
 const guides = new WeakMap<Provider, Map<string, Stored>>();
 const guideKey = (group: Item[]) => group[0].epgId ? `epg:${group[0].epgId}` : itemKey(group[0]);
 
+let keyAt = 0;
+/** Sorting hundreds of matches stops a TV for half a second. Not while somebody moves through them. */
+async function rested() {
+  while (Date.now() - keyAt < REST_MS) await new Promise((resolve) => setTimeout(resolve, 100));
+}
 function useGuide(provider: Provider | null, channels: Item[], categories: Category[], active: boolean, plan: Fixture[]) {
   const m3u = provider?.profile.kind === "M3u";
   const groups = useMemo(() => {
@@ -55,8 +60,12 @@ function useGuide(provider: Provider | null, channels: Item[], categories: Categ
     if (!open.length) { setState("ready"); return; }
     setState("loading");
     let stopped = false, failures = 0, shown = 0, busySince = Date.now();
+    const key = () => { keyAt = Date.now(); };
+    document.addEventListener("keydown", key, true);
     const worker = async () => {
       for (let group = open.shift(); group && !stopped; group = open.shift()) {
+        await rested();
+        if (stopped) return;
         try {
           const rows = await provider.programme(group[0]);
           if (stopped) return;
@@ -72,12 +81,12 @@ function useGuide(provider: Provider | null, channels: Item[], categories: Categ
         if (Date.now() - busySince > 12) { await new Promise((resolve) => setTimeout(resolve, 0)); busySince = Date.now(); }
       }
     };
-    void Promise.all(Array.from({ length: m3u ? 1 : LOADERS }, worker)).then(() => {
+    void Promise.all(Array.from({ length: m3u ? 1 : LOADERS }, worker)).then(rested).then(() => {
       if (stopped) return;
       setVersion((old) => old + 1);
       setState("ready");
     });
-    return () => { stopped = true; };
+    return () => { stopped = true; document.removeEventListener("keydown", key, true); };
   }, [provider, groups, wanted, active, attempt]);
   const guide = useMemo(() => {
     const stored = provider && guides.get(provider), entries: GuideEntry[] = named.concat(announced);

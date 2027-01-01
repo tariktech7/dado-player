@@ -535,7 +535,9 @@ function App({ initialSaved }: { initialSaved: Saved }) {
   const [selectedTitle, setSelectedTitle] = useState<Item | null>(null);
   const restoringPosterFocus = useRef(false);
   const catalogOrigin = useRef<{titleTop: number; categoryTop: number} | null>(null);
-  const epgRows = useRef<Record<string, Epg[]>>({});
+  const epgRows = useRef<Record<string, Epg[]>>({}),
+    epgQueue = useRef<Record<string, Epg[]>>({}),
+    epgFlush = useRef(0);
   const [epg, setEpg] = useState<Record<string, Epg[]>>({}),
     [resume, setResume] = useState<{ item: Item; position: number } | null>(
       null,
@@ -755,7 +757,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
     previousLive.current = null;
     latestLive.current = null;
     setSelectedTitle(null);
-    setEpg({});
+    clearEpg();
     setDetail(null);
     setEpisodes([]);
     setCatalog(emptyCatalog());
@@ -906,7 +908,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
       previousLive.current = null;
       latestLive.current = null;
       setSelectedTitle(null);
-      setEpg({});
+      clearEpg();
       epgPending.current.clear();
       setDetail(null);
       setEpisodes([]);
@@ -973,7 +975,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
       epgPending.current.clear();
       providerRef.current = provider;
       setCatalog(library);
-      setEpg({});
+      clearEpg();
       if (previewRef.current?.kind === "live") void getEpg(previewRef.current);
       if (selectedTitle?.kind === "series") void openDetail(selectedTitle);
       outcome = library.issues.length ? "error" : "success";
@@ -987,11 +989,22 @@ function App({ initialSaved }: { initialSaved: Saved }) {
     }
   }
   // A running preload keeps its first closure, so cached rows are read from here.
-  epgRows.current = epg;
+  epgRows.current = { ...epg, ...epgQueue.current };
+  function clearEpg() {
+    epgQueue.current = {};
+    setEpg({});
+  }
   const storeEpg = (key: string, rows: Epg[]) => {
     if (!rows.length && !epgRows.current[key]?.length) return;
     epgRows.current = { ...epgRows.current, [key]: rows };
-    setEpg((old) => ({ ...old, [key]: rows }));
+    epgQueue.current[key] = rows;
+    // Together, so a page of channels does not draw the whole app once per channel.
+    if (!epgFlush.current) epgFlush.current = window.setTimeout(() => {
+      const queued = epgQueue.current;
+      epgQueue.current = {};
+      epgFlush.current = 0;
+      setEpg((old) => ({ ...old, ...queued }));
+    }, 150);
   };
   const getEpg = async (item: Item) => {
     if (item.kind !== "live") return;
@@ -1914,7 +1927,6 @@ function App({ initialSaved }: { initialSaved: Saved }) {
   const channelRow = (item: Item) => (
     <button
       class={`channel ${preview?.id === item.id ? "selected" : ""}`}
-      onFocus={() => void getEpg(item)}
       onClick={() => void start(item)}
       data-channel={item.id}
       data-focus-key={itemKey(item)}
@@ -2140,7 +2152,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
             epgPending.current.clear();
             detailRequest.current++;
             detailCache.current.clear();
-            setEpg({});
+            clearEpg();
             for (const memory of Object.values(memories.current)) { memory.detail = null; memory.episodes = []; }
             await clearEpisodeFrames();
             setCacheCleared(true);

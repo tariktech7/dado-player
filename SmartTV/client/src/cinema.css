@@ -23,7 +23,7 @@
   --control-radius: 8px;
   --cinema-ease: cubic-bezier(.22, .8, .3, 1);
 }
-:root[data-layout="cinema"] .shell { --ambient-near: transparent; --ambient-far: transparent; background: var(--bg); }
+:root[data-layout="cinema"] .shell::before { display: none; }
 :root[data-layout="cinema"] .primary { background: #fff; color: #0b0c0f; }
 
 /* Navigation */

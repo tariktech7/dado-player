@@ -215,6 +215,14 @@ function Description({ text, action, t }: { text: string; action?: string; t: (d
 }
 
 // Only the viewport and adjacent rows exist in the DOM, irrespective of catalogue size.
+/** The poster in a handful of pixels. Stretched over the wide tile it is a soft
+ *  glow in the poster's own colours, without the cost of a blur filter on a TV. */
+function glow(image: HTMLImageElement) {
+  const canvas = image.parentElement?.querySelector("canvas"), paint = canvas?.getContext("2d");
+  if (!canvas || !paint) return;
+  const height = image.naturalWidth * canvas.height / canvas.width;
+  paint.drawImage(image, 0, Math.max(0, (image.naturalHeight - height) / 3), image.naturalWidth, height, 0, 0, canvas.width, canvas.height);
+}
 function PosterGrid({
   items,
   selected,
@@ -292,12 +300,14 @@ function PosterGrid({
         >
           <span class="poster-art">
             <span class="poster-favorite"><FavoriteMark marked={isFavorite} /></span>
+            {i.logo && <canvas class="poster-glow" width={8} height={6} />}
             {i.logo ? (
               <img
                 src={tvMediaUrl(sizedArt(i.logo, 342))}
                 alt=""
                 loading="lazy"
                 decoding="async"
+                onLoad={(e) => glow(e.currentTarget)}
                 onError={(e) => {
                   e.currentTarget.style.visibility = "hidden";
                 }}
