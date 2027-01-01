@@ -99,7 +99,7 @@
   "channel": "Version",
   "stable": "Stable",
   "beta": "Beta",
-  "stableNote": "You are downloading the latest stable version (1.0.9), including Cinema, Sports, Multiview and device sync.",
+  "stableNote": "You are downloading the latest stable version, including Cinema, Sports, Multiview and device sync.",
   "betaNote": "You get the latest beta for your device, or the stable version if no beta is available.",
   "loading": "Looking for the beta …",
   "failed": "The beta is not available right now. You are downloading the stable version.",
@@ -124,7 +124,7 @@
   "button": "Download",
   "altstore": "Open in AltStore Classic",
   "install": "Installation",
-  "installText": "Install the APK manually on Android, Google TV and compatible Fire TV devices. Samsung and LG packages are intended for developer-mode installation.",
+  "installText": "On Windows and Android, the store is the easiest way to install. On Google TV and Fire TV, install the APK yourself. Samsung and LG packages are intended for developer-mode installation.",
   "project": "Project and setup guides on GitHub",
   "libraries": "Third-party libraries, licences and source versions"
  },

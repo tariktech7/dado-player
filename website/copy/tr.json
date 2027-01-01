@@ -99,7 +99,7 @@
   "channel": "Sürüm",
   "stable": "Kararlı",
   "beta": "Beta",
-  "stableNote": "En yeni kararlı sürümü (1.0.9) indiriyorsun: Sinema, Spor, Multiview ve cihaz eşitleme dahil.",
+  "stableNote": "En yeni kararlı sürümü indiriyorsun: Sinema, Spor, Multiview ve cihaz eşitleme dahil.",
   "betaNote": "Cihazın için en yeni beta sürümü, beta yoksa kararlı sürüm indirilir.",
   "loading": "Beta aranıyor …",
   "failed": "Betaya şu anda ulaşılamıyor. Kararlı sürümü indiriyorsun.",
@@ -124,7 +124,7 @@
   "button": "İndir",
   "altstore": "AltStore Classic’te aç",
   "install": "Kurulum",
-  "installText": "APK’yı Android, Google TV ve uyumlu Fire TV cihazlarına elle kur. Samsung ve LG paketleri geliştirici modunda kurulum içindir.",
+  "installText": "Windows ve Android’de en kolay yol mağazadan kurmaktır. Google TV ve Fire TV’de APK’yı elle kur. Samsung ve LG paketleri geliştirici modunda kurulum içindir.",
   "project": "GitHub’da proje ve kurulum kılavuzları",
   "libraries": "Üçüncü taraf kütüphaneleri, lisanslar ve kaynak sürümleri"
  },
