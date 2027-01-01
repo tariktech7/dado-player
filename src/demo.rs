@@ -5,6 +5,25 @@ use crate::types::*;
 
 const TEST: &str = "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8";
 
+/// Facts of the first demo film. The trailer is the freely licensed "Big Buck Bunny".
+pub(crate) fn title_info() -> crate::types::TitleInfo {
+    crate::types::TitleInfo {
+        year: "2024".into(),
+        genre: "Drama".into(),
+        minutes: 112,
+        rating: "7.0".into(),
+        plot: "Ein Demofilm ohne echten Inhalt.".into(),
+        cast: vec![crate::types::CastMember {
+            name: "Mira Lehn".into(),
+            role: "Kim".into(),
+            photo: None,
+        }]
+        .into(),
+        trailer: Some("aqz-KE-bpKQ".into()),
+        ..Default::default()
+    }
+}
+
 // Fixture data is written field by field for readability; it is QA-only and
 // never part of a production path.
 #[allow(clippy::field_reassign_with_default)]

@@ -1046,6 +1046,10 @@ impl App {
     /// deterministic post-login screen without a live IPTV panel.
     pub fn load_demo(&mut self) {
         self.library = crate::demo::library();
+        if let Some(movie) = self.library.movies.first() {
+            self.title_infos
+                .insert((false, movie.id), crate::demo::title_info());
+        }
         self.active_profile = Some(Profile::new("Demo", ProfileKind::Xtream));
         self.view = View::Home;
         if self.history.is_empty() {
