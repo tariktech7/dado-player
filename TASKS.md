@@ -745,6 +745,8 @@ Ziel: Für jede Version jede Funktion erfassen, unerwünschte Unterschiede der S
 
 ## Erledigt
 
+- [x] **Story-Grafik zur Anmeldung · 02.01.2027 · Claude:** Beispiel für Xtream Codes im Format 1080 × 1920. Stand: fertig und angesehen, liegt wegen der Serveradresse nur lokal unter `Releases/Story/`. Nächster Schritt: keiner.
+- [x] **Fernseher aufräumen · 02.01.2027 · Claude:** Test-App `DadoNavTst` mit Tariks Freigabe entfernt, Dado Player ist noch da. Ob Installationsdateien übrig sind, zeigt der Fernseher nicht an. Nächster Schritt: keiner.
 - [x] **Story-Grafik zum Wechsel · 02.01.2027 · Claude:** Hochformat 1080 × 1920 mit Tariks Text, Logo und App-Farben für Vertriebspartner. Stand: fertig und angesehen, `marketing/story/Dado-Player-Story.png`. Nächster Schritt: keiner.
 ### Beta 9 · QR-Kamerazoom · Codex
 
