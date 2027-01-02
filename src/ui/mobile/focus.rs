@@ -538,7 +538,8 @@ fn find_next_where(
     let horizontal = matches!(dir, Dir::Left | Dir::Right);
     let c = cur.center();
     // Up and down always take the next row, also when nothing in it stands in
-    // the same column. Only within that row the column decides.
+    // the same column. Only within that row the column decides. What still stands
+    // beside the current control belongs to another column, not to the next row.
     let edges = |r: &Rect| match dir {
         Dir::Up => (-r.max.y, -r.min.y),
         _ => (r.min.y, r.max.y),
@@ -548,7 +549,7 @@ fn find_next_where(
             Dir::Up => c.y - r.center().y,
             _ => r.center().y - c.y,
         };
-        away > 1.0 && overlap_y(cur, *r) < cur.height().min(r.height()) * 0.5
+        away > 1.0 && overlap_y(cur, *r) < cur.height().min(r.height()) * 0.25
     };
     let row_end = if horizontal {
         f32::INFINITY
@@ -986,6 +987,20 @@ mod tests {
             assert_eq!(find_next(&rects, from, Dir::Down), Some(4));
             assert_eq!(find_next(&rects, 5 + from, Dir::Up), Some(4));
         }
+    }
+
+    #[test]
+    fn a_button_beside_the_row_in_the_next_column_is_not_the_way_down() {
+        // The sign-in page: tabs above two fields, a second column stands a little lower.
+        let rects = [
+            Rect::from_min_max(egui::pos2(280.0, 136.0), egui::pos2(447.0, 175.0)),
+            Rect::from_min_max(egui::pos2(112.0, 213.0), egui::pos2(362.0, 260.0)),
+            Rect::from_min_max(egui::pos2(370.0, 213.0), egui::pos2(618.0, 260.0)),
+            Rect::from_min_max(egui::pos2(634.0, 160.0), egui::pos2(811.0, 207.0)),
+            Rect::from_min_max(egui::pos2(821.0, 212.0), egui::pos2(915.0, 260.0)),
+        ];
+        assert!(matches!(find_next(&rects, 0, Dir::Down), Some(1 | 2)));
+        assert_eq!(find_next(&rects, 3, Dir::Down), Some(4));
     }
 
     #[test]

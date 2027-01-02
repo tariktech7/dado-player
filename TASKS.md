@@ -16,7 +16,9 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
   - [x] Samsung, LG, Google TV, Fire TV
   - [x] Windows, Android, iPhone
   - [x] Enigma2
-  - [ ] Veröffentlicht
+  - [x] Veröffentlicht als 1.1.1 auf GitHub und allen TVs (Build 88, öffentlich geprüft, auf Tariks Fernseher angekommen); Microsoft 1.1.85.0 in Zertifizierung
+  - [x] Nachtrag: Auf dem zweispaltigen Login von Windows, Android und iPhone führte Runter in 1.1.1 zur rechten Spalte. Behoben, in Google Play ab Build 114
+  - [ ] Nachtrag in Windows, APK und iPhone mit der nächsten Version ausliefern
 
 - [ ] **Menüs logischer und schneller · 02.01.2027 · Claude · `feature/vertical-focus`:** Tarik (nicht mehr erreichbar): Fernseher frei steuern, alle Menüs, Designs und Farben ausprobieren, kleine Verbesserungen an Logik, Tempo und Bedienung machen, Update veröffentlichen, danach Fernseher und Laptop ausschalten. Stand: begonnen. Nächster Schritt: Menüs durchgehen.
   - [x] Alle Menüs in allen Designs durchgegangen
@@ -28,7 +30,7 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
   - [x] Auf dem echten Fernseher nachgestellt und behoben: jeder Tastendruck löste einen eigenen Sprung aus (Stillstand 4,6 s). Jetzt ein Sprung beim Loslassen, längster Stillstand 0,07 s, mit HTML-Player und AVPlay geprüft. Zusätzlich setzte jedes Zeichnen die Seitensprache neu; eine Taste kostet jetzt 20 statt 145 ms
   - [x] Auswahl beim Abspielen einer angefangenen Serie (TV), auf dem Fernseher geprüft
   - [x] Auswahl in Windows, Android, iPhone und Enigma2 eingebaut, nur mit Tests geprüft
-  - [ ] Veröffentlicht
+  - [x] Veröffentlicht als 1.1.1
 
 - [ ] **LG antwortet nicht · 02.01.2027 · Claude:** Tarik: nachsehen, warum LG die App noch nicht freigegeben hat, und nachfragen. Stand: eingereicht am 18.12., Status „QA Processing“, keine Rückfrage von LG. Nächster Schritt: Antwort per E-Mail oder unter 1:1 Q&A abwarten.
   - [x] Anfrage über 1:1 Q&A geschickt (Kategorie App QA Schedule Check), Status „Inquiry Received“
