@@ -4,11 +4,12 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
-- [ ] **Tizen: Logo fehlt, App hängt · 02.01.2027 · Claude:** Tarik: Im Hauptmenü ist das Logo weg; die App hing einmal im Leerlauf und einmal nach mehrmaligem Vor und Zurück im Sportmenü. Schnelles Update gewünscht. Stand: Ursachen werden gesucht. Nächster Schritt: nachstellen.
-  - [ ] Logo im Hauptmenü wieder da
-  - [ ] Hänger im Sportmenü behoben
-  - [ ] Hänger im Leerlauf behoben
-  - [ ] TV-Update veröffentlicht und öffentlich geprüft
+- [ ] **Tizen: Logo fehlt, App hängt · 02.01.2027 · Claude:** Tarik: Im Hauptmenü ist das Logo weg; die App hing einmal im Leerlauf und einmal nach mehrmaligem Vor und Zurück im Sportmenü. Schnelles Update gewünscht. Mit Logo ist das App-Symbol auf dem Samsung-Startbildschirm gemeint. Stand: TV-Webupdate Build 86 (1.0.10) ist online, das Symbol ist offen. Nächster Schritt: Paket auf dem Fernseher neu installieren, sobald Tarik ihn freigibt.
+  - [ ] App-Symbol auf dem Startbildschirm wieder da (kommt aus dem installierten Paket, nicht aus dem Webupdate; Ursache offen)
+  - [x] Hänger im Sportmenü behoben: Vergleich des Programmführers läuft in Häppchen und nur bei neuen Daten; im 10-fach gebremsten Test fünfmal raus und rein von über 60 s auf 8 s
+  - [x] Hänger im Leerlauf auf der Sportseite behoben: alle 30 s 6,1 s Stillstand, jetzt höchstens 0,4 s. Auf anderen Seiten ließ sich kein Hänger nachstellen
+  - [x] TV-Update veröffentlicht und öffentlich geprüft (Build 86, beide Profile, beide Kanäle)
+  - [ ] Auf Tariks Fernseher geprüft
 
 - [ ] **Enigma2 scrollt langsam · 02.01.2027 · Claude:** Tarik: Das Bild auf der Box ist gut, aber jedes Scrollen ruckelt; fixen wie bei den anderen Apps und nur das Plugin als 1.0.11 Beta 1 veröffentlichen. Stand: behoben und veröffentlicht. Nächster Schritt: Tarik prüft auf der Box.
   - [x] Gemessen im echten Enigma2: 70 % der Zeit im Hauptthread verkleinerten Logos, dazu wurde jede gestaute Taste einzeln gezeichnet
