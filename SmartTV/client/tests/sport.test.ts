@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { channelIndex, eventRow, foremost, guideGroups, homeFirst, likelyChannels, matchesQuery, pairing, planEntries, readProgramme, sportChannel, sportEvents, sportOf, sideName, sportSections, teamsOf } from "../src/sport";
+import { channelIndex, condense, eventRow, foremost, guideGroups, homeFirst, likelyChannels, matchesQuery, pairing, planEntries, readProgramme, sportChannel, sportEvents, sportOf, whole, sideName, sportSections, teamsOf } from "../src/sport";
 import { readPlan } from "../src/sport-plan";
 import { ALL_LEAGUES, leagueOf } from "../src/sport-leagues";
 import type { Epg, Item } from "../src/types";
@@ -156,14 +156,14 @@ test("broadcasting rights only suggest channels whose guide says nothing else", 
   const rights = { "Premier League": { UK: ["sky sports main event", "sky sports premier league", "tnt sports 1"], DE: ["sky sport premier league"] } };
   const [event] = sportEvents([], now, [fixture("Arsenal", "Fulham", 3600)]);
   const rows = new Map([["0", [show("World Darts Championship", 0, 240)]], ["4", [show("Sendepause", 0, 240)]]]);
-  assert.deepEqual(likelyChannels(event, rights, channelIndex(list), rows).map((entry) => entry.id), ["5", "1", "4"]);
-  assert.deepEqual(likelyChannels({ ...event, repeat: true }, rights, channelIndex(list), rows), []);
+  assert.deepEqual(likelyChannels(event, rights, whole(channelIndex(list)), rows).map((entry) => entry.id), ["5", "1", "4"]);
+  assert.deepEqual(likelyChannels({ ...event, repeat: true }, rights, whole(channelIndex(list)), rows), []);
 });
 test("a channel named after a match gets its time from the plan", () => {
   const channels = [channel("1", "EVENT 7: LEEDS VS EVERTON"), channel("2", "Leeds United TV"), channel("3", "Kino - Everton")];
-  const found = planEntries(channels, [fixture("Leeds United", "Everton", 3600)], now);
+  const found = whole(planEntries(channels, [fixture("Leeds United", "Everton", 3600)], now));
   assert.deepEqual(found.map((entry) => [entry.channel.id, entry.rows[0].start]), [["1", now + 3600]]);
-  assert.equal(planEntries(channels, [fixture("Leeds United", "Everton", 5 * 86400)], now).length, 0);
+  assert.equal(whole(planEntries(channels, [fixture("Leeds United", "Everton", 5 * 86400)], now)).length, 0);
 });
 test("the plan file is only read where it is complete", () => {
   assert.deepEqual(readPlan(null), []);
@@ -231,4 +231,17 @@ test("the league filter reads the plan and guides of many languages", () => {
 });
 test("channels in the language of the app come first, channels for one match after them", () => {
   assert.deepEqual(homeFirst(["AR: BEIN 1", "DE: SERIE A - A - B (02.01 11:57)", "DE: DAZN 2", "UK: SKY"], (name) => name, "de"), ["DE: DAZN 2", "DE: SERIE A - A - B (02.01 11:57)", "AR: BEIN 1", "UK: SKY"]);
+});
+
+test("a condensed programme finds the same matches and drops what nobody needs", () => {
+  const now = 1_780_000_000, row = (title: string, from: number, minutes: number, description = "") => ({ title, description, start: now + from * 60, end: now + (from + minutes) * 60 });
+  const channel = { id: "1", kind: "live", name: "DE: Sky Sport 1 HD", category: "1", logo: "", url: "" } as const;
+  const rows = [row("Alte Serie", -3000, 45, "Lange her"), row("Fußball: Arsenal - Chelsea", -2000, 120), row("Fußball: Arsenal - Chelsea", -30, 120), row("Nachrichten", 90, 15, "Ein langer Text"),
+    row("Live aus London", 200, 130, "Leeds empfängt Everton zum Derby")];
+  const plan = [{ sport: "football" as const, start: now + 220 * 60, home: "Leeds United", away: "Everton", competition: "Premier League" }];
+  const kept = whole(condense(rows, [channel.name], now));
+  assert.deepEqual(kept.map((entry) => [entry.title, entry.description]), [["Fußball: Arsenal - Chelsea", ""], ["Fußball: Arsenal - Chelsea", ""], ["Nachrichten", ""], ["Live aus London", "Leeds empfängt Everton zum Derby"]]);
+  const events = sportEvents([{ channel, rows: kept }], now, plan);
+  assert.deepEqual(events, sportEvents([{ channel, rows }], now, plan));
+  assert.equal(events.length, 2);
 });

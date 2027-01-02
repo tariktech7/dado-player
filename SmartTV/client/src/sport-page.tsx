@@ -4,106 +4,15 @@ import type { Provider } from "./api";
 import { fmt, languageLocale, t } from "./i18n";
 import { TVInput } from "./input";
 import { isBackKey, scrollFocused } from "./platform";
-import { LATER_DAYS, channelIndex, eventRow, foremost, guideGroups, homeFirst, importance, likelyChannels, matchesQuery, planEntries, readAhead, sameSide, sideName, sportChannel, sportEvents, sportSections, teamsOf, type Fixture, type GuideEntry, type Sport, type SportDay, type SportEvent, type Team } from "./sport";
+import { LATER_DAYS, foremost, homeFirst, importance, likelyChannels, matchesQuery, sameSide, sideName, sportSections, teamsOf, type Sport, type SportDay, type SportEvent, type Team } from "./sport";
 import { ALL_LEAGUES, LEAGUES, OTHER, leagueNation, leagueOf } from "./sport-leagues";
+import { useGuide } from "./sport-guide";
 import { usePlan } from "./sport-plan";
-import { itemKey, type Category, type Epg, type FollowedTeam, type Item } from "./types";
+import { itemKey, type Category, type FollowedTeam, type Item } from "./types";
 
-const GUIDE_MS = 30 * 60_000, LOADERS = 6, REDRAW_MS = 4000, REST_MS = 700, CHANNELS_AT_ONCE = 1200, CARDS = 30, CARDS_LATER = 12;
+const CARDS = 30, CARDS_LATER = 12, DAYS_FIRST = 1, DAYS_MORE = 2, DAYS_MS = 300;
 /** Matches without a channel: all that start in the next days, the important ones of three weeks. The rest appears for a search or a followed team. */
 const PLAN_ONLY = 3 * 86400, PLAN_TOP = 21 * 86400, TOP = 40;
-interface Stored { rows: Epg[]; at: number }
-/** Lives as long as the signed-in profile, so coming back asks nobody again. */
-const guides = new WeakMap<Provider, Map<string, Stored>>();
-const guideKey = (group: Item[]) => group[0].epgId ? `epg:${group[0].epgId}` : itemKey(group[0]);
-
-let keyAt = 0;
-/** Sorting hundreds of matches stops a TV for half a second. Not while somebody moves through them. */
-async function rested() {
-  while (Date.now() - keyAt < REST_MS) await new Promise((resolve) => setTimeout(resolve, 100));
-}
-function useGuide(provider: Provider | null, channels: Item[], categories: Category[], active: boolean, plan: Fixture[]) {
-  const m3u = provider?.profile.kind === "M3u";
-  const groups = useMemo(() => {
-    const names = new Map(categories.map((category) => [category.id, category.name]));
-    // Sports channels first. General channels show matches too.
-    const sports: Item[] = [], rest: Item[] = [];
-    for (const channel of channels) if (sportChannel(channel.name, names.get(channel.category) || "")) sports.push(channel); else if (channel.epgId) rest.push(channel);
-    // Channels without a guide entry answer nothing where others have one.
-    const listed = sports.filter((channel) => channel.epgId);
-    return guideGroups((listed.length || m3u ? listed : sports).concat(rest));
-  }, [channels, categories, m3u]);
-  // Channels named after a match need no request at all.
-  const named = useMemo(() => {
-    const names = new Map(categories.map((category) => [category.id, category.name])), now = Date.now() / 1000;
-    return channels.reduce((list: GuideEntry[], channel) => {
-      const row = eventRow(channel.name, names.get(channel.category) || "", now);
-      if (row && row.end > now) list.push({ channel, rows: [row] });
-      return list;
-    }, []);
-  }, [channels, categories]);
-  const announced = useMemo(() => {
-    const dated = new Set(named.map((entry) => entry.channel.id));
-    return planEntries(channels.filter((channel) => !dated.has(channel.id)), plan, Date.now() / 1000);
-  }, [channels, named, plan]);
-  const [limit, setLimit] = useState(CHANNELS_AT_ONCE), [attempt, setAttempt] = useState(0), [version, setVersion] = useState(0),
-    [state, setState] = useState<"loading" | "ready" | "error">("loading");
-  // The guide of a playlist is one file. Other providers answer channel by channel.
-  const wanted = m3u ? groups.length : Math.min(limit, groups.length);
-  const available = !m3u || !!provider?.profile.epgUrl;
-  useEffect(() => {
-    if (!provider || !active || !available) return;
-    const stored = guides.get(provider) || new Map<string, Stored>();
-    guides.set(provider, stored);
-    const open = groups.slice(0, wanted).filter((group) => !(Date.now() - (stored.get(guideKey(group))?.at || 0) < GUIDE_MS));
-    setVersion((old) => old + 1);
-    if (!open.length) { setState("ready"); return; }
-    setState("loading");
-    let stopped = false, failures = 0, shown = 0, busySince = Date.now();
-    const key = () => { keyAt = Date.now(); };
-    document.addEventListener("keydown", key, true);
-    const worker = async () => {
-      for (let group = open.shift(); group && !stopped; group = open.shift()) {
-        await rested();
-        if (stopped) return;
-        try {
-          const rows = await provider.programme(group[0]);
-          if (stopped) return;
-          failures = 0;
-          stored.set(guideKey(group), { rows, at: Date.now() });
-          readAhead(rows, group[0].name);
-        } catch {
-          // A provider that keeps failing is left alone until the viewer asks again.
-          if (++failures >= LOADERS) { stopped = true; setState("error"); return; }
-        }
-        if (Date.now() - shown > REDRAW_MS) { shown = Date.now(); setVersion((old) => old + 1); }
-        // Keep the remote responsive while a long guide is read.
-        if (Date.now() - busySince > 12) { await new Promise((resolve) => setTimeout(resolve, 0)); busySince = Date.now(); }
-      }
-    };
-    void Promise.all(Array.from({ length: m3u ? 1 : LOADERS }, worker)).then(rested).then(() => {
-      if (stopped) return;
-      setVersion((old) => old + 1);
-      setState("ready");
-    });
-    return () => { stopped = true; document.removeEventListener("keydown", key, true); };
-  }, [provider, groups, wanted, active, attempt]);
-  const guide = useMemo(() => {
-    const stored = provider && guides.get(provider), entries: GuideEntry[] = named.concat(announced);
-    let at = 0, until = 0, filled = 0;
-    for (const group of groups) {
-      const found = stored?.get(guideKey(group));
-      if (!found) continue;
-      at = Math.min(at || found.at, found.at);
-      if (found.rows.length) filled++;
-      for (const row of found.rows) until = Math.max(until, row.end);
-      for (const channel of group) entries.push({ channel, rows: found.rows });
-    }
-    return { entries, at, until, filled };
-  }, [provider, groups, named, announced, version]);
-  return { ...guide, state: available ? state : "missing" as const, named: named.length, channels: groups.length, searched: wanted,
-    more: () => setLimit((old) => old + CHANNELS_AT_ONCE), retry: () => setAttempt((old) => old + 1) };
-}
 
 type Tab = Sport | "teams";
 const sportName = (sport: Sport) => sport === "football" ? t("Fußball", "Football") : sport === "basketball" ? t("Basketball", "Basketball") : "MMA / UFC";
@@ -113,6 +22,14 @@ const heading = (event: SportEvent) => event.teams.length ? event.teams.map(labe
 const variantName = (variant: string) => variant.split("-").filter(Boolean)
   .map((part) => part === "women" ? t("Frauen", "Women") : part === "youth" ? t("Jugend", "Youth") : part.toUpperCase()).join(" · ");
 
+const formats = new Map<string, Intl.DateTimeFormat>();
+/** Building a format costs a TV more than the whole card, so each one is built once. */
+function dateText(date: Date, options: Intl.DateTimeFormatOptions): string {
+  const key = languageLocale() + JSON.stringify(options);
+  let format = formats.get(key);
+  if (!format) formats.set(key, format = new Intl.DateTimeFormat(languageLocale(), options));
+  return format.format(date);
+}
 const kickoff = (event: SportEvent) => event.kickoff || event.start;
 /** Counts alone, so that the page itself is not drawn every second. */
 function Countdown({ to, done }: { to: number; done: () => void }) {
@@ -208,16 +125,22 @@ export function SportPage({ id, provider, channels, categories, teams, setTeams,
     return () => clearInterval(timer);
   }, []);
   const started = () => setNow(Date.now() / 1000);
-  const events = useMemo(() => sportEvents(guide.entries, now, plan), [guide.entries, now, plan]);
-  const index = useMemo(() => channelIndex(channels), [channels]), rows = useMemo(() => new Map(guide.entries.map((entry) => [entry.channel.id, entry.rows])), [guide.entries]);
-  const known = useMemo(() => teamsOf(events), [events]);
+  const { events, index, rows } = guide;
   const search = query.trim();
+  const known = useMemo(() => search ? teamsOf(events) : [], [events, !search]);
   const follows = (event: SportEvent) => teams.some((team) => team.term ? matchesQuery(text(event), team.name) : event.teams.some((side) => sameSide(side.id, team.id)));
   const inLeagues = (event: SportEvent) => !leagues || event.sport !== "football" || leagues.includes(leagueOf(event, plan));
   const closeFilter = () => { setFilter(false); find("sport-filter")?.focus({ preventScroll: true }); };
   const visible = useMemo(() => events.filter((event) => search ? matchesQuery(text(event), search) : tab === "teams" ? follows(event) : event.sport === tab && inLeagues(event) && (!event.planned || (event.planned === "time" && (importance(event) >= TOP || (leagues && tab === "football") ? event.start < now + PLAN_TOP : event.start < now + PLAN_ONLY)))),
     [events, search, tab, teams, leagues]);
-  const sections = sportSections(visible, now);
+  const sections = useMemo(() => sportSections(visible, now), [visible, now]);
+  // Three weeks of cards at once stop a TV for a second. The first screens come at once, the other days right after.
+  const [drawn, setDrawn] = useState(DAYS_FIRST), complete = drawn >= sections.days.length;
+  useEffect(() => {
+    if (complete) return;
+    const timer = setTimeout(() => setDrawn((old) => old + DAYS_MORE), DAYS_MS);
+    return () => clearTimeout(timer);
+  }, [drawn, complete]);
   const opened = events.find((event) => event.id === openId);
   const followed = (team: string) => teams.some((entry) => entry.id === team);
   const toggle = (team: FollowedTeam) => setTeams(followed(team.id) ? teams.filter((entry) => entry.id !== team.id) : [...teams, team]);
@@ -226,16 +149,16 @@ export function SportPage({ id, provider, channels, categories, teams, setTeams,
     const date = new Date(at * 1000), other = new Date(now * 1000);
     if (date.toDateString() === other.toDateString()) return t("Heute", "Today");
     other.setDate(other.getDate() + 1);
-    return date.toDateString() === other.toDateString() ? `${t("Morgen", "Tomorrow")}, ${date.toLocaleDateString(languageLocale(), { day: "numeric", month: "short" })}`
-      : date.toLocaleDateString(languageLocale(), { weekday: "short", day: "numeric", month: "short" });
+    return date.toDateString() === other.toDateString() ? `${t("Morgen", "Tomorrow")}, ${dateText(date, { day: "numeric", month: "short" })}`
+      : dateText(date, { weekday: "short", day: "numeric", month: "short" });
   };
   const dayTitle = ({ start, offset }: SportDay) => {
     if (offset >= LATER_DAYS) return t("Später", "Later");
-    const date = new Date(start * 1000).toLocaleDateString(languageLocale(), { weekday: "long", day: "numeric", month: "long" });
+    const date = dateText(new Date(start * 1000), { weekday: "long", day: "numeric", month: "long" });
     const near = offset === 0 ? t("Heute", "Today") : offset === 1 ? t("Morgen", "Tomorrow") : offset === 2 ? t("Übermorgen", "Day after tomorrow") : "";
     return near ? `${near} · ${date}` : date;
   };
-  const when = (event: SportEvent) => event.planned === "day" ? fmt(t("Um den {day}, genauer Termin offen", "Around {day}, exact date not set"), { day: new Date(event.start * 1000).toLocaleDateString(languageLocale(), { day: "numeric", month: "long" }) })
+  const when = (event: SportEvent) => event.planned === "day" ? fmt(t("Um den {day}, genauer Termin offen", "Around {day}, exact date not set"), { day: dateText(new Date(event.start * 1000), { day: "numeric", month: "long" }) })
     : kickoff(event) <= now ? fmt(t("Läuft · Beginn {time}", "On now · started {time}"), { time: clock(kickoff(event)) })
     : day(kickoff(event)) === t("Heute", "Today") ? fmt(t("Beginn {time}", "Starts {time}"), { time: clock(kickoff(event)) })
     : `${day(kickoff(event))}, ${clock(kickoff(event))}`;
@@ -334,7 +257,7 @@ export function SportPage({ id, provider, channels, categories, teams, setTeams,
     {all !== title && list.length > limit && <button class="sport-more" data-focus-key={`sport-more:${title}`} onClick={() => setAll(title)}>{fmt(t("Alle {count} anzeigen", "Show all {count}"), { count: list.length })}</button>}
   </section>;
   const none = guide.state === "missing" ? t("Zu dieser Playlist fehlt ein Programmführer. Trage im Profil eine XMLTV-Adresse ein.", "This playlist has no TV guide. Add an XMLTV address to the profile.")
-    : !guide.channels && !guide.named ? t("In deiner Senderliste wurden keine Sportsender gefunden.", "No sports channels were found in your list.")
+    : guide.listed && !guide.channels && !guide.named ? t("In deiner Senderliste wurden keine Sportsender gefunden.", "No sports channels were found in your list.")
     : guide.state === "error" && !guide.filled ? t("Dein Anbieter ist gerade nicht erreichbar.", "Your provider cannot be reached right now.")
     : guide.state === "loading" ? t("Programmführer wird durchsucht …", "Searching the TV guide…")
     : !guide.filled ? t("Dein Anbieter liefert für diese Sender keinen Programmführer.", "Your provider has no TV guide for these channels.")
@@ -358,9 +281,9 @@ export function SportPage({ id, provider, channels, categories, teams, setTeams,
       : tab === "teams" && teams.length > 0 && <div class="sport-teams">{teams.map(followButton)}</div>}
     {cards(t("Jetzt", "Now"), sections.now)}
     {cards(t("Demnächst", "Starting soon"), sections.soon, CARDS, "soon")}
-    {sections.days.map((entry) => cards(dayTitle(entry), entry.events, entry.offset < 2 ? CARDS : CARDS_LATER, entry.offset ? "" : "today"))}
-    {cards(t("Termin noch offen", "Date not set yet"), sections.open)}
-    {cards(t("Wiederholungen", "Repeats"), sections.repeats, CARDS_LATER)}
+    {sections.days.slice(0, drawn).map((entry) => cards(dayTitle(entry), entry.events, entry.offset < 2 ? CARDS : CARDS_LATER, entry.offset ? "" : "today"))}
+    {complete && cards(t("Termin noch offen", "Date not set yet"), sections.open)}
+    {complete && cards(t("Wiederholungen", "Repeats"), sections.repeats, CARDS_LATER)}
     {!visible.length && <p class="empty-view" role="status">{none}</p>}
     <footer class="sport-foot">
       {guide.at > 0 && guide.until > 0 && <span>{fmt(t("Quelle: Programmführer deines Anbieters, Stand {time}. Bekannt bis {day}.", "Source: your provider's TV guide, as of {time}. Known until {day}."),

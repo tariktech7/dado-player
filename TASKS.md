@@ -4,6 +4,12 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
+- [ ] **Tizen: Logo fehlt, App hängt · 02.01.2027 · Claude:** Tarik: Im Hauptmenü ist das Logo weg; die App hing einmal im Leerlauf und einmal nach mehrmaligem Vor und Zurück im Sportmenü. Schnelles Update gewünscht. Stand: Ursachen werden gesucht. Nächster Schritt: nachstellen.
+  - [ ] Logo im Hauptmenü wieder da
+  - [ ] Hänger im Sportmenü behoben
+  - [ ] Hänger im Leerlauf behoben
+  - [ ] TV-Update veröffentlicht und öffentlich geprüft
+
 - [ ] **Enigma2 scrollt langsam · 02.01.2027 · Claude:** Tarik: Das Bild auf der Box ist gut, aber jedes Scrollen ruckelt; fixen wie bei den anderen Apps und nur das Plugin als 1.0.11 Beta 1 veröffentlichen. Stand: behoben und veröffentlicht. Nächster Schritt: Tarik prüft auf der Box.
   - [x] Gemessen im echten Enigma2: 70 % der Zeit im Hauptthread verkleinerten Logos, dazu wurde jede gestaute Taste einzeln gezeichnet
   - [x] Bilder warten, bis die Liste 250 ms ruht; gestaute Tasten teilen sich ein Bild; verdeckte Flächen werden nicht mehr gezeichnet (Live-TV 228 auf 13 je Taste)

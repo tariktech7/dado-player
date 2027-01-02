@@ -3,7 +3,7 @@
   "androidBuild": 111,
   "iosBuild": 102,
   "windowsBuild": 83,
-  "tizenBuild": 85,
+  "tizenBuild": 86,
   "channel": "stable",
   "enigma2Beta": 1
 }

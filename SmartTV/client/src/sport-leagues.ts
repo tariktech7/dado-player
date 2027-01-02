@@ -51,6 +51,14 @@ function named(competition: string): string {
 }
 /** Where the guide says nothing, the season plan knows in which league the two sides meet. */
 export function leagueOf(event: SportEvent, plan: Fixture[]): string {
+  const old = leagues.get(event);
+  if (old?.plan === plan) return old.league;
+  const league = findLeague(event, plan);
+  leagues.set(event, { plan, league });
+  return league;
+}
+const leagues = new WeakMap<SportEvent, { plan: Fixture[]; league: string }>();
+function findLeague(event: SportEvent, plan: Fixture[]): string {
   if (event.teams.some((side) => side.variant)) return OTHER;
   if (event.teams.length === 2 && event.teams.every((side) => nationName(side.id.slice(side.id.lastIndexOf(":") + 1), ""))) return "national";
   return (event.league && named(event.league)) || named(event.competition) || named(pairingLeague(event.teams, plan)) || OTHER;

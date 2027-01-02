@@ -220,7 +220,40 @@ function remembered(row: Epg, channel: string) {
   return result;
 }
 
-export const readAhead = (rows: Epg[], channel: string) => rows.forEach((row) => remembered(row, channel));
+/** Only these lengths can be a match the plan knows. */
+const matchLong = (row: Epg) => row.end - row.start >= 80 * 60 && row.end - row.start <= 6 * 3600;
+/**
+ * Reads a programme and keeps what the page needs of it: every match, and of what else is still to come the time and title.
+ * A whole week of every channel would fill the memory of a TV. Yields, so that a caller can let the remote through.
+ */
+export function* condense(rows: Epg[], channels: string[], now: number): Generator<void, Epg[]> {
+  const kinds = new Map(channels.map((channel) => [channelKind(channel), channel])), kept: Epg[] = [];
+  for (const row of rows) {
+    let match = false;
+    for (const channel of kinds.values()) { const { found, open } = remembered(row, channel); if (found || open) { match = true; break; } }
+    if (match) kept.push(row);
+    else if (row.end > now - 6 * 3600) kept.push(matchLong(row) ? row : { title: row.title, description: "", start: row.start, end: row.end });
+    yield;
+  }
+  return kept;
+}
+const told = new WeakMap<Epg[], Map<string, Epg[]>>();
+/** The rows that name a match. Most name none, and every look at the page would read them all again. */
+function matchRows(rows: Epg[], channel: string): Epg[] {
+  let kinds = told.get(rows);
+  if (!kinds) told.set(rows, kinds = new Map());
+  const kind = channelKind(channel);
+  let list = kinds.get(kind);
+  if (!list) kinds.set(kind, list = rows.filter((row) => { const { found, open } = remembered(row, channel); return row.end > row.start && (found || open); }));
+  return list;
+}
+const hitRows = new WeakMap<Epg[], { plan: Fixture[]; rows: Epg[] }>();
+/** The rows in which only the plan recognises a match. */
+function plannedRows(rows: Epg[], plan: Fixture[], coming: Planned[], now: number): Epg[] {
+  let old = hitRows.get(rows);
+  if (old?.plan !== plan) hitRows.set(rows, old = { plan, rows: rows.filter((row) => row.end > now && planHit(row, plan, coming)) });
+  return old!.rows;
+}
 
 const SHORT = /^(fc|cf|sc|ac|as|sv|fsv|rb|tsg|hsv|psg|nba|ufc|mma|mls|vfb|vfl|la|cd|cp|afc|ssc|us|usa|bbl|rc|osc|ncaa|acf|ss|efl|uefa|dfb|ii|iii|vs|u\d\d)$/i;
 const spelled = (text: string) => /[a-zà-ÿ]/.test(text) ? text
@@ -288,26 +321,34 @@ const fromPlan = ({ fixture, teams }: Planned): Found => ({ sport: fixture.sport
   title: teams.length ? `${teams[0].name} – ${teams[1].name}` : fixture.title || "" });
 interface Planned { fixture: Fixture; teams: Team[]; words: string[][]; end: number }
 const plans = new WeakMap<Fixture[], Planned[]>();
-function planned(plan: Fixture[]): Planned[] {
+/** Runs steps in one go. */
+export function whole<T>(steps: Generator<void, T>): T {
+  for (;;) { const step = steps.next(); if (step.done) return step.value; }
+}
+export function* preparePlan(plan: Fixture[]): Generator<void, Planned[]> {
   let list = plans.get(plan);
   if (!list) {
-    list = plan.map((fixture) => {
+    list = [];
+    for (const fixture of plan) {
       const teams = fixture.home && fixture.away ? [fixture.home, fixture.away].map((name) => team(name, fixture.sport, fixture.competition || "")) : [];
-      return { fixture, teams, words: teams.map(spoken), end: fixture.start + (fixture.day ? 12 * 3600 : LENGTH[fixture.sport]) };
-    });
+      list.push({ fixture, teams, words: teams.map(spoken), end: fixture.start + (fixture.day ? 12 * 3600 : LENGTH[fixture.sport]) });
+      yield;
+    }
     plans.set(plan, list);
   }
   return list;
 }
+const planned = (plan: Fixture[]) => whole(preparePlan(plan));
 const named = (text: string, entry: Planned) => entry.words.length === 2 && entry.words.every((words) => words.some((word) => text.includes(` ${word} `)));
 const spaced = (text: string) => ` ${plain(text).replace(/[^a-z0-9\u0370-\u1fff\u3040-\u9fff\uac00-\ud7af]+/g, " ")} `;
 
 /** Channels named after a match, without a time of their own: the plan knows when it starts. */
-export function planEntries(channels: Item[], plan: Fixture[], now: number): GuideEntry[] {
+export function* planEntries(channels: Item[], plan: Fixture[], now: number): Generator<void, GuideEntry[]> {
   const near = planned(plan).filter((entry) => !entry.fixture.day && entry.end > now && entry.fixture.start < now + 36 * 3600);
   const byWord = new Map<string, Planned[]>(), found: GuideEntry[] = [];
   for (const entry of near) for (const word of entry.words[0] || []) byWord.set(word, (byWord.get(word) || []).concat(entry));
   if (byWord.size) for (const channel of channels) {
+    yield;
     if (!/ (-|–|vs?\.?|x|@|gegen|contre|contro) /i.test(channel.name)) continue;
     const text = spaced(channel.name);
     for (const word of text.trim().split(" ")) {
@@ -327,8 +368,7 @@ function planHit(row: Epg, plan: Fixture[], coming: Planned[]): Planned | null {
   const old = planHits.get(row);
   if (old?.plan === plan) return old.hit;
   let hit: Planned | null = null;
-  const length = row.end - row.start;
-  if (length >= 80 * 60 && length <= 6 * 3600) {
+  if (matchLong(row)) {
     const near = coming.filter(({ fixture }) => row.start > fixture.start - 100 * 60 && row.start < fixture.start + 30 * 60);
     if (near.length) {
       const text = spaced(`${row.title} ${row.description.slice(0, 300)}`), title = plain(row.title);
@@ -388,7 +428,7 @@ const loops = new WeakMap<Epg[], Set<Epg>>();
 function looped(rows: Epg[], channel: string): Set<Epg> {
   let set = loops.get(rows);
   if (!set) {
-    const matches = rows.filter((row) => row.end - row.start >= SUMMARY_SECONDS && ((read) => read.open || read.found?.teams.length)(remembered(row, channel)));
+    const matches = matchRows(rows, channel).filter((row) => row.end - row.start >= SUMMARY_SECONDS && ((read) => read.open || read.found?.teams.length)(remembered(row, channel)));
     set = new Set(matches.filter((row) => matches.filter((other) => Math.abs(other.start - row.start) < 12 * 3600).length >= LOOP_MATCHES));
     // It goes on without a break to the end of the known guide.
     const order = matches.slice().sort((a, b) => a.start - b.start);
@@ -409,16 +449,18 @@ function moved(all: Group["all"], now: number): number {
 }
 
 const time = (event: SportEvent) => event.kickoff || event.start;
-export function sportEvents(guide: GuideEntry[], now: number, plan: Fixture[] = []): SportEvent[] {
+export const sportEvents = (guide: GuideEntry[], now: number, plan: Fixture[] = []) => whole(sportEventSteps(guide, now, plan));
+export function* sportEventSteps(guide: GuideEntry[], now: number, plan: Fixture[]): Generator<void, SportEvent[]> {
   const rows: Airing[] = [], open: { channel: Item; row: Epg; pair: Pair; loop: boolean }[] = [], sides = new Map<string, Sport | null>();
   const coming = planned(plan).filter(({ fixture, words, end }) => words.length && !fixture.day && end > now - 86400 && fixture.start < now + 7 * 86400);
   const bare = (side: Team) => side.id.slice(side.id.lastIndexOf(":") + 1);
   // "Newcastle" alone is enough later on, unless two sports use the word.
   const learn = (word: string, sport: Sport) => sides.set(word, sides.has(word) && sides.get(word) !== sport ? null : sport);
   for (const { channel, rows: programme } of guide) {
+    yield;
     const loop = looped(programme, channel.name);
-    for (const row of programme) {
-      if (!(row.end > row.start)) continue;
+    const certain = matchRows(programme, channel.name), hits = plan.length ? plannedRows(programme, plan, coming, now) : [];
+    for (const row of hits.length ? certain.concat(hits.filter((row) => !certain.includes(row))) : certain) {
       const result = remembered(row, channel.name);
       // Nobody plays that fast: a summary under the name of the match.
       if (row.end - row.start < SUMMARY_SECONDS && (result.found?.teams.length || result.open)) continue;
@@ -438,6 +480,7 @@ export function sportEvents(guide: GuideEntry[], now: number, plan: Fixture[] = 
   }
   // "Lyon - Marseille" without a sport: another channel named it for both sides.
   for (const { channel, row, pair, loop } of open) {
+    yield;
     const sport = sides.get(bare(team(pair.home, "football", "")));
     if (!sport || sides.get(bare(team(pair.away, "football", ""))) !== sport) continue;
     const found = match(pair, sport, row.title, "", false);
@@ -447,6 +490,7 @@ export function sportEvents(guide: GuideEntry[], now: number, plan: Fixture[] = 
   let groups: Group[] = [];
   const byKey = new Map<string, Group[]>(), byWord = new Map<string, Group[]>();
   for (const { channel, row, found, loop } of rows) {
+    yield;
     const key = found.teams.length ? `${found.sport}#${found.teams.map((side) => side.id).join("|")}` : cardKey(found.title, found.sport);
     const list = byKey.get(key) || [];
     byKey.set(key, list);
@@ -490,6 +534,7 @@ export function sportEvents(guide: GuideEntry[], now: number, plan: Fixture[] = 
   const overlaps = (a: { start: number; end: number }, b: { start: number; end: number }) => Math.abs(a.start - b.start) <= 3600 && a.end > b.start;
   // Matches still to come. At the planned time they are live, at any other they are not.
   for (const entry of planned(plan).filter((other) => other.end > now && other.fixture.start < now + AHEAD_SECONDS)) {
+    yield;
     const { fixture, teams, words } = entry;
     const away = (group: Group) => Math.min(...group.all.map((other) => Math.abs(other.start - fixture.start)));
     const near = teams.length ? [...new Set(corners(teams[0]).concat(words[0].map((word) => `${fixture.sport}:${word}`)).reduce((list: Group[], word) => list.concat(byWord.get(word) || []), []))]
@@ -518,6 +563,7 @@ export function sportEvents(guide: GuideEntry[], now: number, plan: Fixture[] = 
   }
   groups = groups.filter((group) => !group.gone);
   for (const group of groups) {
+    yield;
     const { teams } = group.found;
     if (teams.length !== 2 || (group.plan && !group.plan.fixture.day)) continue;
     // A pairing the plan holds on another day only.
@@ -532,7 +578,7 @@ export function sportEvents(guide: GuideEntry[], now: number, plan: Fixture[] = 
     for (const other of group.all) if (!sure.some((one) => one === other || overlaps(one, other)))
       other.repeat = other.said || sure.length > 0 || other.idle || other.start >= group.aired || (other.loop && !group.plan) || elsewhere(other.start);
   }
-  return groups.map(({ found, key, all, plan: entry, moved: other }) => {
+  const event = ({ found, key, all, plan: entry, moved: other }: Group): SportEvent => {
     // The guide holds only repeats of a match that is still to come.
     if (entry && (!all.length || (!entry.fixture.day && all.every((other) => other.repeat && !(other.said && other.start < entry.end && other.end > entry.fixture.start)))))
       return { ...found, repeat: false, id: key, start: entry.fixture.start, end: entry.end, broadcasts: [], later: all, league: entry.fixture.competition, planned: entry.fixture.day ? "day" as const : "time" as const };
@@ -546,7 +592,10 @@ export function sportEvents(guide: GuideEntry[], now: number, plan: Fixture[] = 
     // Some guides let a broadcast run until the morning. The match is over long before.
     const last = found.teams.length && !first.repeat ? kickoff + LENGTH[found.sport] : Infinity;
     return { ...found, repeat: first.repeat, id: key, start: first.start, kickoff, end: Math.min(last, Math.max(...unique.map((other) => other.end))), broadcasts: unique, later: all.filter((other) => !broadcasts.includes(other)), league: entry?.fixture.competition };
-  }).sort((a, b) => time(a) - time(b) || a.title.localeCompare(b.title));
+  };
+  const events: SportEvent[] = [];
+  for (const group of groups) { events.push(event(group)); yield; }
+  return events.sort((a, b) => time(a) - time(b) || a.title.localeCompare(b.title));
 }
 
 const TOP: [RegExp, number][] = [
@@ -556,8 +605,14 @@ const TOP: [RegExp, number][] = [
   [/^(conference league|2\. bundesliga|efl cup|saudi pro league|primeira liga|eredivisie|championship|coupe de france)$/, 25],
 ];
 const BIG = /:(bayern munchen|borussia dortmund|real madrid|barcelona|atletico madrid|manchester (city|united)|liverpool|arsenal|chelsea|tottenham hotspur|juventus|inter|milan|napoli|roma|paris saint germain|marseille|galatasaray|fenerbahce|besiktas|trabzonspor|al nassr|al hilal|benfica|porto|sporting|ajax|celtic|germany|turkiye|spain|england|france|italy|portugal|netherlands|brazil|argentina)$/;
+const weights = new WeakMap<SportEvent, number>();
 /** How many viewers look for it: the competition, the clubs and how many channels carry it. */
 export function importance(event: SportEvent): number {
+  let weight = weights.get(event);
+  if (weight === undefined) weights.set(event, weight = weigh(event));
+  return weight;
+}
+function weigh(event: SportEvent): number {
   const league = plain(event.league || event.competition), top = TOP.find(([name]) => name.test(league));
   return (top ? top[1] : 0) + event.teams.filter((side) => BIG.test(side.id)).length * 20 + Math.min(event.broadcasts.length, 20) - (event.teams.some((side) => side.variant) ? 40 : 0);
 }
@@ -599,16 +654,26 @@ export function sportSections(all: SportEvent[], now: number) {
 const COUNTRIES: Record<string, string> = { GB: "UK", EN: "UK", ENG: "UK", GER: "DE", TUR: "TR", ARA: "AR", BEIN: "AR" };
 /** "UK: SKY SPORTS PREMIER LEAGUE FHD" → country and bare name. */
 function channelName(name: string): [string, string] {
+  let parts = channelNames.get(name);
+  if (!parts) {
+    if (channelNames.size > 20_000) channelNames.clear();
+    channelNames.set(name, parts = splitName(name));
+  }
+  return parts;
+}
+const channelNames = new Map<string, [string, string]>();
+function splitName(name: string): [string, string] {
   const country = /^\W*([A-Z]{2,4})\s*[:|]/.exec(name);
   const bare = plain(name.slice(country ? country[0].length : 0).replace(/\|[^|]*\||[([][^)\]]*[)\]]/g, " "))
     .replace(/[^a-z0-9+. ]/g, " ").replace(/\b(fhd|uhd|qhd|hd|sd|4k|hevc|h26[45]|raw|[56]0 ?fps|1080p?)\b/g, " ").replace(/\s+/g, " ").trim();
   return [country ? COUNTRIES[country[1]] || country[1] : "", bare];
 }
-export function channelIndex(channels: Item[]): Map<string, Item[]> {
+export function* channelIndex(channels: Item[]): Generator<void, Map<string, Item[]>> {
   const index = new Map<string, Item[]>();
   for (const channel of channels) {
     const key = channelName(channel.name).join(":"), same = index.get(key);
     if (same) same.push(channel); else index.set(key, [channel]);
+    yield;
   }
   return index;
 }
