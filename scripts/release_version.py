@@ -19,6 +19,15 @@ def public_version(release):
     return f"{version}.{revision}"
 
 
+def enigma2_version(release):
+    """The plugin may run ahead with betas of the next version. Zeros before the last number count them."""
+    beta = release.get("enigma2Beta", 0)
+    if not beta:
+        return public_version(release)
+    major, minor, patch = release["version"].split(".")
+    return f"{major}.{minor}.{'0' * beta}{int(patch) + 1}"
+
+
 def github_release_tag(release):
     tag = f"v{public_version(release)}"
     if release["channel"] == "stable":
@@ -89,7 +98,7 @@ def updates():
     text = re.sub(r'versionName "[^"]+"', f'versionName "{number}"', gradle.read_text(encoding="utf-8"))
     result[gradle] = re.sub(r"versionCode \d+", f'versionCode {release["androidBuild"]}', text)
     plugin = ROOT / "Enigma2/plugin/usr/lib/enigma2/python/Plugins/Extensions/DadoPlayer/__init__.py"
-    result[plugin] = re.sub(r'__version__ = "[^"]+"', f'__version__ = "{number}"', plugin.read_text(encoding="utf-8"))
+    result[plugin] = re.sub(r'__version__ = "[^"]+"', f'__version__ = "{enigma2_version(release)}"', plugin.read_text(encoding="utf-8"))
     plist = ROOT / "ios/Info.plist"
     text = plist.read_text(encoding="utf-8")
     for key, value in (("CFBundleShortVersionString", version), ("CFBundleVersion", str(release["iosBuild"]))):

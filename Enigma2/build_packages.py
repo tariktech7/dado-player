@@ -24,6 +24,11 @@ FONT_FILES = "SourceSans3-Regular.ttf", "SourceSans3-Semibold.ttf", "SourceSans3
 FONT_TARGET = "usr/lib/enigma2/python/Plugins/Extensions/DadoPlayer/fonts/"
 
 
+def control_version(version):
+    """The package manager must see a beta (1.0.011) as older than its final version (1.0.11)."""
+    return re.sub(r"^(\d+\.\d+\.)(0+)([1-9]\d*)", lambda found: "%s%s~beta%d" % (found[1], found[3], len(found[2])), version)
+
+
 def _add_bytes_to_tar(tar, name, data, mode=0o644):
     info = tarfile.TarInfo(name=name)
     info.size = len(data)
@@ -85,7 +90,7 @@ def _build_control_tar_gz(version, depends, description):
         "Depends: %s\n"
         "Maintainer: Dado Player <dadoplayer@local>\n"
         "Description: %s\n"
-    ) % (PACKAGE_NAME, version, depends, description)
+    ) % (PACKAGE_NAME, control_version(version), depends, description)
     postinst = (
         "#!/bin/sh\n"
         "echo 'Dado Player installed. Restart Enigma2 to load the plugin.'\n"

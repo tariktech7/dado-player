@@ -9,6 +9,9 @@ from pathlib import Path
 from unittest.mock import patch
 
 import enigma_double  # noqa: F401
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import build_packages  # noqa: E402
 from DadoPlayer import install_update, updater
 from DadoPlayer.compat import HTTPError, URLError
 
@@ -36,6 +39,17 @@ class UpdaterTests(unittest.TestCase):
         self.assertEqual(updater.select_release(data)["version"], "5.4.10")
         self.assertEqual(updater.select_release(data, "5.4.10")["version"], "5.5.0")
         self.assertIsNone(updater.select_release(data, "5.5.0"))
+
+    def test_a_beta_lies_between_the_stable_versions(self):
+        order = ["1.0.10", "1.0.011", "1.0.0011", "1.0.11", "1.0.12"]
+        self.assertEqual(sorted(reversed(order), key=updater.version_tuple), order)
+        self.assertEqual([updater.version_label(number) for number in order[:4]],
+                         ["1.0.10", "1.0.11 Beta 1", "1.0.11 Beta 2", "1.0.11"])
+        self.assertEqual(build_packages.control_version("1.0.0011-r0"), "1.0.11~beta2-r0")
+        data = [release(number, preview=True) for number in order]
+        self.assertEqual(updater.select_release(data[:3], "1.0.10")["version"], order[2])
+        self.assertEqual(updater.select_release(data[:4], order[2])["version"], "1.0.11")
+        self.assertIsNone(updater.select_release(data[:3], "1.0.11"))
 
     def test_verified_download_and_cleanup(self):
         with patch.object(updater, "_request", return_value=io.BytesIO(PAYLOAD)) as request:

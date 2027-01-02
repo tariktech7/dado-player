@@ -125,7 +125,7 @@ class Browser(Stage):
         actions.update((digit, lambda digit=digit: self.digit(digit)) for digit in "0123456789")
         self["actions"] = ActionMap(["OkCancelActions", "DirectionActions", "ColorActions", "MenuActions",
                                      "ChannelSelectEPGActions", "InfoActions", "NumberActions"],
-                                    {native(key): action for key, action in actions.items()}, -2)
+                                    self.key_map(actions), -2)
         self.events = ServiceEventTracker(screen=self, eventmap={
             iPlayableService.evTuneFailed: self._preview_failed, iPlayableService.evUser + 12: self._preview_failed})
         self.onFirstExecBegin.append(self._start)
@@ -2265,7 +2265,8 @@ class Browser(Stage):
     def _offer_update(self, offer):
         """Ask before anything is installed. A film or an open dialog is not interrupted."""
         t = self.t
-        self.update_note = t("Update {version} verfügbar.", "Update {version} available.").format(version=offer["version"])
+        self.update_note = t("Update {version} verfügbar.", "Update {version} available.").format(
+            version=updater.version_label(offer["version"]))
         if not self.modal and self.page not in ("loading", "form"):
             self.dialog(self.update_note, t("Update herunterladen und installieren?", "Download and install update?"), [
                 (t("Installieren", "Install"), self._download_update, True), (t("Später", "Later"), None, False)])

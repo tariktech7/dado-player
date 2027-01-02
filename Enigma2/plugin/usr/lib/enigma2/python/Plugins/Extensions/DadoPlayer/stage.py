@@ -9,10 +9,14 @@ from Components.Pixmap import Pixmap
 from Screens.Screen import Screen
 
 from .async_jobs import AsyncJobs
-from .canvas_ui import Artwork, Canvas
+from .canvas_ui import Artwork, Canvas, native
 from .catalog_ui import nearest
 from .presentation import clock, translate
 from .skins import ART_SLOTS, ICON_SLOTS, PLAYER_SLOTS, skin
+
+
+ticks = getattr(time, "monotonic", time.time)
+MOVES = "left", "right", "up", "down", "chplus", "chminus"
 
 
 def attach(timer, callback):
@@ -25,6 +29,8 @@ def attach(timer, callback):
 
 class Stage(Screen):
     QUEUES = ("jobs", "art_jobs")
+    PAUSE = .015, .12  # Least and longest rest between two pictures of a moving list, in seconds.
+    CALM = 250  # The list rests after this time without a key.
 
     def __init__(self, session, store, fhd, files, player=False):
         self.skin = skin(fhd, player)
@@ -37,6 +43,8 @@ class Stage(Screen):
         self.modal = None
         self.dirty = False
         self.busy = False
+        self.late = False  # The focus is further than the picture.
+        self.next_frame = 0
         for name in self.QUEUES:
             setattr(self, name, AsyncJobs())
         self["canvas"] = Canvas(self.factor)
@@ -45,6 +53,8 @@ class Stage(Screen):
         self.art = Artwork(self, files, *(PLAYER_SLOTS if player else (ART_SLOTS, ICON_SLOTS)))
         self.timers = []
         self.timer = self._timer(self._drain)
+        self.frame_timer = self._timer(self.catch_up)
+        self.calm_timer = self._timer(self.art.release)
         self.onClose.append(self._stop)
 
     def _timer(self, callback):
@@ -120,10 +130,12 @@ class Stage(Screen):
         raise NotImplementedError
 
     def render(self):
+        self.late = False
         if not self.execing:
             self.dirty = True
             return
         self.dirty = False
+        started = ticks()
         scene = self.compose()
         for _ in range(3):
             if self._settle(scene):
@@ -131,6 +143,35 @@ class Stage(Screen):
             scene = self.compose()
         self.scene = scene
         self._show(scene)
+        ended = ticks()
+        # As long as the drawing took: in between the box shows the picture and reads the remote.
+        self.next_frame = ended + min(max(ended - started, self.PAUSE[0]), self.PAUSE[1])
+
+    def follow_focus(self):
+        """Draw after a move. Keys that pile up on a slow box share one picture."""
+        self.art.hold()
+        self.calm_timer.start(self.CALM, True)
+        if self.late:
+            return
+        wait = min(self.next_frame - ticks(), self.PAUSE[1])
+        if wait <= 0:
+            self.render()
+        else:
+            self.late = True
+            self.frame_timer.start(int(wait * 1000) + 1, True)
+
+    def catch_up(self):
+        if self.late:
+            self.render()
+
+    def key_map(self, actions):
+        """Only moves may run ahead of the picture. Every other key acts on what is on screen."""
+        def current(action):
+            def run():
+                self.catch_up()
+                action()
+            return run
+        return {native(key): action if key in MOVES else current(action) for key, action in actions.items()}
 
     def _show(self, scene):
         self["canvas"].draw(scene.commands)
@@ -166,28 +207,37 @@ class Stage(Screen):
     def move(self, dx, dy):
         if not self.scene:
             return
+        if self.late and self._step(dx, dy) is None:
+            self.render()
         if self.modal:
             self._move_modal(dx, dy)
-            self.render()
+            self.follow_focus()
             return
         before = self.held
         self._move(dx, dy)
         if self.held != before:
             self.moved(before)
-            self.render()
+            self.follow_focus()
 
     def moved(self, before):
         pass
 
-    def _move(self, dx, dy):
-        zone, index = self.held
+    def _step(self, dx, dy):
+        """The next card of the same group, or None."""
+        zone, index = self.focus
         flow = self.scene.flows.get(zone)
-        if flow:
-            target = flow.step(flow.keys.index(index) if flow.keys else index, dx, dy)
-            if target is not None:
-                self.held = zone, flow.keys[target] if flow.keys else target
-                return
-        elif self._reach(zone, dx, dy):
+        if not flow or index is None:
+            return None
+        target = flow.step(flow.keys.index(index) if flow.keys else index, dx, dy)
+        return flow.keys[target] if flow.keys and target is not None else target
+
+    def _move(self, dx, dy):
+        zone = self.held[0]
+        target = self._step(dx, dy)
+        if target is not None:
+            self.held = zone, target
+            return
+        if zone not in self.scene.flows and self._reach(zone, dx, dy):
             return
         self._leave(zone, dx, dy)
 
@@ -241,11 +291,13 @@ class Stage(Screen):
         """A screen full of rows at once."""
         if not self.scene:
             return
+        if self.late and self.held[1] is None:
+            self.render()
         if self.modal:
             flow, index = self.scene.flows.get("modal"), self.modal["index"]
             if flow and flow.columns == 1 and flow.total > 1:
                 self.modal["index"] = max(0, min(index + step * flow.page, flow.total - 1))
-                self.render()
+                self.follow_focus()
             return
         zone, index = self.held
         flow = self.scene.flows.get(zone)
@@ -254,7 +306,7 @@ class Stage(Screen):
             if target != index:
                 before, self.held = self.held, (zone, target)
                 self.moved(before)
-                self.render()
+                self.follow_focus()
 
     def activate(self):
         target = self.scene.targets.get(self.focus) if self.scene else None
@@ -304,9 +356,9 @@ class Stage(Screen):
         if modal["kind"] == "text":
             modal["line"] = max(0, modal["line"] + dy * 3)
             return
-        flow, index = self.scene.flows.get("modal"), modal["index"]
-        if flow:
-            target = flow.step(index, dx, dy)
+        index = modal["index"]
+        if "modal" in self.scene.flows:
+            target = self._step(dx, dy)
             if target is not None:
                 modal["index"] = target
             return

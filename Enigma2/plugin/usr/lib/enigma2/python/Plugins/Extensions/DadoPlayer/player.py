@@ -107,7 +107,7 @@ class Player(Stage):
         self["actions"] = ActionMap(["OkCancelActions", "DirectionActions", "ColorActions", "MenuActions",
                                      "ChannelSelectEPGActions", "InfoActions", "NumberActions", "InfobarSeekActions",
                                      "MediaPlayerActions"],
-                                    {native(key): action for key, action in actions.items()}, -2)
+                                    self.key_map(actions), -2)
         self.events = ServiceEventTracker(screen=self, eventmap={
             iPlayableService.evEOF: self._ended, iPlayableService.evTuneFailed: self._failed,
             iPlayableService.evUser + 12: self._failed, iPlayableService.evVideoSizeChanged: self._started})

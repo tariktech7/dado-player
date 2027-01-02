@@ -136,6 +136,8 @@ class Artwork(object):
         self.backdrop_shown = None
         self.clearing = None
         self.closed = False
+        self.held = False
+        self.decoded = []
         self.local = {}
         for name, slots in self.slots.items():
             for index in range(len(slots)):
@@ -145,7 +147,19 @@ class Artwork(object):
         self.closed = True
         self.wanted = []
         self.decoders.clear()
+        self.decoded = []
         self.cache.clear()
+
+    def hold(self):
+        """The list moves. Enigma2 shrinks pictures on the thread that reads the remote, so they wait."""
+        self.held = True
+
+    def release(self):
+        self.held = False
+        finished, self.decoded = self.decoded, []
+        for finish in finished:
+            finish()
+        self._next()
 
     def clear(self, finished):
         self.clearing = finished
@@ -259,7 +273,7 @@ class Artwork(object):
             component.show()
 
     def _next(self):
-        if self.closed or not getattr(self.screen, "execing", False):
+        if self.closed or self.held or not getattr(self.screen, "execing", False):
             return
         if self.clearing is not None:
             if self.active:
@@ -287,7 +301,7 @@ class Artwork(object):
                                 lambda _: self._complete(key, None))
 
     def _decode(self, key, found):
-        if self.closed or not found or key not in self.wanted:
+        if self.closed or self.held or not found or key not in self.wanted:
             # A title that scrolled away is loaded again when it comes back.
             self._complete(key, None, remember=not found)
             return
@@ -306,11 +320,17 @@ class Artwork(object):
         self.decoders[key] = decoder
         decoder.setPara((box_width, box_height, 1, 1, 0, 1, "#00%06x" % on))
 
+        def finish():
+            self.decoders.pop(key, None)
+            self._complete(key, decoder.getData())
+
         def loaded(*_args):
             # PictureData arrives via ePicLoad's message pump on the GUI thread.
             decoder.PictureData.get().remove(loaded)
-            self.decoders.pop(key, None)
-            self._complete(key, decoder.getData())
+            if self.held:
+                self.decoded.append(finish)
+            else:
+                finish()
 
         decoder.PictureData.get().append(loaded)
         if decoder.startDecode(native(path)):

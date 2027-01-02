@@ -88,7 +88,7 @@ https://local.invalid/episode.mp4
                 parts = ar_members(path)
                 self.assertEqual(parts["debian-binary"], b"2.0\n")
                 with tarfile.open(fileobj=io.BytesIO(parts["control.tar.gz"])) as archive:
-                    self.assertIn(("Version: %s-r0\n" % __version__).encode("ascii"), archive.extractfile("./control").read())
+                    self.assertIn(("Version: %s\n" % build_packages.control_version(__version__ + "-r0")).encode("ascii"), archive.extractfile("./control").read())
                 with tarfile.open(fileobj=io.BytesIO(parts["data.tar.gz"])) as archive:
                     files = {Path(p.name).name: p for p in archive.getmembers() if p.isfile()}
                     for name in ("pages.py", "cinema.py", "settings-sections.json", "SourceSans3-Regular.ttf",

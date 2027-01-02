@@ -4,5 +4,6 @@
   "iosBuild": 102,
   "windowsBuild": 83,
   "tizenBuild": 85,
-  "channel": "stable"
+  "channel": "stable",
+  "enigma2Beta": 1
 }

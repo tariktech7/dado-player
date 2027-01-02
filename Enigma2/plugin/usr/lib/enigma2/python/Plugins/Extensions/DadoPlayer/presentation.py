@@ -4,8 +4,11 @@ from __future__ import unicode_literals
 
 import time
 
-from . import __version__ as VERSION
+from . import __version__
 from .scene import read_json
+from .updater import version_label
+
+VERSION = version_label(__version__)
 
 NAV = (
     ("home", "Startseite", "Home"),

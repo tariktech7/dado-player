@@ -82,7 +82,7 @@ class Multiview(Stage):
                    "chplus": lambda: self.page_key(-1), "chminus": lambda: self.page_key(1)}
         actions.update((digit, lambda digit=digit: self.digit(digit)) for digit in "0123456789")
         self["actions"] = ActionMap(["OkCancelActions", "DirectionActions", "ChannelSelectEPGActions", "NumberActions"],
-                                    {native(key): action for key, action in actions.items()}, -2)
+                                    self.key_map(actions), -2)
         self.events = ServiceEventTracker(screen=self, eventmap={
             iPlayableService.evEOF: self._main_failed, iPlayableService.evTuneFailed: self._main_failed,
             iPlayableService.evUser + 12: self._main_failed, iPlayableService.evVideoSizeChanged: self._main_ready})

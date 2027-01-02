@@ -4,6 +4,13 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
+- [ ] **Enigma2 scrollt langsam · 02.01.2027 · Claude:** Tarik: Das Bild auf der Box ist gut, aber jedes Scrollen ruckelt; fixen wie bei den anderen Apps und nur das Plugin als 1.0.11 Beta 1 veröffentlichen. Stand: behoben und veröffentlicht. Nächster Schritt: Tarik prüft auf der Box.
+  - [x] Gemessen im echten Enigma2: 70 % der Zeit im Hauptthread verkleinerten Logos, dazu wurde jede gestaute Taste einzeln gezeichnet
+  - [x] Bilder warten, bis die Liste 250 ms ruht; gestaute Tasten teilen sich ein Bild; verdeckte Flächen werden nicht mehr gezeichnet (Live-TV 228 auf 13 je Taste)
+  - [x] Gebremst auf 10 % Rechenzeit: Nachlauf in Live-TV von 5,2 auf 0,2 s, bei Filmen von 2,6 auf 0 s; 110 Tests grün
+  - [x] Eigene Betas für das Plugin: `release_beta.py bump --enigma2`, dann `publish-enigma2`. Nummer `1.0.011` heißt 1.0.11 Beta 1, damit auch 1.0.10 sie als Update erkennt; der nächste gemeinsame `bump` entfernt sie
+  - [ ] Auf Tariks Box geprüft
+
 - [ ] **Enigma2 zeigt kein Update · 01.01.2027 · Claude:** Tarik: Auf der Box erscheint kein Update. Ursache: Seit 0.6.1 (27.12.) wurde kein Plugin veröffentlicht, die Update-Suche selbst ist in Ordnung. Stand: Plugin hat auf Tariks Wunsch dieselbe Nummer wie die anderen Apps (1.0.10). Nächster Schritt: Tarik oder sein Vater prüfen das Update auf der Box.
   - [x] `release_version.py` setzt die Plugin-Version, `release_beta.py publish` veröffentlicht das Plugin bei stabilen Versionen mit (einzeln: `publish-enigma2`)
   - [x] Sport: eigenes Symbol in der Leiste, jeder Abschnitt in eigenen Zeilen; 105 Tests grün, im echten Enigma2 am PC bedient

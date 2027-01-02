@@ -11,7 +11,7 @@ import time
 import unittest
 
 import enigma_double as double
-from DadoPlayer import artwork, client, plugin, storage
+from DadoPlayer import artwork, client, plugin, stage, storage
 from DadoPlayer.models import ProviderError
 
 SIZES = {"live": 60, "vod": 80, "series": 40}
@@ -75,6 +75,7 @@ class PluginCase(unittest.TestCase):
 
         self.replace(client.IptvClient, "_chunks", chunks)
         self.replace(artwork.ImageFiles, "get", lambda _files, _url: None)
+        self.replace(stage.Stage, "PAUSE", (0, 0))  # Every key draws at once.
         self.replace(plugin, "Store", lambda: storage.Store(self.path))
         self.replace(plugin, "ACCESS_FILES", (os.path.join(self.folder, "*.txt"),))
         self.session = double.Session()

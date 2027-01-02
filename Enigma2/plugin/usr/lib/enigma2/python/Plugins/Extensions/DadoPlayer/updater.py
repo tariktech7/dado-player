@@ -38,8 +38,20 @@ class UpdateError(Exception):
 
 
 def version_tuple(text):
-    return tuple(int(part) for part in text.split(".")) if (
-        isinstance(text, string_types) and VERSION_PATTERN.match(text)) else ()
+    """Comparable numbers. Zeros in front of the last one count the beta: 1.0.011 is 1.0.11 Beta 1.
+
+    Plugins up to 1.0.10 only know plain numbers and still see such a beta as newer.
+    """
+    if not isinstance(text, string_types) or not VERSION_PATTERN.match(text):
+        return ()
+    numbers = tuple(int(part) for part in text.split("."))
+    beta = len(text.split(".")[2]) - len(str(numbers[2]))
+    return numbers + (not beta, beta)
+
+
+def version_label(text):
+    major, minor, patch, final, beta = version_tuple(text)
+    return "%d.%d.%d" % (major, minor, patch) + ("" if final else " Beta %d" % beta)
 
 
 def auto_due(settings, now):

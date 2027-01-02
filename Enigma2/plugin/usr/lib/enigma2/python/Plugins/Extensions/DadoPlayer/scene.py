@@ -471,7 +471,7 @@ _corners = {}
 
 
 def bands(box, radius):
-    """Split a box with round corners into plain boxes."""
+    """Split a box with round corners into plain boxes, from top to bottom."""
     x, y, width, height = box
     if radius < 1:
         return [box]
@@ -485,10 +485,10 @@ def bands(box, radius):
             else:
                 steps.append([inset, row, 1])
         _corners[radius] = steps
-    result = [(x, y + radius, width, height - 2 * radius)] if height > 2 * radius else []
-    for inset, row, count in steps:
-        result.append((x + inset, y + row, width - 2 * inset, count))
-        result.append((x + inset, y + height - row - count, width - 2 * inset, count))
+    result = [(x + inset, y + row, width - 2 * inset, count) for inset, row, count in steps]
+    if height > 2 * radius:
+        result.append((x, y + radius, width, height - 2 * radius))
+    result += [(x + inset, y + height - row - count, width - 2 * inset, count) for inset, row, count in reversed(steps)]
     return result
 
 
@@ -541,10 +541,29 @@ def shade_cells(kind, scale, color, dim=0):
     return _shades[key]
 
 
+def _hides(command, area):
+    """Whether nothing below this command can be seen inside the area."""
+    kind, box = command[0], command[1]
+    if kind == "text" or kind == "shade" or not contains(box, area):
+        return False
+    if kind == "ground":
+        return True
+    if kind == "fill":
+        return not command[2] >> 24
+    _, _, radius, color, _, _, end, clip, _ = command
+    if color >> 24 or end is not None and end >> 24 or clip and not contains(clip, area):
+        return False
+    # Beside or between the round corners.
+    x, y, width, height = box
+    return (contains((x + radius, y, width - 2 * radius, height), area) or
+            contains((x, y + radius, width, height - 2 * radius), area))
+
+
 def paint(commands, area, fill, text, scale):
     """Paint the commands inside one area. Texts are only written whole."""
-    # What a ground covers completely need not be painted.
-    start = max([0] + [index for index, command in enumerate(commands) if command[0] == "ground" and contains(command[1], area)])
+    start = len(commands) - 1
+    while start > 0 and not _hides(commands[start], area):
+        start -= 1
     left, top, right, bottom = area[0], area[1], area[0] + area[2], area[1] + area[3]
     for command in commands[start:]:
         kind, box = command[0], command[1]
@@ -579,6 +598,7 @@ def _paint_parts(parts, x, y, whole, seen, fill):
             fill((x + left, y + top, width, height), color)
         return
     first, upper, last, lower = seen[0] - x, seen[1] - y, seen[0] + seen[2] - x, seen[1] + seen[3] - y
+    run = None  # Inside the area most parts line up and become one box.
     for (left, top, width, height), color in parts:
         right, bottom = left + width, top + height
         if left >= last or top >= lower or right <= first or bottom <= upper:
@@ -587,8 +607,18 @@ def _paint_parts(parts, x, y, whole, seen, fill):
             left = first
         if top < upper:
             top = upper
-        fill((x + left, y + top, (right if right < last else last) - left,
-              (bottom if bottom < lower else lower) - top), color)
+        if right > last:
+            right = last
+        if bottom > lower:
+            bottom = lower
+        if run and run[2] == top and run[0] == left and run[1] == right and run[4] == color:
+            run = left, right, bottom, run[3], color
+            continue
+        if run:
+            fill((x + run[0], y + run[3], run[1] - run[0], run[2] - run[3]), run[4])
+        run = left, right, bottom, top, color
+    if run:
+        fill((x + run[0], y + run[3], run[1] - run[0], run[2] - run[3]), run[4])
 
 
 _rounds = {}
@@ -637,8 +667,10 @@ def _shape(box, radius, color, end, across=False):
     for x, y, width, tall in plain:
         run = None
         while tall > 0:
-            part = min(step, tall)
-            shade = mix(color, end, (y + part / 2.0 - top) / height)
+            # The same steps in every band, so that they line up across the box.
+            row = (y - top) // step
+            part = min((row + 1) * step - (y - top), tall)
+            shade = mix(color, end, min(1, (row + .5) * step / height))
             if run and run[1] == shade:
                 run = (x, run[0][1], width, run[0][3] + part), shade
                 parts[-1] = run
