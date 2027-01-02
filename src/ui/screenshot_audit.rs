@@ -752,6 +752,7 @@ fn cinema_evidence() {
             ("movie-detail-poster", View::Movies, 0),
             ("movie-detail-cast", View::Movies, 0),
             ("series-detail", View::Series, 0),
+            ("series-choice", View::Series, 0),
             ("settings", View::Settings, 0),
             ("settings-general", View::Settings, 0),
         ] {
@@ -800,6 +801,14 @@ fn cinema_evidence() {
                     .collect();
                 }
                 "series-detail" => app.selected_series = Some(2001),
+                "series-choice" => {
+                    app.selected_series = Some(2001);
+                    let episode = app.series_resume_target(2001).unwrap().0.id;
+                    let key = format!("ep:2001:{episode}");
+                    app.progress.insert(key.clone(), 600);
+                    app.durations.insert(key.clone(), 1800);
+                    app.ask_resume(&key);
+                }
                 "settings-general" => {
                     app.settings_section = super::settings::section_index("general");
                 }
@@ -846,6 +855,7 @@ fn cinema_frame(
         |ctx| {
             super::mobile::focus::begin(keys, app.view as u64 + 1, false, false, true);
             super::desktop::show(app, ctx);
+            super::continue_watching::resume_dialog(app, ctx);
             super::mobile::focus::end();
         },
     )

@@ -125,18 +125,30 @@ pub fn resume_dialog(app: &mut App, ctx: &egui::Context) {
             };
             let gap = ui.spacing().item_spacing.x;
             let size = [(width - gap * (columns - 1.0)) / columns, button_height];
+            // A text that is too long would widen its button and break the grid.
+            let longest = ui
+                .painter()
+                .layout_no_wrap(
+                    resume_text.clone(),
+                    egui::FontId::proportional(text_size),
+                    egui::Color32::WHITE,
+                )
+                .size()
+                .x;
+            let room = size[0] - 2.0 * ui.spacing().button_padding.x - 4.0;
+            let choice_size = text_size * (room / longest.max(1.0)).min(1.0);
             // The second row of the four choices.
             let others = |ui: &mut Ui| {
                 let restart = ui.add_sized(
                     size,
                     egui::Button::new(
                         RichText::new(t("Von vorne anfangen", "Start from beginning"))
-                            .size(text_size),
+                            .size(choice_size),
                     ),
                 );
                 let dismiss = ui.add_sized(
                     size,
-                    egui::Button::new(RichText::new(t("Abbrechen", "Cancel")).size(text_size)),
+                    egui::Button::new(RichText::new(t("Abbrechen", "Cancel")).size(choice_size)),
                 );
                 (
                     ui::mobile::focus::clicked(ui, &restart),
@@ -148,13 +160,16 @@ pub fn resume_dialog(app: &mut App, ctx: &egui::Context) {
                     size,
                     egui::Button::new(
                         RichText::new(&resume_text)
-                            .size(text_size)
+                            .size(choice_size)
                             .color(crate::theme::primary(ui).1),
                     )
                     .fill(crate::theme::primary(ui).0),
                 );
                 let following = next_text.as_ref().map(|text| {
-                    ui.add_sized(size, egui::Button::new(RichText::new(text).size(text_size)))
+                    ui.add_sized(
+                        size,
+                        egui::Button::new(RichText::new(text).size(choice_size)),
+                    )
                 });
                 let focus_id = egui::Id::new("resume-dialog-focused");
                 if !ctx.data(|data| data.get_temp::<bool>(focus_id).unwrap_or(false)) {
