@@ -738,6 +738,7 @@ Ziel: Für jede Version jede Funktion erfassen, unerwünschte Unterschiede der S
 
 ## Erledigt
 
+- [x] **Story-Grafik zum Wechsel · 02.01.2027 · Claude:** Hochformat 1080 × 1920 mit Tariks Text, Logo und App-Farben für Vertriebspartner. Stand: fertig und angesehen, `marketing/story/Dado-Player-Story.png`. Nächster Schritt: keiner.
 ### Beta 9 · QR-Kamerazoom · Codex
 
 - [x] Nativen Zoomregler im QR-Scanner unter Android und iOS ergänzt.
