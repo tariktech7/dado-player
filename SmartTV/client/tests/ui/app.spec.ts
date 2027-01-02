@@ -6004,6 +6004,7 @@ test("the menus lead where one expects", async ({page}) => {
   await press("Enter");
   await expect(page.locator(".film-detail")).toBeVisible();
   await press("Escape");
+  await expect(page.locator('[data-grid-index="0"]')).toBeFocused();
   await entry("vod").focus();
   await press("Enter");
   await expect(page.locator(".catalog-shell main :focus, .catalog-shell .categories :focus")).toHaveCount(1);
@@ -6016,6 +6017,7 @@ test("the menus lead where one expects", async ({page}) => {
   await entry("settings").click();
   await page.locator('.settings-sections [data-focus-key="general"]').click();
   await expect(page.locator(".settings-options")).toBeVisible();
+  await expect(page.locator(".settings-options :focus")).toHaveCount(1);
   await entry("settings").focus();
   await press("Enter");
   await expect(page.locator('.settings-sections [data-focus-key="general"]')).toBeFocused();

@@ -4,15 +4,15 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
-- [ ] **Logo lädt statt Ladebalken, 1.1.0 für alle · 02.01.2027 · Claude · `release/v1.1.0`:** Tarik: Beim Start soll der Balken weg, Name und Text zentriert, der blaue Kreis im Logo lädt sich im Kreis auf, in allen Farben und Designs, Logo und Schrift größer. Danach als 1.1.0 für alle Versionen veröffentlichen. Stand: gebaut und getestet, Pakete in Arbeit. Nächster Schritt: veröffentlichen.
+- [ ] **Logo lädt statt Ladebalken, 1.1.0 für alle · 02.01.2027 · Claude · `release/v1.1.0`:** Tarik: Beim Start soll der Balken weg, Name und Text zentriert, der blaue Kreis im Logo lädt sich im Kreis auf, in allen Farben und Designs, Logo und Schrift größer. Danach als 1.1.0 für alle Versionen veröffentlichen. Stand: veröffentlicht, auf Tariks Fernseher geprüft. Nächster Schritt: Tarik schaut auf Handy und PC.
   - [x] Samsung, LG, Google TV, Fire TV: alle vier Farben angesehen, 175 UI-Tests (ein wackliger Multiview-Test einzeln 5 von 5 grün), 101 Unit-Tests
   - [x] Windows, Linux, Android, iPhone: gemeinsamer Startbildschirm, am PC angesehen, 256 Tests grün
   - [x] Enigma2: 16 Bilder für den Ring, im echten Enigma2 am PC angesehen, 110 Tests grün
-  - [ ] 1.1.0 auf GitHub, TV-Updates, Enigma2
-  - [ ] Microsoft Store, Google Play, Amazon
+  - [x] 1.1.0 auf GitHub, TV-Updates, Enigma2
+  - [x] Microsoft Store (1.1.0 live); Google Play hat 1.1.0 übersprungen und bekommt 1.1.1
   - [ ] Auf echten Geräten angesehen
 
-- [ ] **Hoch/Runter springt über Zeilen · 02.01.2027 · Claude:** Tarik: Auf der Sportseite springt Runter von einem Filter (z. B. MMA/UFC, Meine Teams) mehrere Reihen weiter zum nächsten Objekt in derselben Spalte. Runter soll immer zur nächsten Zeile darunter gehen, auch wenn dort weniger Objekte stehen; in jedem Menü prüfen. Stand: Ursache wird gesucht. Nächster Schritt: Navigation der TV-App.
+- [ ] **Hoch/Runter springt über Zeilen · 02.01.2027 · Claude:** Tarik: Auf der Sportseite springt Runter von einem Filter (z. B. MMA/UFC, Meine Teams) mehrere Reihen weiter zum nächsten Objekt in derselben Spalte. Runter soll immer zur nächsten Zeile darunter gehen, auch wenn dort weniger Objekte stehen; in jedem Menü prüfen. Stand: behoben und als 1.1.1 veröffentlicht. Nächster Schritt: Nachtrag mit der nächsten Version ausliefern.
   - [x] Samsung, LG, Google TV, Fire TV
   - [x] Windows, Android, iPhone
   - [x] Enigma2
@@ -20,13 +20,13 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
   - [x] Nachtrag: Auf dem zweispaltigen Login von Windows, Android und iPhone führte Runter in 1.1.1 zur rechten Spalte. Behoben, in Google Play ab Build 114
   - [ ] Nachtrag in Windows, APK und iPhone mit der nächsten Version ausliefern
 
-- [ ] **Menüs logischer und schneller · 02.01.2027 · Claude · `feature/vertical-focus`:** Tarik (nicht mehr erreichbar): Fernseher frei steuern, alle Menüs, Designs und Farben ausprobieren, kleine Verbesserungen an Logik, Tempo und Bedienung machen, Update veröffentlichen, danach Fernseher und Laptop ausschalten. Stand: begonnen. Nächster Schritt: Menüs durchgehen.
+- [ ] **Menüs logischer und schneller · 02.01.2027 · Claude · `feature/vertical-focus`:** Tarik (nicht mehr erreichbar): Fernseher frei steuern, alle Menüs, Designs und Farben ausprobieren, kleine Verbesserungen an Logik, Tempo und Bedienung machen, Update veröffentlichen, danach Fernseher und Laptop ausschalten. Stand: 1.1.1 veröffentlicht, bei Microsoft und Google in Prüfung. Nächster Schritt: Amazon, sobald dort nichts mehr geprüft wird.
   - [x] Alle Menüs in allen Designs durchgegangen
   - [x] Auf Tariks Fernseher ausprobiert
-  - [ ] Veröffentlicht, Google Play mit dieser Version eingereicht
-  - [ ] Fernseher und Laptop aus
+  - [x] Veröffentlicht; Google Play Build 114 und Microsoft 1.1.85.0 am 02.01. eingereicht
+  - [x] Fernseher und Laptop aus
 
-- [ ] **Spulen hängt, Serien fragen nach der Folge · 02.01.2027 · Claude · `feature/vertical-focus`:** Tarik: Vor- und Zurückspulen bei Filmen und Serien hat gehangen und die App zum Absturz gebracht. Außerdem soll „Abspielen“ bei einer angefangenen Serie fragen: „Folge … anschauen“ oder „Folge … noch … Minuten anschauen“. Stand: begonnen. Nächster Schritt: Spulen auf dem Fernseher nachstellen.
+- [x] **Spulen hängt, Serien fragen nach der Folge · 02.01.2027 · Claude · `feature/vertical-focus`:** Tarik: Vor- und Zurückspulen bei Filmen und Serien hat gehangen und die App zum Absturz gebracht. Außerdem soll „Abspielen“ bei einer angefangenen Serie fragen: „Folge … anschauen“ oder „Folge … noch … Minuten anschauen“. Stand: behoben und als 1.1.1 veröffentlicht. Nächster Schritt: keiner.
   - [x] Auf dem echten Fernseher nachgestellt und behoben: jeder Tastendruck löste einen eigenen Sprung aus (Stillstand 4,6 s). Jetzt ein Sprung beim Loslassen, längster Stillstand 0,07 s, mit HTML-Player und AVPlay geprüft. Zusätzlich setzte jedes Zeichnen die Seitensprache neu; eine Taste kostet jetzt 20 statt 145 ms
   - [x] Auswahl beim Abspielen einer angefangenen Serie (TV), auf dem Fernseher geprüft
   - [x] Auswahl in Windows, Android, iPhone und Enigma2 eingebaut, nur mit Tests geprüft
