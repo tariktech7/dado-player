@@ -648,9 +648,12 @@ pub fn pager(ui: &mut Ui, page: &mut usize, pages: usize, count: usize, noun: &s
 }
 
 /// The little square app mark with "D7".
-pub fn brand_mark(ui: &mut Ui, size: f32) {
+pub fn brand_mark(ui: &mut Ui, size: f32) -> egui::Response {
     let dark = ui.visuals().dark_mode && !crate::theme::is_normal(ui);
-    let key = egui::Id::new(("d7-icon-texture", dark));
+    // Sharp at every size, in few steps so that a resized window does not load many.
+    let steps = (size * ui.ctx().pixels_per_point() / 128.0).ceil() as u32;
+    let pixels = 128 * steps.clamp(1, 4);
+    let key = egui::Id::new(("d7-icon-texture", dark, pixels));
     let texture = ui
         .ctx()
         .data(|d| d.get_temp::<egui::TextureHandle>(key))
@@ -661,7 +664,7 @@ pub fn brand_mark(ui: &mut Ui, size: f32) {
                 include_bytes!("../../assets/icon.png").as_slice()
             })
             .expect("bundled D7 icon")
-            .thumbnail(128, 128)
+            .thumbnail(pixels, pixels)
             .to_rgba8();
             let image = egui::ColorImage::from_rgba_unmultiplied(
                 [img.width() as usize, img.height() as usize],
@@ -673,7 +676,56 @@ pub fn brand_mark(ui: &mut Ui, size: f32) {
             ui.ctx().data_mut(|d| d.insert_temp(key, texture.clone()));
             texture
         });
-    ui.image((texture.id(), Vec2::splat(size)));
+    ui.image((texture.id(), Vec2::splat(size)))
+}
+
+/// Start and end of the ring at a point of its round, as shares of a full turn.
+/// It fills from the top and then empties from the top.
+fn ring_span(round: f32) -> (f32, f32) {
+    ((round * 2.0 - 1.0).max(0.0), (round * 2.0).min(1.0))
+}
+
+/// The app mark whose ring fills and empties while the app waits.
+pub fn loading_mark(ui: &mut Ui, size: f32) {
+    const ROUND_SECONDS: f64 = 2.4;
+    let rect = brand_mark(ui, size).rect;
+    if desktop::reduced_motion(ui.ctx()) {
+        return;
+    }
+    // The colours and measures of d7.svg and d7-dark.svg.
+    let (disc, ring) = if ui.visuals().dark_mode && !crate::theme::is_normal(ui) {
+        (
+            egui::Color32::from_rgb(16, 25, 39),
+            egui::Color32::from_rgb(145, 185, 232),
+        )
+    } else {
+        (
+            egui::Color32::from_rgb(18, 40, 63),
+            egui::Color32::from_rgb(145, 201, 255),
+        )
+    };
+    let (center, radius, width) = (rect.center(), size * 53.0 / 128.0, size * 4.0 / 128.0);
+    let painter = ui.painter();
+    // Covers the ring of the picture, including its soft edge.
+    painter.circle_stroke(center, radius, egui::Stroke::new(width + 1.5, disc));
+    painter.circle_stroke(
+        center,
+        radius,
+        egui::Stroke::new(width, ring.gamma_multiply(0.2)),
+    );
+    let round = (ui.input(|i| i.time) % ROUND_SECONDS / ROUND_SECONDS) as f32;
+    let (from, to) = ring_span(round);
+    let steps = ((to - from) * 96.0).ceil() as usize;
+    if steps > 0 {
+        let points = (0..=steps)
+            .map(|step| {
+                let turn = from + (to - from) * step as f32 / steps as f32;
+                center + Vec2::angled((turn - 0.25) * std::f32::consts::TAU) * radius
+            })
+            .collect();
+        painter.add(egui::Shape::line(points, egui::Stroke::new(width, ring)));
+    }
+    ui.ctx().request_repaint();
 }
 
 /// Segmented switch (tabs drawn as pills). Returns the newly picked index.

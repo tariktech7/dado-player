@@ -4,6 +4,7 @@
     python scripts/release_beta.py bump --store  increment only the Windows build number
     python scripts/release_beta.py bump --play   increment only the Android build number
     python scripts/release_beta.py bump --stable  end the beta series early with the next stable version
+    python scripts/release_beta.py bump --minor   stable version with the next middle number, such as 1.0.10 to 1.1.0
     python scripts/release_beta.py bump --enigma2  next beta of the receiver plugin alone, all other apps stay
     python scripts/release_beta.py build     Windows, Samsung, LG and signed TV updates (local)
     python scripts/release_beta.py build-ios iPhone package (local, WSL with the Apple SDK, never wait for a GitHub Mac)
@@ -88,26 +89,28 @@ def previous_stage(release):
     return max(candidates)[1]
 
 
-def next_release(release, *, stable=False):
+def next_release(release, *, stable=False, minor=False):
     """Tarik's rule: after Beta 9 comes the next patch version, then its Beta 1.
 
     With stable, the same version jump happens before Beta 9 or straight after a stable version.
+    With minor, the middle number goes up and the last one starts at zero.
     """
     result = {key: value + 1 if key.endswith("Build") else value for key, value in release.items()}
     result.pop("revision", None)
     result.pop("enigma2Beta", None)
-    if release["channel"] == "stable" and not stable:
+    if release["channel"] == "stable" and not (stable or minor):
         result.update(channel="beta", betaNumber=1)
-    elif not stable and release["betaNumber"] < 9:
+    elif not (stable or minor) and release["betaNumber"] < 9:
         result["betaNumber"] += 1
     else:
-        major, minor, patch = release["version"].split(".")
-        result.update(version=f"{major}.{minor}.{int(patch) + 1}", channel="stable")
+        major, middle, patch = map(int, release["version"].split("."))
+        number = (major, middle + 1, 0) if minor else (major, middle, patch + 1)
+        result.update(version=".".join(map(str, number)), channel="stable")
         result.pop("betaNumber", None)
     return result
 
 
-def bump(*, store=False, play=False, stable=False, enigma2=False):
+def bump(*, store=False, play=False, stable=False, minor=False, enigma2=False):
     release = read_release()
     if store:
         release["windowsBuild"] += 1
@@ -116,7 +119,7 @@ def bump(*, store=False, play=False, stable=False, enigma2=False):
     elif enigma2:
         release["enigma2Beta"] = release.get("enigma2Beta", 0) + 1
     else:
-        release = next_release(release, stable=stable)
+        release = next_release(release, stable=stable, minor=minor)
     (ROOT / "release.json").write_text(json.dumps(release, indent=2) + "\n", encoding="utf-8")
     run("python", "scripts/release_version.py")
     run("python", "scripts/release_version.py", "--check")
@@ -370,6 +373,8 @@ if __name__ == "__main__":
         bump(enigma2=True)
     elif sys.argv[1:] == ["bump", "--stable"]:
         bump(stable=True)
+    elif sys.argv[1:] == ["bump", "--minor"]:
+        bump(minor=True)
     elif len(sys.argv) == 3 and sys.argv[1] in {"publish", "publish-tv"}:
         publish(Path(sys.argv[2]).resolve(), tv_only=(sys.argv[1] == "publish-tv"))
     elif len(sys.argv) == 3 and sys.argv[1] == "publish-enigma2":

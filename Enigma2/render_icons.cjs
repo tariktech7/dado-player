@@ -60,8 +60,17 @@ const tile = (kind, index) => {
 const badge = (marked) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 47" width="640" height="940">
   <rect width="32" height="47" rx="8" fill="#101e32" fill-opacity=".875"/><g transform="translate(5 12.5) scale(.9167)" stroke-width="1.7"
   stroke-linejoin="round" ${marked ? 'fill="#ffd36b" stroke="#ffd36b"' : 'fill="none" stroke="#d0def0"'}>${d(star)}</g></svg>`;
+const logo = read('assets/d7.svg');
+const RINGS = 16;
+/** The logo at one point of a round: its ring fills from the top and then empties from the top. */
+const ring = (round) => logo.replace(/<circle [^>]+>/, (circle) => {
+  const from = Math.max(0, round * 2 - 1), to = Math.min(1, round * 2);
+  return circle.replace('/>', ' stroke-opacity=".2"/>') + (to > from ? circle.replace('/>',
+    ` pathLength="1" stroke-dasharray="${to - from} 2" transform="rotate(${from * 360 - 90} 64 64)"/>`) : '');
+});
 const pictures = {
-  brand: [read('assets/d7.svg'), [42, 42], [44, 44], [55, 55], [78, 78], [100, 100], [218, 218]],
+  brand: [logo, [42, 42], [44, 44], [55, 55], [78, 78], [218, 218]],
+  ...Object.fromEntries(Array.from({ length: RINGS }, (_, step) => ['ring-' + step, [ring(step / RINGS), [240, 240]]])),
   'tile-live': [tile('live', 0), [154, 154]], 'tile-vod': [tile('vod', 1), [154, 154]], 'tile-series': [tile('series', 2), [154, 154]],
   'badge-on': [badge(true), [32, 47]], 'badge-off': [badge(false), [32, 47]],
 };

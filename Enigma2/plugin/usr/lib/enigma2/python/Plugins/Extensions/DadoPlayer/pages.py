@@ -1486,13 +1486,13 @@ class Pages(object):
 
     def page_loading(self):
         s, ui, t = self.s, self.ui, self.t
-        s.icon((910, 383, 100, 100), "brand")
-        s.text((400, 483, 1120, 52), t("Deine Bibliothek wird geladen", "Loading your library"), 44, "text", BOLD, "center")
-        s.text((400, 555, 1120, 39), t("Live-TV, Filme und Serien …", "Live TV, movies and series …"), 28, align="center")
+        s.icon((840, 330, 240, 240), "ring-%d" % ui.ring)
+        s.text((400, 594, 1120, 84), "Dado Player", 72, "text", BOLD, "center")
+        s.text((400, 690, 1120, 46), t("Deine Bibliothek wird geladen", "Loading your library"), 34, align="center")
         s.first = "loading"
         label = t("Abbrechen", "Cancel")
         width = s.measure(label, 28) + 44
-        self.button(("loading", 0), (960 - width / 2, 638, width, 59), label, ui.cancel_loading, pad=0)
+        self.button(("loading", 0), (960 - width / 2, 860, width, 59), label, ui.cancel_loading, pad=0)
 
     # Dialogs
 

@@ -115,6 +115,8 @@ class Browser(Stage):
         self.rest_timer = self._timer(self._rest)
         self.icon_timer = self._timer(self._refresh_idle)
         self.clock_timer = self._timer(self._tick)
+        self.ring_timer = self._timer(self._turn_ring)
+        self.ring = 0  # Step of the logo on the loading page.
         actions = {
             "ok": self.activate, "cancel": self.back, "close": self.back, "menu": lambda: self.shortcut("settings"),
             "left": lambda: self.move(-1, 0), "right": lambda: self.move(1, 0),
@@ -527,6 +529,8 @@ class Browser(Stage):
         self.page_before = self.page
         self.page, self.opened, self.modal, self.message = "loading", None, None, ""
         self.held = ("loading", 0)
+        self.ring = 0
+        self.ring_timer.start(150, False)
         self.render()
         early = {}
 
@@ -623,6 +627,13 @@ class Browser(Stage):
             self.connecting.cancel()
             self.connecting = None
         self.jobs.cancel_all()
+
+    def _turn_ring(self):
+        if self.page != "loading":
+            self.ring_timer.stop()
+        elif self.execing:
+            self.ring = (self.ring + 1) % 16
+            self.changed()
 
     def cancel_loading(self):
         self._cancel_connect()

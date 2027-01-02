@@ -4,6 +4,18 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
 
 ## In Arbeit
 
+- [ ] **Logo lädt statt Ladebalken, 1.1.0 für alle · 02.01.2027 · Claude · `release/v1.1.0`:** Tarik: Beim Start soll der Balken weg, Name und Text zentriert, der blaue Kreis im Logo lädt sich im Kreis auf, in allen Farben und Designs, Logo und Schrift größer. Danach als 1.1.0 für alle Versionen veröffentlichen. Stand: gebaut und getestet, Pakete in Arbeit. Nächster Schritt: veröffentlichen.
+  - [x] Samsung, LG, Google TV, Fire TV: alle vier Farben angesehen, 175 UI-Tests (ein wackliger Multiview-Test einzeln 5 von 5 grün), 101 Unit-Tests
+  - [x] Windows, Linux, Android, iPhone: gemeinsamer Startbildschirm, am PC angesehen, 256 Tests grün
+  - [x] Enigma2: 16 Bilder für den Ring, im echten Enigma2 am PC angesehen, 110 Tests grün
+  - [ ] 1.1.0 auf GitHub, TV-Updates, Enigma2
+  - [ ] Microsoft Store, Google Play, Amazon
+  - [ ] Auf echten Geräten angesehen
+
+- [ ] **LG antwortet nicht · 02.01.2027 · Claude:** Tarik: nachsehen, warum LG die App noch nicht freigegeben hat, und nachfragen. Stand: eingereicht am 18.12., Status „QA Processing“, keine Rückfrage von LG. Nächster Schritt: Antwort per E-Mail oder unter 1:1 Q&A abwarten.
+  - [x] Anfrage über 1:1 Q&A geschickt (Kategorie App QA Schedule Check), Status „Inquiry Received“
+  - [ ] Antwort von LG
+
 - [ ] **Tizen: Logo fehlt, App hängt · 02.01.2027 · Claude:** Tarik: Im Hauptmenü ist das Logo weg; die App hing einmal im Leerlauf und einmal nach mehrmaligem Vor und Zurück im Sportmenü. Schnelles Update gewünscht. Mit Logo ist das App-Symbol auf dem Samsung-Startbildschirm gemeint. Stand: TV-Webupdate Build 86 (1.0.10) ist online, das Symbol ist offen. Paket 1.0.10 (Build 86) am 02.01. mit Tariks Freigabe neu auf dem Fernseher installiert, App nicht gestartet. Nächster Schritt: Tarik schaut nach Symbol, Profilen und Sportseite.
   - [ ] App-Symbol auf dem Startbildschirm wieder da (kommt aus dem installierten Paket, nicht aus dem Webupdate; Ursache offen)
   - [x] Hänger im Sportmenü behoben: Vergleich des Programmführers läuft in Häppchen und nur bei neuen Daten; im 10-fach gebremsten Test fünfmal raus und rein von über 60 s auf 8 s

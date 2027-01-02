@@ -571,7 +571,7 @@
  },
  "Later": {
   "fr": "Plus tard",
-  "it": "Più tardi",
+  "it": "Più avanti",
   "tr": "Daha sonra"
  },
  "Library": {
@@ -593,11 +593,6 @@
   "fr": "TV en direct",
   "it": "TV live",
   "tr": "Canlı TV"
- },
- "Live TV, movies and series …": {
-  "fr": "TV en direct, films et séries …",
-  "it": "TV live, film e serie …",
-  "tr": "Canlı TV, filmler ve diziler …"
  },
  "Load sign-in details from dado.txt": {
   "fr": "Charger les identifiants depuis dado.txt",

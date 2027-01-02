@@ -2134,22 +2134,26 @@ impl App {
     pub(crate) fn startup_screen(&mut self, ctx: &Context) {
         egui::CentralPanel::default().show(ctx, |ui| {
             let language = self.settings.language;
-            let height = ui.available_height();
-            ui.add_space((height * 0.5 - 112.0).max(0.0));
+            let (width, height) = (ui.available_width(), ui.available_height());
+            // Grows with the window, and is still whole on a phone held sideways.
+            let scale = (width / 420.0).min(height / 600.0).clamp(0.55, 1.7);
+            ui.add_space((height * 0.5 - 156.0 * scale).max(0.0));
             ui.vertical_centered(|ui| {
-                ui::brand_mark(ui, 96.0);
-                ui.add_space(14.0);
-                ui.label(egui::RichText::new("Dado Player").strong().size(38.0));
+                ui::loading_mark(ui, 200.0 * scale);
+                ui.add_space(18.0 * scale);
+                ui.label(
+                    egui::RichText::new("Dado Player")
+                        .strong()
+                        .size(56.0 * scale),
+                );
                 ui.add_space(4.0);
                 ui.label(
                     egui::RichText::new(
                         language.text("Deine Bibliothek wird geladen", "Loading your library"),
                     )
-                    .size(16.0)
+                    .size((22.0 * scale).max(14.0))
                     .color(crate::theme::muted(ui)),
                 );
-                ui.add_space(14.0);
-                ui.spinner();
             });
         });
     }

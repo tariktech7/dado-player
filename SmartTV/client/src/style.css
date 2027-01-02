@@ -850,6 +850,7 @@ hr {
   padding: 10px;
 }
 .loading {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -857,13 +858,27 @@ hr {
   height: 100%;
   background: var(--bg);
 }
-.loading img { width: 168px; height: 168px; }
-.loading > strong { font-size: 76px; line-height: 1; font-weight: 700; }
-.loading h1 { margin: 18px 0 0; color: var(--muted); font-size: 30px; font-weight: 400; }
-.loading-bar { position: relative; width: 340px; height: 5px; overflow: hidden; border-radius: 3px; background: var(--line); }
-.loading-bar > span { position: absolute; top: 0; left: 0; width: 120px; height: 100%; border-radius: 3px; background: var(--accent); animation: loading-run 1.5s ease-in-out infinite; }
-.loading-cancel { height: 64px; }
-@keyframes loading-run { from { transform: translate3d(-120px, 0, 0); } to { transform: translate3d(340px, 0, 0); } }
+/* The colours of d7.svg and d7-dark.svg. */
+.loading-logo { --logo-disc: #12283f; --logo-ring: #91c9ff; --logo-play: #edf4ff; position: relative; width: 340px; height: 340px; }
+:root[data-theme="dark"] .loading-logo, :root[data-theme="black"] .loading-logo { --logo-disc: #101927; --logo-ring: #91b9e8; --logo-play: #eff5ff; }
+.loading-logo svg { display: block; width: 100%; height: 100%; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.logo-disc { fill: var(--logo-disc); }
+.logo-track { stroke: var(--logo-ring); stroke-width: 4; opacity: .2; }
+.logo-play { stroke: var(--logo-play); stroke-width: 8; }
+.logo-seven { stroke: var(--logo-ring); stroke-width: 7; }
+.ring-half { position: absolute; top: 0; left: 50%; width: 50%; height: 100%; overflow: hidden; }
+.ring-half + .ring-half { left: 0; }
+/* The outer edge of the ring is 55 of 64 from the middle. The two coloured sides make half a circle. */
+.ring-half i { position: absolute; top: 7.03125%; left: -85.9375%; width: 171.875%; height: 85.9375%; border: 10.6px solid transparent; border-top-color: var(--logo-ring); border-right-color: var(--logo-ring); border-radius: 50%; transform: rotate(45deg); animation: ring-right 2.4s linear infinite; }
+.ring-half + .ring-half i { left: 14.0625%; transform: rotate(225deg); animation-name: ring-left; }
+/* A half that waits behind its mask is off, so that no thin line of it shows at the edge. */
+@keyframes ring-right { 0% { transform: rotate(-135deg); } 25%, 50% { transform: rotate(45deg); } 75% { transform: rotate(225deg); opacity: 1; } 75.01%, 100% { transform: rotate(225deg); opacity: 0; } }
+@keyframes ring-left { 0%, 24.99% { transform: rotate(45deg); opacity: 0; } 25% { transform: rotate(45deg); opacity: 1; } 50%, 75% { transform: rotate(225deg); } 100% { transform: rotate(405deg); } }
+@media (prefers-reduced-motion: reduce) { .ring-half i { animation: none; } }
+.loading > strong { font-size: 104px; line-height: 1; font-weight: 700; }
+.loading h1 { margin: 22px 0 0; color: var(--muted); font-size: 38px; font-weight: 400; }
+/* Out of the flow, so that logo and text stay in the middle. */
+.loading-cancel { position: absolute; bottom: 90px; }
 .scrim {
   position: absolute;
   top: 0;

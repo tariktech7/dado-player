@@ -376,6 +376,18 @@ function applyColours({ interfaceLayout, theme }: Settings) {
   document.documentElement.dataset.theme = colour !== "system" ? colour
     : matchMedia("(prefers-color-scheme:light)").matches ? "light" : "dark";
 }
+/** The ring of the logo fills and empties while the app waits. It turns two halves behind a mask, which runs smoothly even when the page is busy. */
+function LoadingLogo() {
+  return <div class="loading-logo" aria-hidden="true">
+    <svg viewBox="0 0 128 128">
+      <circle class="logo-disc" cx="64" cy="64" r="62" />
+      <circle class="logo-track" cx="64" cy="64" r="53" />
+      <path class="logo-play" d="M44 39 Q44 35 48 37 L83 57 Q95 64 83 71 L48 91 Q44 93 44 88 Z" />
+      <path class="logo-seven" d="M51 55 H72 L54 78" />
+    </svg>
+    <span class="ring-half"><i /></span><span class="ring-half"><i /></span>
+  </div>;
+}
 /** The first picture of the app, until the library is there. */
 function Welcoming({ t, cancel }: { t: (de: string, en: string) => string; cancel?: () => void }) {
   const [slow, setSlow] = useState(false);
@@ -384,10 +396,9 @@ function Welcoming({ t, cancel }: { t: (de: string, en: string) => string; cance
     return () => clearTimeout(timer);
   }, []);
   return <div class="loading">
-    <img class="brand-normal" src="d7.svg" alt="" /><img class="brand-dark" src="d7-dark.svg" alt="" />
+    <LoadingLogo />
     <strong>Dado Player</strong>
     <h1>{t("Deine Bibliothek wird geladen", "Loading your library")}</h1>
-    <span class="loading-bar" aria-hidden="true"><span /></span>
     <div class="loading-cancel">{slow && cancel && <button ref={(button) => button?.focus()} onClick={cancel}>{t("Abbrechen", "Cancel")}</button>}</div>
   </div>;
 }
