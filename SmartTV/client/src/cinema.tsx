@@ -6,6 +6,7 @@ import { memo } from "preact/compat";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { Catalog, Epg, Item, Watched, itemKey } from "./types";
 import { CinemaRow, RowKind, facts, searchCatalog, sizedArt, titleParts } from "./cinema-data";
+import policy from "../../../shared/product-policy.json" with { type: "json" };
 import { EpisodeLoad, resumeEpisode } from "./library";
 import { focusNavigation, registerStage, focusStage } from "./platform";
 import { tvMediaUrl } from "./google-tv";
@@ -327,7 +328,7 @@ function Billboard({ feature, headline, rested, context }: {
   </>;
 }
 
-export function CinemaTitle({ item, episodes, episodeLoad, reloadEpisodes, history, related, marked, context, toggle, play, openRelated }: {
+export function CinemaTitle({ item, episodes, episodeLoad, reloadEpisodes, history, related, marked, context, toggle, play, ask, openRelated }: {
   item: Item;
   episodes: Item[];
   episodeLoad: EpisodeLoad;
@@ -338,6 +339,8 @@ export function CinemaTitle({ item, episodes, episodeLoad, reloadEpisodes, histo
   context: CinemaContext;
   toggle: (item: Item) => void;
   play: (item: Item, position: number, untracked?: boolean) => void;
+  /** Plays a series, or first asks which episode. */
+  ask: (item: Item, position: number) => void;
   openRelated: (item: Item) => void;
 }) {
   const series = item.kind === "series";
@@ -346,7 +349,7 @@ export function CinemaTitle({ item, episodes, episodeLoad, reloadEpisodes, histo
   const [chosen, setChosen] = useState<number | null>(null);
   const season = chosen ?? target?.item.season ?? seasons[0] ?? 1;
   const watched = series ? target : { item, position: history.find((entry) => itemKey(entry.item) === itemKey(item))?.position || 0 };
-  const resuming = !!watched && watched.position >= 30;
+  const resuming = !!watched && watched.position >= policy.resumeMinimumSeconds;
   const info = useInfo(item, context.load, 0);
   const shown = useMemo(() => episodes.filter((episode) => (episode.season ?? 1) === season), [episodes, season]);
   const pictures = useEpisodePictures(shown, season, info, item.logo);
@@ -390,14 +393,14 @@ export function CinemaTitle({ item, episodes, episodeLoad, reloadEpisodes, histo
         actions={<>
           <button class="primary" aria-disabled={waiting && episodeLoad !== "failed"} onClick={() => {
             if (waiting) { if (episodeLoad === "failed") reloadEpisodes(); }
-            else if (watched) play(watched.item, resuming ? watched.position : 0);
+            else if (watched) (series ? ask : play)(watched.item, resuming ? watched.position : 0);
           }}>
             {waiting ? (episodeLoad === "failed" ? t("Folgen erneut laden", "Reload episodes")
               : episodeLoad === "ready" ? t("Keine Folgen verfügbar.", "No episodes available.") : t("Folgen werden geladen …", "Loading episodes…"))
-              : `▶ ${resuming ? t("Fortsetzen", "Resume") : t("Abspielen", "Play")}`}
+              : `▶ ${resuming && !series ? t("Fortsetzen", "Resume") : t("Abspielen", "Play")}`}
             {series && target && <small>{target.item.name}</small>}
           </button>
-          {resuming && <button onClick={() => watched && play(watched.item, 0)}>{t("Von vorne", "From the start")}</button>}
+          {resuming && !series && <button onClick={() => watched && play(watched.item, 0)}>{t("Von vorne", "From the start")}</button>}
           {info?.trailer && <TrailerButton item={item} url={info.trailer} play={play} />}
           <button aria-pressed={marked} onClick={() => toggle(item)}>{marked ? "✓" : "+"} {t("Meine Liste", "My list")}</button>
           {series && episodes.length > 1 && <button onClick={() => play(episodes[Math.floor(Math.random() * episodes.length)], 0, true)}>

@@ -36,7 +36,44 @@ pub fn resume_dialog(app: &mut App, ctx: &egui::Context) {
     let language = app.settings.language;
     let t = |de, en| language.text(de, en);
     let timestamp = format!("{:02}:{:02}:{:02}", pos / 3600, pos / 60 % 60, pos % 60);
-    let ((resume, restart, cancel), outside) = ui::centered_dialog(
+    let number = app.episode_number(&item.progress_key);
+    let next = app
+        .next_episode(&item.progress_key)
+        .and_then(|next| Some((app.episode_number(&next.progress_key)?, next)));
+    let resume_text = match number {
+        None => t("Fortsetzen", "Resume").to_owned(),
+        Some((_, episode)) => {
+            let duration = app.durations.get(&item.progress_key).copied();
+            let left = duration.unwrap_or_default().saturating_sub(pos);
+            if left > 0 {
+                t(
+                    "Folge {episode} noch {minutes} Minuten anschauen",
+                    "Continue episode {episode}, {minutes} minutes left",
+                )
+                .replace("{minutes}", &left.div_ceil(60).to_string())
+            } else {
+                t(
+                    "Folge {episode} weiter anschauen",
+                    "Continue episode {episode}",
+                )
+                .to_owned()
+            }
+            .replace("{episode}", &episode.to_string())
+        }
+    };
+    let next_text = next.as_ref().map(|((season, episode), _)| {
+        if number.is_some_and(|(current, _)| current == *season) {
+            t("Folge {episode} anschauen", "Watch episode {episode}").to_owned()
+        } else {
+            t(
+                "Staffel {season} · Folge {episode} anschauen",
+                "Watch season {season} · episode {episode}",
+            )
+            .replace("{season}", &season.to_string())
+        }
+        .replace("{episode}", &episode.to_string())
+    });
+    let ((resume, following, restart, cancel), outside) = ui::centered_dialog(
         ctx,
         egui::Id::new("continue-resume-dialog"),
         620.0,
@@ -81,18 +118,15 @@ pub fn resume_dialog(app: &mut App, ctx: &egui::Context) {
             });
             ui.add_space(8.0);
             let beside = width >= 480.0;
-            let actions = |ui: &mut Ui| {
-                let button_width = if beside { (width - 24.0) / 3.0 } else { width };
-                let size = [button_width, button_height];
-                let resume = ui.add_sized(
-                    size,
-                    egui::Button::new(
-                        RichText::new(t("Fortsetzen", "Resume"))
-                            .size(text_size)
-                            .color(crate::theme::primary(ui).1),
-                    )
-                    .fill(crate::theme::primary(ui).0),
-                );
+            let columns = match (beside, &next_text) {
+                (false, _) => 1.0,
+                (true, Some(_)) => 2.0,
+                (true, None) => 3.0,
+            };
+            let gap = ui.spacing().item_spacing.x;
+            let size = [(width - gap * (columns - 1.0)) / columns, button_height];
+            // The second row of the four choices.
+            let others = |ui: &mut Ui| {
                 let restart = ui.add_sized(
                     size,
                     egui::Button::new(
@@ -104,6 +138,24 @@ pub fn resume_dialog(app: &mut App, ctx: &egui::Context) {
                     size,
                     egui::Button::new(RichText::new(t("Abbrechen", "Cancel")).size(text_size)),
                 );
+                (
+                    ui::mobile::focus::clicked(ui, &restart),
+                    ui::mobile::focus::clicked(ui, &dismiss),
+                )
+            };
+            let first = |ui: &mut Ui| {
+                let resume = ui.add_sized(
+                    size,
+                    egui::Button::new(
+                        RichText::new(&resume_text)
+                            .size(text_size)
+                            .color(crate::theme::primary(ui).1),
+                    )
+                    .fill(crate::theme::primary(ui).0),
+                );
+                let following = next_text.as_ref().map(|text| {
+                    ui.add_sized(size, egui::Button::new(RichText::new(text).size(text_size)))
+                });
                 let focus_id = egui::Id::new("resume-dialog-focused");
                 if !ctx.data(|data| data.get_temp::<bool>(focus_id).unwrap_or(false)) {
                     ctx.data_mut(|data| data.insert_temp(focus_id, true));
@@ -112,21 +164,26 @@ pub fn resume_dialog(app: &mut App, ctx: &egui::Context) {
                 }
                 (
                     ui::mobile::focus::clicked(ui, &resume),
-                    ui::mobile::focus::clicked(ui, &restart),
-                    ui::mobile::focus::clicked(ui, &dismiss),
+                    following.is_some_and(|button| ui::mobile::focus::clicked(ui, &button)),
                 )
             };
-            if beside {
-                ui.horizontal(actions).inner
+            let ((resume, following), (restart, dismiss)) = if !beside {
+                ui.vertical_centered(|ui| (first(ui), others(ui))).inner
+            } else if next_text.is_some() {
+                (ui.horizontal(first).inner, ui.horizontal(others).inner)
             } else {
-                ui.vertical_centered(actions).inner
-            }
+                ui.horizontal(|ui| (first(ui), others(ui))).inner
+            };
+            (resume, following, restart, dismiss)
         },
     );
     let escape = ctx.input(|i| i.key_pressed(egui::Key::Escape));
     if resume {
         app.pending_resume = None;
         app.play(item);
+    } else if let Some((_, next)) = next.filter(|_| following) {
+        app.pending_resume = None;
+        app.play(next);
     } else if restart {
         app.pending_resume = None;
         app.play_from_beginning(item);

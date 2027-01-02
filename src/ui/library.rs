@@ -407,7 +407,7 @@ fn show_title_page(app: &mut App, ui: &mut Ui, entry: Entry, series: bool) {
             &entry.cover,
         );
         if play {
-            app.play_series_resume(entry.id);
+            app.play_series(entry.id);
         } else if random {
             if let Some(episodes) = app
                 .series_episodes_for(entry.id)

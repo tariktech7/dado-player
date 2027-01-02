@@ -75,6 +75,16 @@ export function titleParts(name: string): { title: string; year: string; quality
 export interface Chart { year: number; names: string[] }
 export interface Charts { top: Chart[]; popular: Chart[] }
 const nameKey = (name: string) => searchText(name).replace(/&/g, " and ").replace(/['’`.]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+/** Taking 15,000 names apart costs a TV a third of a second. Once per catalogue is enough. */
+const chartKeys = new WeakMap<Item[], Array<{ key: string; year: string }>>();
+function keysOf(items: Item[]) {
+  let keys = chartKeys.get(items);
+  if (!keys) chartKeys.set(items, (keys = items.map((item) => {
+    const { title, year } = titleParts(item.name);
+    return { key: nameKey(title), year };
+  })));
+  return keys;
+}
 /** The first ten titles of an IMDb list that this provider has, in the order of the list. */
 export function charted(items: Item[], chart: Chart[], skip: Skip, language: string): Item[] {
   const places = new Map<string, number[]>();
@@ -83,8 +93,9 @@ export function charted(items: Item[], chart: Chart[], skip: Skip, language: str
   }));
   const own = new RegExp(`^\\W*${language}\\b`, "i");
   const found: Array<Item | undefined> = [];
-  for (const item of items) {
-    const parts = titleParts(item.name), fits = places.get(nameKey(parts.title));
+  const keys = keysOf(items);
+  for (let index = 0; index < items.length; index++) {
+    const item = items[index], parts = keys[index], fits = places.get(parts.key);
     if (!fits || !item.logo || skip(item)) continue;
     const year = Number(parts.year || item.year);
     // A series may carry the year of a later season.

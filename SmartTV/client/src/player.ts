@@ -16,6 +16,7 @@ const RECONNECT_MS = [500, 2000, 4000, 8000];
 const REFILL_SECONDS = 8;
 const REFILL_SECONDS_UNEVEN = 12;
 const BUFFERING_TIMEOUT_SECONDS = 8;
+const SEEK_SETTLE_MS = 300;
 const GAP_WINDOW_MS = 10 * 60_000;
 // After this many gaps on one channel the other delivery format gets its chance.
 const GAPS_BEFORE_FORMAT_CHANGE = 3;
@@ -76,6 +77,7 @@ export class Player {
   private seekTarget: number | null = null;
   private seekBusy = false;
   private seekTimer: ReturnType<typeof setTimeout> | null = null;
+  private settleTimer: ReturnType<typeof setTimeout> | null = null;
   private stallTimer: ReturnType<typeof setTimeout> | null = null;
   private liveSample: (() => void) | null = null;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
@@ -122,7 +124,8 @@ export class Player {
     const previousTime = this.status.time;
     const previousDuration = this.status.duration;
     try {
-      this.status.time = this.av
+      // While seeking the bar shows the place the viewer chose.
+      if (this.seekTarget === null) this.status.time = this.av
         ? this.av.getCurrentTime() / 1000
         : this.video?.currentTime || 0;
       this.status.duration = this.av
@@ -449,7 +452,7 @@ export class Player {
         this.status.state = "playing";
         this.status.buffer = 100;
         if (resume > 0 && item.kind !== "live") {
-          this.status.time=0; this.seek(resume);
+          this.seekTo(resume); this.flushSeek();
         }
         this.refreshTracks();
         this.applyLanguages();
@@ -546,7 +549,8 @@ export class Player {
   }
   private clearSeek(): void {
     if(this.seekTimer) clearTimeout(this.seekTimer);
-    this.seekTimer=null; this.seekBusy=false; this.seekTarget=null;
+    if(this.settleTimer) clearTimeout(this.settleTimer);
+    this.seekTimer=this.settleTimer=null; this.seekBusy=false; this.seekTarget=null;
     this.pendingSeekDelta=0;
   }
   refreshTracks(): void {
@@ -665,9 +669,18 @@ export class Player {
     if (!Number.isFinite(seconds) || !this.current || this.current.kind === "live") return;
     if (!["playing", "paused"].includes(this.status.state)) return;
     this.seekTarget = Math.max(0, Math.min(seconds, this.status.duration > 0 ? Math.max(0, this.status.duration - 1) : Infinity));
-    if(!this.seekBusy)this.flushSeek();
+    this.status.time = this.seekTarget;
+    this.ticked();
+    if(!this.seekBusy)this.settleSeek();
+  }
+  /** A held key moves the bar. The video jumps once, when the key is released: a jump per key press froze the TV. */
+  private settleSeek(): void {
+    if(this.settleTimer)clearTimeout(this.settleTimer);
+    this.settleTimer=setTimeout(()=>this.flushSeek(),SEEK_SETTLE_MS);
   }
   private flushSeek(): void {
+    if(this.settleTimer)clearTimeout(this.settleTimer);
+    this.settleTimer=null;
     if(this.seekTarget===null || this.seekBusy)return;
     const requested = this.seekTarget;
     const target = requested;
@@ -681,22 +694,23 @@ export class Player {
       this.seekTimer=null;this.seekBusy=false;
       if(!ok){
         const queued = this.seekTarget !== requested;
-        if (queued && !timedOut) { this.flushSeek(); return; }
+        if (queued && !timedOut) { this.settleSeek(); return; }
         this.seekTarget=null;
+        this.tick();
         this.status.notice=t('Diese Position ist nicht erreichbar. Die Wiedergabe läuft weiter.', 'This position cannot be reached. Playback continues.');
         this.emit();return;
       }
       this.status.notice = '';
-      this.tick();
       this.position();
       // New presses update a single absolute destination while a seek is busy.
-      if(this.seekTarget!==requested){this.flushSeek();return;}
+      if(this.seekTarget!==requested){this.settleSeek();return;}
       this.seekTarget=null;
+      this.tick();
     };
     this.seekTimer=setTimeout(()=>finish(false, true),this.settings.timeoutSeconds*1000);
     try {
       if(av) av.seekTo(Math.floor(target*1000),()=>finish(true),()=>finish(false));
-      else if(this.video){this.video.currentTime=target;finish(true);}
+      else if(this.video){this.video.addEventListener('seeked',()=>finish(true),{once:true});this.video.currentTime=target;}
       else finish(false);
     }catch{finish(false);}
   }

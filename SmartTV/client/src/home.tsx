@@ -1,6 +1,6 @@
 import { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
-import { sizedArt } from "./cinema-data";
+import { sizedArt, titleParts } from "./cinema-data";
 import { LoadInfo, useInfo } from "./film";
 import { glow } from "./library";
 import { Catalog, Item, Watched, itemKey } from "./types";
@@ -132,12 +132,13 @@ export function Home({
               <span class="eyebrow">
                 {featured.position > 1 ? t("WEITER ANSEHEN", "CONTINUE WATCHING") : t("FÜR DICH", "FOR YOU")}
               </span>
-              <h2>{featured.item.name}</h2>
+              <h2>{titleParts(shown!.name).title}</h2>
               <p>
                 {featured.position > 1
-                  ? fmt(t("Bei {minutes} Minuten", "At {minutes} minutes"), {
-                      minutes: Math.floor(featured.position / 60),
-                    })
+                  ? [shown !== featured.item && featured.item.name, featured.position >= 60 &&
+                      fmt(t("Bei {minutes} Minuten", "At {minutes} minutes"), {
+                        minutes: Math.floor(featured.position / 60),
+                      })].filter(Boolean).join(" · ")
                   : t("Dein nächster Film wartet schon.", "Your next movie is waiting.")}
               </p>
               <button

@@ -14,13 +14,18 @@ import { sizedArt, titleParts } from "./cinema-data";
 import { FilmCast, FilmFacts, TrailerButton, useEpisodePictures, useInfo, type LoadInfo } from "./film";
 import policy from '../../../shared/product-policy.json' with { type: 'json' };
 
+const inOrder = (episodes: Item[]) => [...episodes].sort(
+  (a, b) =>
+    (a.season || 0) - (b.season || 0) ||
+    (a.episode || 0) - (b.episode || 0) ||
+    a.id.localeCompare(b.id),
+);
+export function episodeAfter(episodes: Item[], item: Item): Item | undefined {
+  const ordered = inOrder(episodes), index = ordered.findIndex((e) => itemKey(e) === itemKey(item));
+  return index < 0 ? undefined : ordered[index + 1];
+}
 export function resumeEpisode(episodes: Item[], history: Watched[]) {
-  const ordered = [...episodes].sort(
-    (a, b) =>
-      (a.season || 0) - (b.season || 0) ||
-      (a.episode || 0) - (b.episode || 0) ||
-      a.id.localeCompare(b.id),
-  );
+  const ordered = inOrder(episodes);
   const watched = [...history]
     .sort((a, b) => b.at - a.at)
     .find((h) => ordered.some((e) => itemKey(e) === itemKey(h.item)));
@@ -91,7 +96,7 @@ export function EpisodePicker({episodes, history, play, playDirect, t, actions, 
         <button class="primary movie-play series-play" disabled={!target && episodeLoad !== "failed"}
           onClick={() => {
             if (episodeLoad === "failed") reloadEpisodes();
-            else if (target) playDirect(target.item, target.position);
+            else if (target) play(target.item, target.position);
           }}>
           {episodeLoad === "failed" ? t("Folgen erneut laden", "Reload episodes") : `▶ ${t("Abspielen", "Play")}`}
         </button>

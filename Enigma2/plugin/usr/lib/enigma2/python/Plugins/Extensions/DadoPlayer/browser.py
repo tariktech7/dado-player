@@ -1774,11 +1774,32 @@ class Browser(Stage):
         if position < RESUME_FROM or row and row["duration"] and row["duration"] - position <= END_MARGIN:
             return False
         self.dialog(t("Wiedergabe fortsetzen?", "Resume playback?"), "%s · %s %s" % (
-            self.item_name(item), t("Zuletzt gesehen bei", "Last watched at"), play_time(position)), [
-                (t("Fortsetzen", "Resume"), lambda: self.play(item, position), True),
+            self.item_name(item), t("Zuletzt gesehen bei", "Last watched at"), play_time(position)),
+            [(self._resume_text(item, position, row), lambda: self.play(item, position), True)] + self._next_choice(item) + [
                 (t("Von vorne anfangen", "Start from beginning"), lambda: self.play(item, 0), False),
                 (t("Abbrechen", "Cancel"), None, False)])
         return True
+
+    def _resume_text(self, item, position, row):
+        t = self.t
+        if item["kind"] != KIND_EPISODE or item.get("episode") is None:
+            return t("Fortsetzen", "Resume")
+        if row and row["duration"] > position:
+            return t("Folge {episode} noch {minutes} Minuten anschauen", "Continue episode {episode}, {minutes} minutes left").format(
+                episode=item["episode"], minutes=int((row["duration"] - position + 59) // 60))
+        return t("Folge {episode} weiter anschauen", "Continue episode {episode}").format(episode=item["episode"])
+
+    def _next_choice(self, item):
+        """The button for the episode after this one, where there is one."""
+        series, t = self.catalogue.series_for(item) if item["kind"] == KIND_EPISODE else None, self.t
+        rows = series and self.episodes_of(series) or []
+        place = next((place for place, row in enumerate(rows) if item_key(row) == item_key(item)), len(rows))
+        if place + 1 >= len(rows):
+            return []
+        after = rows[place + 1]
+        text = t("Folge {episode} anschauen", "Watch episode {episode}") if after.get("season") == item.get("season") else t(
+            "Staffel {season} · Folge {episode} anschauen", "Watch season {season} · episode {episode}")
+        return [(text.format(season=after.get("season", 1), episode=after.get("episode", 1)), lambda: self.play(after), False)]
 
     def play_title(self, item):
         if not self.offer_resume(item):
@@ -1788,7 +1809,7 @@ class Browser(Stage):
 
     def play_series(self):
         target, position = self.next_up(self.opened)
-        if target:
+        if target and not self.offer_resume(target, position):
             self.play(target, position)
 
     def play_random(self):
@@ -1803,10 +1824,10 @@ class Browser(Stage):
 
     def _play_next(self, series, rows):
         target, position = resume_episode(rows, self.history())
-        if target:
-            self.play(target, position)
-        else:
+        if not target:
             self.open(series)
+        elif not self.offer_resume(target, position):
+            self.play(target, position)
 
     def episodes_of(self, series):
         """Episodes that were loaded before."""

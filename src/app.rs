@@ -3757,6 +3757,23 @@ impl App {
             .min_by_key(|item| order(item))?;
         self.resolve_play(&format!("ep:{series_id}:{}", next.id))
     }
+    /// Season and number of the episode behind a progress key.
+    pub(crate) fn episode_number(&self, key: &str) -> Option<(u32, u32)> {
+        let (series, episode) = key.strip_prefix("ep:")?.split_once(':')?;
+        let id = episode.parse::<u32>().ok()?;
+        let episodes = self.series_episodes_for(series.parse().ok()?)?;
+        let item = episodes.iter().find(|item| item.id == id)?;
+        Some((item.season, item.episode))
+    }
+    /// Plays the episode that is due. One that was begun asks first.
+    pub fn play_series(&mut self, sid: u32) {
+        if let Some((episode, _)) = self.series_resume_target(sid) {
+            self.ask_resume(&format!("ep:{sid}:{}", episode.id));
+            if self.pending_resume.is_none() {
+                self.play_series_resume(sid);
+            }
+        }
+    }
     pub fn play_series_resume(&mut self, sid: u32) {
         if let Some((e, pos)) = self.series_resume_target(sid) {
             let key = format!("ep:{sid}:{}", e.id);
@@ -7655,6 +7672,39 @@ mod tests {
             Some((2, 1740))
         );
     }
+    #[test]
+    fn playing_a_series_that_was_begun_asks_which_episode() {
+        let mut app = App::test_app();
+        app.history.clear();
+        app.progress.clear();
+        app.durations.clear();
+        let episode = |id, season, number| Episode {
+            id,
+            series_id: 77,
+            preview: String::new(),
+            season,
+            episode: number,
+            title: String::new(),
+            container_extension: "mp4".into(),
+            stream_url: "https://example.invalid/video.mp4".into(),
+        };
+        app.series_episodes
+            .insert(77, vec![episode(2, 2, 1), episode(1, 1, 5)]);
+        app.history.push(crate::types::HistEntry {
+            key: "ep:77:1".into(),
+            ts: 0,
+            title: "old".into(),
+            sub: String::new(),
+        });
+        app.progress.insert("ep:77:1".into(), 600);
+        app.durations.insert("ep:77:1".into(), 1800);
+        app.play_series(77);
+        let key = app.pending_resume.as_ref().unwrap().0.clone();
+        assert_eq!(app.episode_number(&key), Some((1, 5)));
+        let next = app.next_episode(&key).unwrap();
+        assert_eq!(app.episode_number(&next.progress_key), Some((2, 1)));
+    }
+
     #[test]
     fn trailer_returns_to_detail_without_history_or_progress() {
         let mut app = App::test_app();

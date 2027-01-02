@@ -29,7 +29,7 @@ import { Player } from "./player";
 import { configureGoogleTvViewport, googleTv, tvMediaUrl } from "./google-tv";
 import { TVSelect } from "./select";
 import { TVInput } from "./input";
-import { CatalogBrowser, TitleDetail, resumeEpisode, type EpisodeLoad } from "./library";
+import { CatalogBrowser, TitleDetail, episodeAfter, resumeEpisode, type EpisodeLoad } from "./library";
 import playbackLanguages from "../../../shared/playback-languages.json" with { type: "json" };
 import settingsSections from "../../../shared/settings-sections.json" with { type: "json" };
 import policy from '../../../shared/product-policy.json' with { type: 'json' };
@@ -73,7 +73,7 @@ import {
 import "./style.css";
 import "./cinema.css";
 import { CinemaContext, CinemaSearch, CinemaStage, CinemaTitle } from "./cinema";
-import { CinemaRow, cinemaRows, featuredItem } from "./cinema-data";
+import { CinemaRow, cinemaRows, featuredItem, titleParts } from "./cinema-data";
 import { useCharts } from "./film";
 import "./keyboard.css";
 import {ParentalControls,lockKey} from './parental';
@@ -187,6 +187,9 @@ const nav = [
   ["settings", "⚙", "Einstellungen", "Settings"],
 ] as const;
 type View = (typeof nav)[number][0];
+/** "Remove" must not be the first thing under the OK button. */
+const firstSetting = (options: Element): HTMLElement | undefined =>
+  options.querySelector<HTMLElement>(".settings-profile-actions button:not([disabled]):not(.profile-remove),.profile-add") ?? focusables(options)[0];
 const EMPTY_ITEMS: Item[] = [];
 const EMPTY_TEAMS: FollowedTeam[] = [];
 const EMPTY_HISTORY: Saved["history"][string] = [];
@@ -574,7 +577,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
     epgQueue = useRef<Record<string, Epg[]>>({}),
     epgFlush = useRef(0);
   const [epg, setEpg] = useState<Record<string, Epg[]>>({}),
-    [resume, setResume] = useState<{ item: Item; position: number } | null>(
+    [resume, setResume] = useState<{ item: Item; position: number; duration: number; next?: Item } | null>(
       null,
     ),
     [exit, setExit] = useState(false),
@@ -618,6 +621,12 @@ function App({ initialSaved }: { initialSaved: Saved }) {
   tracksRef.current = tracks;
   playerOptionsRef.current = playerOptions;
   controlsRef.current = controlsVisible;
+  /** Hidden controls take no focus. On a busy TV they appear only some frames later. */
+  const focusPlayToggle = (tries = 30) => requestAnimationFrame(() => {
+    const toggle = document.querySelector<HTMLElement>(".player-play-toggle");
+    toggle?.focus();
+    if (tries && fullRef.current && document.activeElement !== toggle) focusPlayToggle(tries - 1);
+  });
   const showControls = () => {
     lastInteraction.current = Date.now();
     setControlsVisible(true);
@@ -667,9 +676,10 @@ function App({ initialSaved }: { initialSaved: Saved }) {
         }),
       [saved.history, pid, catalog, saved.settings.watchHistory],
     );
+  const seriesById = useMemo(() => new Map(catalog.series.map((entry) => [entry.id, entry])), [catalog.series]);
   const favoriteTarget = (i: Item) =>
     i.kind === "episode"
-      ? catalog.series.find((s) => s.id === i.seriesId) || i
+      ? seriesById.get(i.seriesId || "") || i
       : i;
   const favoriteKeys = useMemo(() => new Set(favorites.map(itemKey)), [favorites]);
   const allowEpisodePreviews = (item: Item) => !full && !parental.open && !resume && !parental.locked(pid, item);
@@ -1103,7 +1113,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
     if (token !== loadToken.current) return;
     if (p.status.state === "playing") record();
   }
-  function offerResume(item: Item, position?: number) {
+  function offerResume(item: Item, position?: number, rows = episodes) {
     if (item.kind !== "vod" && item.kind !== "episode") return false;
     const watched = history.find((entry) => itemKey(entry.item) === itemKey(item));
     const savedPosition = position ?? watched?.position ?? 0;
@@ -1111,7 +1121,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
         (watched?.duration && watched.duration - savedPosition <= policy.resumeEndMarginSeconds)) {
       return false;
     }
-    setResume({ item, position: savedPosition });
+    setResume({ item, position: savedPosition, duration: watched?.duration || 0, next: item.kind === "episode" ? episodeAfter(rows, item) : undefined });
     return true;
   }
   const playDirect = (item: Item, position: number, untracked = false) =>
@@ -1162,7 +1172,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
         .find((element) => element.dataset.focusKey === key)?.focus({preventScroll: true});
     });
   };
-  /** Plays a series from the episode that is due. */
+  /** Plays a series from the episode that is due. One that was begun asks first. */
   const playSeries = async (item: Item) => {
     const request = ++continueRequest.current, playing = loadToken.current;
     const detailAtStart = detailRequest.current;
@@ -1172,8 +1182,8 @@ function App({ initialSaved }: { initialSaved: Saved }) {
       const rows = await providerRef.current?.episodes(item) || [];
       if (!current()) return;
       const target = resumeEpisode(rows, history);
-      if (target) await start(target.item, true, target.position);
-      else openCinema(item);
+      if (!target) openCinema(item);
+      else if (!offerResume(target.item, target.position, rows)) await start(target.item, true);
     } catch { if (current()) openCinema(item); }
   };
   useLayoutEffect(() => {
@@ -1220,7 +1230,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
     function offerSeriesResume(rows: Item[]) {
       if (promptForResume && item.kind === "series") {
         const target = resumeEpisode(rows, history);
-        if (target) offerResume(target.item, target.position);
+        if (target) offerResume(target.item, target.position, rows);
       }
     }
     if (promptForResume && item.kind === "vod") offerResume(item);
@@ -1302,7 +1312,10 @@ function App({ initialSaved }: { initialSaved: Saved }) {
     }[view as Exclude<View, "home">];
     if (entrySelector) {
       const entry = document.querySelector(`.shell[data-focus-scope="${view}"] ${entrySelector}`);
-      if (entry) focusables(entry)[0]?.focus({preventScroll:true});
+      // A list opens on the category whose titles it shows.
+      const options = view === "settings" && !entry && document.querySelector(".settings-options");
+      if (options) firstSetting(options)?.focus({preventScroll:true});
+      if (entry) (entry.querySelector<HTMLElement>(".category-list .selected") || focusables(entry)[0])?.focus({preventScroll:true});
     }
   }, [view]);
   const importCloudProfiles = (profiles:Profile[]) => {
@@ -1572,7 +1585,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
           e.preventDefault();
           playerMenuNavigation.current = true;
           showControls();
-          requestAnimationFrame(() => document.querySelector<HTMLElement>(".player-play-toggle")?.focus());
+          focusPlayToggle();
           return;
         }
       } else if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !playerMenuNavigation.current) {
@@ -1587,10 +1600,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
       showControls();
       if (hidden && (e.key === "Enter" || e.key.startsWith("Arrow"))) {
         e.preventDefault();
-        setTimeout(
-          () => document.querySelector<HTMLElement>(".player-play-toggle")?.focus(),
-          20,
-        );
+        focusPlayToggle();
         return;
       }
     }
@@ -1732,7 +1742,8 @@ function App({ initialSaved }: { initialSaved: Saved }) {
             ? document.querySelector<HTMLElement>(`.welcome .profile-list [data-profile-select="${saved.activeProfile}"]`)
             : null;
           (preferred || document.querySelector<HTMLElement>(".welcome .profile-list button") || focusables(root)[0])?.focus({preventScroll: true});
-        } else if (root.id !== "app" || !focusStage()) focusables(root)[0]?.focus();
+        } else if (root.id !== "app" || !focusStage())
+          (root.querySelector<HTMLElement>(".movie-play:not(:disabled)") ?? focusables(root)[0])?.focus();
       }
     }, 50);
     return () => clearTimeout(id);
@@ -1879,12 +1890,11 @@ function App({ initialSaved }: { initialSaved: Saved }) {
     </svg>
   </button>;
   const favoriteRows = favorites.filter((i) => i.kind === "live");
-  const seriesById = useMemo(() => new Map(cinema ? catalog.series.map((entry) => [entry.id, entry]) : []), [cinema, catalog.series]);
   const cinemaContext = useMemo<CinemaContext>(() => {
     const watched = new Map(history.map((entry) => [itemKey(entry.item), entry]));
     return {
       load: async (item) => await providerRef.current?.titleInfo(item) ?? null,
-      subject: (item) => item.kind === "episode" && item.seriesId && seriesById.get(item.seriesId) || item,
+      subject: (item) => favoriteTarget(item),
       progress: (item) => {
         const entry = watched.get(itemKey(item));
         return entry && entry.duration > 0 ? Math.min(1, entry.position / entry.duration) : 0;
@@ -1924,12 +1934,12 @@ function App({ initialSaved }: { initialSaved: Saved }) {
     requestAnimationFrame(() => document.querySelector<HTMLElement>(".category-list .selected")?.focus({preventScroll: true}));
   };
   const personalQuery = query.trim().toLocaleLowerCase();
-  const matchesPersonalQuery = (item: Item) => item.name.toLocaleLowerCase().includes(personalQuery);
+  const matchesPersonalQuery = (item: Item) => favoriteTarget(item).name.toLocaleLowerCase().includes(personalQuery);
   const matchesPersonalKind = (item: Item, kind: string) =>
     item.kind === kind || (kind === "series" && item.kind === "episode");
   const visibleHistory = useMemo(() => view === "history" ? resumeRows.filter(({item}) =>
     matchesPersonalQuery(item) && matchesPersonalKind(item, historyKind)) : [],
-  [view, resumeRows, personalQuery, historyKind]);
+  [view, resumeRows, personalQuery, historyKind, seriesById]);
   const visibleFavorites = useMemo(() => view === "favorites" ? favorites.filter((item) =>
     matchesPersonalQuery(item) && matchesPersonalKind(item, favoriteKind)) : [],
   [view, favorites, personalQuery, favoriteKind]);
@@ -1991,7 +2001,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
       }
     >
       <Logo item={item} large />
-      <strong>{item.name}</strong>
+      <strong>{favoriteTarget(item).name}</strong>
       {item.kind === "live" && (
         <small>{info(item)[0]?.title || t("Live-TV", "Live TV")}</small>
       )}
@@ -2514,8 +2524,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
               requestAnimationFrame(() => {
                 const options = document.querySelector(`[data-settings-section="${section.id}"]`);
                 if (!options) return;
-                const first = focusables(options)[0] ?? options.querySelector<HTMLElement>("h2");
-                first?.focus({preventScroll: true});
+                (firstSetting(options) ?? options.querySelector<HTMLElement>("h2"))?.focus({preventScroll: true});
               });
             }}>
               <SettingsTileIcon section={section.id} />
@@ -2897,7 +2906,13 @@ function App({ initialSaved }: { initialSaved: Saved }) {
                     title={t(de, en)}
                     data-focus-key={id}
                     class={view === id ? "selected" : ""}
-                    onClick={() => go(id)}
+                    onClick={(event) => {
+                      if (view !== id) go(id);
+                      // The open page again: back to its start, or else straight into it.
+                      else if (!(id === "settings" && closeSettingsSection()) && !(id === "sport" && sportBack.current?.()) && !closeCatalogDetail()
+                        // A click with the pointer stays in the menu.
+                        && !event.detail) moveFocus("ArrowRight");
+                    }}
                   >
                     <span><RailIcon kind={id} /></span>
                     <span class="nav-label">{t(de, en)}</span>
@@ -3189,11 +3204,12 @@ function App({ initialSaved }: { initialSaved: Saved }) {
                     {visibleHistory.length ? <div class="history-list">
                       {visibleHistory.map((h) => (
                           <div>
-                            <button onClick={() => void continueWatching(h.item,h.position)}>
+                            <button data-focus-key={itemKey(h.item)} onClick={() => void continueWatching(h.item,h.position)}>
                               <Logo item={h.item} />
                               <span>
-                                <strong>{h.item.name}</strong>
+                                <strong>{h.item.kind === "live" ? h.item.name : titleParts(favoriteTarget(h.item).name).title}</strong>
                                 <small>
+                                  {h.item.kind === "episode" && favoriteTarget(h.item) !== h.item && `${h.item.name} · `}
                                   {h.item.kind === "live"
                                     ? t("Live-TV", "Live TV")
                                     : fmt(t("Bei {pos} · {dur}", "At {pos} · {dur}"), { pos: time(h.position), dur: time(h.duration) })}
@@ -3201,8 +3217,8 @@ function App({ initialSaved }: { initialSaved: Saved }) {
                               </span>
                               <span>▷</span>
                             </button>
-                            <button
-                              aria-label={`${h.item.name} ${t("aus Verlauf entfernen", "remove from history")}`}
+                            <button data-focus-key={`remove:${itemKey(h.item)}`}
+                              aria-label={`${favoriteTarget(h.item).name} ${t("aus Verlauf entfernen", "remove from history")}`}
                               onClick={() =>
                                 changed({
                                   ...savedRef.current,
@@ -3333,7 +3349,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
             {cinemaTitle && <CinemaTitle key={itemKey(cinemaTitle)} item={detail && itemKey(detail) === itemKey(cinemaTitle) ? detail : cinemaTitle}
               episodes={detail && itemKey(detail) === itemKey(cinemaTitle) ? episodes : EMPTY_ITEMS} episodeLoad={episodeLoad}
               reloadEpisodes={() => void openDetail(cinemaTitle, false, true)} history={history} related={cinemaRelated}
-              marked={isFavorite(cinemaTitle)} context={cinemaContext} toggle={toggleFavorite} play={playDirect}
+              marked={isFavorite(cinemaTitle)} context={cinemaContext} toggle={toggleFavorite} play={playDirect} ask={playTitle}
               openRelated={(item) => { cinemaTrail.current.push(cinemaTitle); openCinema(item); }} />}
             {externalTitle && !cinema && <TitleDetail item={externalTitle} loadInfo={cinemaContext.load} t={t} panel={externalTitlePanel}
               close={closeExternalTitle} episodes={episodes} history={history}
@@ -3459,7 +3475,7 @@ function App({ initialSaved }: { initialSaved: Saved }) {
                 <p class="modal-copy">
                   {resume.item.name} · {t("Zuletzt gesehen bei", "Last watched at")} {time(resume.position, true)}
                 </p>
-                <div class="modal-actions">
+                <div class={`modal-actions${resume.next ? " episode-choice" : ""}`}>
                   <button
                     class="primary"
                     onClick={() => {
@@ -3468,8 +3484,20 @@ function App({ initialSaved }: { initialSaved: Saved }) {
                       void start(r.item, true, r.position);
                     }}
                   >
-                    {t("Fortsetzen", "Resume")}
+                    {resume.item.kind !== "episode" ? t("Fortsetzen", "Resume")
+                      : resume.duration > resume.position ? fmt(t("Folge {episode} noch {minutes} Minuten anschauen", "Continue episode {episode}, {minutes} minutes left"),
+                        { episode: resume.item.episode ?? 1, minutes: Math.ceil((resume.duration - resume.position) / 60) })
+                      : fmt(t("Folge {episode} weiter anschauen", "Continue episode {episode}"), { episode: resume.item.episode ?? 1 })}
                   </button>
+                  {resume.next && <button onClick={() => {
+                    const next = resume.next!;
+                    setResume(null);
+                    void start(next, true);
+                  }}>
+                    {fmt((resume.next.season ?? 1) === (resume.item.season ?? 1) ? t("Folge {episode} anschauen", "Watch episode {episode}")
+                      : t("Staffel {season} · Folge {episode} anschauen", "Watch season {season} · episode {episode}"),
+                      { season: resume.next.season ?? 1, episode: resume.next.episode ?? 1 })}
+                  </button>}
                   <button
                     onClick={() => {
                       const r = resume;

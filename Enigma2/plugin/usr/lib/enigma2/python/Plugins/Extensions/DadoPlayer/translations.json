@@ -284,6 +284,16 @@
   "it": "Continua",
   "tr": "Devam et"
  },
+ "Continue episode {episode}": {
+  "fr": "Continuer l’épisode {episode}",
+  "it": "Continua l’episodio {episode}",
+  "tr": "{episode}. bölüme devam et"
+ },
+ "Continue episode {episode}, {minutes} minutes left": {
+  "fr": "Continuer l’épisode {episode}, encore {minutes} minutes",
+  "it": "Continua l’episodio {episode}, ancora {minutes} minuti",
+  "tr": "{episode}. bölüme devam et, {minutes} dakika kaldı"
+ },
  "Continue watching": {
   "fr": "Reprendre la lecture",
   "it": "Continua a guardare",
@@ -1383,6 +1393,16 @@
   "fr": "BIENVENUE",
   "it": "BENVENUTO",
   "tr": "HOŞ GELDİN"
+ },
+ "Watch episode {episode}": {
+  "fr": "Regarder l’épisode {episode}",
+  "it": "Guarda l’episodio {episode}",
+  "tr": "{episode}. bölümü izle"
+ },
+ "Watch season {season} · episode {episode}": {
+  "fr": "Regarder saison {season} · épisode {episode}",
+  "it": "Guarda stagione {season} · episodio {episode}",
+  "tr": "{season}. sezon · {episode}. bölümü izle"
  },
  "Welcome to Dado Player": {
   "fr": "Bienvenue dans Dado Player",

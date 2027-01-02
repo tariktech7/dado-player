@@ -511,7 +511,7 @@ fn perform(app: &mut App, action: Action, feature: Option<&Feature>) {
                     });
                 }
             } else if app.series_resume_target(feature.id).is_some() {
-                app.play_series_resume(feature.id);
+                app.play_series(feature.id);
             } else {
                 title(app, true, feature.id);
             }

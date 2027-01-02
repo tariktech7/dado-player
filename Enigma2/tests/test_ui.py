@@ -281,6 +281,23 @@ class PageTests(PluginCase):
         self.press("cancel")
         self.assertEqual((screen.page, screen.opened, screen.held), ("series", None, ("titles", 0)))
 
+    def test_playing_a_series_that_was_begun_asks_which_episode(self):
+        screen = self.sign_in()
+        screen.go("series")
+        self.press("right", "ok")
+        self.settle()
+        first, second = screen.opened["episodes"][1][:2]
+        screen.remember(first, 600, 1800)
+        screen.play_series()
+        self.settle()
+        self.shows("Folge %d noch 20 Minuten anschauen" % first["episode"])
+        self.shows("Folge %d anschauen" % second["episode"])
+        self.press("down")
+        self.assertEqual(screen.modal["index"], 2)
+        self.press("up", "right", "ok")
+        self.assertIsInstance(self.top, plugin.Player)
+        self.assertEqual(self.top.item["id"], second["id"])
+
     def test_leaving_a_series_that_still_loads_is_safe(self):
         screen = self.sign_in()
         screen.go("series")

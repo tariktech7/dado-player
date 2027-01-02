@@ -12,6 +12,24 @@ Codex und Claude nutzen diese Datei als Übergabe. Zu Beginn den Auftrag und den
   - [ ] Microsoft Store, Google Play, Amazon
   - [ ] Auf echten Geräten angesehen
 
+- [ ] **Hoch/Runter springt über Zeilen · 02.01.2027 · Claude:** Tarik: Auf der Sportseite springt Runter von einem Filter (z. B. MMA/UFC, Meine Teams) mehrere Reihen weiter zum nächsten Objekt in derselben Spalte. Runter soll immer zur nächsten Zeile darunter gehen, auch wenn dort weniger Objekte stehen; in jedem Menü prüfen. Stand: Ursache wird gesucht. Nächster Schritt: Navigation der TV-App.
+  - [x] Samsung, LG, Google TV, Fire TV
+  - [x] Windows, Android, iPhone
+  - [x] Enigma2
+  - [ ] Veröffentlicht
+
+- [ ] **Menüs logischer und schneller · 02.01.2027 · Claude · `feature/vertical-focus`:** Tarik (nicht mehr erreichbar): Fernseher frei steuern, alle Menüs, Designs und Farben ausprobieren, kleine Verbesserungen an Logik, Tempo und Bedienung machen, Update veröffentlichen, danach Fernseher und Laptop ausschalten. Stand: begonnen. Nächster Schritt: Menüs durchgehen.
+  - [x] Alle Menüs in allen Designs durchgegangen
+  - [x] Auf Tariks Fernseher ausprobiert
+  - [ ] Veröffentlicht, Google Play mit dieser Version eingereicht
+  - [ ] Fernseher und Laptop aus
+
+- [ ] **Spulen hängt, Serien fragen nach der Folge · 02.01.2027 · Claude · `feature/vertical-focus`:** Tarik: Vor- und Zurückspulen bei Filmen und Serien hat gehangen und die App zum Absturz gebracht. Außerdem soll „Abspielen“ bei einer angefangenen Serie fragen: „Folge … anschauen“ oder „Folge … noch … Minuten anschauen“. Stand: begonnen. Nächster Schritt: Spulen auf dem Fernseher nachstellen.
+  - [x] Auf dem echten Fernseher nachgestellt und behoben: jeder Tastendruck löste einen eigenen Sprung aus (Stillstand 4,6 s). Jetzt ein Sprung beim Loslassen, längster Stillstand 0,07 s, mit HTML-Player und AVPlay geprüft. Zusätzlich setzte jedes Zeichnen die Seitensprache neu; eine Taste kostet jetzt 20 statt 145 ms
+  - [x] Auswahl beim Abspielen einer angefangenen Serie (TV), auf dem Fernseher geprüft
+  - [x] Auswahl in Windows, Android, iPhone und Enigma2 eingebaut, nur mit Tests geprüft
+  - [ ] Veröffentlicht
+
 - [ ] **LG antwortet nicht · 02.01.2027 · Claude:** Tarik: nachsehen, warum LG die App noch nicht freigegeben hat, und nachfragen. Stand: eingereicht am 18.12., Status „QA Processing“, keine Rückfrage von LG. Nächster Schritt: Antwort per E-Mail oder unter 1:1 Q&A abwarten.
   - [x] Anfrage über 1:1 Q&A geschickt (Kategorie App QA Schedule Check), Status „Inquiry Received“
   - [ ] Antwort von LG

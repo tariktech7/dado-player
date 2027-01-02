@@ -98,6 +98,7 @@ function LeagueFilter({ chosen, save, close }: { chosen?: string[]; save: (leagu
   </div>, document.getElementById("app")!);
 }
 
+const nameOf = (card: HTMLElement) => card.querySelector("strong")?.textContent || "";
 export function SportPage({ id, provider, channels, categories, teams, setTeams, leagues, setLeagues, query, setQuery, ownSearch, active, clock, play, back }: {
   id: string;
   provider: Provider | null;
@@ -118,7 +119,7 @@ export function SportPage({ id, provider, channels, categories, teams, setTeams,
 }) {
   const [tab, setTab] = useState<Tab>("football"), [openId, setOpenId] = useState(""), [now, setNow] = useState(() => Date.now() / 1000),
     [all, setAll] = useState(""), [filter, setFilter] = useState(false);
-  const root = useRef<HTMLDivElement>(null), returnTo = useRef(""), anchor = useRef<{ key: string; top: number } | null>(null);
+  const root = useRef<HTMLDivElement>(null), returnTo = useRef(""), anchor = useRef<{ key: string; name: string; top: number; index: number } | null>(null);
   const { fixtures: plan, rights } = usePlan(active), guide = useGuide(provider, channels, categories, active, plan);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now() / 1000), 30_000);
@@ -141,7 +142,11 @@ export function SportPage({ id, provider, channels, categories, teams, setTeams,
     const timer = setTimeout(() => setDrawn((old) => old + DAYS_MORE), DAYS_MS);
     return () => clearTimeout(timer);
   }, [drawn, complete]);
-  const opened = events.find((event) => event.id === openId);
+  // While the guide loads, a match can get a new id. The open one stays open.
+  const last = useRef<SportEvent | null>(null);
+  const opened = openId ? events.find((event) => event.id === openId) || events.find((event) => last.current?.teams.length === 2 && event.teams.length === 2
+    && Math.abs(event.start - last.current.start) < 6 * 3600 && event.teams.every((side, index) => sameSide(side.id, last.current!.teams[index].id))) : undefined;
+  last.current = opened || null;
   const followed = (team: string) => teams.some((entry) => entry.id === team);
   const toggle = (team: FollowedTeam) => setTeams(followed(team.id) ? teams.filter((entry) => entry.id !== team.id) : [...teams, team]);
 
@@ -177,7 +182,7 @@ export function SportPage({ id, provider, channels, categories, teams, setTeams,
     else if (returnTo.current) {
       const key = returnTo.current;
       returnTo.current = "";
-      const card = find(key) || root.current?.querySelector<HTMLElement>(".sport-card, .kind-tabs button.selected");
+      const card = find(key) || (anchor.current && [...root.current?.querySelectorAll<HTMLElement>(".sport-card") || []].find((entry) => nameOf(entry) === anchor.current!.name)) || root.current?.querySelector<HTMLElement>(".sport-card, .kind-tabs button.selected");
       card?.focus();
     }
     // The match can also end while it is open.
@@ -187,15 +192,18 @@ export function SportPage({ id, provider, channels, categories, teams, setTeams,
   // New matches may arrive above the chosen one. It keeps the focus and its place on the screen.
   useLayoutEffect(() => {
     const scroller = root.current?.closest<HTMLElement>("main"), old = anchor.current;
-    const element = old && find(old.key);
-    if (!scroller || !old || !element) return;
+    if (!scroller || !old || opened) return;
+    // A match can get a new id. When it has ended, the one in its place takes the focus.
+    const cards = document.activeElement === document.body ? [...root.current!.querySelectorAll<HTMLElement>(".sport-card")] : [];
+    const element = find(old.key) || cards.find((card) => nameOf(card) === old.name) || cards[Math.min(old.index, cards.length - 1)];
+    if (!element) return;
     if (document.activeElement === document.body && active) element.focus({ preventScroll: true });
     if (document.activeElement === element && element.offsetTop !== old.top) scroller.scrollTop += element.offsetTop - old.top;
     old.top = element.offsetTop;
   });
   const remember = (event: Event) => {
     const element = (event.target as HTMLElement).closest<HTMLElement>(".sport-card");
-    anchor.current = element ? { key: element.dataset.focusKey!, top: element.offsetTop } : null;
+    anchor.current = element ? { key: element.dataset.focusKey!, name: nameOf(element), top: element.offsetTop, index: [...root.current!.querySelectorAll(".sport-card")].indexOf(element) } : null;
   };
 
   const followButton = (team: FollowedTeam) => {

@@ -624,9 +624,10 @@ class Pages(object):
             box = (left, y, width - 173, 97)
             on = self.surface(("list", place * 2), box, 18)
             self.logo((left + 21, y + 25, 48, 48), item)
-            s.text((left + 89, y + 11, width - 320, 37), ui.item_name(item), 28, "text", BOLD, on=on)
+            subject = ui.subject(item)
+            s.text((left + 89, y + 11, width - 320, 37), ui.item_name(subject), 28, "text", BOLD, on=on)
             s.text((left + 89, y + 54, width - 320, 32), t("Live-TV", "Live TV") if item["kind"] == KIND_LIVE else
-                   t("Bei {pos} · {dur}", "At {pos} · {dur}").format(pos=play_time(entry["position"]),
+                   ("" if subject is item else ui.item_name(item) + " · ") + t("Bei {pos} · {dur}", "At {pos} · {dur}").format(pos=play_time(entry["position"]),
                                                                     dur=play_time(entry["duration"])), 24, "muted", on=on)
             s.text((left, y, width - 194, 97), "▷", 28, align="right", on=on)
             whole = place < offset + visible
@@ -1067,7 +1068,7 @@ class Pages(object):
             art = (x + 11, y + 11, width - 22, 260)
             s.round(art, 16, "panel")
             s.art(art, ui.picture(item, art[2]), 16, "contain", "panel")
-            s.text((x + 13, y + 278, width - 26, 38), ui.item_name(item), 25, "text", BOLD, on=on)
+            s.text((x + 13, y + 278, width - 26, 38), ui.item_name(ui.subject(item)), 25, "text", BOLD, on=on)
         if whole:
             s.target(key, box, action or (lambda: ui.open(item)), item)
 
@@ -1172,9 +1173,12 @@ class Pages(object):
             return
         running = entry and entry["position"] > 1
         self.eyebrow(x + 35, 347, t("WEITER ANSEHEN", "CONTINUE WATCHING") if running else t("FÜR DICH", "FOR YOU"), on)
-        s.text((x + 35, 393, copy, 44), ui.item_name(item), 38, "text", BOLD, on=on)
-        s.text((x + 35, 450, copy, 35), t("Bei {minutes} Minuten", "At {minutes} minutes").format(
-            minutes=entry["position"] // 60) if running else t("Dein nächster Film wartet schon.", "Your next movie is waiting."),
+        subject = ui.subject(item)
+        s.text((x + 35, 393, copy, 44), ui.item_name(subject), 38, "text", BOLD, on=on)
+        place = [] if subject is item else [ui.item_name(item)]
+        if running and entry["position"] >= 60:
+            place.append(t("Bei {minutes} Minuten", "At {minutes} minutes").format(minutes=entry["position"] // 60))
+        s.text((x + 35, 450, copy, 35), " · ".join(place) if running else t("Dein nächster Film wartet schon.", "Your next movie is waiting."),
             25, "muted", on=on)
         self.text_button(("hero", 0), x + 35, 509, 59, "▶ " + (t("Fortsetzen", "Resume") if running else t("Abspielen", "Play")),
                          lambda: ui.resume(item), 28, 20, primary=True, item=item)
@@ -1550,17 +1554,20 @@ class Pages(object):
         lines = 0
         for part in modal["text"]:
             lines += max(1, int(s.measure(part, 28) / 900) + 1)
-        height = 250 + 39.2 * max(1, lines) + modal.get("room", 0)
+        buttons = modal["buttons"]
+        columns = len(buttons) if len(buttons) < 4 else 2
+        below = 78 * ((len(buttons) - 1) // columns)
+        height = 250 + 39.2 * max(1, lines) + modal.get("room", 0) + below
         x, y, width, _ = self.window(1040, height)
         s.text((x + 45, y + 45, 950, 48), modal["title"], 44, "text", BOLD, on=self.paper)
         top = y + 114
         for part in modal["text"]:
             top += s.text((x + 45, top, 950, 39), part, 28, on=self.paper, lines=4, leading=39.2, middle=False)
-        buttons = modal["buttons"]
-        step = (950 + 16) / float(len(buttons))
-        s.flows["modal"] = Flow(len(buttons), len(buttons))
+        step = (950 + 16) / float(columns)
+        s.flows["modal"] = Flow(len(buttons), columns)
         for index, (label, action, primary) in enumerate(buttons):
-            self.modal_button(("modal", index), (x + 45 + step * index, y + height - 107, step - 16, 62), label,
+            self.modal_button(("modal", index), (x + 45 + step * (index % columns), y + height - 107 - below + 78 * (index // columns),
+                                                  step - 16, 62), label,
                               lambda action=action: ui.answer(action), primary=primary, pad=8)
 
     def modal_text(self, modal):

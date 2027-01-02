@@ -31,7 +31,8 @@ export function normalizeLanguage(value: unknown): AppLanguage {
 
 export function setActiveLanguage(language: unknown): AppLanguage {
   currentLanguage = normalizeLanguage(language);
-  if (typeof document !== "undefined" && document.documentElement) {
+  // Every render comes through here. Setting the same value again restyles the whole page.
+  if (typeof document !== "undefined" && document.documentElement && document.documentElement.lang !== currentLanguage) {
     document.documentElement.lang = currentLanguage;
   }
   return currentLanguage;

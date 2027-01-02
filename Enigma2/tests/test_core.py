@@ -245,6 +245,13 @@ class Enigma2CoreTests(unittest.TestCase):
         self.assertEqual(shown[-3:], [6, 7, 8])
         self.assertEqual([follow(4, index, 9, 6) for index in range(6)], [0] * 6)
 
+    def test_a_short_row_is_not_skipped_for_the_same_column_further_down(self):
+        boxes = [((0, x), (x * 100, 0, 90, 40)) for x in range(4)] + [((1, 0), (0, 60, 90, 40))] + [
+            ((2, x), (x * 100, 120, 90, 40)) for x in range(4)]
+        for column in range(4):
+            self.assertEqual(nearest((column * 100, 0, 90, 40), boxes, 0, 1), (1, 0))
+            self.assertEqual(nearest((column * 100, 120, 90, 40), boxes, 0, -1), (1, 0))
+
     def test_the_next_box_lies_in_the_direction_of_the_key(self):
         boxes = [("above", (0, 0, 100, 40)), ("beside", (120, 100, 100, 40)), ("below", (0, 200, 100, 40))]
         here = 0, 100, 100, 40

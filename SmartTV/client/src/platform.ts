@@ -185,6 +185,8 @@ function zoneTarget(zone: HTMLElement) {
         e.classList.contains("selected") ||
         e.getAttribute("aria-selected") === "true",
     ) ||
+    // Posters before the sort button above them.
+    zone.querySelector<HTMLElement>("[data-focus-grid] [data-grid-index]") ||
     controls[memory?.index || 0] ||
     controls[0]
   );
@@ -240,9 +242,15 @@ export function moveFocus(
       index = Number(current.dataset.gridIndex),
       next = index + sign * (horizontal ? 1 : cols);
     if (next >= 0 && (!horizontal || Math.floor(next / cols) === Math.floor(index / cols))) {
-      const target = grid.querySelector<HTMLElement>(
+      let target = grid.querySelector<HTMLElement>(
         `[data-grid-index="${next}"]`,
       );
+      if (!target && !horizontal && sign > 0) {
+        // A short last row still belongs to the way down.
+        const cards = grid.querySelectorAll<HTMLElement>("[data-grid-index]");
+        const last = cards[cards.length - 1];
+        if (last && Math.floor(Number(last.dataset.gridIndex) / cols) === Math.floor(index / cols) + 1) target = last;
+      }
       if (target) {
         target.focus({ preventScroll: true });
         scrollFocused(target);
@@ -301,18 +309,22 @@ export function moveFocus(
   const inSignIn = current.closest(".profile-sign-in");
   const move = (target: HTMLElement | undefined) => {
     if (!target) return false;
+    // From above or below into a row of tabs: the open one, not the one that happens to stand there.
+    const tabs = !horizontal && target.closest(".kind-tabs,.season-buttons");
+    if (tabs && !tabs.contains(current)) target = tabs.querySelector<HTMLElement>(".selected") || target;
     target.focus({ preventScroll: true });
     rememberFocus(target);
     scrollFocused(target);
     return true;
   };
   const nearest = (controls: Iterable<HTMLElement>, inRow = false) => {
-    let best: HTMLElement | undefined;
-    let bestScore = Infinity;
+    const found: Array<{ el: HTMLElement; score: number; near: number; far: number }> = [];
     for (const el of controls) {
       if (el === current) continue;
       const b = el.getBoundingClientRect();
       if (b.width <= 0 || b.height <= 0) continue;
+      // Down from the search field leads into the page, never into the menu beside it.
+      if (!horizontal && !zone && el.closest(".navigation")) continue;
       const dx = (b.left + b.right - a.left - a.right) / 2;
       const dy = (b.top + b.bottom - a.top - a.bottom) / 2;
       const primary = (horizontal ? dx : dy) * sign;
@@ -327,13 +339,16 @@ export function moveFocus(
       // vertical path. Its centre alone would move focus over it to Password.
       const coveredColumn = !horizontal && inSignIn && overlap >= Math.min(a.width, b.width) - 1;
       const crossAxis = coveredColumn ? 0 : Math.abs(horizontal ? dy : dx);
-      const score = primary + crossAxis * (overlap > 0 ? 1 : 3);
-      if (score < bestScore && !el.closest(hidden) && getComputedStyle(el).visibility !== "hidden") {
-        best = el;
-        bestScore = score;
-      }
+      found.push({ el, score: primary + crossAxis * (overlap > 0 ? 1 : 3),
+        near: sign > 0 ? b.top : -b.bottom, far: sign > 0 ? b.bottom : -b.top });
     }
-    return best;
+    const first = (order: (one: typeof found[0], other: typeof found[0]) => number) => found.sort(order)
+      .find(({ el }) => !el.closest(hidden) && getComputedStyle(el).visibility !== "hidden");
+    // Up and down always take the next row, also when nothing in it stands in
+    // the same column. Only within that row the column decides.
+    const row = horizontal ? undefined : first((one, other) => one.near - other.near);
+    return first((one, other) => Number(!!row && one.near >= row.far - 2) - Number(!!row && other.near >= row.far - 2)
+      || one.score - other.score)?.el;
   };
   const local = zone && root.contains(zone) ? zone : root;
   const candidates = local.querySelectorAll<HTMLElement>(selector);

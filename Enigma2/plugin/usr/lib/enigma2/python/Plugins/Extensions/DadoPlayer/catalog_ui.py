@@ -148,9 +148,12 @@ def follow(offset, index, visible, total):
 
 
 def nearest(box, targets, dx, dy, in_zone=True):
-    """The next box in one direction. Inside a zone left and right never change the row."""
+    """The next box in one direction. Inside a zone left and right never change the row.
+
+    Up and down always take the next row. Only within that row the column decides.
+    """
     x, y, width, height = box
-    best, chosen = None, None
+    found = []
     for key, (left, top, wide, tall) in targets:
         across, down = left + wide / 2.0 - x - width / 2.0, top + tall / 2.0 - y - height / 2.0
         along = across * dx + down * dy
@@ -165,10 +168,12 @@ def nearest(box, targets, dx, dy, in_zone=True):
         # A field above two columns belongs to both of them.
         if dy and overlap >= min(width, wide) - 1:
             aside = min(aside, 1)
-        score = along + aside * (1 if overlap > 0 else 3)
-        if best is None or score < best:
-            best, chosen = score, key
-    return chosen
+        near, far = (top, top + tall) if dy > 0 else (-top - tall, -top)
+        found.append((along + aside * (1 if overlap > 0 else 3), near, far, key))
+    if dy and found:
+        end = min(found, key=lambda entry: entry[1])[2]
+        found = [entry for entry in found if entry[1] < end - 2]
+    return min(found, key=lambda entry: entry[0])[3] if found else None
 
 
 def epg_summary(rows, now=None):

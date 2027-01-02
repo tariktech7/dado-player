@@ -3413,5 +3413,25 @@
     "tr": "Kaydedilemedi. Tekrar dene.",
     "fr": "Échec de l’enregistrement. Réessaie.",
     "it": "Salvataggio non riuscito. Riprova."
+  },
+  "Continue episode {episode}, {minutes} minutes left": {
+    "tr": "{episode}. bölüme devam et, {minutes} dakika kaldı",
+    "fr": "Continuer l’épisode {episode}, encore {minutes} minutes",
+    "it": "Continua l’episodio {episode}, ancora {minutes} minuti"
+  },
+  "Continue episode {episode}": {
+    "tr": "{episode}. bölüme devam et",
+    "fr": "Continuer l’épisode {episode}",
+    "it": "Continua l’episodio {episode}"
+  },
+  "Watch episode {episode}": {
+    "tr": "{episode}. bölümü izle",
+    "fr": "Regarder l’épisode {episode}",
+    "it": "Guarda l’episodio {episode}"
+  },
+  "Watch season {season} · episode {episode}": {
+    "tr": "{season}. sezon · {episode}. bölümü izle",
+    "fr": "Regarder saison {season} · épisode {episode}",
+    "it": "Guarda stagione {season} · episodio {episode}"
   }
 }

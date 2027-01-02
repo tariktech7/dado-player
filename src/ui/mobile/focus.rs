@@ -537,9 +537,36 @@ fn find_next_where(
     let cur = *rects.get(from)?;
     let horizontal = matches!(dir, Dir::Left | Dir::Right);
     let c = cur.center();
+    // Up and down always take the next row, also when nothing in it stands in
+    // the same column. Only within that row the column decides.
+    let edges = |r: &Rect| match dir {
+        Dir::Up => (-r.max.y, -r.min.y),
+        _ => (r.min.y, r.max.y),
+    };
+    let ahead = |r: &Rect| {
+        let away = match dir {
+            Dir::Up => c.y - r.center().y,
+            _ => r.center().y - c.y,
+        };
+        away > 1.0 && overlap_y(cur, *r) < cur.height().min(r.height()) * 0.5
+    };
+    let row_end = if horizontal {
+        f32::INFINITY
+    } else {
+        rects
+            .iter()
+            .enumerate()
+            .filter(|(i, r)| *i != from && includes(*i) && ahead(r))
+            .map(|(_, r)| edges(r))
+            .min_by(|a, b| a.0.total_cmp(&b.0))?
+            .1
+    };
     let mut best: Option<(f32, usize)> = None;
     for (i, r) in rects.iter().enumerate() {
         if i == from || !includes(i) {
+            continue;
+        }
+        if !horizontal && (!ahead(r) || edges(r).0 >= row_end - 1.0) {
             continue;
         }
         let cc = r.center();
@@ -947,6 +974,18 @@ mod tests {
         assert_eq!(zoned_next(&s, &rects, 5, Dir::Left), Some(4));
         assert_eq!(zoned_next(&s, &rects, 2, Dir::Up), Some(0));
         assert_eq!(zoned_next(&s, &rects, 0, Dir::Down), Some(2));
+    }
+
+    #[test]
+    fn a_short_row_is_not_skipped_for_the_same_column_further_down() {
+        // Four filters, one match below them, then three full rows.
+        let mut rects: Vec<_> = (0..4).map(|i| rect(i as f32 * 100.0, 0.0)).collect();
+        rects.push(rect(0.0, 60.0));
+        rects.extend((0..4).map(|i| rect(i as f32 * 100.0, 120.0)));
+        for from in 0..4 {
+            assert_eq!(find_next(&rects, from, Dir::Down), Some(4));
+            assert_eq!(find_next(&rects, 5 + from, Dir::Up), Some(4));
+        }
     }
 
     #[test]

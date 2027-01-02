@@ -409,9 +409,10 @@ test('saved titles ask at one minute and show the full playback timestamp', asyn
       const {top, width, height} = button.getBoundingClientRect();
       return [top, width, height];
     }));
-  expect(actionRows).toHaveLength(3);
+  expect(actionRows).toHaveLength(4);
   expect(actionRows[1]).toEqual(actionRows[0]);
-  expect(actionRows[2]).toEqual(actionRows[0]);
+  expect(actionRows[3]).toEqual(actionRows[2]);
+  expect(actionRows[2][0]).toBeGreaterThan(actionRows[0][0]);
   await page.screenshot({path: testInfo.outputPath('wiedergabe-fortsetzen.png'), animations: 'disabled'});
   await dialog.getByRole('button', { name: 'Von vorne anfangen' }).click();
   await expect(page.locator('.vod-player')).toBeVisible();
@@ -1970,6 +1971,7 @@ test("random series playback leaves the saved episode and timestamp untouched", 
   await expect(random).toBeFocused();
   expect(await readHistory()).toEqual(before);
   await page.locator(".series-play").click();
+  await page.getByRole("button", {name: /^Folge 1 noch/}).click();
   await expect.poll(() => page.evaluate(() => (window as any).__avLog
     .filter((event: any[]) => event[0] === "seek").slice(-1)[0]?.[1])).toBe(213000);
 });
@@ -2658,7 +2660,7 @@ test("remote moves through each player choice before reaching save", async ({pag
   await expect(tile).toBeFocused();
 });
 
-test("header search follows the current catalogue and opens it at the first category", async ({page}) => {
+test("header search follows the current catalogue and opens it at the chosen category", async ({page}) => {
   await fixture(page, true, true, 'permanent', true);
   await page.goto("/");
   await page.locator('.classic-primary [data-focus-key="live"]').click();
@@ -2677,7 +2679,7 @@ test("header search follows the current catalogue and opens it at the first cate
   await search.blur();
   await header.getByRole('button', {name:'‹ Zurück'}).click();
   await page.locator('.classic-primary [data-focus-key="series"]').click();
-  await expect(page.locator('.catalog-browser .category-list button').first()).toBeFocused();
+  await expect(page.locator('.catalog-browser .category-list .selected')).toBeFocused();
   await expect(page.locator('input[type=search]')).toHaveCount(1);
   await header.getByRole('button', {name:'‹ Zurück'}).click();
   await header.getByRole('button',{name:'Suche',exact:true}).click();
@@ -2879,7 +2881,8 @@ for (const target of menuTargets) for (const classic of [false, true]) test(`${t
       expect(rows[0].top).toBeCloseTo(rows[1].top, 1);
       expect(rows[2].top).toBeCloseTo(rows[3].top, 1);
     } else {
-      await expect(firstControl).toBeFocused();
+      // Never on "Remove".
+      await expect(key === 'profiles' ? panel.locator('.profile-add') : firstControl).toBeFocused();
     }
     await expect(back).toHaveAccessibleName('‹ Alle Einstellungen');
     expect((await back.boundingBox())!.y - backTop).toBeGreaterThanOrEqual(0);
@@ -3081,8 +3084,8 @@ for (const target of menuTargets) for (const classic of [false, true]) test(`${t
   await expect(searchButton).toHaveAttribute('tabindex', '-1');
   for (const [view, body, entry] of [
     ['live', '.channel-list', '.category-list button'],
-    ['vod', '.catalog-title-list', '.category-list button'],
-    ['series', '.catalog-title-list', '.category-list button'],
+    ['vod', '.catalog-title-list', '.category-list .selected'],
+    ['series', '.catalog-title-list', '.category-list .selected'],
     ['favorites', '.personal-main', '.kind-tabs button'],
     ['history', '.personal-main', '.kind-tabs button'],
     ['settings', '.settings-overview', '.settings-sections button'],
@@ -4526,6 +4529,53 @@ test("Samsung live playback gives an uneven channel more buffer and then the oth
   expect(await opened()).toEqual(["m3u8", "ts"]);
 });
 
+for (const layout of ["modern", "classic"]) test(`play asks which episode of a series that was begun: ${layout}`, async ({page}) => {
+  await fixture(page, true, true);
+  await page.goto("/");
+  await expect(page.locator(".shell")).toBeVisible();
+  await page.evaluate((layout) => {
+    const saved = JSON.parse(localStorage.getItem("dado.tv.v1")!);
+    saved.settings.interfaceLayout = layout;
+    saved.history.qa = [{ item: { id: "10", kind: "episode", seriesId: "2", name: "Staffel 1 · Folge 1", season: 1, episode: 1,
+      category: "1", logo: "", url: "https://provider.invalid/series/demo/demo/10.mp4" }, position: 600, duration: 1800, at: 2 }];
+    localStorage.setItem("dado.tv.v1", JSON.stringify(saved));
+  }, layout);
+  await page.reload();
+  const dialog = page.getByRole("dialog", { name: "Wiedergabe fortsetzen?" });
+  await page.locator('[data-focus-key="series"]').first().click();
+  await page.getByRole("button", { name: "Demo Serie", exact: true }).click();
+  // The question comes up when the page opens. Afterwards the focus is on "Play".
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".series-play")).toBeFocused();
+  await page.getByRole("button", { name: /^▶ Abspielen/ }).click();
+  await expect(dialog.getByRole("button")).toHaveText(["Folge 1 noch 20 Minuten anschauen", "Folge 2 anschauen", "Von vorne anfangen", "Abbrechen"]);
+  await expect(dialog.getByRole("button").first()).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => page.evaluate(() => (window as any).__avLog.filter((entry: any[]) => entry[0] === "open").pop()?.[1])).toContain("/11.mp4");
+});
+
+test("a held seek key moves the bar and jumps once", async ({page}) => {
+  await fixture(page, true, true);
+  await openFixtureMovie(page);
+  await page.evaluate(() => { for (let i = 0; i < 8; i++) document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", repeat: i > 0, bubbles: true })); });
+  const seeks = () => page.evaluate(() => (window as any).__avLog.filter((entry: any[]) => entry[0] === "seek").map((entry: any[]) => entry[1]));
+  expect(await seeks()).toEqual([]);
+  await expect(page.locator(".seek-transport span").first()).toHaveText("01:20");
+  await expect.poll(seeks).toEqual([80000]);
+  // Drawing the page again must not touch its root, which restyles everything.
+  const changes = await page.evaluate(async () => {
+    let count = 0;
+    const observer = new MutationObserver((list) => { count += list.length; });
+    observer.observe(document.documentElement, { attributes: true });
+    for (let i = 0; i < 3; i++) document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    return count;
+  });
+  expect(changes).toBe(0);
+});
+
 test('late seek callbacks cannot seek or revive a decoder after leaving playback',async({page})=>{
   await fixture(page,true,true);
   await page.addInitScript(()=>{(window as any).webapis.avplay.seekTo=(_n:number,ok:()=>void)=>{(window as any).__lateSeek=ok;};});
@@ -5130,7 +5180,7 @@ async function kino(page: Page, native = true) {
     saved.settings.interfaceLayout = "cinema";
     saved.settings.theme = "light";
     saved.favorites[id] = [{id: "3", kind: "live", name: "Dado Kanal 0003", category: "3", logo: "", url: "https://provider.invalid/live/3.m3u8"}];
-    saved.history[id] = [{item: {id: "12", kind: "episode", name: "Staffel 2 · Folge 1", season: 2, episode: 1, seriesId: "9002", category: "3", logo: "", url: "https://provider.invalid/series/12.mp4"}, position: 40, duration: 120, at: 2}];
+    saved.history[id] = [{item: {id: "12", kind: "episode", name: "Staffel 2 · Folge 1", season: 2, episode: 1, seriesId: "9002", category: "3", logo: "", url: "https://provider.invalid/series/12.mp4"}, position: 65, duration: 180, at: 2}];
     localStorage.setItem("dado.tv.v1", JSON.stringify(saved));
   }, profile.id);
   await page.goto("/");
@@ -5284,9 +5334,13 @@ test("Kino: a series opens at the due episode, plays it and comes back", async (
   await page.locator('.cinema-nav [data-focus-key="series"]').click();
   await page.locator('.cinema-row[data-row="new-series"] .cinema-card[data-column="2"]').click();
   const title = page.locator(".cinema-title");
-  await expect(title.getByRole("button", {name: /Fortsetzen/})).toContainText("Staffel 2 · Folge 1");
+  const play = title.getByRole("button", {name: /Abspielen/});
+  await expect(play).toContainText("Staffel 2 · Folge 1");
   await expect(title.locator(".cinema-facts")).toContainText("2 Staffeln");
-  await title.getByRole("button", {name: /Fortsetzen/}).focus();
+  await play.click();
+  await expect(page.getByRole("dialog", {name: "Wiedergabe fortsetzen?"}).getByRole("button").first()).toHaveText(/^Folge 1 /);
+  await page.keyboard.press("Escape");
+  await expect(play).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await expect.poll(() => kinoFocus(page)).toMatchObject({row: "seasons", column: 1});
   // Resting on a season shows its episodes without a press.
@@ -5878,6 +5932,108 @@ for (const layout of ["modern", "classic", "cinema"] as const) test(`${layout}: 
   await expect(running).toContainText("Läuft · Beginn", {timeout: 15_000});
   await expect(card).toHaveCount(0);
   await expect(running).toBeFocused();
+});
+/** Presses up and down on every control of a page. Nothing may stand between the old and the new focus. */
+async function skippedRows(page: Page) {
+  return page.evaluate(async () => {
+    const frame = () => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+    const usable = 'button:not([disabled]):not([tabindex="-1"]),input:not([disabled]),select:not([disabled]),[tabindex="0"]';
+    const zone = (el: Element) => el.closest("[data-focus-zone]");
+    const name = (el: Element) => (el as HTMLElement).dataset.focusKey || el.textContent!.trim().slice(0, 30) || el.className;
+    const all = () => [...document.querySelectorAll<HTMLElement>(usable)].filter(el => { const box = el.getBoundingClientRect();
+      return box.width > 0 && box.height > 0 && !el.closest('[hidden],[aria-hidden="true"]') && getComputedStyle(el).visibility !== "hidden"; });
+    const wrong: string[] = [];
+    for (const start of all().slice(0, 70)) for (const key of ["ArrowDown", "ArrowUp"]) {
+      if (!start.isConnected) continue;
+      start.focus({preventScroll: true});
+      if (document.activeElement !== start) continue;
+      await frame();
+      const before = all().map(el => ({el, box: el.getBoundingClientRect()})), from = start.getBoundingClientRect();
+      start.dispatchEvent(new KeyboardEvent("keydown", {key, keyCode: key === "ArrowDown" ? 40 : 38, bubbles: true, cancelable: true}));
+      const end = document.activeElement!, to = before.find(({el}) => el === end)?.box;
+      if (!to || end === start || zone(end) !== zone(start)) continue;
+      const between = before.find(({el, box}) => el !== start && el !== end && zone(el) === zone(start) && (key === "ArrowDown"
+        ? box.top >= from.bottom - 2 && box.bottom <= to.top + 2 : box.bottom <= from.top + 2 && box.top >= to.bottom - 2));
+      if (between) wrong.push(`${key} ${name(start)} -> ${name(end)} skips ${name(between.el)}`);
+    }
+    return wrong;
+  });
+}
+for (const layout of ["modern", "classic", "cinema"] as const) test(`${layout}: up and down never skip a row in any menu`, async ({page}) => {
+  test.setTimeout(120_000);
+  await sport(page, layout);
+  const wrong: Record<string, string[]> = {};
+  const look = async (name: string) => { await page.waitForTimeout(250); const found = await skippedRows(page); if (found.length) wrong[name] = found; };
+  await look("sport");
+  // Under the last tab stands nothing. Down still reaches the first section.
+  await page.locator('[data-focus-key="sport-filter"]').focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.locator(".sport-section").first().locator("button:focus")).toHaveCount(1);
+  const visit = async (view: string) => {
+    const entry = page.locator(`.navigation [data-focus-key="${view}"],.cinema-nav [data-focus-key="${view}"],.classic-primary [data-focus-key="${view}"],.classic-actions [data-focus-key="${view}"],.classic-header [data-focus-key="${view}"]`).first();
+    // The classic design reaches its menus from the start page only.
+    for (let back = 0; layout === "classic" && back < 3 && !await entry.isVisible(); back++) { await page.keyboard.press("Escape"); await page.waitForTimeout(200); }
+    if (!await entry.isVisible()) return false;
+    await entry.click();
+    return true;
+  };
+  const seen = ["sport"];
+  for (const view of ["home", "live", "vod", "series", "history", "favorites", "search"]) if (await visit(view)) { seen.push(view); await look(view); }
+  await visit("settings");
+  await expect(page.locator(".settings-sections button").first()).toBeVisible();
+  await look("settings");
+  const sections = await page.locator(".settings-sections button").count();
+  for (let index = 0; index < sections; index++) {
+    if (!await page.locator(".settings-sections button").first().isVisible()) await visit("settings");
+    await page.locator(".settings-sections button").nth(index).click();
+    await look(`settings ${index}`);
+  }
+  console.log(layout, seen.join(" "), "settings", sections, JSON.stringify(wrong, null, 1));
+  expect(seen).toEqual(expect.arrayContaining(["live", "vod", "series", "favorites"]));
+  expect(wrong).toEqual({});
+});
+test("the menus lead where one expects", async ({page}) => {
+  await films(page, 20, "modern", filmInfo);
+  const entry = (view: string) => page.locator(`.navigation [data-focus-key="${view}"]`), press = (key: string) => page.keyboard.press(key);
+  // Movies open on the chosen category, and the right arrow goes to the posters, not to the sort button above them.
+  await entry("vod").click();
+  await expect(page.locator(".category-list .selected")).toBeFocused();
+  await press("ArrowRight");
+  await expect(page.locator('[data-grid-index="0"]')).toBeFocused();
+  // The entry of the open page closes a title and otherwise leads into the page.
+  await press("Enter");
+  await expect(page.locator(".film-detail")).toBeVisible();
+  await press("Escape");
+  await entry("vod").focus();
+  await press("Enter");
+  await expect(page.locator(".catalog-shell main :focus, .catalog-shell .categories :focus")).toHaveCount(1);
+  // Nothing stands below an empty search. The menu beside it is not below.
+  await entry("search").click();
+  await page.locator(".header-search-field").focus();
+  await press("ArrowDown");
+  await expect(page.locator(".navigation :focus")).toHaveCount(0);
+  // The entry "Settings" leads out of a section again.
+  await entry("settings").click();
+  await page.locator('.settings-sections [data-focus-key="general"]').click();
+  await expect(page.locator(".settings-options")).toBeVisible();
+  await entry("settings").focus();
+  await press("Enter");
+  await expect(page.locator('.settings-sections [data-focus-key="general"]')).toBeFocused();
+});
+test("from the matches the way up leads to the open tab", async ({page}) => {
+  await sport(page, "modern");
+  // The list still grows while the guide loads.
+  await expect(page.locator(".sport-card").first()).toContainText("3 Sender");
+  await page.locator(".sport-card").first().focus();
+  await page.keyboard.press("ArrowUp");
+  await expect(page.locator('[data-focus-key="sport-tab:football"]')).toBeFocused();
+});
+test("the menu of a running film opens on pause", async ({page}) => {
+  await fixture(page, true, true);
+  await openFixtureMovie(page);
+  await expect(page.locator(".fullscreen")).toHaveClass(/controls-hidden/, {timeout: 15_000});
+  await page.keyboard.press("ArrowDown");
+  await expect(page.locator(".player-play-toggle")).toBeFocused();
 });
 test("teams are found, followed per profile and kept after a restart", async ({page}) => {
   await sport(page, "modern");
